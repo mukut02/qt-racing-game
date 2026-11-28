@@ -29,7 +29,12 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB_GAME_PATH = os.path.join(HERE, "web_game.html")
 ASSETS_DIR = os.path.join(HERE, "assets")
-DB_PATH = os.environ.get("APEX_DB_PATH", os.path.join(HERE, "apex_accounts.db"))
+DEFAULT_DB_PATH = os.path.join(HERE, "apex_accounts.db")
+
+
+def db_path() -> str:
+    """Read APEX_DB_PATH lazily so importing this module has no side effects (tests set it per test)."""
+    return os.environ.get("APEX_DB_PATH", DEFAULT_DB_PATH)
 
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
@@ -37,7 +42,7 @@ WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 #  1. SQLITE DATABASE (apex_accounts.db) FOR USER ACCOUNTS & COINS
 # ============================================================================
 def get_db():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(db_path())
     conn.row_factory = sqlite3.Row
     conn.execute("""
         CREATE TABLE IF NOT EXISTS users (
@@ -158,6 +163,34 @@ def db_login_user(username: str, password: str):
         conn.close()
 
 
+# Unlock prices (must match CarSpec/EngineSpec in GameData.h and web_game.html).
+CAR_PRICES = (0, 5000, 1200, 2500)
+ENGINE_PRICES = (0, 800, 2200, 4500, 8000)
+
+
+def purchase_cost(old_mask: int, new_mask: int, prices) -> int:
+    """Total price of the unlock bits that are set in new_mask but not in old_mask."""
+    return sum(price for i, price in enumerate(prices)
+               if (new_mask >> i) & 1 and not (old_mask >> i) & 1)
+
+
+def race_reward_ceiling(position: int, row) -> int:
+    """Most coins a single finished race may legitimately award.
+
+    The server never sees the race itself, so this is an upper bound used to
+    clamp what the client claims. Base payouts by finishing position are
+    [P1=500, P2=350, P3=250, P4=160, P5=110, else 70], plus a +100 clean-race
+    bonus, times the difficulty multiplier (up to 2.5) and the 1.25 multiplayer
+    bonus, as computed in web_game.html.
+
+    TODO(human): decide the policy. Options: (a) return the worst-case value
+    for `position` as described above; (b) use a single flat cap per race;
+    (c) also rate-limit using row["last_login_at"] / the race_history
+    timestamps so races can't be claimed faster than a real race could finish.
+    """
+    return 0  # Placeholder: rejects all race rewards until the policy is chosen.
+
+
 def db_save_profile(data: dict):
     u = (data.get("username") or "").strip()
     p = data.get("password") or ""
@@ -171,14 +204,41 @@ def db_save_profile(data: dict):
         if hash_password(row["password_salt"], p) != row["password_hash"]:
             return {"ok": False, "error": "Unauthorized"}
 
-        coins = int(data.get("coins", row["coins"]))
-        oc = int(data.get("ownedCars", row["owned_cars"])) | 1
-        oe = int(data.get("ownedEngines", row["owned_engines"])) | 1
+        rr = data.get("raceRecord")
+        has_race = isinstance(rr, dict)
+        position = int(rr.get("position", 99)) if has_race else 0
+        ceiling = race_reward_ceiling(position, row) if has_race else 0
+
+        req_oc = int(data.get("ownedCars", row["owned_cars"])) | 1
+        req_oe = int(data.get("ownedEngines", row["owned_engines"])) | 1
+        cost = (purchase_cost(row["owned_cars"], req_oc, CAR_PRICES)
+                + purchase_cost(row["owned_engines"], req_oe, ENGINE_PRICES))
+
+        # Server-side accounting: coins can only rise by a bounded race reward and
+        # fall by the price of what was newly unlocked. Never trust the client total.
+        budget = row["coins"] + ceiling
+        if cost > budget:
+            # Can't afford the claimed unlocks: keep the old ones.
+            oc, oe, cost = row["owned_cars"], row["owned_engines"], 0
+        else:
+            oc, oe = req_oc, req_oe
+        max_coins = budget - cost
+        coins = max(0, min(int(data.get("coins", row["coins"])), max_coins))
+
         sc = int(data.get("selectedCar", row["selected_car"]))
         se = int(data.get("selectedEngine", row["selected_engine"]))
-        wins = int(data.get("wins", row["wins"]))
-        podiums = int(data.get("podiums", row["podiums"]))
-        races = int(data.get("races", row["races_completed"]))
+        if not (oc >> sc) & 1:
+            sc = row["selected_car"]
+        if not (oe >> se) & 1:
+            se = row["selected_engine"]
+
+        # Stats only advance when a race record accompanies the save, by at most one race.
+        if has_race:
+            races = min(int(data.get("races", row["races_completed"])), row["races_completed"] + 1)
+            wins = min(int(data.get("wins", row["wins"])), row["wins"] + (1 if position == 1 else 0))
+            podiums = min(int(data.get("podiums", row["podiums"])), row["podiums"] + (1 if position <= 3 else 0))
+        else:
+            races, wins, podiums = row["races_completed"], row["wins"], row["podiums"]
 
         conn.execute("""
             UPDATE users SET
@@ -188,13 +248,12 @@ def db_save_profile(data: dict):
             WHERE id = ?
         """, (coins, oc, oe, sc, se, wins, podiums, races, row["id"]))
 
-        rr = data.get("raceRecord")
-        if isinstance(rr, dict):
+        if has_race:
             now = datetime.datetime.now(datetime.timezone.utc).isoformat()
             conn.execute("""
                 INSERT INTO race_history (username, position, coins_earned, car_id, engine_id, played_at)
                 VALUES (?, ?, ?, ?, ?, ?)
-            """, (row["username"], int(rr.get("position", 1)), int(rr.get("coinsEarned", 0)),
+            """, (row["username"], position, max(0, min(int(rr.get("coinsEarned", 0)), ceiling)),
                   int(rr.get("carId", sc)), int(rr.get("engineId", se)), now))
         conn.commit()
         return {"ok": True}

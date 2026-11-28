@@ -283,12 +283,12 @@ docs/
 
 ### T4 Python server tests
 **Depends on:** P0.1  **Files:** `relay_server/apex_relay_server.py`, new `relay_server/tests/`, `requirements-dev.txt`  **Size:** M
-- [ ] `requirements-dev.txt`: `pytest`, `pytest-asyncio`, `ruff`.
-- [ ] Make the server importable without side effects. `DB_PATH` is read at import time, so either read it lazily inside `get_db()`, or set `APEX_DB_PATH` in `conftest.py` **before** importing. Prefer lazy reading.
-- [ ] Add a fixture that starts the server on an ephemeral port (`asyncio.start_server(..., port=0)`) with a temporary DB.
-- [ ] `test_accounts.py`: register, duplicate register, login OK, wrong password, unknown user.
-- [ ] `test_save_clamp.py`: purchase cost accounting, selecting an unowned car reverts the choice, and stats rise by at most one race per save.
-- [ ] `test_ws_rooms.py`: host, join, wrong password, leave, room list broadcast, and cleanup on disconnect.
+- [x] `requirements-dev.txt`: `pytest`, `pytest-asyncio`, `ruff`.
+- [x] Make the server importable without side effects. `DB_PATH` is read at import time, so either read it lazily inside `get_db()`, or set `APEX_DB_PATH` in `conftest.py` **before** importing. Prefer lazy reading.
+- [x] Add a fixture that starts the server on an ephemeral port (`asyncio.start_server(..., port=0)`) with a temporary DB.
+- [x] `test_accounts.py`: register, duplicate register, login OK, wrong password, unknown user.
+- [x] `test_save_clamp.py`: purchase cost accounting, selecting an unowned car reverts the choice, and stats rise by at most one race per save.
+- [x] `test_ws_rooms.py`: host, join, wrong password, leave, room list broadcast, and cleanup on disconnect.
 
 ### T5 Tamper regression tests
 **Depends on:** T4, **P0.3 👤**  **Files:** `relay_server/tests/test_tamper.py`  **Size:** S
