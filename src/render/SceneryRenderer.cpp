@@ -1,4 +1,5 @@
 #include "RasterRenderer.h"
+#include "FrameProfiler.h"
 #include "NetworkManager.h"
 #include <QtMath>
 #include <QPainterPath>
@@ -28,6 +29,7 @@ struct RenderableSprite {
 };
 
 void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine, int w, int h, bool isMirror, qreal mirrorOffsetAngle) {
+    APEX_PROFILE(Scenery);
     Q_UNUSED(mirrorOffsetAngle);
     const Track& track = engine.getTrack();
     const PlayerCar& player = engine.getRenderPlayer();

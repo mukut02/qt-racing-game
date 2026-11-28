@@ -1,4 +1,5 @@
 #include "RasterRenderer.h"
+#include "FrameProfiler.h"
 #include "FxRandom.h"
 #include "NetworkManager.h"
 #include <QtMath>
@@ -111,6 +112,7 @@ void RasterRenderer::renderSideWindowsAndAdjacentCars(QPainter& p, const GameEng
 }
 
 void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& engine, int w, int h) {
+    APEX_PROFILE(Cars);
     const PlayerCar& player = engine.getRenderPlayer();
 
     p.save();

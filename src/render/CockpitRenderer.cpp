@@ -1,4 +1,5 @@
 #include "RasterRenderer.h"
+#include "FrameProfiler.h"
 #include "FxRandom.h"
 #include "NetworkManager.h"
 #include <QtMath>
@@ -410,6 +411,7 @@ void RasterRenderer::renderNightHeadlights(QPainter& p, const GameEngine& engine
 }
 
 void RasterRenderer::renderRearviewMirror(QPainter& p, const GameEngine& engine, int w, int /*h*/, bool updateContent) {
+    APEX_PROFILE(Mirrors);
     const int mw = 320;
     const int mh = 90;
     int mx = (w - mw) / 2;
@@ -517,6 +519,7 @@ void RasterRenderer::renderRearviewMirror(QPainter& p, const GameEngine& engine,
 }
 
 void RasterRenderer::renderSideMirrors(QPainter& p, const GameEngine& engine, int w, int /*h*/, bool updateLeft, bool updateRight) {
+    APEX_PROFILE(Mirrors);
     const int mw = 160;
     const int mh = 100;
     qreal roadWidth = engine.getTrack().getInfo().roadWidth;
@@ -722,6 +725,7 @@ void RasterRenderer::renderSideMirrors(QPainter& p, const GameEngine& engine, in
 }
 
 void RasterRenderer::renderCockpit(QPainter& p, const GameEngine& engine, int w, int h) {
+    APEX_PROFILE(Cockpit);
     const PlayerCar& player = engine.getRenderPlayer();
 
     int pitchOffset = qRound(player.pitchG * 90.0);

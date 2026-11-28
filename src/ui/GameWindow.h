@@ -29,6 +29,7 @@ public:
     }
     // Renders the title screen exactly as a first launch shows it (for the screenshot tool).
     bool isTitleShown() const { return m_showTitle; }
+    void startBenchmark(double seconds, const QString& csvPath);
     bool isMainMenuShown() const { return m_showMainMenu; }
     GameEngine& getEngine() { return m_engine; }
 
@@ -75,6 +76,11 @@ private:
 
     // Title screen (plan G2): the first thing a player sees. An AI drives behind it ("attract mode").
     // Developer mode (--dev or APEX_DEV=1): unlocks the developer hotkeys and the F12 overlay (plan G4).
+    // --benchmark (plan R1)
+    bool m_benchActive = false;
+    double m_benchSeconds = 0, m_benchElapsed = 0;
+    QString m_benchPath;
+    void benchmarkTick(double frameSeconds);
     bool m_devMode = false;
     bool m_devOverlay = false;
     static bool isDeveloperKey(int key);

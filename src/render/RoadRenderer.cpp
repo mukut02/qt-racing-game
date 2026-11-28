@@ -1,4 +1,5 @@
 #include "RasterRenderer.h"
+#include "FrameProfiler.h"
 #include "NetworkManager.h"
 #include <QtMath>
 #include <QPainterPath>
@@ -28,6 +29,7 @@ struct RenderableSprite {
 };
 
 void RasterRenderer::renderBackdrop(QPainter& p, const GameEngine& engine, int w, int h) {
+    APEX_PROFILE(Backdrop);
     const TrackTheme theme = engine.getCurrentTheme();
     const TimeOfDay tod = engine.getTimeOfDay();
     const PlayerCar& player = engine.getRenderPlayer();
@@ -382,6 +384,7 @@ void RasterRenderer::renderApproachingMountains(QPainter& p, const GameEngine& e
 }
 
 void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, int h, bool isMirror, qreal mirrorOffsetAngle) {
+    APEX_PROFILE(Road);
     const Track& track = engine.getTrack();
     const PlayerCar& player = engine.getRenderPlayer();
     int segLen = track.getInfo().segmentLength;

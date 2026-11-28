@@ -797,8 +797,8 @@ docs/
 
 ### R1 Frame-time profiler overlay
 **Depends on:** E1, G4  **Size:** S
-- [ ] Add scoped timers (`QElapsedTimer`) for sim, road, scenery, cars, HUD, post-effects and blit. Show them in the developer overlay as a rolling 120-frame graph plus averages and 1 % lows.
-- [ ] Add a `--benchmark` flag that runs a fixed replay (**D7**, or a scripted input before that) and writes a CSV summary.
+- [x] *(Sections: sim, backdrop, road, scenery, cars, cockpit, mirrors, hud, postfx, paint. Sections nest, so they are not additive. Shown with F12 under `--dev`.)* Add scoped timers (`QElapsedTimer`) for sim, road, scenery, cars, HUD, post-effects and blit. Show them in the developer overlay as a rolling 120-frame graph plus averages and 1 % lows.
+- [x] Add a `--benchmark` flag that runs a fixed replay (**D7**, or a scripted input before that) *(autopilot on a fixed seed; `ApexVelocity --benchmark 10 out.csv`)* and writes a CSV summary.
 
 ### R2 Cache static layers
 **Depends on:** R1  **Size:** M

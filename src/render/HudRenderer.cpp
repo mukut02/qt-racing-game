@@ -1,4 +1,5 @@
 #include "RasterRenderer.h"
+#include "FrameProfiler.h"
 #include "Tuning.h"
 #include "NetworkManager.h"
 #include <QtMath>
@@ -507,6 +508,7 @@ void RasterRenderer::renderInfotainmentScreen(QPainter& p, const GameEngine& eng
 }
 
 void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int h) {
+    APEX_PROFILE(Hud);
     Q_UNUSED(h);
     const PlayerCar& player = engine.getRenderPlayer();
 
@@ -1258,6 +1260,7 @@ void RasterRenderer::renderSpeedStreaks(QPainter& p, const GameEngine& engine, i
 }
 
 void RasterRenderer::renderThirdPersonHUD(QPainter& p, const GameEngine& engine, int w, int h) {
+    APEX_PROFILE(Hud);
     Q_UNUSED(w);
     const PlayerCar& player = engine.getRenderPlayer();
 

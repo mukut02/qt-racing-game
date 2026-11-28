@@ -1,4 +1,5 @@
 #include "RasterRenderer.h"
+#include "FrameProfiler.h"
 #include "NetworkManager.h"
 #include <QtMath>
 #include <QPainterPath>
@@ -33,6 +34,7 @@ struct RenderableSprite {
 // or when the time of day / track theme changes, so it costs one blit per frame.
 // ---------------------------------------------------------------------------
 void RasterRenderer::renderPostFX(QPainter& p, const GameEngine& engine, int w, int h) {
+    APEX_PROFILE(PostFx);
     if (w <= 0 || h <= 0) return;
     TimeOfDay tod = engine.getTimeOfDay();
     TrackTheme theme = engine.getCurrentTheme();

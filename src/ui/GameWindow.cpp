@@ -1,6 +1,7 @@
 #include "GameWindow.h"
 #include <QCoreApplication>
 #include "Tuning.h"
+#include "FrameProfiler.h"
 #include <QPainter>
 #include <QPainterPath>
 #include <QMouseEvent>
@@ -176,6 +177,8 @@ void GameWindow::onGameLoop() {
     // UI animation and presentation use the real frame time. The simulation uses fixed steps (below).
     const qreal dt = qBound(0.001, rawDt, tuning::kMaxFrameDt);
     m_lastDt = dt;
+    FrameProfiler::instance().endFrame(rawDt * 1000.0);
+    if (m_benchActive) benchmarkTick(rawDt);
     m_menuAnimTime += dt;
 
     // Smooth Menu-to-Race Fade & Ignition Transition
@@ -224,6 +227,7 @@ void GameWindow::onGameLoop() {
         if (m_engine.isPaused()) {
             m_stepper.reset(); // paused: no stepping and no banked time
         } else if (!countdownLocked) {
+            APEX_PROFILE(Sim);
             const int steps = m_stepper.advance(rawDt);
             for (int i = 0; i < steps; ++i) {
                 m_engine.update(GameEngine::kSimDt);
@@ -275,6 +279,7 @@ void GameWindow::onGameLoop() {
 
 void GameWindow::paintEvent(QPaintEvent* event) {
     Q_UNUSED(event);
+    APEX_PROFILE(Paint);
     QPainter painter(this);
 
     int pSize = m_engine.getPlayer().pixelSize;
@@ -323,7 +328,29 @@ void GameWindow::paintEvent(QPaintEvent* event) {
         if (NetworkManager::instance().isConnected()) text += NetworkManager::instance().debugStatsText();
         painter.setPen(QColor(120, 255, 160));
         painter.setFont(QFont("monospace", 9));
-        painter.drawText(QRect(10, height() - 110, 460, 100), Qt::AlignLeft | Qt::AlignBottom, text);
+        const FrameProfiler& prof = FrameProfiler::instance();
+        text += QString("avg %1 ms  1%% low %2 fps  sim %3  road %4  scenery %5  cars %6  cockpit %7  hud %8  post %9 ms\n")
+                    .arg(prof.averageFrameMs(), 0, 'f', 1)
+                    .arg(prof.onePercentLowFps(), 0, 'f', 0)
+                    .arg(prof.average(FrameProfiler::Sim), 0, 'f', 1)
+                    .arg(prof.average(FrameProfiler::Road), 0, 'f', 1)
+                    .arg(prof.average(FrameProfiler::Scenery), 0, 'f', 1)
+                    .arg(prof.average(FrameProfiler::Cars), 0, 'f', 1)
+                    .arg(prof.average(FrameProfiler::Cockpit), 0, 'f', 1)
+                    .arg(prof.average(FrameProfiler::Hud), 0, 'f', 1)
+                    .arg(prof.average(FrameProfiler::PostFx), 0, 'f', 1);
+        // Rolling 120-frame graph: one bar per frame, full height = 33 ms, the green line is 16.7 ms (60 fps).
+        const QRect graph(10, height() - 190, 360, 60);
+        painter.fillRect(graph, QColor(0, 0, 0, 140));
+        for (int i = 0; i < prof.historyCount(); ++i) {
+            const double ms = prof.historyFrameMs(i);
+            const int bh = qBound(1, int(graph.height() * ms / 33.0), graph.height());
+            painter.fillRect(QRect(graph.left() + i * 3, graph.bottom() - bh, 2, bh), ms > 20.0 ? QColor(255, 90, 90) : QColor(120, 255, 160));
+        }
+        painter.setPen(QColor(120, 255, 160, 160));
+        painter.drawLine(graph.left(), graph.bottom() - int(graph.height() * 16.7 / 33.0), graph.right(), graph.bottom() - int(graph.height() * 16.7 / 33.0));
+        painter.setPen(QColor(120, 255, 160));
+        painter.drawText(QRect(10, height() - 125, 700, 110), Qt::AlignLeft | Qt::AlignBottom, text);
     }
 }
 

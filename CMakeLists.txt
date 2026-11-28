@@ -88,6 +88,8 @@ add_library(apex_ui STATIC
     src/ui/GarageTab.cpp
     src/ui/MainMenu.cpp
     src/ui/TitleScreen.cpp
+    src/ui/Benchmark.cpp
+    src/render/FrameProfiler.h
     src/net/SnapshotBuffer.h
     src/net/NetworkManager.h
     src/net/NetworkManager.cpp
