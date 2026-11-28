@@ -892,8 +892,8 @@ docs/
 
 ### Q5 Contributor docs
 **Depends on:** A4, A7  **Size:** S
-- [ ] `CONTRIBUTING.md`: setup, build, test, code style, branch and commit conventions, how to add a car or track (after **E8**), PR checklist.
-- [ ] Merge the useful parts of `CONTRIBUTOR_INTEGRATION_GUIDE.md` into it, or move it to `docs/` and update links.
+- [x] `CONTRIBUTING.md`: setup, build, test, code style, branch and commit conventions, how to add a car or track (after **E8**), PR checklist.
+- [x] Merge the useful parts of `CONTRIBUTOR_INTEGRATION_GUIDE.md` into it, or move it to `docs/` and update links.
 
 ---
 
