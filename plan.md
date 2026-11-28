@@ -485,6 +485,7 @@ docs/
 - [x] Remove the "must match … in GameData.h and web_game.html" comments, and retire the parity rule in section 0.3. *(Retired for game data; physics constants stay mirrored until E9.)*
 
 ### E9 Web physics parity
+> **Blocked on a decision (found while starting it):** the web `updatePhysics` has diverged from the C++ engine. Steering, drag, gravity on slopes, braking and handbrake rates, off-road drag and the crest-hop constants all differ, and it reads page globals (`keys`, `traffic`, `mpState`). A golden-trace match would fail today, and making it pass means changing web gameplay. 👤 Decide: make the web match C++ (then extract `web/js/physics.js`), or accept two physics models and drop E9.
 **Depends on:** E8, E5  **Files:** `web/`, `tests/`  **Size:** M (optional)
 - [ ] Move the web physics into `web/js/physics.js` as an ES module with no DOM access.
 - [ ] Add a golden trace: the C++ test writes speed and z per tick for a fixed input script to `tests/golden/physics_trace.csv`, and a Node test (`node --test`) runs the JS physics on the same inputs and compares within a tolerance.
@@ -1003,3 +1004,6 @@ docs/
 | 2026-11-28 | J5 | `plan/J5-deploy-docs` | done | Kept both Render and Railway (plan default). |
 | 2026-11-28 | AU1 | `plan/AU1-audio-null-backend` | done | Also fixed a real bug: the visualizer array was left uninitialised with no audio device. Device-change reopening is implemented but not exercised (no hardware here). |
 | 2026-11-28 | S7 (server) | `plan/S7-account-management` | done except the Profile-screen UI | Delete, change password, one-time recovery codes (plan default, no email). The web client shows the code once in the banner. |
+| 2026-11-28 | E7 | `plan/E7-sim-render-split` | done except moving presentation state | `apex_sim` (Core + Sql + Network) and `apex_ui`; `GameTypes.h` removed the only graphics leak from the engine; `EngineEvents` callback; `tst_sim_headless` runs an AI race with no Gui. |
+| 2026-11-28 | E8 | `plan/E8-data-files` | done (tracks: metadata only) | `data/*.json` + schemas, loaded by desktop, server and web. Full-race hash unchanged. Docker image serves `/data`. 👤 approve the two-line server change in `db_save_profile`. |
+| 2026-11-28 | E9 | `plan/E9-web-physics` | **not started, blocked** | Web and C++ physics differ; needs your decision (see the note under E9). |
