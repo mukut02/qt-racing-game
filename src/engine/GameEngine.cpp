@@ -111,6 +111,11 @@ void GameEngine::resetPlayer() {
         }
     }
     m_player.raceTime = 0.0;
+    m_player.penaltySeconds = 0;
+    m_player.trackLimitWarnings = 0;
+    m_player.blameWarnings = 0;
+    m_player.offTrackTimer = 0;
+    m_player.warnedThisExcursion = false;
     for (qreal& d : m_player.damage) d = 0.0;
     m_player.slipAngle = 0;
     m_player.driftScore = 0;
@@ -407,6 +412,7 @@ void GameEngine::update(qreal dt) {
     }
 
     updatePlayerPhysics(dt);
+    updatePenalties(dt);
     updateDamageEffects(dt);
     updateGearAndRpm(dt);
     updateTraffic(dt);
@@ -839,6 +845,41 @@ void GameEngine::updateDrift(qreal dt) {
         }
         if (p.driftIdleTimer > tuning::kDriftChainWindowS) p.driftChain = 0;
     }
+}
+
+// Track limits: all wheels off the road for kTrackLimitSeconds is a warning, three warnings are a time penalty.
+void GameEngine::updatePenalties(qreal dt) {
+    PlayerCar& p = m_player;
+    if (!penaltiesEnabled() || p.raceFinished) return;
+    if (p.isOffroad) {
+        p.offTrackTimer += dt;
+        if (p.offTrackTimer >= tuning::kTrackLimitSeconds && !p.warnedThisExcursion) {
+            p.warnedThisExcursion = true;
+            p.trackLimitWarnings++;
+            if (p.trackLimitWarnings % tuning::kWarningsPerPenalty == 0) {
+                addPenalty(0, QStringLiteral("TRACK LIMITS: +%1 S PENALTY").arg(int(tuning::kPenaltySeconds)));
+            } else {
+                notify({EngineEvent::Warning, p.trackLimitWarnings, 0, 0});
+                p.lastAnnouncement = QStringLiteral("TRACK LIMITS WARNING %1/%2").arg(p.trackLimitWarnings % tuning::kWarningsPerPenalty).arg(tuning::kWarningsPerPenalty);
+                p.announcementTimer = 2.0;
+            }
+        }
+    } else {
+        p.offTrackTimer = 0;
+        p.warnedThisExcursion = false;
+    }
+}
+
+void GameEngine::addPenalty(int reason, const QString& text) {
+    m_player.penaltySeconds += tuning::kPenaltySeconds;
+    notify({EngineEvent::Penalty, int(m_player.penaltySeconds), reason, 0});
+    m_player.lastAnnouncement = text;
+    m_player.announcementTimer = 3.0;
+}
+
+void GameEngine::registerFalseStart() {
+    if (!penaltiesEnabled() || m_player.raceFinished) return;
+    addPenalty(2, QStringLiteral("FALSE START: +%1 S PENALTY").arg(int(tuning::kPenaltySeconds)));
 }
 
 void GameEngine::updatePlayerPhysics(qreal dt) {
@@ -1284,7 +1325,7 @@ void GameEngine::advanceRival(NPCCar& npc, qreal dt) {
 bool GameEngine::checkPlayerFinish() {
     if (m_player.raceFinished || m_player.worldZ < m_player.finishLineZ) return false;
     m_player.raceFinished = true;
-    m_player.finishTime = qMax(0.1, m_player.raceTime);
+    m_player.finishTime = qMax(0.1, m_player.raceTime) + m_player.penaltySeconds; // penalties count against the finish time
 
     // Compute projected finish times for any AI racers still behind the finish line
     for (int i = 0; i < m_traffic.size(); ++i) {
@@ -1353,10 +1394,11 @@ void GameEngine::announceRaceProgress(int prevPlayerPos) {
     }
 
     if (m_player.raceFinished && m_player.announcementTimer < 100.0) {
-        m_player.lastAnnouncement = QString("FINISH LINE! YOU FINISHED P%1 / %2 (%3s) — PRESS [R] TO RACE AGAIN")
+        m_player.lastAnnouncement = QString("FINISH LINE! YOU FINISHED P%1 / %2 (%3s%4) — PRESS [R] TO RACE AGAIN")
                                         .arg(m_player.currentPosition)
                                         .arg(m_player.totalRacers)
-                                        .arg(QString::number(m_player.finishTime, 'f', 2));
+                                        .arg(QString::number(m_player.finishTime, 'f', 2))
+                                        .arg(m_player.penaltySeconds > 0 ? QString(", INCL. +%1 S PENALTY").arg(int(m_player.penaltySeconds)) : QString());
         m_player.announcementTimer = 999.0;
     }
 }
@@ -1489,6 +1531,17 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
 
             m_player.health = qMax(0, m_player.health - damageTaken);
             addCollisionDamage(damageTaken / 100.0, relZ, lateralOffset);
+            // Blame: driving into the back of a slower car is the player's fault. First a warning, then a penalty.
+            if (penaltiesEnabled() && relZ > 0 && qAbs(lateralOffset) < 0.12 && !npc.isOncoming && deltaV > tuning::kBlameMinClosingKmh && !m_player.raceFinished) {
+                if (++m_player.blameWarnings >= 2) {
+                    m_player.blameWarnings = 0;
+                    addPenalty(1, QStringLiteral("AT-FAULT COLLISION: +%1 S PENALTY").arg(int(tuning::kPenaltySeconds)));
+                } else {
+                    notify({EngineEvent::Warning, 1, 1, 0});
+                    m_player.lastAnnouncement = QStringLiteral("AT-FAULT COLLISION WARNING");
+                    m_player.announcementTimer = 2.0;
+                }
+            }
             m_player.crashCount++;
             m_player.collisionCooldown = 0.8;
             m_player.crashTimer = 3.0;
@@ -1558,6 +1611,7 @@ quint64 GameEngine::stateHash() const {
         h.add(v);
     }
     for (qreal d : p.damage) h.add(d);
+    h.add(p.penaltySeconds);
     h.add(p.slipAngle);
     h.add(p.driftScore);
     h.add(p.slipstreamStrength);

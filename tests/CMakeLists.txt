@@ -68,3 +68,7 @@ target_compile_definitions(tst_physics_golden PRIVATE GOLDEN_DIR="${CMAKE_CURREN
 target_link_libraries(tst_physics_golden PRIVATE apex_sim Qt6::Test apex_warnings)
 add_test(NAME tst_physics_golden COMMAND tst_physics_golden)
 set_tests_properties(tst_physics_golden PROPERTIES ENVIRONMENT "APEX_DB_PATH=${CMAKE_CURRENT_BINARY_DIR}/tst_physics_golden.db;APEX_PBKDF2_ITERATIONS=1000" TIMEOUT 60)
+add_executable(tst_penalties tst_penalties.cpp)
+target_link_libraries(tst_penalties PRIVATE apex_sim Qt6::Test apex_warnings)
+add_test(NAME tst_penalties COMMAND tst_penalties)
+set_tests_properties(tst_penalties PROPERTIES ENVIRONMENT "APEX_DB_PATH=${CMAKE_CURRENT_BINARY_DIR}/tst_penalties.db;APEX_PBKDF2_ITERATIONS=1000" TIMEOUT 60)

@@ -1,4 +1,5 @@
 #include "RasterRenderer.h"
+#include "Tuning.h"
 #include "NetworkManager.h"
 #include <QtMath>
 #include <QPainterPath>
@@ -1330,6 +1331,12 @@ void RasterRenderer::renderThirdPersonHUD(QPainter& p, const GameEngine& engine,
     bg.setColorAt(0.65, QColor(245, 190, 65));
     bg.setColorAt(1.0, QColor(255, 50, 55));
     p.fillRect(QRect(boostTrack.left(), boostTrack.top(), qRound(boostTrack.width() * player.boostBar), boostTrack.height()), bg);
+
+    // Penalties: warnings so far and time added to the finish
+    if (player.penaltySeconds > 0 || player.trackLimitWarnings % tuning::kWarningsPerPenalty > 0) {
+        p.setPen(QColor(255, 120, 100));
+        p.drawText(rightX + 6, podRect.top() + 150, QString("PEN +%1 S   WARN %2/%3").arg(int(player.penaltySeconds)).arg(player.trackLimitWarnings % tuning::kWarningsPerPenalty).arg(tuning::kWarningsPerPenalty));
+    }
 
     // Damage diagram: six parts, green (new) to red (destroyed)
     {

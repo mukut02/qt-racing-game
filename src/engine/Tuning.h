@@ -46,6 +46,12 @@ constexpr double kSteeringPull = 0.10;       // sideways drift at steering damag
 constexpr double kSidePull = 0.15;           // pull towards the more damaged side
 constexpr double kEngineSmokeDamage = 0.45;  // engine damage above which the car smokes
 
+// --- Penalties (plan D11) ---
+constexpr double kTrackLimitSeconds = 1.0;   // all wheels off the road for this long earns a warning
+constexpr int kWarningsPerPenalty = 3;       // warnings that turn into a time penalty
+constexpr double kPenaltySeconds = 5.0;      // added to the finish time
+constexpr double kBlameMinClosingKmh = 40.0; // hitting a car from behind faster than this is "at fault"
+
 // --- Effects ---
 constexpr double kGravityParticles = 420.0; // downward acceleration of sparks and debris, world units per second squared
 

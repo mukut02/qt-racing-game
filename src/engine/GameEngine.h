@@ -204,6 +204,12 @@ struct PlayerCar {
     int driftChain = 0;           // consecutive drifts linked within the chain window
     qreal driftIdleTimer = 0;     // time since the car last counted as drifting
     bool isDrifting = false;
+    // Penalties (plan D11). Off on the easiest difficulty (Rookie).
+    qreal penaltySeconds = 0; // added to the finish time
+    int trackLimitWarnings = 0;
+    int blameWarnings = 0;
+    qreal offTrackTimer = 0;
+    bool warnedThisExcursion = false;
     bool slipstreamActive = false;       // Active aerodynamic drafting lock behind lead car
     int pixelSize = 1;                   // Variable Retro Software Pixelation: 1px, 2px, 3px, 4px, 6px ([J] / [5]-[9])
     bool crtScanlines = false;           // Retro CRT Phosphor Scanline Toggle ([K])
@@ -253,6 +259,10 @@ public:
     void setEventListener(std::function<void(const EngineEvent&)> listener) { m_eventListener = std::move(listener); }
 
     // Whole-tick input. The per-button setters below are thin wrappers that edit the same frame.
+    // Called by the race-start sequence (plan G6) when the player moves before the lights go out.
+    void registerFalseStart();
+    bool penaltiesEnabled() const { return m_difficulty != DIFFICULTY_EASY; }
+
     // For tests: runs only the slipstream step (no other physics), so the cone geometry can be measured on its own.
     void updateSlipstreamForTest() { updateSlipstream(kSimDt); }
     void setInput(const InputFrame& frame) { m_input = frame; }
@@ -375,6 +385,8 @@ private:
     void updateDamageEffects(qreal dt);
     void updateSlipstream(qreal dt);
     void updateDrift(qreal dt);
+    void updatePenalties(qreal dt);
+    void addPenalty(int reason, const QString& text);
     void applyCurveForce(const RoadSegment& currentSeg, qreal dt);
     void applyAssists(qreal dt);
     qreal updateRoadTelemetry(const RoadSegment& currentSeg, const RoadSegment& nextSeg);

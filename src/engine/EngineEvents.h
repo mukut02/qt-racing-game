@@ -12,7 +12,9 @@ struct EngineEvent {
                 SectorComplete,
                 Finish,
                 GearChange,
-                DriftBanked /* a = points, b = chain */ };
+                DriftBanked /* a = points, b = chain */,
+                Penalty /* a = total penalty seconds, b = reason: 0 track limits, 1 blame, 2 false start */,
+                Warning /* b = reason as for Penalty */ };
     Type type = Collision;
     int a = 0;       // NearMiss: points. Overtake: positions gained. Finish: final position. GearChange: new gear. SectorComplete: sector.
     int b = 0;       // NearMiss: combo. Overtake: new position. Finish: coins earned.

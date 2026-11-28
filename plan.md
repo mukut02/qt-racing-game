@@ -703,10 +703,10 @@ docs/
 
 ### D11 Penalties
 **Depends on:** D3, G6  **Size:** M
-- [ ] Track limits: all wheels off for more than 1 s gives a warning. 3 warnings give +5 s.
-- [ ] False start: +5 s.
-- [ ] Collision blame heuristic: the car that hits another from behind at a big speed difference gets a warning, then +5 s.
-- [ ] Show penalties on the HUD and in the results. Turn them off in Rookie.
+- [x] Track limits: all wheels off for more than 1 s gives a warning. 3 warnings give +5 s.
+- [x] False start: +5 s. *(`registerFalseStart()` is the hook; the start-lights sequence that calls it is G6.)*
+- [x] Collision blame heuristic: the car that hits another from behind at a big speed difference gets a warning, then +5 s.
+- [x] *(HUD pod and the finish banner. There is no results screen yet (G6).)* Show penalties on the HUD and in the results. Turn them off in Rookie.
 
 ### D12 Qualifying and rolling start
 **Depends on:** D6, D7  **Size:** M
