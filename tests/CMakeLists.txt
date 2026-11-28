@@ -7,9 +7,12 @@ function(apex_add_test name)
     add_executable(${name} ${ARG_SOURCES})
     target_link_libraries(${name} PRIVATE apex_core Qt6::Test apex_warnings)
     add_test(NAME ${name} COMMAND ${name})
-    set_tests_properties(${name} PROPERTIES
-        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;APEX_DB_PATH=${CMAKE_CURRENT_BINARY_DIR}/${name}.db;APEX_PBKDF2_ITERATIONS=1000"
-        TIMEOUT 60)
+    set(_env "QT_QPA_PLATFORM=offscreen;APEX_DB_PATH=${CMAKE_CURRENT_BINARY_DIR}/${name}.db;APEX_PBKDF2_ITERATIONS=1000")
+    if(APEX_SANITIZE)
+        # Leak detection on, minus the known third-party libproxy leak (see lsan.supp).
+        list(APPEND _env "ASAN_OPTIONS=detect_leaks=1" "LSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/lsan.supp")
+    endif()
+    set_tests_properties(${name} PROPERTIES ENVIRONMENT "${_env}" TIMEOUT 60)
 endfunction()
 
 apex_add_test(tst_network_auth SOURCES tst_network_auth.cpp)

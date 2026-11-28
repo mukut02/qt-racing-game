@@ -1,0 +1,4 @@
+# Known third-party leaks, not ours. Qt6Network initialises libproxy (QNetworkProxyFactory), which never frees
+# its proxy manager (141 bytes, 6 allocations, once per process). Everything else is still reported.
+leak:libpxbackend
+leak:libproxy

@@ -111,7 +111,6 @@ jobs:
         run: ctest --test-dir build-asan --output-on-failure
         env:
           QT_QPA_PLATFORM: offscreen
-          ASAN_OPTIONS: detect_leaks=0   # tightened in plan chunk Q2
 
   python:
     name: Python server

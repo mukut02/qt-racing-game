@@ -880,7 +880,7 @@ docs/
 
 ### Q2 Sanitisers clean
 **Depends on:** A8, Q1  **Size:** S–M
-- [ ] Make the ASan/UBSan CI job pass. Fix leaks, out-of-bounds pixel writes (likely in the raster code) and signed overflow.
+- [x] Make the ASan/UBSan CI job pass. Fix leaks, out-of-bounds pixel writes (likely in the raster code) and signed overflow.
 
 ### Q3 clang-tidy pass
 **Depends on:** A7, Q1  **Size:** M
