@@ -15,6 +15,7 @@ When deployed on Render.com (or any cloud host):
 
 import asyncio
 import base64
+import contextvars
 import datetime
 import hashlib
 import hmac
@@ -151,6 +152,36 @@ def check_auth_rate_limit(ip: str, username: str):
         if not ok:
             return retry
     return 0
+
+
+# ----------------------------------------------------------------------------
+#  CORS and Origin checks (plan S5)
+# ----------------------------------------------------------------------------
+REQUEST_CORS = contextvars.ContextVar("request_cors", default=None)
+
+
+def allowed_origins() -> set:
+    """APEX_ALLOWED_ORIGINS is a comma-separated allowlist. The server's own origin is always allowed (see origin_allowed)."""
+    raw = os.environ.get("APEX_ALLOWED_ORIGINS", "")
+    return {o.strip().rstrip("/") for o in raw.split(",") if o.strip()}
+
+
+def origin_allowed(origin: str, headers: dict) -> bool:
+    if not origin:
+        return False
+    origin = origin.rstrip("/")
+    if origin in allowed_origins():
+        return True
+    host = headers.get("host", "")
+    return bool(host) and origin in (f"http://{host}", f"https://{host}")
+
+
+def cors_headers_for(headers: dict) -> dict:
+    """Access-Control-Allow-Origin is only ever sent for an allowlisted origin, never as a wildcard."""
+    origin = headers.get("origin", "")
+    if origin and origin_allowed(origin, headers):
+        return {"Access-Control-Allow-Origin": origin, "Vary": "Origin"}
+    return {"Vary": "Origin"}
 
 
 def as_int(value, lo: int, hi: int, default):
@@ -846,7 +877,9 @@ async def pipe_stream(reader: asyncio.StreamReader, writer: asyncio.StreamWriter
 
 async def send_http_response(writer: asyncio.StreamWriter, status: str, content_type: str, body: bytes,
                             extra_headers: dict = None):
-    extra = "".join(f"{k}: {v}\r\n" for k, v in (extra_headers or {}).items())
+    merged = dict(REQUEST_CORS.get() or {})
+    merged.update(extra_headers or {})
+    extra = "".join(f"{k}: {v}\r\n" for k, v in merged.items())
     hdr = (
         f"HTTP/1.1 {status}\r\n"
         f"Content-Type: {content_type}\r\n"
@@ -899,6 +932,30 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
         return "CLOSED"
     except ValueError:   # a single line longer than the stream limit
         await send_http_response(writer, "431 Request Header Fields Too Large", "text/plain; charset=utf-8", b"Headers too large")
+        return "CLOSED"
+
+    origin = headers.get("origin", "")
+    REQUEST_CORS.set(cors_headers_for(headers))
+
+    # A browser always sends Origin on a WebSocket upgrade. Desktop clients are not browsers and send none.
+    if headers.get("upgrade", "").lower() == "websocket":
+        if origin and not origin_allowed(origin, headers):
+            await send_http_response(writer, "403 Forbidden", "text/plain; charset=utf-8", b"Origin not allowed")
+            return "CLOSED"
+
+    if method == "OPTIONS":                                 # CORS preflight
+        if origin and origin_allowed(origin, headers):
+            await send_http_response(writer, "204 No Content", "text/plain; charset=utf-8", b"", {
+                "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+                "Access-Control-Allow-Headers": "Content-Type, Authorization",
+                "Access-Control-Max-Age": "600",
+            })
+        else:
+            await send_http_response(writer, "403 Forbidden", "text/plain; charset=utf-8", b"Origin not allowed")
+        return "CLOSED"
+
+    if method == "POST" and origin and not origin_allowed(origin, headers):
+        await send_http_response(writer, "403 Forbidden", "text/plain; charset=utf-8", b"Origin not allowed")
         return "CLOSED"
 
     raw_len = headers.get("content-length")

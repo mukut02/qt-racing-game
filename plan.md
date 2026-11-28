@@ -354,10 +354,10 @@ docs/
 
 ### S5 CORS and Origin checks
 **Depends on:** S1  **Files:** server  **Size:** S
-- [ ] Read the allowlist from env `APEX_ALLOWED_ORIGINS` (comma-separated). It defaults to the server's own origin.
-- [ ] HTTP: answer `OPTIONS` preflight requests and send `Access-Control-Allow-Origin` only for allowlisted origins.
-- [ ] WebSocket upgrade: reject a browser `Origin` that isn't on the allowlist. Allow a missing `Origin` (desktop clients aren't browsers).
-- [ ] Tests for an allowed origin, a disallowed origin and a missing origin.
+- [x] Read the allowlist from env `APEX_ALLOWED_ORIGINS` (comma-separated). It defaults to the server's own origin.
+- [x] HTTP: answer `OPTIONS` preflight requests and send `Access-Control-Allow-Origin` only for allowlisted origins.
+- [x] WebSocket upgrade: reject a browser `Origin` that isn't on the allowlist. Allow a missing `Origin` (desktop clients aren't browsers).
+- [x] Tests for an allowed origin, a disallowed origin and a missing origin.
 
 ### S6 TLS end to end
 **Depends on:** S3  **Files:** `NetworkManager.{h,cpp}`, `CMakeLists.txt`  **Size:** M
