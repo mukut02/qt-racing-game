@@ -275,11 +275,11 @@ docs/
 
 ### T3 C++ unit tests for the core logic
 **Depends on:** T1 (some sub-steps depend on E3 and D3, as marked)  **Files:** new `tests/tst_*.cpp`  **Size:** M
-- [ ] `tst_track`: segment count > 0, `finishLineZ` inside the track, curve values within the expected range, and every theme generates. *(After E3:* the same seed gives an identical track.)*
-- [ ] `tst_standings`: positions sort by progress, ties are stable, and the player's position matches the HUD's value.
-- [ ] `tst_profile`: register, login, buying a car with enough coins, buying with too few coins (rejected), and the unlock mask persists across reloads.
+- [x] `tst_track`: segment count > 0, `finishLineZ` inside the track, curve values within the expected range, and every theme generates. *(After E3:* the same seed gives an identical track.)*
+- [x] `tst_standings`: positions sort by progress, ties are stable, and the player's position matches the HUD's value.
+- [x] `tst_profile`: register, login, buying a car with enough coins, buying with too few coins (rejected), and the unlock mask persists across reloads.
 - [ ] `tst_collision` *(after D3)*: overlapping cars collide, separated cars don't, and the result doesn't depend on camera mode or pixel preset.
-- [ ] `tst_physics` *(after E4)*: from a standstill with full throttle, speed after N ticks stays within a recorded band, and top speed never exceeds `maxSpeed`.
+- [x] `tst_physics` *(after E4)*: from a standstill with full throttle, speed after N ticks stays within a recorded band, and top speed never exceeds `maxSpeed`.
 
 ### T4 Python server tests
 **Depends on:** P0.1  **Files:** `relay_server/apex_relay_server.py`, new `relay_server/tests/`, `requirements-dev.txt`  **Size:** M
@@ -440,7 +440,7 @@ docs/
   - **Cosmetic only** (particles, UI shimmer): may use a separate `m_fxRng`, so visual effects don't change the simulation's random sequence.
   - **Security** (salts in `PlayerProfile`): use `QRandomGenerator::system()`.
 - [x] Choose the race seed at race start and log it. Multiplayer hosts share it (**M5**). *(`resetPlayer()` picks and logs a seed; `setSeed()` pins one. Sharing it is M5.)*
-- [ ] Test: the same seed gives the same track and the same rival spawn list.
+- [x] Test: the same seed gives the same track and the same rival spawn list. *(`tst_track` and `tst_fixed_timestep`.)*
 
 ### E4 Fixed physics timestep with render interpolation
 **Depends on:** T1 (E2 helps but isn't required, so this can run early in the priority lane)  **Files:** `GameWindow.cpp` (`onGameLoop`), `GameEngine.{h,cpp}`, renderer read sites  **Size:** M

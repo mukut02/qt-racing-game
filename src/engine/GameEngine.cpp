@@ -995,7 +995,8 @@ QVector<RaceStandingEntry> GameEngine::getRaceStandings() const {
         list.append(e);
     }
 
-    std::sort(list.begin(), list.end(), [](const RaceStandingEntry& a, const RaceStandingEntry& b) {
+    // stable_sort: cars with identical progress keep a deterministic order (player first, then spawn order).
+    std::stable_sort(list.begin(), list.end(), [](const RaceStandingEntry& a, const RaceStandingEntry& b) {
         if (a.hasFinished && b.hasFinished) {
             return a.finishTime < b.finishTime;
         }
