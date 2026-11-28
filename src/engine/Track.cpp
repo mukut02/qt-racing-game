@@ -1,4 +1,5 @@
 #include "Track.h"
+#include "GameData.h"
 #include <QtMath>
 #include <QRandomGenerator>
 
@@ -27,6 +28,14 @@ void Track::buildTrack(TrackTheme theme) {
             buildSunsetCoast();
             break;
     }
+
+    // Name, blurb and star ratings come from data/tracks.json.
+    const TrackMeta& meta = trackMeta(theme);
+    m_info.name = meta.name;
+    m_info.description = meta.description;
+    m_info.hillRating = meta.hillRating;
+    m_info.trafficRating = meta.trafficRating;
+    m_info.difficulty = meta.difficulty;
 }
 
 void Track::addStraight(int num) {
@@ -146,13 +155,8 @@ void Track::addRollingHills(int num, int waves, qreal amplitude, qreal curve) {
 }
 
 void Track::buildSunsetCoast() {
-    m_info.name = "Pacific Coast Highway";
-    m_info.description = "Golden hour oceanfront cruise with rolling coastal hills, banked curves, and 4 distinct zones.";
     m_info.laneCount = 4;
     m_info.roadWidth = 2400;
-    m_info.hillRating = 3;
-    m_info.trafficRating = 3;
-    m_info.difficulty = 2;
 
     addStraight(22);
     addRollingHills(68, 2, 1450, 1.8);
@@ -316,13 +320,8 @@ void Track::buildSunsetCoast() {
 }
 
 void Track::buildAlpineClimb() {
-    m_info.name = "Alpine Summit Ridge";
-    m_info.description = "Hill Climb challenge with extreme gradients, pine valleys, rocky crags and alpine wind farms.";
     m_info.laneCount = 4;
     m_info.roadWidth = 2400;
-    m_info.hillRating = 5;
-    m_info.trafficRating = 2;
-    m_info.difficulty = 5;
 
     addStraight(22);
     addRollingHills(60, 2, 2200, 3.2);
@@ -466,13 +465,8 @@ void Track::buildAlpineClimb() {
 }
 
 void Track::buildNeonMetropolis() {
-    m_info.name = "Neo City Expressway";
-    m_info.description = "4-lane wide midnight urban highway with wet asphalt, industrial harbor and skyline flyovers.";
     m_info.laneCount = 4;
     m_info.roadWidth = 2600;
-    m_info.hillRating = 1;
-    m_info.trafficRating = 5;
-    m_info.difficulty = 4;
 
     addStraight(22);
     addRollingHills(64, 2, 1450, 2.0);
@@ -610,13 +604,8 @@ void Track::buildNeonMetropolis() {
 }
 
 void Track::buildRedRock() {
-    m_info.name = "Red Rock Canyon";
-    m_info.description = "High-speed desert sprint with rollercoaster whoops, majestic sandstone arches, and desert wind farms.";
     m_info.laneCount = 4;
     m_info.roadWidth = 2400;
-    m_info.hillRating = 3;
-    m_info.trafficRating = 3;
-    m_info.difficulty = 3;
 
     addStraight(22);
     addRollingHills(64, 3, 2100, -2.4);

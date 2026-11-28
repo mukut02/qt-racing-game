@@ -1,0 +1,18 @@
+{
+  "startingCoins": 500,
+  "basePayouts": [
+    500,
+    350,
+    250,
+    160,
+    110
+  ],
+  "defaultPayout": 70,
+  "cleanRaceBonus": 100,
+  "difficultyMultipliers": [
+    1.0,
+    1.5,
+    2.5
+  ],
+  "multiplayerMultiplier": 1.25
+}

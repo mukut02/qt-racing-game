@@ -2,8 +2,8 @@
 #define TUNING_H
 
 // Named gameplay constants (plan E2). Every value is documented in its unit.
-// Until the shared data files land (E8), a change here must also be made in web/index.html (`TUNING`)
-// and, for economy values, server/apex_relay_server.py.
+// Cars, engines, tracks, rivals and economy now live in data/*.json. These physics constants are still mirrored in
+// the `TUNING` block of web/index.html until the web physics is shared (plan E9): change both.
 namespace tuning {
 
 // --- Road speed: how fast a car's km/h turns into movement along the track ---

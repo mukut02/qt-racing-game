@@ -1,0 +1,44 @@
+#include <QtTest>
+
+#include "GameData.h"
+
+// data/*.json is embedded and loaded at first use; these checks pin the values the game depends on.
+class TstGameData : public QObject {
+    Q_OBJECT
+private slots:
+    void carsAndEnginesLoad() {
+        QCOMPARE(QString(kCars[0].name), QStringLiteral("APEX GT-R"));
+        QCOMPARE(kCars[0].price, 0);
+        QCOMPARE(kCars[1].price, 5000);
+        QCOMPARE(kCars[3].sprite, VEHICLE_SUV_BLACK);
+        QCOMPARE(kCars[2].accentRgb, 0xFFB52Eu);
+        QCOMPARE(kCarDisplayOrder[3], 1);
+        QCOMPARE(kEngines[4].price, 8000);
+        QCOMPARE(kEngines[4].horsepower, 1500);
+        QCOMPARE(QString(kEngines[1].name), QStringLiteral("TWIN-TURBO V6"));
+    }
+
+    void economyMatchesTheDocumentedPayouts() {
+        const int expected[] = {500, 350, 250, 160, 110, 70, 70};
+        for (int pos = 1; pos <= 7; ++pos) QCOMPARE(basePositionCoins(pos), expected[pos - 1]);
+        QCOMPARE(economy().startingCoins, 500);
+        const CoinReward r = computeCoinReward(1, 2, true, 0); // P1, hardest tier, multiplayer, no crashes
+        QCOMPARE(r.total, qRound((500 + 100) * 2.5 * 1.25));
+        QCOMPARE(computeCoinReward(9, 0, false, 3).total, 70);
+    }
+
+    void tracksAndDriversLoad() {
+        QCOMPARE(trackMeta(THEME_ALPINE_CLIMB).name, QStringLiteral("Alpine Summit Ridge"));
+        QCOMPARE(trackMeta(THEME_ALPINE_CLIMB).difficulty, 5);
+        QCOMPARE(driverData().drivers.size(), 15);
+        QCOMPARE(driverData().difficulties[2].rivalCount, 15);
+        QCOMPARE(driverData().drivers[0].name, QStringLiteral("VORTEX GT"));
+    }
+
+    void everyDifficultyHasEnoughDrivers() {
+        for (const DifficultySpec& d : driverData().difficulties) QVERIFY(d.rivalCount <= driverData().drivers.size());
+    }
+};
+
+QTEST_GUILESS_MAIN(TstGameData)
+#include "tst_gamedata.moc"

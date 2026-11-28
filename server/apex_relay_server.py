@@ -716,9 +716,34 @@ def db_login_user(username: str, password: str):
         conn.close()
 
 
-# Unlock prices (must match CarSpec/EngineSpec in GameData.h and web_game.html).
-CAR_PRICES = (0, 5000, 1200, 2500)
-ENGINE_PRICES = (0, 800, 2200, 4500, 8000)
+# Prices and payouts come from data/*.json, the same files the desktop game embeds and the web client fetches.
+def data_dir() -> str:
+    """APEX_DATA_DIR overrides it; the default is ../data next to the server folder."""
+    return os.environ.get("APEX_DATA_DIR", os.path.join(os.path.dirname(HERE), "data"))
+
+
+_DATA_CACHE = {}
+
+
+def load_data(name: str) -> dict:
+    path = os.path.join(data_dir(), f"{name}.json")
+    if path not in _DATA_CACHE:
+        with open(path, encoding="utf-8") as f:
+            _DATA_CACHE[path] = json.load(f)
+    return _DATA_CACHE[path]
+
+
+def car_prices() -> tuple:
+    return tuple(c["price"] for c in sorted(load_data("cars")["cars"], key=lambda c: c["id"]))
+
+
+def engine_prices() -> tuple:
+    return tuple(e["price"] for e in sorted(load_data("engines")["engines"], key=lambda e: e["id"]))
+
+
+def economy() -> dict:
+    """Payout table and multipliers (data/economy.json), for the reward ceiling and anything else that needs them."""
+    return load_data("economy")
 
 
 def purchase_cost(old_mask: int, new_mask: int, prices) -> int:
@@ -765,8 +790,8 @@ def db_save_profile(data: dict, token: str = None):
 
         req_oc = as_int(data.get("ownedCars"), 0, 0xFFFFFFFF, row["owned_cars"]) | 1
         req_oe = as_int(data.get("ownedEngines"), 0, 0xFFFFFFFF, row["owned_engines"]) | 1
-        cost = (purchase_cost(row["owned_cars"], req_oc, CAR_PRICES)
-                + purchase_cost(row["owned_engines"], req_oe, ENGINE_PRICES))
+        cost = (purchase_cost(row["owned_cars"], req_oc, car_prices())
+                + purchase_cost(row["owned_engines"], req_oe, engine_prices()))
 
         # Server-side accounting: coins can only rise by a bounded race reward and
         # fall by the price of what was newly unlocked. Never trust the client total.
@@ -1315,6 +1340,18 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
         tok = bearer_token(headers, payload)
         res = await asyncio.to_thread(db_logout, tok) if tok else {"ok": False, "error": "No token"}
         await send_http_response(writer, "200 OK", "application/json; charset=utf-8", json.dumps(res).encode("utf-8"))
+        return "CLOSED"
+
+    if path.startswith("/data/") and method == "GET":
+        name = os.path.basename(path[len("/data/"):])
+        if name.endswith(".json") and name[:-5] in ("cars", "engines", "economy", "tracks", "drivers"):
+            try:
+                with open(os.path.join(data_dir(), name), "rb") as f:
+                    await send_http_response(writer, "200 OK", "application/json; charset=utf-8", f.read())
+                return "CLOSED"
+            except OSError:
+                pass
+        await send_http_response(writer, "404 Not Found", "text/plain; charset=utf-8", b"Not Found")
         return "CLOSED"
 
     if path.startswith("/assets/"):

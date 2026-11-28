@@ -46,7 +46,7 @@ cmake --build build-asan && ctest --test-dir build-asan --output-on-failure
 - **Simulation must stay deterministic.** Use `m_rng` inside `GameEngine`, `fxRng()` for cosmetic randomness, and `QRandomGenerator::system()` for anything security-related. Never `QRandomGenerator::global()`. See `src/engine/FxRandom.h`.
 - **After touching the simulation,** run `tst_determinism`. For a refactor, its hashes must not change (`SIM_STATE_HASH_FINAL` and `FULL_RACE_FINISH` in the test output).
 - **Fixed timestep.** `GameEngine::update()` takes only `GameEngine::kSimDt`. Renderers read `getRenderPlayer()` / `getRenderTraffic()`.
-- **Parity until the shared data files land:** a change to a gameplay or economy constant must be made in `src/engine/GameData.h` / `Tuning.h`, `server/apex_relay_server.py` and `web/index.html`. Search for the value in all three.
+- **One source for game data.** Cars, engines, tracks, rivals and the economy live in `data/*.json` (validated by `data/schema/`). Edit the JSON only: the desktop game embeds it, the server reads it and the web client fetches it. Physics constants in `src/engine/Tuning.h` are still mirrored in the `TUNING` block of `web/index.html` until the web physics is shared (plan E9): change both.
 - **No `assert()` in tests.** It disappears in Release builds. Use `QVERIFY` / `QCOMPARE` or pytest `assert`.
 - **Server changes come with pytest coverage** in the same commit. Never log passwords, tokens or request bodies.
 - **Never commit** `build*/`, `*.db`, `.DS_Store`, `.qtcreator/` or any secret.
@@ -70,12 +70,11 @@ clang-format -i path/to/File.cpp
 
 ## Adding a car, engine or track
 
-Until the data files land (plan chunk E8) this is manual:
-
-1. Add the entry to the arrays in `src/engine/GameData.h` (cars and engines) or a builder in `src/engine/Track.cpp` (tracks).
-2. For a car or engine price, update `CAR_PRICES` / `ENGINE_PRICES` in `server/apex_relay_server.py`, and the matching tables in `web/index.html`.
-3. Regenerate the web sprites if a car looks different: `APEX_ASSET_DIR=web/assets QT_QPA_PLATFORM=offscreen ./build/capture_screenshots --export-assets`.
-4. Add or extend a test (`tst_track`, `tst_profile`, `server/tests/test_save_clamp.py`).
+1. Cars and engines: add an entry to `data/cars.json` or `data/engines.json` (the next `id`, a price, stats, colours). Tracks: add the metadata to `data/tracks.json` and a builder in `src/engine/Track.cpp`. Rivals and difficulty tuning: `data/drivers.json`. Payouts: `data/economy.json`.
+2. `kCarCount` / `kEngineCount` in `src/engine/GameData.h` must match the number of entries (the menus lay out a fixed number of cards). The game stops at start-up with a clear message if they differ.
+3. Run `python -m pytest -q server/tests/test_data_files.py` to validate the files against `data/schema/`.
+4. Regenerate the web sprites if a car looks different: `APEX_ASSET_DIR=web/assets QT_QPA_PLATFORM=offscreen ./build/capture_screenshots --export-assets`.
+5. Add or extend a test (`tst_gamedata`, `tst_track`, `server/tests/test_save_clamp.py`).
 
 ## Pull request checklist
 
@@ -83,7 +82,7 @@ Until the data files land (plan chunk E8) this is manual:
 - [ ] `ctest` and `pytest` pass; the sanitizer build passes.
 - [ ] New logic has a test. Server changes have pytest coverage.
 - [ ] Simulation changes: determinism hashes checked (and any intentional change explained in the PR).
-- [ ] Parity constants updated in all places.
+- [ ] Data changes are in `data/*.json` only (and `Tuning.h` plus the web `TUNING` block for physics constants).
 - [ ] No secrets, databases or build output committed.
 - [ ] Docs updated if behaviour or controls changed.
 

@@ -29,7 +29,7 @@
 - **Never** commit `build/`, `*.db`, `.DS_Store`, `.qtcreator/` or any secret.
 - **Never** change a `TODO(human)` block. There is one in `server/apex_relay_server.py` (`race_reward_ceiling`).
 - **Keep moves separate from behaviour changes.** A commit that moves or renames files must not change logic, so reviewers can trust the diff.
-- **Parity rule:** until chunk **E8** (shared data files) lands, every change to a gameplay or economy constant must be made in all three places: `src/engine/GameData.h`, `server/apex_relay_server.py` and `web/index.html`. Search for the constant in all three.
+- **Parity rule (retired for game data by E8):** cars, engines, tracks, rivals and the economy now live in `data/*.json`. Physics constants in `src/engine/Tuning.h` are still mirrored in the `TUNING` block of `web/index.html`: change both until **E9**.
 - Keep each chunk under about 400 changed lines of logic. Split it if it grows. Pure moves can be larger.
 - Use `QRandomGenerator::system()` for anything security-related (salts, tokens), and the injected engine RNG (after **E3**) for anything gameplay-related.
 - Never use `assert()` as a test check, because it disappears under `NDEBUG`. Use `QVERIFY`/`QCOMPARE` or pytest `assert`.
@@ -477,12 +477,12 @@ docs/
 
 ### E8 Data-driven cars, engines, tracks and economy
 **Depends on:** E7  **Files:** new `data/*.json`, `GameData.h`, `Track.cpp`, server, `web_game.html`  **Size:** L
-- [ ] Create `data/cars.json`, `data/engines.json`, `data/tracks.json` (themes, sectors, lengths), `data/economy.json` (prices, payouts, bonuses, multipliers) and `data/drivers.json` (rival names and skill parameters).
-- [ ] Add a JSON schema file per data file in `data/schema/`, with a test that validates them (Python `jsonschema` in CI).
-- [ ] C++: embed through `qt_add_resources` and load at startup into the existing structs. `GameData.h` keeps the struct definitions, not the values.
-- [ ] Server: load `economy.json` for `CAR_PRICES`, `ENGINE_PRICES` and the payout table, so the human's `race_reward_ceiling` can read the same numbers. **👤 HUMAN** approves touching code near their function. Only the constant source changes.
-- [ ] Web: serve `/data/*.json` and `fetch` it at load instead of using inline constants.
-- [ ] Remove the "must match … in GameData.h and web_game.html" comments, and retire the parity rule in section 0.3.
+- [x] Create `data/cars.json`, `data/engines.json`, `data/tracks.json` (themes, sectors, lengths) *(tracks.json holds name, blurb and star ratings only. Sectors and lengths are still built in code by `Track.cpp`.)*, `data/economy.json` (prices, payouts, bonuses, multipliers) and `data/drivers.json` (rival names and skill parameters).
+- [x] Add a JSON schema file per data file in `data/schema/`, with a test that validates them (Python `jsonschema` in CI).
+- [x] C++: embed through `qt_add_resources` and load at startup into the existing structs. `GameData.h` keeps the struct definitions, not the values.
+- [x] Server: load `economy.json` *(Only the constant source changed (`car_prices()`, `engine_prices()`, `economy()`); `race_reward_ceiling` was not touched. 👤 You asked to approve edits near it: the nearest change is in `db_save_profile`, two lines.)* for `CAR_PRICES`, `ENGINE_PRICES` and the payout table, so the human's `race_reward_ceiling` can read the same numbers. **👤 HUMAN** approves touching code near their function. Only the constant source changes.
+- [x] Web: serve `/data/*.json` and `fetch` it at load instead of using inline constants. *(Cars, engines and economy. Circuits stay inline.)*
+- [x] Remove the "must match … in GameData.h and web_game.html" comments, and retire the parity rule in section 0.3. *(Retired for game data; physics constants stay mirrored until E9.)*
 
 ### E9 Web physics parity
 **Depends on:** E8, E5  **Files:** `web/`, `tests/`  **Size:** M (optional)

@@ -118,43 +118,35 @@ loadAsset('mirror_right', 'mirror_right.png');
 // ============================================================================
 //  1. GARAGE CATALOG: 4 SUPERCARS & 5 ENGINE POWERTRAINS + COIN ECONOMY
 // ============================================================================
-const CARS = [
-  { id: 0, name: "APEX GT-R", tagline: "Twin-turbo grand tourer",
-    feature: "BALANCED CHASSIS — no weak spots, ideal all-rounder",
-    price: 0, maxSpeed: 200, accel: 96, grip: 1.00, armor: 1.00,
-    accent: "#9FB2CC", bodyHi: "#b4c6e0", bodyMid: "#566276", bodyLo: "#181d26", spoiler: "gt" },
-  { id: 1, name: "VORTEX V12", tagline: "Mid-engine carbon hypercar",
-    feature: "LAUNCH CONTROL — fastest base speed & acceleration",
-    price: 5000, maxSpeed: 206, accel: 108, grip: 0.97, armor: 0.82,
-    accent: "#FF3B47", bodyHi: "#ff5c66", bodyMid: "#c81e2b", bodyLo: "#2a060a", spoiler: "active" },
-  { id: 2, name: "DRIFT SPEC-R", tagline: "JDM touge weapon",
-    feature: "DRIFT GRIP — +28% cornering response in tight hairpins",
-    price: 1200, maxSpeed: 197, accel: 95, grip: 1.28, armor: 0.95,
-    accent: "#FFB52E", bodyHi: "#ffda66", bodyMid: "#d4921a", bodyLo: "#2c1a04", spoiler: "drift" },
-  { id: 3, name: "TITAN ENFORCER", tagline: "Armoured pursuit interceptor",
-    feature: "REINFORCED CAGE — shrugs off 35% of all crash damage",
-    price: 2500, maxSpeed: 199, accel: 92, grip: 1.04, armor: 1.55,
-    accent: "#37D58A", bodyHi: "#64cfa0", bodyMid: "#287654", bodyLo: "#0a1c14", spoiler: "duck" }
-];
-const CAR_DISPLAY_ORDER = [0, 2, 3, 1];
+// Filled from /data/*.json by loadGameData() before the game loop starts (the same files the desktop game embeds
+// and the server reads). The arrays are filled in place so every reference stays valid.
+const CARS = [];
+const CAR_DISPLAY_ORDER = [];
+const ENGINES = [];
+const ECONOMY = { startingCoins: 500, basePayouts: [], defaultPayout: 70, cleanRaceBonus: 100,
+                  difficultyMultipliers: [1, 1.5, 2.5], multiplayerMultiplier: 1.25 };
 
-const ENGINES = [
-  { id: 0, name: "STREET I4 TURBO", layout: "2.0L inline-4 single turbo",
-    feature: "LIGHTWEIGHT BLOCK — +4% handling from lighter front nose",
-    price: 0, hp: 280, topBonus: 0, accelBonus: 0, gripMod: 1.04, armorMod: 1.00, lowTorque: 0, highBoost: 0, accent: "#7FD8FF" },
-  { id: 1, name: "TWIN-TURBO V6", layout: "3.0L V6 twin-turbo",
-    feature: "TWIN-SCROLL TURBOS — smooth mid-range pull in every gear",
-    price: 800, hp: 420, topBonus: 6, accelBonus: 6, gripMod: 1.00, armorMod: 1.00, lowTorque: 6, highBoost: 4, accent: "#4FE0B0" },
-  { id: 2, name: "SUPERCHARGED V8", layout: "5.2L V8 roots supercharger",
-    feature: "INSTANT TORQUE — brutal low-end launch acceleration",
-    price: 2200, hp: 610, topBonus: 12, accelBonus: 10, gripMod: 0.98, armorMod: 1.05, lowTorque: 22, highBoost: 0, accent: "#FFC247" },
-  { id: 3, name: "HYBRID V10 KERS", layout: "5.0L V10 + electric motor",
-    feature: "KERS E-BOOST — electric acceleration surge above 130 km/h",
-    price: 4500, hp: 780, topBonus: 18, accelBonus: 14, gripMod: 1.00, armorMod: 1.00, lowTorque: 10, highBoost: 16, accent: "#9C7BFF" },
-  { id: 4, name: "QUAD-TURBO W16", layout: "8.0L W16 quad-turbo",
-    feature: "HYPER POWER — +30 km/h top speed, heavy block (-8% armour)",
-    price: 8000, hp: 1500, topBonus: 30, accelBonus: 22, gripMod: 0.96, armorMod: 0.92, lowTorque: 4, highBoost: 24, accent: "#FF5A36" }
-];
+async function loadGameData() {
+  const get = async name => {
+    const res = await fetch(`/data/${name}.json`);
+    if (!res.ok) throw new Error(`Could not load /data/${name}.json (${res.status})`);
+    return res.json();
+  };
+  const [cars, engines, economy] = await Promise.all([get('cars'), get('engines'), get('economy')]);
+  CARS.length = 0;
+  for (const c of cars.cars) { const { web, ...rest } = c; CARS.push({ ...rest, ...web }); }
+  CAR_DISPLAY_ORDER.length = 0;
+  CAR_DISPLAY_ORDER.push(...cars.displayOrder);
+  ENGINES.length = 0;
+  for (const e of engines.engines) {
+    ENGINES.push({ id: e.id, name: e.name, layout: e.layout, feature: e.feature, price: e.price, hp: e.horsepower,
+                   topBonus: e.topSpeedBonus, accelBonus: e.accelBonus, gripMod: e.gripMod, armorMod: e.armorMod,
+                   lowTorque: e.lowSpeedTorque, highBoost: e.highSpeedBoost, accent: e.accent });
+  }
+  Object.assign(ECONOMY, economy);
+  if (typeof DIFFICULTIES !== 'undefined') DIFFICULTIES.forEach((d, i) => { d.mult = ECONOMY.difficultyMultipliers[i] ?? d.mult; });
+  profile.coins = ECONOMY.startingCoins;
+}
 
 const CIRCUITS = [
   { id: 0, title: "Pacific Coast", subtitle: "Coastal Highway • Ocean Sweeps", tag: "COASTAL GP",
@@ -781,11 +773,10 @@ function updatePhysics(dt) {
       if (e.isPlayer) player.currentPosition = e.position;
     }
 
-    const baseTable = [0, 500, 350, 250, 160, 110];
-    const baseCoins = baseTable[player.currentPosition] || 70;
-    const cleanBonus = (player.crashCount === 0) ? 100 : 0;
+    const baseCoins = ECONOMY.basePayouts[player.currentPosition - 1] ?? ECONOMY.defaultPayout;
+    const cleanBonus = (player.crashCount === 0) ? ECONOMY.cleanRaceBonus : 0;
     const diffMult = DIFFICULTIES[menuState.difficulty].mult;
-    const mpMult = mpState.connected ? 1.25 : 1.0;
+    const mpMult = mpState.connected ? ECONOMY.multiplayerMultiplier : 1.0;
     const totalCoins = Math.round((baseCoins + cleanBonus) * diffMult * mpMult);
 
     player.lastRaceBaseCoins = baseCoins;
@@ -2637,9 +2628,7 @@ window.addEventListener('keyup', (e) => {
   if (e.key === ' ') keys.space = false;
 });
 
-// Initialize & Start 60 FPS Loop
-resetRace();
-fetchSavedUsers();
+// Initialize & Start 60 FPS Loop (resetRace() needs the garage data, so it runs after loadGameData())
 let lastTime = performance.now();
 
 
@@ -2854,7 +2843,9 @@ function gameLoop(now) {
   syncDomFields();
   requestAnimationFrame(gameLoop);
 }
-requestAnimationFrame(gameLoop);
+loadGameData().then(() => { resetRace(); fetchSavedUsers(); lastTime = performance.now(); requestAnimationFrame(gameLoop); }).catch(err => {
+  document.body.insertAdjacentHTML('beforeend', '<p style="position:fixed;top:40%;width:100%;text-align:center;color:#ff7a8a;font:16px sans-serif">' + err.message + '</p>');
+});
 </script>
 </body>
 </html>

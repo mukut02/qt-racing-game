@@ -1,0 +1,79 @@
+{
+  "engines": [
+    {
+      "id": 0,
+      "name": "STREET I4 TURBO",
+      "layout": "2.0L inline-4 single turbo",
+      "feature": "LIGHTWEIGHT BLOCK - +4% handling from reduced front weight",
+      "price": 0,
+      "horsepower": 280,
+      "topSpeedBonus": 0,
+      "accelBonus": 0,
+      "gripMod": 1.04,
+      "armorMod": 1.0,
+      "lowSpeedTorque": 0,
+      "highSpeedBoost": 0,
+      "accent": "#7FD8FF"
+    },
+    {
+      "id": 1,
+      "name": "TWIN-TURBO V6",
+      "layout": "3.0L V6 twin-turbo",
+      "feature": "TWIN-SCROLL TURBOS - strong, even pull through every gear",
+      "price": 800,
+      "horsepower": 420,
+      "topSpeedBonus": 6,
+      "accelBonus": 6,
+      "gripMod": 1.0,
+      "armorMod": 1.0,
+      "lowSpeedTorque": 6,
+      "highSpeedBoost": 4,
+      "accent": "#4FE0B0"
+    },
+    {
+      "id": 2,
+      "name": "SUPERCHARGED V8",
+      "layout": "5.2L V8 roots supercharger",
+      "feature": "INSTANT TORQUE - brutal launches and corner exits",
+      "price": 2200,
+      "horsepower": 610,
+      "topSpeedBonus": 12,
+      "accelBonus": 10,
+      "gripMod": 0.98,
+      "armorMod": 1.05,
+      "lowSpeedTorque": 22,
+      "highSpeedBoost": 0,
+      "accent": "#FFC247"
+    },
+    {
+      "id": 3,
+      "name": "HYBRID V10 KERS",
+      "layout": "5.0L V10 + electric motor",
+      "feature": "KERS E-BOOST - electric surge above 130 km/h",
+      "price": 4500,
+      "horsepower": 780,
+      "topSpeedBonus": 18,
+      "accelBonus": 14,
+      "gripMod": 1.0,
+      "armorMod": 1.0,
+      "lowSpeedTorque": 10,
+      "highSpeedBoost": 16,
+      "accent": "#9C7BFF"
+    },
+    {
+      "id": 4,
+      "name": "QUAD-TURBO W16",
+      "layout": "8.0L W16 quad-turbo",
+      "feature": "HYPER POWER - highest top speed, heavy & heat-sensitive (-8% armour)",
+      "price": 8000,
+      "horsepower": 1500,
+      "topSpeedBonus": 30,
+      "accelBonus": 22,
+      "gripMod": 0.96,
+      "armorMod": 0.92,
+      "lowSpeedTorque": 4,
+      "highSpeedBoost": 24,
+      "accent": "#FF5A36"
+    }
+  ]
+}

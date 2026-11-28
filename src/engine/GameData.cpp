@@ -1,0 +1,129 @@
+#include "GameData.h"
+
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <deque>
+
+// Loads data/*.json (embedded as Qt resources; APEX_DATA_DIR overrides the source, handy for tuning without
+// rebuilding). A malformed or inconsistent file is a programming error, so it stops the program with a clear message.
+namespace {
+
+QJsonObject readJson(const QString& name) {
+    const QString dir = qEnvironmentVariable("APEX_DATA_DIR");
+    const QString path = dir.isEmpty() ? QStringLiteral(":/data/%1.json").arg(name) : QStringLiteral("%1/%2.json").arg(dir, name);
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly)) qFatal("GameData: cannot open %s", qPrintable(path));
+    QJsonParseError err;
+    const QJsonDocument doc = QJsonDocument::fromJson(f.readAll(), &err);
+    if (!doc.isObject()) qFatal("GameData: %s is not a JSON object (%s)", qPrintable(path), qPrintable(err.errorString()));
+    return doc.object();
+}
+
+quint32 rgb(const QString& hex) { return hex.mid(1).toUInt(nullptr, 16); }
+
+struct Store {
+    std::deque<QByteArray> text; // owns the strings the const char* fields point at
+    QVector<CarSpec> cars;
+    QVector<EngineSpec> engines;
+    QVector<int> displayOrder;
+    TrackMeta tracks[4];
+    DriverData drivers;
+    EconomyData economy;
+
+    const char* keep(const QString& s) {
+        text.push_back(s.toUtf8());
+        return text.back().constData();
+    }
+
+    Store() {
+        const QJsonObject carsJson = readJson("cars");
+        for (const QJsonValue v : carsJson["cars"].toArray()) {
+            const QJsonObject o = v.toObject();
+            CarSpec c{};
+            c.name = keep(o["name"].toString());
+            c.tagline = keep(o["tagline"].toString());
+            c.feature = keep(o["feature"].toString());
+            c.price = o["price"].toInt();
+            c.maxSpeed = o["maxSpeed"].toDouble();
+            c.accel = o["accel"].toDouble();
+            c.grip = o["grip"].toDouble();
+            c.armor = o["armor"].toDouble();
+            c.accentRgb = rgb(o["accent"].toString());
+            c.sprite = static_cast<VehicleType>(o["sprite"].toInt());
+            cars.append(c);
+        }
+        for (const QJsonValue v : carsJson["displayOrder"].toArray()) displayOrder.append(v.toInt());
+        if (cars.size() != kCarCount || displayOrder.size() != kCarCount) qFatal("GameData: cars.json must define exactly %d cars", kCarCount);
+
+        for (const QJsonValue v : readJson("engines")["engines"].toArray()) {
+            const QJsonObject o = v.toObject();
+            EngineSpec e{};
+            e.name = keep(o["name"].toString());
+            e.layout = keep(o["layout"].toString());
+            e.feature = keep(o["feature"].toString());
+            e.price = o["price"].toInt();
+            e.horsepower = o["horsepower"].toInt();
+            e.topSpeedBonus = o["topSpeedBonus"].toDouble();
+            e.accelBonus = o["accelBonus"].toDouble();
+            e.gripMod = o["gripMod"].toDouble();
+            e.armorMod = o["armorMod"].toDouble();
+            e.lowSpeedTorque = o["lowSpeedTorque"].toDouble();
+            e.highSpeedBoost = o["highSpeedBoost"].toDouble();
+            e.accentRgb = rgb(o["accent"].toString());
+            engines.append(e);
+        }
+        if (engines.size() != kEngineCount) qFatal("GameData: engines.json must define exactly %d engines", kEngineCount);
+
+        const QJsonArray t = readJson("tracks")["tracks"].toArray();
+        if (t.size() != 4) qFatal("GameData: tracks.json must define exactly 4 tracks");
+        for (int i = 0; i < 4; ++i) {
+            const QJsonObject o = t[i].toObject();
+            tracks[i] = {o["name"].toString(), o["description"].toString(), o["hillRating"].toInt(), o["trafficRating"].toInt(), o["difficulty"].toInt()};
+        }
+
+        const QJsonObject d = readJson("drivers");
+        for (const QJsonValue v : d["drivers"].toArray()) {
+            const QJsonObject o = v.toObject();
+            drivers.drivers.append({o["name"].toString(), static_cast<VehicleType>(o["vehicle"].toInt()), o["lane"].toInt(), o["baseSpeed"].toDouble(), o["baseAccel"].toDouble()});
+        }
+        const QJsonArray diffs = d["difficulties"].toArray();
+        for (int i = 0; i < 3 && i < diffs.size(); ++i) {
+            const QJsonObject o = diffs[i].toObject();
+            drivers.difficulties[i] = {o["rivalCount"].toInt(), o["speedBoost"].toDouble(), o["accelBoost"].toDouble()};
+            if (drivers.difficulties[i].rivalCount > drivers.drivers.size()) qFatal("GameData: drivers.json has fewer drivers than a difficulty needs");
+        }
+        drivers.trackDifficultySpeedStep = d["trackDifficultySpeedStep"].toDouble();
+        drivers.minSpeed = d["minSpeed"].toDouble();
+        drivers.maxSpeed = d["maxSpeed"].toDouble();
+
+        const QJsonObject e = readJson("economy");
+        economy.startingCoins = e["startingCoins"].toInt();
+        economy.basePayouts.clear();
+        for (const QJsonValue v : e["basePayouts"].toArray()) economy.basePayouts.append(v.toInt());
+        economy.defaultPayout = e["defaultPayout"].toInt();
+        economy.cleanRaceBonus = e["cleanRaceBonus"].toInt();
+        const QJsonArray dm = e["difficultyMultipliers"].toArray();
+        for (int i = 0; i < 3 && i < dm.size(); ++i) economy.difficultyMultipliers[i] = dm[i].toDouble();
+        economy.multiplayerMultiplier = e["multiplayerMultiplier"].toDouble();
+    }
+};
+
+const Store& store() {
+    static const Store s;
+    return s;
+}
+
+} // namespace
+
+const CarTable kCars;
+const EngineTable kEngines;
+const IntTable kCarDisplayOrder;
+
+const CarSpec& CarTable::operator[](int i) const { return store().cars[i]; }
+const EngineSpec& EngineTable::operator[](int i) const { return store().engines[i]; }
+int IntTable::operator[](int i) const { return store().displayOrder[i]; }
+const TrackMeta& trackMeta(TrackTheme theme) { return store().tracks[qBound(0, int(theme), 3)]; }
+const DriverData& driverData() { return store().drivers; }
+const EconomyData& economy() { return store().economy; }

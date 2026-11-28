@@ -8,6 +8,7 @@
 
 #include <QtGlobal>
 #include <QString>
+#include <QVector>
 #include "GameTypes.h"
 
 struct CarSpec {
@@ -38,45 +39,68 @@ struct EngineSpec {
     quint32 accentRgb;
 };
 
-// Car index MUST match the renderer's visual model index:
-// 0 = APEX GT-R, 1 = VORTEX V12, 2 = DRIFT SPEC-R, 3 = TITAN ENFORCER
+// Car index MUST match the renderer's visual model index (data/cars.json "id").
+// The values live in data/*.json, embedded as Qt resources and loaded on first use (GameData.cpp).
+// The counts stay compile-time constants because the menus lay out a fixed number of cards; the loader refuses
+// to start if a data file disagrees.
 static const int kCarCount = 4;
-static const CarSpec kCars[kCarCount] = {
-    {"APEX GT-R", "Twin-turbo grand tourer",
-     "BALANCED CHASSIS - no weak spots, perfect first car",
-     0, 200.0, 96.0, 1.00, 1.00, 0x9FB2CC, VEHICLE_SEDAN_SILVER},
-    {"VORTEX V12", "Mid-engine carbon hypercar",
-     "LAUNCH CONTROL - fastest car in the game, fragile carbon shell",
-     5000, 206.0, 108.0, 0.97, 0.82, 0xFF3B47, VEHICLE_SPORTS_RED},
-    {"DRIFT SPEC-R", "JDM touge weapon",
-     "DRIFT GRIP - +28% cornering grip, carves through hairpins",
-     1200, 197.0, 95.0, 1.28, 0.95, 0xFFB52E, VEHICLE_COMPACT_BLUE},
-    {"TITAN ENFORCER", "Armoured pursuit interceptor",
-     "REINFORCED CAGE - shrugs off 35% of all crash damage",
-     2500, 199.0, 92.0, 1.04, 1.55, 0x37D58A, VEHICLE_SUV_BLACK},
-};
-
-// Garage display order (cheapest -> most exclusive)
-static const int kCarDisplayOrder[kCarCount] = {0, 2, 3, 1};
-
 static const int kEngineCount = 5;
-static const EngineSpec kEngines[kEngineCount] = {
-    {"STREET I4 TURBO", "2.0L inline-4 single turbo",
-     "LIGHTWEIGHT BLOCK - +4% handling from reduced front weight",
-     0, 280, 0.0, 0.0, 1.04, 1.00, 0.0, 0.0, 0x7FD8FF},
-    {"TWIN-TURBO V6", "3.0L V6 twin-turbo",
-     "TWIN-SCROLL TURBOS - strong, even pull through every gear",
-     800, 420, 6.0, 6.0, 1.00, 1.00, 6.0, 4.0, 0x4FE0B0},
-    {"SUPERCHARGED V8", "5.2L V8 roots supercharger",
-     "INSTANT TORQUE - brutal launches and corner exits",
-     2200, 610, 12.0, 10.0, 0.98, 1.05, 22.0, 0.0, 0xFFC247},
-    {"HYBRID V10 KERS", "5.0L V10 + electric motor",
-     "KERS E-BOOST - electric surge above 130 km/h",
-     4500, 780, 18.0, 14.0, 1.00, 1.00, 10.0, 16.0, 0x9C7BFF},
-    {"QUAD-TURBO W16", "8.0L W16 quad-turbo",
-     "HYPER POWER - highest top speed, heavy & heat-sensitive (-8% armour)",
-     8000, 1500, 30.0, 22.0, 0.96, 0.92, 4.0, 24.0, 0xFF5A36},
+
+struct CarTable {
+    const CarSpec& operator[](int i) const;
 };
+struct EngineTable {
+    const EngineSpec& operator[](int i) const;
+};
+struct IntTable { // garage display order (cheapest -> most exclusive)
+    int operator[](int i) const;
+};
+extern const CarTable kCars;
+extern const EngineTable kEngines;
+extern const IntTable kCarDisplayOrder;
+
+// Track metadata (name, blurb, star ratings) from data/tracks.json, indexed by TrackTheme.
+struct TrackMeta {
+    QString name;
+    QString description;
+    int hillRating = 1;
+    int trafficRating = 1;
+    int difficulty = 1;
+};
+const TrackMeta& trackMeta(TrackTheme theme);
+
+// Rival roster and per-difficulty field tuning from data/drivers.json.
+struct DriverSpec {
+    QString name;
+    VehicleType vehicle = VEHICLE_SPORTS_RED;
+    int lane = 0;
+    qreal baseSpeed = 0;
+    qreal baseAccel = 0;
+};
+struct DifficultySpec {
+    int rivalCount = 0;
+    qreal speedBoost = 0;
+    qreal accelBoost = 0;
+};
+struct DriverData {
+    QVector<DriverSpec> drivers;
+    DifficultySpec difficulties[3];
+    qreal trackDifficultySpeedStep = 2.0;
+    qreal minSpeed = 168.0;
+    qreal maxSpeed = 200.0;
+};
+const DriverData& driverData();
+
+// Economy from data/economy.json.
+struct EconomyData {
+    int startingCoins = 500;
+    QVector<int> basePayouts; // index 0 = first place
+    int defaultPayout = 70;
+    int cleanRaceBonus = 100;
+    qreal difficultyMultipliers[3] = {1.0, 1.5, 2.5};
+    qreal multiplayerMultiplier = 1.25;
+};
+const EconomyData& economy();
 
 // ---------------------------------------------------------------------
 //  Race coin rewards
@@ -84,24 +108,12 @@ static const EngineSpec kEngines[kEngineCount] = {
 //  +25% when racing other humans online/LAN.
 // ---------------------------------------------------------------------
 inline qreal difficultyCoinMultiplier(int difficulty) {
-    return (difficulty <= 0) ? 1.0 : ((difficulty == 1) ? 1.5 : 2.5);
+    return economy().difficultyMultipliers[qBound(0, difficulty, 2)];
 }
 
 inline int basePositionCoins(int position) {
-    switch (position) {
-        case 1:
-            return 500;
-        case 2:
-            return 350;
-        case 3:
-            return 250;
-        case 4:
-            return 160;
-        case 5:
-            return 110;
-        default:
-            return 70; // finishing bonus
-    }
+    const QVector<int>& table = economy().basePayouts;
+    return (position >= 1 && position <= table.size()) ? table[position - 1] : economy().defaultPayout; // finishing bonus
 }
 
 struct CoinReward {
@@ -115,9 +127,9 @@ struct CoinReward {
 inline CoinReward computeCoinReward(int position, int difficulty, bool multiplayer, int crashCount) {
     CoinReward r;
     r.base = basePositionCoins(position);
-    r.cleanBonus = (crashCount == 0) ? 100 : 0;
+    r.cleanBonus = (crashCount == 0) ? economy().cleanRaceBonus : 0;
     r.difficultyMult = difficultyCoinMultiplier(difficulty);
-    r.multiplayerMult = multiplayer ? 1.25 : 1.0;
+    r.multiplayerMult = multiplayer ? economy().multiplayerMultiplier : 1.0;
     r.total = qRound((r.base + r.cleanBonus) * r.difficultyMult * r.multiplayerMult);
     return r;
 }

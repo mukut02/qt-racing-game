@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "displayOrder",
+    "cars"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "displayOrder": {
+      "type": "array",
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "cars": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "tagline",
+          "feature",
+          "price",
+          "maxSpeed",
+          "accel",
+          "grip",
+          "armor",
+          "accent",
+          "sprite",
+          "web"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tagline": {
+            "type": "string",
+            "minLength": 1
+          },
+          "feature": {
+            "type": "string",
+            "minLength": 1
+          },
+          "price": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "maxSpeed": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "accel": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "grip": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "armor": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "accent": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "sprite": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "web": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "bodyHi",
+              "bodyMid",
+              "bodyLo",
+              "spoiler"
+            ],
+            "properties": {
+              "bodyHi": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "bodyMid": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "bodyLo": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "spoiler": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

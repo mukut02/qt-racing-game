@@ -1,0 +1,36 @@
+{
+  "tracks": [
+    {
+      "id": 0,
+      "name": "Pacific Coast Highway",
+      "description": "Golden hour oceanfront cruise with rolling coastal hills, banked curves, and 4 distinct zones.",
+      "hillRating": 3,
+      "trafficRating": 3,
+      "difficulty": 2
+    },
+    {
+      "id": 1,
+      "name": "Alpine Summit Ridge",
+      "description": "Hill Climb challenge with extreme gradients, pine valleys, rocky crags and alpine wind farms.",
+      "hillRating": 5,
+      "trafficRating": 2,
+      "difficulty": 5
+    },
+    {
+      "id": 2,
+      "name": "Neo City Expressway",
+      "description": "4-lane wide midnight urban highway with wet asphalt, industrial harbor and skyline flyovers.",
+      "hillRating": 1,
+      "trafficRating": 5,
+      "difficulty": 4
+    },
+    {
+      "id": 3,
+      "name": "Red Rock Canyon",
+      "description": "High-speed desert sprint with rollercoaster whoops, majestic sandstone arches, and desert wind farms.",
+      "hillRating": 3,
+      "trafficRating": 3,
+      "difficulty": 3
+    }
+  ]
+}

@@ -805,59 +805,35 @@ void GameEngine::spawnCrashSparks(qreal z, qreal x, int count, bool isHeadOn, qr
     }
 }
 
-namespace {
-struct RacerTemplate {
-    const char* name;
-    VehicleType type;
-    int lane;
-    qreal baseSpd;
-    qreal baseAccel;
-};
-
-// The rival roster in finishing-strength order (fastest first). Hard-coded until the data files land (E8).
-constexpr RacerTemplate kRoster[15] = {
-    {"VORTEX GT", VEHICLE_SPORTS_RED, 0, 198.0, 48.0},
-    {"NITRO RS", VEHICLE_SEDAN_SILVER, 2, 196.0, 46.5},
-    {"COBRA V8", VEHICLE_COMPACT_BLUE, 1, 194.0, 45.0},
-    {"TITAN GTR", VEHICLE_SUV_BLACK, 3, 192.0, 44.0},
-    {"PHANTOM X", VEHICLE_SPORTS_RED, 0, 190.0, 43.0},
-    {"FALCON R", VEHICLE_COMPACT_BLUE, 3, 188.0, 42.0},
-    {"BLITZ EVO", VEHICLE_SEDAN_SILVER, 1, 186.0, 41.0},
-    {"APEX FURY", VEHICLE_SPORTS_RED, 2, 184.0, 40.0},
-    {"HYPERION Z", VEHICLE_SUV_BLACK, 0, 182.0, 39.0},
-    {"SHADOW M8", VEHICLE_SEDAN_SILVER, 3, 180.0, 38.0},
-    {"VALKYRIE S", VEHICLE_SPORTS_RED, 1, 178.0, 37.0},
-    {"TEMPEST RS", VEHICLE_COMPACT_BLUE, 2, 176.0, 36.0},
-    {"MONARCH V12", VEHICLE_SUV_BLACK, 0, 175.0, 35.0},
-    {"SPECTRE GT", VEHICLE_SEDAN_SILVER, 3, 174.0, 34.0},
-    {"KRAKEN R", VEHICLE_COMPACT_BLUE, 1, 172.0, 33.0}};
-} // namespace
-
 // How many rivals race, where the player starts in the pack, and how much faster or slower the field is.
 GameEngine::GridPlan GameEngine::buildGrid() const {
+    const DriverData& dd = driverData();
+    const DifficultySpec& diff = dd.difficulties[qBound(0, int(m_difficulty), 2)];
     GridPlan plan;
-    plan.rivalCount = (m_difficulty == DIFFICULTY_EASY) ? 5 : ((m_difficulty == DIFFICULTY_PRO) ? 15 : 9);
+    plan.rivalCount = diff.rivalCount;
     plan.aheadCount = (plan.rivalCount + 1) / 2; // Player starts in the middle of the pack!
-    qreal trackDiffBonus = (m_track.getInfo().difficulty - 2) * 2.0;
-    plan.diffBoost = ((m_difficulty == DIFFICULTY_EASY) ? -8.0 : ((m_difficulty == DIFFICULTY_PRO) ? 4.0 : 0.0)) + trackDiffBonus;
-    plan.accelBoost = (m_difficulty == DIFFICULTY_EASY) ? -3.0 : ((m_difficulty == DIFFICULTY_PRO) ? 5.0 : 0.0);
+    qreal trackDiffBonus = (m_track.getInfo().difficulty - 2) * dd.trackDifficultySpeedStep;
+    plan.diffBoost = diff.speedBoost + trackDiffBonus;
+    plan.accelBoost = diff.accelBoost;
     return plan;
 }
 
 // Creates rival number `i` from the roster: name, car, lane and speed limits.
 NPCCar GameEngine::assignDriver(int i, const GridPlan& plan) {
     const qreal laneCoords[4] = {-0.75, -0.25, 0.25, 0.75};
+    const DriverData& dd = driverData();
+    const DriverSpec& drv = dd.drivers[i];
     NPCCar npc;
     npc.id = m_nextNpcId++;
-    npc.racerName = QString::fromLatin1(kRoster[i].name);
-    npc.type = kRoster[i].type;
-    npc.assignedLane = kRoster[i].lane;
+    npc.racerName = drv.name;
+    npc.type = drv.vehicle;
+    npc.assignedLane = drv.lane;
     npc.isOncoming = false; // 100% One-Way Motorsport Race Track
-    npc.x = laneCoords[kRoster[i].lane];
+    npc.x = laneCoords[drv.lane];
     npc.targetX = npc.x;
     npc.speed = 0.0; // Starts stationary on the Starting Grid with the player!
-    npc.maxSpeed = qBound(168.0, kRoster[i].baseSpd + plan.diffBoost, 200.0);
-    npc.accelRate = kRoster[i].baseAccel + plan.accelBoost;
+    npc.maxSpeed = qBound(dd.minSpeed, drv.baseSpeed + plan.diffBoost, dd.maxSpeed);
+    npc.accelRate = drv.baseAccel + plan.accelBoost;
     npc.hasFinished = false;
     npc.finishTime = 0.0;
     return npc;

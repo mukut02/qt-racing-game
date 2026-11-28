@@ -1,0 +1,86 @@
+{
+  "displayOrder": [
+    0,
+    2,
+    3,
+    1
+  ],
+  "cars": [
+    {
+      "id": 0,
+      "name": "APEX GT-R",
+      "tagline": "Twin-turbo grand tourer",
+      "feature": "BALANCED CHASSIS - no weak spots, perfect first car",
+      "price": 0,
+      "maxSpeed": 200,
+      "accel": 96,
+      "grip": 1.0,
+      "armor": 1.0,
+      "accent": "#9FB2CC",
+      "sprite": 1,
+      "web": {
+        "bodyHi": "#b4c6e0",
+        "bodyMid": "#566276",
+        "bodyLo": "#181d26",
+        "spoiler": "gt"
+      }
+    },
+    {
+      "id": 1,
+      "name": "VORTEX V12",
+      "tagline": "Mid-engine carbon hypercar",
+      "feature": "LAUNCH CONTROL - fastest car in the game, fragile carbon shell",
+      "price": 5000,
+      "maxSpeed": 206,
+      "accel": 108,
+      "grip": 0.97,
+      "armor": 0.82,
+      "accent": "#FF3B47",
+      "sprite": 0,
+      "web": {
+        "bodyHi": "#ff5c66",
+        "bodyMid": "#c81e2b",
+        "bodyLo": "#2a060a",
+        "spoiler": "active"
+      }
+    },
+    {
+      "id": 2,
+      "name": "DRIFT SPEC-R",
+      "tagline": "JDM touge weapon",
+      "feature": "DRIFT GRIP - +28% cornering grip, carves through hairpins",
+      "price": 1200,
+      "maxSpeed": 197,
+      "accel": 95,
+      "grip": 1.28,
+      "armor": 0.95,
+      "accent": "#FFB52E",
+      "sprite": 3,
+      "web": {
+        "bodyHi": "#ffda66",
+        "bodyMid": "#d4921a",
+        "bodyLo": "#2c1a04",
+        "spoiler": "drift"
+      }
+    },
+    {
+      "id": 3,
+      "name": "TITAN ENFORCER",
+      "tagline": "Armoured pursuit interceptor",
+      "feature": "REINFORCED CAGE - shrugs off 35% of all crash damage",
+      "price": 2500,
+      "maxSpeed": 199,
+      "accel": 92,
+      "grip": 1.04,
+      "armor": 1.55,
+      "accent": "#37D58A",
+      "sprite": 2,
+      "web": {
+        "bodyHi": "#64cfa0",
+        "bodyMid": "#287654",
+        "bodyLo": "#0a1c14",
+        "spoiler": "duck"
+      }
+    }
+  ]
+}

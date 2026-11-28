@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "difficulties",
+    "trackDifficultySpeedStep",
+    "minSpeed",
+    "maxSpeed",
+    "drivers"
+  ],
+  "properties": {
+    "difficulties": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rivalCount",
+          "speedBoost",
+          "accelBoost"
+        ],
+        "properties": {
+          "rivalCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 15
+          },
+          "speedBoost": {
+            "type": "number"
+          },
+          "accelBoost": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "trackDifficultySpeedStep": {
+      "type": "number"
+    },
+    "minSpeed": {
+      "type": "number",
+      "minimum": 0
+    },
+    "maxSpeed": {
+      "type": "number",
+      "minimum": 0
+    },
+    "drivers": {
+      "type": "array",
+      "minItems": 15,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "vehicle",
+          "lane",
+          "baseSpeed",
+          "baseAccel"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "vehicle": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "lane": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          },
+          "baseSpeed": {
+            "type": "number",
+            "minimum": 0
+          },
+          "baseAccel": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+}

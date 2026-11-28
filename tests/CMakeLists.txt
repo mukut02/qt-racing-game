@@ -36,3 +36,7 @@ target_link_libraries(tst_sim_headless PRIVATE apex_sim Qt6::Test apex_warnings)
 add_test(NAME tst_sim_headless COMMAND tst_sim_headless)
 set_tests_properties(tst_sim_headless PROPERTIES
     ENVIRONMENT "APEX_DB_PATH=${CMAKE_CURRENT_BINARY_DIR}/tst_sim_headless.db;APEX_PBKDF2_ITERATIONS=1000" TIMEOUT 60)
+
+add_executable(tst_gamedata tst_gamedata.cpp)
+target_link_libraries(tst_gamedata PRIVATE apex_sim Qt6::Test apex_warnings)
+add_test(NAME tst_gamedata COMMAND tst_gamedata)
