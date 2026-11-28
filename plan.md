@@ -911,11 +911,11 @@ docs/
 
 ### J3 Architecture docs
 **Depends on:** E7  **Size:** S
-- [ ] `docs/architecture.md`: a mermaid diagram of sim, presentation, render, UI, net, server and web. Include the tick loop, the event flow, data files, and how `web/` maps onto the C++ modules.
+- [x] `docs/architecture.md`: a mermaid diagram of sim, presentation, render, UI, net, server and web. Include the tick loop, the event flow, data files, and how `web/` maps onto the C++ modules.
 
 ### J4 Changelog and releases
 **Depends on:** A8  **Size:** S
-- [ ] Add `CHANGELOG.md` (Keep a Changelog format) and SemVer tags `vX.Y.Z`.
+- [x] Add `CHANGELOG.md` (Keep a Changelog format) and SemVer tags `vX.Y.Z`.
 - [ ] Add `.github/workflows/release.yml`: on a tag, build the packages from **J6** and attach them to a GitHub Release. **👤 HUMAN** creates the tags.
 
 ### J5 Deploy docs
