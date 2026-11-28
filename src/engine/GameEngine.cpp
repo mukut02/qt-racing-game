@@ -428,7 +428,8 @@ void GameEngine::setWebPage(int page) {
     m_infoState.webScrollY = 0;
 }
 
-void GameEngine::updatePlayerPhysics(qreal dt) {
+// 1. Steering dynamics: responsive turn-in, smooth auto-centering, lateral movement.
+void GameEngine::applySteering(qreal dt) {
     // 1. Steering dynamics (easier, highly responsive, smooth, and natural)
     m_player.steerTarget = 0;
     if (m_input.has(InputFrame::SteerLeft)) m_player.steerTarget -= 1.0;
@@ -443,14 +444,17 @@ void GameEngine::updatePlayerPhysics(qreal dt) {
     // Agile and effortless lateral maneuverability for dodging traffic smoothly
     qreal lateralSpeed = m_player.steerAngle * m_player.gripMultiplier * (qMax(45.0, m_player.speed) / 125.0) * 4.0 * dt;
     m_player.x += lateralSpeed;
+}
 
-    // Gentle centrifugal curve push so taking corners feels effortless and intuitive
-    const RoadSegment& currentSeg = m_track.findSegment(m_player.worldZ);
-    const RoadSegment& nextSeg = m_track.findSegment(m_player.worldZ + m_track.getInfo().segmentLength);
+// Gentle centrifugal curve push so taking corners feels effortless and intuitive.
+void GameEngine::applyCurveForce(const RoadSegment& currentSeg, qreal dt) {
     qreal adasFactor = m_player.adasEnabled ? 0.18 : 0.48;
     qreal curveForce = currentSeg.curve * (m_player.speed / 300.0) * adasFactor * dt;
     m_player.x -= curveForce;
+}
 
+// Driver assists: forward radar and ADAS lane-keep / obstacle avoidance, soft edge stabilisation, off-road detection.
+void GameEngine::applyAssists(qreal dt) {
     // Forward Ultrasonic Radar & ADAS Passing-Gap / Obstacle Avoidance Assist (Sayanaditya Feature)
     m_player.adasRadarDistM = 99.0;
     m_player.adasInterventionActive = false;
@@ -504,8 +508,33 @@ void GameEngine::updatePlayerPhysics(qreal dt) {
     }
 
     m_player.isOffroad = (qAbs(m_player.x) > 1.02);
+}
 
-    // 2. Acceleration & Braking
+// Road slope, banking and the rally crest warning for the current position. Returns the slope (rise over run).
+qreal GameEngine::updateRoadTelemetry(const RoadSegment& currentSeg, const RoadSegment& nextSeg) {
+    // Hill elevation slope effect (Gravity & Uneven Road Telemetry)
+    qreal segLen = (qreal)m_track.getInfo().segmentLength;
+    qreal slope = (nextSeg.elevation - currentSeg.elevation) / segLen;
+    m_player.roadSlopeDeg = qAtan(slope) * 57.2958;
+    m_player.roadBankDeg = currentSeg.roadBank * 42.0;
+
+    // Scan ahead 18 segments for steep hill crests (Rally Crest Warning)
+    m_player.crestWarning = false;
+    for (int d = 3; d <= 18; ++d) {
+        const RoadSegment& sA = m_track.findSegment(m_player.worldZ + d * segLen);
+        const RoadSegment& sB = m_track.findSegment(m_player.worldZ + (d + 2) * segLen);
+        qreal slA = (sA.p2.worldY - sA.p1.worldY);
+        qreal slB = (sB.p2.worldY - sB.p1.worldY);
+        if (slA > 35.0 && slB < -15.0) {
+            m_player.crestWarning = true;
+            break;
+        }
+    }
+    return slope;
+}
+
+// 2. Acceleration & braking: returns the net acceleration in km/h per second for this tick.
+qreal GameEngine::computeAcceleration(qreal slope, qreal dt) {
     m_player.isAccelerating = m_input.has(InputFrame::Throttle) && (m_player.crashTimer <= 0) && !m_player.isWrecked;
     m_player.isBraking = m_input.has(InputFrame::Brake);
     m_player.isHandbraking = m_input.has(InputFrame::Handbrake);
@@ -532,25 +561,6 @@ void GameEngine::updatePlayerPhysics(qreal dt) {
         m_player.boostBar = qMin(1.0, m_player.boostBar + 1.2 * dt);
     } else {
         m_player.boostBar = qMax(0.0, m_player.boostBar - 2.5 * dt);
-    }
-
-    // Hill elevation slope effect (Gravity & Uneven Road Telemetry)
-    qreal segLen = (qreal)m_track.getInfo().segmentLength;
-    qreal slope = (nextSeg.elevation - currentSeg.elevation) / segLen;
-    m_player.roadSlopeDeg = qAtan(slope) * 57.2958;
-    m_player.roadBankDeg = currentSeg.roadBank * 42.0;
-
-    // Scan ahead 18 segments for steep hill crests (Rally Crest Warning)
-    m_player.crestWarning = false;
-    for (int d = 3; d <= 18; ++d) {
-        const RoadSegment& sA = m_track.findSegment(m_player.worldZ + d * segLen);
-        const RoadSegment& sB = m_track.findSegment(m_player.worldZ + (d + 2) * segLen);
-        qreal slA = (sA.p2.worldY - sA.p1.worldY);
-        qreal slB = (sB.p2.worldY - sB.p1.worldY);
-        if (slA > 35.0 && slB < -15.0) {
-            m_player.crestWarning = true;
-            break;
-        }
     }
 
     qreal gravityForce = -slope * 35.0;
@@ -582,7 +592,12 @@ void GameEngine::updatePlayerPhysics(qreal dt) {
             m_player.speed -= 85.0 * dt;
         }
     }
+    return accel;
+}
 
+// Applies the acceleration, moves the car along the road and handles timing, sectors and scoring.
+// Returns the world distance travelled this tick (used by the glass reflection effect).
+qreal GameEngine::integrateMotion(const RoadSegment& currentSeg, qreal accel, qreal dt) {
     m_player.speed += accel * dt;
 
     if (m_player.isBraking && m_player.speed < 0) {
@@ -591,7 +606,6 @@ void GameEngine::updatePlayerPhysics(qreal dt) {
         m_player.speed = qBound(0.0, m_player.speed, qBound(180.0, m_player.maxSpeed, 250.0));
     }
 
-    qreal speedBoost = 1.0 + qBound(0.0, (m_player.speed - 60.0) / 200.0, 0.25);
     qreal absSpd = qAbs(m_player.speed);
     qreal signSpd = (m_player.speed >= 0.0) ? 1.0 : -1.0;
     qreal worldSpeed = (absSpd > 0.2)
@@ -628,7 +642,11 @@ void GameEngine::updatePlayerPhysics(qreal dt) {
     } else if (m_player.worldZ < 0) {
         m_player.worldZ += totalTrackLength;
     }
+    return worldSpeed;
+}
 
+// 3. Vertical bump / crest hop suspension, then pitch, roll, banking, glare and vibration.
+void GameEngine::updateSuspensionAndG(const RoadSegment& currentSeg, qreal slope, qreal worldSpeed, qreal dt) {
     // 3. Dynamic Vertical Bump / Hill-Crest Hop & Coilover Suspension Physics
     {
         qreal speedNorm = qBound(0.0, qAbs(m_player.speed) / 185.0, 1.25);
@@ -708,6 +726,20 @@ void GameEngine::updatePlayerPhysics(qreal dt) {
         baseVib += 0.006;
     }
     m_player.vibration = baseVib;
+}
+
+void GameEngine::updatePlayerPhysics(qreal dt) {
+    applySteering(dt);
+
+    const RoadSegment& currentSeg = m_track.findSegment(m_player.worldZ);
+    const RoadSegment& nextSeg = m_track.findSegment(m_player.worldZ + m_track.getInfo().segmentLength);
+    applyCurveForce(currentSeg, dt);
+    applyAssists(dt);
+
+    const qreal slope = updateRoadTelemetry(currentSeg, nextSeg);
+    const qreal accel = computeAcceleration(slope, dt);
+    const qreal worldSpeed = integrateMotion(currentSeg, accel, dt);
+    updateSuspensionAndG(currentSeg, slope, worldSpeed, dt);
 }
 
 void GameEngine::updateGearAndRpm(qreal dt) {

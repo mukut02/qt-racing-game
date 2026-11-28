@@ -335,6 +335,14 @@ signals:
 
 private:
     void updatePlayerPhysics(qreal dt);
+    // Pieces of updatePlayerPhysics (E6)
+    void applySteering(qreal dt);
+    void applyCurveForce(const RoadSegment& currentSeg, qreal dt);
+    void applyAssists(qreal dt);
+    qreal updateRoadTelemetry(const RoadSegment& currentSeg, const RoadSegment& nextSeg);
+    qreal computeAcceleration(qreal slope, qreal dt);
+    qreal integrateMotion(const RoadSegment& currentSeg, qreal accel, qreal dt);
+    void updateSuspensionAndG(const RoadSegment& currentSeg, qreal slope, qreal worldSpeed, qreal dt);
     void updateGearAndRpm(qreal dt);
     void updateTraffic(qreal dt);
     // Pieces of updateTraffic (E6)
