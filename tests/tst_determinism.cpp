@@ -108,7 +108,7 @@ private slots:
         auto race = [](quint32 seed, quint64* hashAtFinish, int* positionAtFinish, int* ticks) {
             GameEngine e;
             e.setSeed(seed);
-            e.setDifficulty(DIFFICULTY_EASY);   // shortest race
+            e.setDifficulty(DIFFICULTY_EASY); // shortest race
             e.resetPlayer();
             for (int t = 0; t < 200000; ++t) {
                 InputFrame f;
