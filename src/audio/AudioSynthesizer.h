@@ -8,6 +8,7 @@
 #include <QMediaDevices>
 #include <QByteArray>
 #include <atomic>
+#include "GameData.h"
 #include <QRandomGenerator>
 
 class AudioGenerator : public QIODevice {
@@ -32,11 +33,17 @@ public:
     void setMusic(int track, bool playing, qreal volume);
     void getVisualizer(qreal* levels, int count);
     // Mixer buses (0..1 each). Set from the GUI thread; the audio thread only reads them.
+    void setEngineVoice(const EngineSound& v);
     void setBusGains(qreal master, qreal music, qreal engine, qreal sfx, bool muted);
 
 private:
     std::atomic<qreal> m_gainMaster{1.0}, m_gainMusic{1.0}, m_gainEngine{1.0}, m_gainSfx{1.0};
     std::atomic<bool> m_muted{false};
+    EngineSound m_voice;
+    qreal m_prevRpm = 900;
+    qreal m_shiftTimer = 0;
+    qreal m_popTimer = 0;
+    qreal m_limiterPhase = 0;
     qreal m_rpm = 900;
     bool m_throttle = false;
     bool m_braking = false;
@@ -83,6 +90,8 @@ public:
     const MixerSettings& volumes() const { return m_mixer; }
     void setVolumes(const MixerSettings& m, bool save = true);
     void toggleMute();
+    // Picks the engine voice (cylinders, redline, timbre) from data/engines.json.
+    void setEngineVoice(int engineIndex);
     void updateEngine(qreal rpm, bool throttle, bool braking, qreal speed);
     void playCrash();
     void setHorn(bool active);

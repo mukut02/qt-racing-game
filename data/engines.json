@@ -13,7 +13,14 @@
       "armorMod": 1.0,
       "lowSpeedTorque": 0,
       "highSpeedBoost": 0,
-      "accent": "#7FD8FF"
+      "accent": "#7FD8FF",
+      "sound": {
+        "cylinders": 4,
+        "idleRpm": 850,
+        "redlineRpm": 7000,
+        "harmonicMix": 0.35,
+        "exhaustMix": 0.3
+      }
     },
     {
       "id": 1,
@@ -28,7 +35,14 @@
       "armorMod": 1.0,
       "lowSpeedTorque": 6,
       "highSpeedBoost": 4,
-      "accent": "#4FE0B0"
+      "accent": "#4FE0B0",
+      "sound": {
+        "cylinders": 6,
+        "idleRpm": 850,
+        "redlineRpm": 7400,
+        "harmonicMix": 0.45,
+        "exhaustMix": 0.4
+      }
     },
     {
       "id": 2,
@@ -43,7 +57,14 @@
       "armorMod": 1.05,
       "lowSpeedTorque": 22,
       "highSpeedBoost": 0,
-      "accent": "#FFC247"
+      "accent": "#FFC247",
+      "sound": {
+        "cylinders": 8,
+        "idleRpm": 800,
+        "redlineRpm": 7200,
+        "harmonicMix": 0.6,
+        "exhaustMix": 0.55
+      }
     },
     {
       "id": 3,
@@ -58,7 +79,14 @@
       "armorMod": 1.0,
       "lowSpeedTorque": 10,
       "highSpeedBoost": 16,
-      "accent": "#9C7BFF"
+      "accent": "#9C7BFF",
+      "sound": {
+        "cylinders": 10,
+        "idleRpm": 900,
+        "redlineRpm": 8800,
+        "harmonicMix": 0.7,
+        "exhaustMix": 0.6
+      }
     },
     {
       "id": 4,
@@ -73,7 +101,14 @@
       "armorMod": 0.92,
       "lowSpeedTorque": 4,
       "highSpeedBoost": 24,
-      "accent": "#FF5A36"
+      "accent": "#FF5A36",
+      "sound": {
+        "cylinders": 16,
+        "idleRpm": 750,
+        "redlineRpm": 7800,
+        "harmonicMix": 0.85,
+        "exhaustMix": 0.75
+      }
     }
   ]
 }

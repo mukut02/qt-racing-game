@@ -25,7 +25,8 @@
           "armorMod",
           "lowSpeedTorque",
           "highSpeedBoost",
-          "accent"
+          "accent",
+          "sound"
         ],
         "properties": {
           "id": {
@@ -79,6 +80,42 @@
           "accent": {
             "type": "string",
             "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "sound": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "cylinders",
+              "idleRpm",
+              "redlineRpm",
+              "harmonicMix",
+              "exhaustMix"
+            ],
+            "properties": {
+              "cylinders": {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 16
+              },
+              "idleRpm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "redlineRpm": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "harmonicMix": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "exhaustMix": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
           }
         }
       }

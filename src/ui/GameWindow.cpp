@@ -211,6 +211,7 @@ void GameWindow::onGameLoop() {
         m_engine.updateRenderState(m_stepper.alpha());
 
         const PlayerCar& p = m_engine.getPlayer();
+        m_audio.setEngineVoice(p.selectedEngine);
         m_audio.updateEngine(p.rpm, p.isAccelerating, p.isBraking, p.speed);
         m_audio.setHorn(p.hornActive);
     } else {

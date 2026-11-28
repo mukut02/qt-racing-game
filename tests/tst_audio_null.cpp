@@ -69,6 +69,62 @@ private slots:
         QCOMPARE(rms(g), 0.0);
     }
 
+    void engineVoiceFollowsRpmAndCylinders() {
+        // Count rising zero crossings: pitch must rise with RPM and with cylinder count.
+        auto crossings = [](double rpm, int cylinders, bool throttle) {
+            AudioGenerator g;
+            g.start();
+            EngineSound v;
+            v.cylinders = cylinders;
+            g.setEngineVoice(v);
+            g.setBusGains(1, 0, 1, 0, false);
+            g.setMusic(0, false, 0);
+            g.setEngineParameters(rpm, throttle, false, 50);
+            QByteArray buf(4 * 44100 / 4, 0); // 0.25 s
+            g.readData(buf.data(), buf.size());
+            const qint16* s = reinterpret_cast<const qint16*>(buf.constData());
+            int n = 0;
+            bool high = false; // hysteresis, so noise around zero is not counted as extra cycles
+            for (int i = 0; i < buf.size() / 4; ++i) {
+                const int v = s[i * 2];
+                if (!high && v > 1500) {
+                    high = true;
+                    ++n;
+                } else if (high && v < -1500) {
+                    high = false;
+                }
+            }
+            return n;
+        };
+        QVERIFY(crossings(6000, 4, true) > crossings(3000, 4, true) * 1.5);
+        QVERIFY(crossings(3000, 8, true) > crossings(3000, 4, true) * 1.5);
+    }
+
+    void revLimiterChopsTheNote() {
+        auto energyVariance = [](double rpm) {
+            AudioGenerator g;
+            g.start();
+            EngineSound v;
+            v.redlineRpm = 7000;
+            g.setEngineVoice(v);
+            g.setBusGains(1, 0, 1, 0, false);
+            g.setMusic(0, false, 0);
+            g.setEngineParameters(rpm, true, false, 50);
+            QByteArray buf(4 * 44100, 0); // one second
+            g.readData(buf.data(), buf.size());
+            const qint16* s = reinterpret_cast<const qint16*>(buf.constData());
+            double lo = 1e9, hi = 0;
+            for (int w = 0; w < 100; ++w) {
+                double e = 0;
+                for (int i = 0; i < 441; ++i) e += qAbs(double(s[(w * 441 + i) * 2]));
+                lo = qMin(lo, e);
+                hi = qMax(hi, e);
+            }
+            return hi / qMax(lo, 1.0);
+        };
+        QVERIFY(energyVariance(6990) > energyVariance(4000) * 3.0); // at the limiter the loudness pumps
+    }
+
     void volumesPersistInSettings() {
         QCoreApplication::setOrganizationName("ApexTest");
         QCoreApplication::setApplicationName("tst_audio_mixer");

@@ -72,6 +72,9 @@ struct Store {
             e.lowSpeedTorque = o["lowSpeedTorque"].toDouble();
             e.highSpeedBoost = o["highSpeedBoost"].toDouble();
             e.accentRgb = rgb(o["accent"].toString());
+            const QJsonObject snd = o["sound"].toObject();
+            e.sound = {snd["cylinders"].toInt(4), snd["idleRpm"].toDouble(850), snd["redlineRpm"].toDouble(7000),
+                       snd["harmonicMix"].toDouble(0.4), snd["exhaustMix"].toDouble(0.4)};
             engines.append(e);
         }
         if (engines.size() != kEngineCount) qFatal("GameData: engines.json must define exactly %d engines", kEngineCount);

@@ -24,6 +24,15 @@ struct CarSpec {
     VehicleType sprite;  // visual model (matches renderer car index)
 };
 
+// Synthesised engine voice (data/engines.json "sound"), used by the audio layer.
+struct EngineSound {
+    int cylinders = 4;
+    qreal idleRpm = 850;
+    qreal redlineRpm = 7000;
+    qreal harmonicMix = 0.4; // 0..1: how much upper-harmonic "edge" builds with throttle load
+    qreal exhaustMix = 0.4;  // 0..1: balance between intake whine (0) and exhaust note (1)
+};
+
 struct EngineSpec {
     const char* name;
     const char* layout;
@@ -37,6 +46,7 @@ struct EngineSpec {
     qreal lowSpeedTorque; // extra accel below 90 km/h (launch)
     qreal highSpeedBoost; // extra accel above 130 km/h (top end)
     quint32 accentRgb;
+    EngineSound sound;
 };
 
 // Car index MUST match the renderer's visual model index (data/cars.json "id").

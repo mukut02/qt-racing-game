@@ -51,3 +51,9 @@ async def test_data_files_are_served_over_http(server):
     assert status == 200 and len(data["cars"]) == 4
     assert (await http_request(server, "GET", "/data/../apex_relay_server.py"))[0] == 404
     assert (await http_request(server, "GET", "/data/secret.json"))[0] == 404
+
+
+def test_every_engine_has_a_sound_profile_with_sane_rpm_range():
+    for e in load(os.path.join(DATA, "engines.json"))["engines"]:
+        snd = e["sound"]
+        assert snd["idleRpm"] < snd["redlineRpm"]

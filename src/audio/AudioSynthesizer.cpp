@@ -24,6 +24,10 @@ void AudioGenerator::setEngineParameters(qreal rpm, bool throttle, bool braking,
     m_speed = speed;
 }
 
+void AudioGenerator::setEngineVoice(const EngineSound& v) {
+    m_voice = v;
+}
+
 void AudioGenerator::triggerCrash() {
     m_crashTimer = 0.45; // 450ms crash sound
 }
@@ -51,8 +55,19 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
     int samplesToGenerate = maxlen / 4; // 2 channels * 2 bytes
     qint16* out = reinterpret_cast<qint16*>(data);
 
-    qreal engineFreq = (m_rpm / 60.0) * 2.0; // 4-cylinder firing rate
-    qreal engineVol = m_throttle ? 0.35 : 0.18;
+    // Pitch follows RPM through the firing rate of this engine (4-stroke: cylinders / 2 firings per revolution).
+    const qreal engineFreq = (m_rpm / 60.0) * (m_voice.cylinders / 2.0);
+    const qreal rpmNorm = qBound(0.0, (m_rpm - m_voice.idleRpm) / qMax(1.0, m_voice.redlineRpm - m_voice.idleRpm), 1.0);
+    // Load: under throttle the upper harmonics and the exhaust note build; off throttle it settles to a duller idle.
+    const qreal load = m_throttle ? 1.0 : 0.25;
+    const qreal engineVol = (m_throttle ? 0.30 : 0.16) + 0.08 * rpmNorm;
+    const qreal h2 = 0.25 + 0.35 * m_voice.harmonicMix * load;
+    const qreal h3 = 0.10 + 0.30 * m_voice.harmonicMix * load * (0.5 + 0.5 * m_voice.exhaustMix);
+    const bool atLimiter = m_throttle && m_rpm >= m_voice.redlineRpm * 0.985;
+    // A sharp RPM drop under throttle is a gear change: a short thump.
+    if (m_prevRpm - m_rpm > m_voice.redlineRpm * 0.08 && m_throttle) m_shiftTimer = 0.09;
+    m_prevRpm = m_rpm;
+    const bool crackle = !m_throttle && rpmNorm > 0.55;
 
     const int stepSamples = 5292; // ~125 BPM 16th-note step
 
@@ -76,11 +91,28 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
         m_phaseEngine += (2.0 * M_PI * engineFreq) / sampleRate;
         if (m_phaseEngine > 2.0 * M_PI) m_phaseEngine -= 2.0 * M_PI;
 
-        qreal sampleEngine = qSin(m_phaseEngine) * 0.6 + qSin(m_phaseEngine * 2.0) * 0.3 + qSin(m_phaseEngine * 3.0) * 0.15;
+        qreal sampleEngine = qSin(m_phaseEngine) * 0.6 + qSin(m_phaseEngine * 2.0) * h2 + qSin(m_phaseEngine * 3.0) * h3;
 
         // Subtle exhaust rumble
         qreal noise = ((m_rng.generate() % 1000) / 1000.0 - 0.5) * 0.08;
         qreal engineBus = (sampleEngine + noise) * engineVol;
+        if (atLimiter) { // rev limiter: the fuel cut chops the note about 17 times a second
+            m_limiterPhase += 17.0 / sampleRate;
+            if (m_limiterPhase >= 1.0) m_limiterPhase -= 1.0;
+            if (m_limiterPhase > 0.55) engineBus *= 0.15;
+        }
+        if (m_shiftTimer > 0) {
+            engineBus += qSin(m_phaseEngine * 0.5) * 0.35 * (m_shiftTimer / 0.09);
+            m_shiftTimer -= 1.0 / sampleRate;
+        }
+        if (crackle) { // off-throttle exhaust pops at high RPM
+            if (m_popTimer > 0) {
+                engineBus += ((m_rng.generate() % 1000) / 1000.0 - 0.5) * 0.9 * (m_popTimer / 0.02);
+                m_popTimer -= 1.0 / sampleRate;
+            } else if (m_rng.generate() % 9000 == 0) {
+                m_popTimer = 0.02;
+            }
+        }
         qreal sfxBus = 0;
         qreal musicBus = 0;
 
@@ -323,6 +355,10 @@ void AudioSynthesizer::loadVolumes() {
 
 void AudioSynthesizer::applyMixer() {
     if (m_generator) m_generator->setBusGains(m_mixer.master, m_mixer.music, m_mixer.engine, m_mixer.sfx, m_mixer.muted);
+}
+
+void AudioSynthesizer::setEngineVoice(int engineIndex) {
+    if (m_generator) m_generator->setEngineVoice(kEngines[qBound(0, engineIndex, kEngineCount - 1)].sound);
 }
 
 void AudioSynthesizer::updateEngine(qreal rpm, bool throttle, bool braking, qreal speed) {

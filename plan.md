@@ -856,8 +856,8 @@ docs/
 
 ### AU3 Engine sound from RPM and load
 **Depends on:** AU2, E8  **Size:** M
-- [ ] Add synth parameters per engine in `engines.json`: cylinders, firing-order harmonics, idle and redline RPM, intake/exhaust mix.
-- [ ] Drive pitch from RPM and timbre or volume from throttle load. Add off-throttle crackle at high RPM, plus a distinct limiter and shift sound.
+- [x] Add synth parameters per engine in `engines.json`: cylinders, firing-order harmonics, idle and redline RPM, intake/exhaust mix.
+- [x] Drive pitch from RPM and timbre or volume from throttle load. Add off-throttle crackle at high RPM, plus a distinct limiter and shift sound.
 
 ### AU4 SFX and positional audio
 **Depends on:** AU2, E7  **Size:** M
