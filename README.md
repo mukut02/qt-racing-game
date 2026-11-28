@@ -160,25 +160,52 @@ qt-racing-game/
 ## ⚙️ Requirements & Building
 
 ### Prerequisites
-- **Windows** (MinGW 64-bit / MSVC), **macOS**, or **Linux**
-- **Qt 6.5+** (`Core`, `Gui`, `Widgets`, `Multimedia`, `Network`)
-- **CMake 3.16+**
-- **C++17** compatible compiler
+- **Qt 6.4 or newer** (`Core`, `Gui`, `Widgets`, `Multimedia`, `Network`, `Sql` with the SQLite driver, `Test`). 6.4.2 (Ubuntu 24.04's own packages) is the oldest version verified to build.
+- **CMake 3.16+**, **Ninja** (recommended) and a **C++17** compiler.
 
-### Build & Run (Windows PowerShell — Qt 6 MinGW)
-```powershell
-$env:PATH = "C:\Qt\6.11.1\mingw_64\bin;C:\Qt\Tools\mingw1310_64\bin;C:\Qt\Tools\CMake_64\bin;C:\Qt\Tools\Ninja;" + $env:PATH
-cmake -B build -G "MinGW Makefiles" -DCMAKE_PREFIX_PATH="C:/Qt/6.11.1/mingw_64"
-cmake --build build --target ApexVelocity --parallel 4
-.\build\ApexVelocity.exe
-```
+### Install the tools
 
-### Build & Run (macOS / Linux)
+| OS | Command |
+|---|---|
+| **Ubuntu / Debian** | `sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-multimedia-dev libqt6sql6-sqlite libgl1-mesa-dev` |
+| **Fedora** | `sudo dnf install cmake ninja-build gcc-c++ qt6-qtbase-devel qt6-qtmultimedia-devel` |
+| **Arch** | `sudo pacman -S cmake ninja qt6-base qt6-multimedia` |
+| **macOS** | `brew install qt cmake ninja` |
+| **Windows** | Install Qt with the [Qt Online Installer](https://www.qt.io/download-qt-installer): a Qt 6 *MinGW 64-bit* kit, *Qt Multimedia*, and under Developer Tools *CMake*, *Ninja* and *MinGW*. |
+
+### Build, run and test
+
+**Linux** (verified on Ubuntu 24.04 with Qt 6.4.2)
 ```bash
-cmake -B build -G Ninja
-cmake --build build --target ApexVelocity --parallel 4
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
 ./build/ApexVelocity
+ctest --test-dir build --output-on-failure
 ```
+`./run.sh` does the same configure, build and launch in one step (set `QT_PREFIX` if Qt is not installed system-wide).
+
+**macOS**
+```bash
+cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH="$(brew --prefix qt)"
+cmake --build build
+./build/ApexVelocity
+ctest --test-dir build --output-on-failure
+```
+
+**Windows (PowerShell)**
+```powershell
+./run.ps1 -QtPrefix C:\Qt\6.x.y\mingw_64
+```
+`run.ps1` also finds Qt through `QT_PREFIX`, `qtpaths` on `PATH`, or the newest `C:\Qt\6.*` kit. Other options: `-BuildDir`, `-Config`. To run the tests:
+```powershell
+ctest --test-dir build --output-on-failure
+```
+
+### Useful CMake options
+| Option | Meaning |
+|---|---|
+| `-DCMAKE_BUILD_TYPE=Debug` | Debug build (the default is Release) |
+| `-DAPEX_SANITIZE=ON` | AddressSanitizer + UndefinedBehaviorSanitizer (GCC/Clang) |
 
 ---
 

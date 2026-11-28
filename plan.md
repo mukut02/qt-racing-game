@@ -246,12 +246,12 @@ docs/
 
 ### A10 README build section
 **Depends on:** A1, A2  **Files:** `README.md`  **Size:** S
-- [ ] **Linux (Ubuntu/Debian):** `sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-multimedia-dev libqt6sql6-sqlite libgl1-mesa-dev`.
-- [ ] **Fedora:** `sudo dnf install cmake ninja-build gcc-c++ qt6-qtbase-devel qt6-qtmultimedia-devel`. **Arch:** `sudo pacman -S cmake ninja qt6-base qt6-multimedia`.
-- [ ] **macOS:** `brew install qt cmake ninja`, then `cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH="$(brew --prefix qt)"`.
-- [ ] **Windows:** the Qt Online Installer with MinGW 64-bit and Qt Multimedia, then `./run.ps1 -QtPrefix C:\Qt\6.x.y\mingw_64`.
-- [ ] Give the build, run and test commands for each OS, and state the minimum Qt version from **P0.2**.
-- [ ] Verify the Linux commands on this machine and say so in the log.
+- [x] **Linux (Ubuntu/Debian):** `sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-multimedia-dev libqt6sql6-sqlite libgl1-mesa-dev`.
+- [x] **Fedora:** `sudo dnf install cmake ninja-build gcc-c++ qt6-qtbase-devel qt6-qtmultimedia-devel`. **Arch:** `sudo pacman -S cmake ninja qt6-base qt6-multimedia`.
+- [x] **macOS:** `brew install qt cmake ninja`, then `cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH="$(brew --prefix qt)"`.
+- [x] **Windows:** the Qt Online Installer with MinGW 64-bit and Qt Multimedia, then `./run.ps1 -QtPrefix C:\Qt\6.x.y\mingw_64`.
+- [x] Give the build, run and test commands for each OS, and state the minimum Qt version from **P0.2**.
+- [x] Verify the Linux commands on this machine and say so in the log.
 
 ### A11 Install and packaging → moved to **J6**
 
