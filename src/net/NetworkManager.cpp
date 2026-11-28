@@ -21,13 +21,15 @@ static QTcpSocket* connectSmartTcpOrRenderSocket(QObject* parent, const QString&
     auto triggerReady = [sock, host, sendWsUpgrade, onReady]() {
         if (sendWsUpgrade) {
             QByteArray upgradeReq = QStringLiteral(
-                "GET /relay HTTP/1.1\r\n"
-                "Host: %1\r\n"
-                "Upgrade: websocket\r\n"
-                "Connection: Upgrade\r\n"
-                "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
-                "Sec-WebSocket-Version: 13\r\n"
-                "\r\n").arg(host).toUtf8();
+                                        "GET /relay HTTP/1.1\r\n"
+                                        "Host: %1\r\n"
+                                        "Upgrade: websocket\r\n"
+                                        "Connection: Upgrade\r\n"
+                                        "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+                                        "Sec-WebSocket-Version: 13\r\n"
+                                        "\r\n")
+                                        .arg(host)
+                                        .toUtf8();
             sock->write(upgradeReq);
             sock->flush();
         }
@@ -70,7 +72,7 @@ QHostAddress NetworkManager::normalizeIPv4(const QHostAddress& addr) {
 }
 
 void NetworkManager::getGridSlotPosition(int peerId, qreal& outX, qreal& outZ) {
-    static const qreal kGridLanes[4] = { -0.25, 0.25, -0.75, 0.75 };
+    static const qreal kGridLanes[4] = {-0.25, 0.25, -0.75, 0.75};
     int safeId = qMax(0, peerId);
     outX = kGridLanes[safeId % 4];
     int row = safeId / 4;
@@ -82,7 +84,7 @@ NetworkManager::NetworkManager() {
     m_instanceId = QRandomGenerator::global()->generate64();
 
     // Default racer callsign
-    QStringList names = { "VeloRacer", "ApexDrifter", "TurboNomad", "CyberGhost", "PhantomPilot", "NitroWolf" };
+    QStringList names = {"VeloRacer", "ApexDrifter", "TurboNomad", "CyberGhost", "PhantomPilot", "NitroWolf"};
     m_localName = names[QRandomGenerator::global()->generate() % names.size()] + QString::number(QRandomGenerator::global()->generate() % 90 + 10);
 
     m_beaconTimer = new QTimer(this);
@@ -193,11 +195,21 @@ void NetworkManager::resetPeersToStartingGrid(GameEngine& engine) {
         remoteCar.speed = 0.0;
         remoteCar.maxSpeed = 200.0;
         switch (it.value().carModel) {
-            case 0: remoteCar.type = VEHICLE_SEDAN_SILVER; break;
-            case 1: remoteCar.type = VEHICLE_SPORTS_RED;   break;
-            case 2: remoteCar.type = VEHICLE_COMPACT_BLUE; break;
-            case 3: remoteCar.type = VEHICLE_SUV_BLACK;    break;
-            default: remoteCar.type = VEHICLE_SEDAN_SILVER; break;
+            case 0:
+                remoteCar.type = VEHICLE_SEDAN_SILVER;
+                break;
+            case 1:
+                remoteCar.type = VEHICLE_SPORTS_RED;
+                break;
+            case 2:
+                remoteCar.type = VEHICLE_COMPACT_BLUE;
+                break;
+            case 3:
+                remoteCar.type = VEHICLE_SUV_BLACK;
+                break;
+            default:
+                remoteCar.type = VEHICLE_SEDAN_SILVER;
+                break;
         }
         engine.setRemotePlayerCar(pid, remoteCar);
     }
@@ -268,11 +280,21 @@ bool NetworkManager::parseHostPort(const QString& input, QString& outHost, quint
     }
     bool forceTls = false;
     bool forceHttp = false;
-    if (s.startsWith("tcp://", Qt::CaseInsensitive)) s = s.mid(6);
-    else if (s.startsWith("ws://", Qt::CaseInsensitive)) { s = s.mid(5); forceHttp = true; }
-    else if (s.startsWith("http://", Qt::CaseInsensitive)) { s = s.mid(7); forceHttp = true; }
-    else if (s.startsWith("wss://", Qt::CaseInsensitive)) { s = s.mid(6); forceTls = true; }
-    else if (s.startsWith("https://", Qt::CaseInsensitive)) { s = s.mid(8); forceTls = true; }
+    if (s.startsWith("tcp://", Qt::CaseInsensitive))
+        s = s.mid(6);
+    else if (s.startsWith("ws://", Qt::CaseInsensitive)) {
+        s = s.mid(5);
+        forceHttp = true;
+    } else if (s.startsWith("http://", Qt::CaseInsensitive)) {
+        s = s.mid(7);
+        forceHttp = true;
+    } else if (s.startsWith("wss://", Qt::CaseInsensitive)) {
+        s = s.mid(6);
+        forceTls = true;
+    } else if (s.startsWith("https://", Qt::CaseInsensitive)) {
+        s = s.mid(8);
+        forceTls = true;
+    }
 
     int slashIdx = s.indexOf('/');
     if (slashIdx >= 0) s = s.left(slashIdx);
@@ -404,7 +426,6 @@ void NetworkManager::connectRelayControlSocket() {
         }
     });
 }
-
 
 bool NetworkManager::startHost(quint16 tcpPort, quint16 udpPort) {
     return startHostRoom(m_roomId.isEmpty() ? "APEX-101" : m_roomId, m_roomPassword, tcpPort, udpPort);
@@ -561,8 +582,8 @@ void NetworkManager::onSearchTimeout() {
     cleanupProbeSockets(nullptr);
 
     QString reason = m_lastRejectReason.isEmpty()
-        ? QString("Room '%1' not found on this machine or local network").arg(m_roomId)
-        : m_lastRejectReason;
+                         ? QString("Room '%1' not found on this machine or local network").arg(m_roomId)
+                         : m_lastRejectReason;
     emit statusMessage(QString("JOIN FAILED: %1").arg(reason), true);
     emit authFailed(reason);
     disconnectSession();
@@ -741,8 +762,8 @@ void NetworkManager::processTcpMessage(const QJsonObject& json, QTcpSocket* send
 
         if (!roomIdMatches || !passwordMatches) {
             QString failReason = !roomIdMatches
-                ? QString("Room ID '%1' does not exist").arg(reqRoomId)
-                : "Incorrect Room Password";
+                                     ? QString("Room ID '%1' does not exist").arg(reqRoomId)
+                                     : "Incorrect Room Password";
             QJsonObject rej;
             rej["type"] = "AUTH_FAILED";
             rej["code"] = !roomIdMatches ? "WRONG_ROOM" : "WRONG_PASSWORD";
@@ -1199,7 +1220,7 @@ void NetworkManager::sendRoomQueryBroadcast() {
     QByteArray data = QJsonDocument(query).toJson(QJsonDocument::Compact);
 
     // Send query to BEACON_PORT and host UDP ports on localhost and LAN broadcast
-    for (quint16 port : { BEACON_PORT, (quint16)7778, (quint16)7780, (quint16)7781 }) {
+    for (quint16 port : {BEACON_PORT, (quint16)7778, (quint16)7780, (quint16)7781}) {
         sock->writeDatagram(data, QHostAddress::LocalHost, port);
         sock->writeDatagram(data, QHostAddress::Broadcast, port);
     }
@@ -1453,8 +1474,8 @@ void NetworkManager::update(qreal dt, GameEngine& engine) {
             qreal absSpd = qAbs(tgt.targetSpeed);
             qreal signSpd = (tgt.targetSpeed >= 0.0) ? 1.0 : -1.0;
             qreal worldVel = (absSpd > 0.2)
-                ? signSpd * ((absSpd / 3.6) * 62.0 + 240.0 * qMin(1.0, absSpd / 22.0))
-                : 0.0;
+                                 ? signSpd * ((absSpd / 3.6) * 62.0 + 240.0 * qMin(1.0, absSpd / 22.0))
+                                 : 0.0;
             qreal extrapolatedZ = tgt.targetZ + worldVel * dtSincePacket;
 
             NPCCar remoteCar;
@@ -1474,11 +1495,21 @@ void NetworkManager::update(qreal dt, GameEngine& engine) {
 
             int carIdx = tgt.carModel;
             switch (carIdx) {
-                case 0: remoteCar.type = VEHICLE_SEDAN_SILVER; break;
-                case 1: remoteCar.type = VEHICLE_SPORTS_RED;   break;
-                case 2: remoteCar.type = VEHICLE_COMPACT_BLUE; break;
-                case 3: remoteCar.type = VEHICLE_SUV_BLACK;    break;
-                default: remoteCar.type = VEHICLE_SEDAN_SILVER; break;
+                case 0:
+                    remoteCar.type = VEHICLE_SEDAN_SILVER;
+                    break;
+                case 1:
+                    remoteCar.type = VEHICLE_SPORTS_RED;
+                    break;
+                case 2:
+                    remoteCar.type = VEHICLE_COMPACT_BLUE;
+                    break;
+                case 3:
+                    remoteCar.type = VEHICLE_SUV_BLACK;
+                    break;
+                default:
+                    remoteCar.type = VEHICLE_SEDAN_SILVER;
+                    break;
             }
 
             engine.setRemotePlayerCar(pid, remoteCar);

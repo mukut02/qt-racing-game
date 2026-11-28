@@ -3,9 +3,8 @@
 #include <QtMath>
 #include <QRandomGenerator>
 
-AudioGenerator::AudioGenerator(QObject *parent)
-    : QIODevice(parent)
-{
+AudioGenerator::AudioGenerator(QObject* parent)
+    : QIODevice(parent) {
 }
 
 void AudioGenerator::start() {
@@ -37,18 +36,18 @@ void AudioGenerator::setMusic(int track, bool playing, qreal volume) {
     m_musicVolume = qBound(0.0, volume, 1.0);
 }
 
-void AudioGenerator::getVisualizer(qreal *levels, int count) {
+void AudioGenerator::getVisualizer(qreal* levels, int count) {
     if (!levels) return;
     for (int i = 0; i < count && i < 16; ++i) {
         levels[i] = m_visualizer[i];
     }
 }
 
-qint64 AudioGenerator::readData(char *data, qint64 maxlen) {
+qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
     // Generate 16-bit PCM Stereo @ 44100 Hz
     const int sampleRate = 44100;
     int samplesToGenerate = maxlen / 4; // 2 channels * 2 bytes
-    qint16 *out = reinterpret_cast<qint16*>(data);
+    qint16* out = reinterpret_cast<qint16*>(data);
 
     qreal engineFreq = (m_rpm / 60.0) * 2.0; // 4-cylinder firing rate
     qreal engineVol = m_throttle ? 0.35 : 0.18;
@@ -56,15 +55,15 @@ qint64 AudioGenerator::readData(char *data, qint64 maxlen) {
     const int stepSamples = 5292; // ~125 BPM 16th-note step
 
     // Melodic pitch tables for 4 distinct synthwave tracks
-    static const qreal leadNotesTrack0[8] = { 293.66, 349.23, 440.00, 523.25, 440.00, 349.23, 391.99, 440.00 }; // D minor
-    static const qreal leadNotesTrack1[8] = { 440.00, 523.25, 659.25, 587.33, 523.25, 440.00, 392.00, 440.00 }; // A minor Outrun
-    static const qreal leadNotesTrack2[8] = { 349.23, 440.00, 523.25, 587.33, 698.46, 587.33, 523.25, 440.00 }; // F major Sunset
-    static const qreal leadNotesTrack3[8] = { 329.63, 392.00, 493.88, 587.33, 659.25, 587.33, 493.88, 392.00 }; // E minor Overdrive
+    static const qreal leadNotesTrack0[8] = {293.66, 349.23, 440.00, 523.25, 440.00, 349.23, 391.99, 440.00}; // D minor
+    static const qreal leadNotesTrack1[8] = {440.00, 523.25, 659.25, 587.33, 523.25, 440.00, 392.00, 440.00}; // A minor Outrun
+    static const qreal leadNotesTrack2[8] = {349.23, 440.00, 523.25, 587.33, 698.46, 587.33, 523.25, 440.00}; // F major Sunset
+    static const qreal leadNotesTrack3[8] = {329.63, 392.00, 493.88, 587.33, 659.25, 587.33, 493.88, 392.00}; // E minor Overdrive
 
-    static const qreal bassNotesTrack0[4] = { 73.42, 87.31, 98.00, 110.00 };
-    static const qreal bassNotesTrack1[4] = { 55.00, 65.41, 73.42, 82.41 };
-    static const qreal bassNotesTrack2[4] = { 87.31, 116.54, 130.81, 73.42 };
-    static const qreal bassNotesTrack3[4] = { 82.41, 98.00, 110.00, 123.47 };
+    static const qreal bassNotesTrack0[4] = {73.42, 87.31, 98.00, 110.00};
+    static const qreal bassNotesTrack1[4] = {55.00, 65.41, 73.42, 82.41};
+    static const qreal bassNotesTrack2[4] = {87.31, 116.54, 130.81, 73.42};
+    static const qreal bassNotesTrack3[4] = {82.41, 98.00, 110.00, 123.47};
 
     qreal curBassEnergy = 0;
     qreal curLeadEnergy = 0;
@@ -75,9 +74,7 @@ qint64 AudioGenerator::readData(char *data, qint64 maxlen) {
         m_phaseEngine += (2.0 * M_PI * engineFreq) / sampleRate;
         if (m_phaseEngine > 2.0 * M_PI) m_phaseEngine -= 2.0 * M_PI;
 
-        qreal sampleEngine = qSin(m_phaseEngine) * 0.6
-                           + qSin(m_phaseEngine * 2.0) * 0.3
-                           + qSin(m_phaseEngine * 3.0) * 0.15;
+        qreal sampleEngine = qSin(m_phaseEngine) * 0.6 + qSin(m_phaseEngine * 2.0) * 0.3 + qSin(m_phaseEngine * 3.0) * 0.15;
 
         // Subtle exhaust rumble
         qreal noise = ((QRandomGenerator::global()->generate() % 1000) / 1000.0 - 0.5) * 0.08;
@@ -114,12 +111,8 @@ qint64 AudioGenerator::readData(char *data, qint64 maxlen) {
             int melodyIdx = step % 8;
 
             int trackIdx = qBound(0, m_musicTrack, 3);
-            qreal bassFreq = (trackIdx == 0) ? bassNotesTrack0[chordIdx] :
-                            ((trackIdx == 1) ? bassNotesTrack1[chordIdx] :
-                            ((trackIdx == 2) ? bassNotesTrack2[chordIdx] : bassNotesTrack3[chordIdx]));
-            qreal leadFreq = (trackIdx == 0) ? leadNotesTrack0[melodyIdx] :
-                            ((trackIdx == 1) ? leadNotesTrack1[melodyIdx] :
-                            ((trackIdx == 2) ? leadNotesTrack2[melodyIdx] : leadNotesTrack3[melodyIdx]));
+            qreal bassFreq = (trackIdx == 0) ? bassNotesTrack0[chordIdx] : ((trackIdx == 1) ? bassNotesTrack1[chordIdx] : ((trackIdx == 2) ? bassNotesTrack2[chordIdx] : bassNotesTrack3[chordIdx]));
+            qreal leadFreq = (trackIdx == 0) ? leadNotesTrack0[melodyIdx] : ((trackIdx == 1) ? leadNotesTrack1[melodyIdx] : ((trackIdx == 2) ? leadNotesTrack2[melodyIdx] : leadNotesTrack3[melodyIdx]));
 
             // Pumping 16th-note sawtooth bassline
             m_musicPhaseBass += (2.0 * M_PI * bassFreq) / sampleRate;
@@ -132,8 +125,7 @@ qint64 AudioGenerator::readData(char *data, qint64 maxlen) {
             // Singing melody lead synth with chorus harmonic
             m_musicPhaseLead += (2.0 * M_PI * leadFreq) / sampleRate;
             if (m_musicPhaseLead > 2.0 * M_PI) m_musicPhaseLead -= 2.0 * M_PI;
-            qreal leadWave = (qSin(m_musicPhaseLead) > 0 ? 0.35 : -0.35)
-                           + qSin(m_musicPhaseLead * 2.003) * 0.22;
+            qreal leadWave = (qSin(m_musicPhaseLead) > 0 ? 0.35 : -0.35) + qSin(m_musicPhaseLead * 2.003) * 0.22;
             qreal leadEnv = qMax(0.0, 1.0 - stepProgress * 0.85);
             qreal leadSample = leadWave * leadEnv * 0.32;
             curLeadEnergy += qAbs(leadSample);
@@ -149,8 +141,7 @@ qint64 AudioGenerator::readData(char *data, qint64 maxlen) {
             }
 
             // Crisp 16th-note hi-hat tick
-            qreal hihat = ((QRandomGenerator::global()->generate() % 1000) / 1000.0 - 0.5)
-                        * qMax(0.0, 1.0 - stepProgress * 5.0) * 0.12;
+            qreal hihat = ((QRandomGenerator::global()->generate() % 1000) / 1000.0 - 0.5) * qMax(0.0, 1.0 - stepProgress * 5.0) * 0.12;
             curHihatEnergy += qAbs(hihat);
 
             qreal musicSample = (bassSample + leadSample + kickSample + hihat) * m_musicVolume;
@@ -175,9 +166,12 @@ qint64 AudioGenerator::readData(char *data, qint64 maxlen) {
 
         for (int k = 0; k < 16; ++k) {
             qreal target = 0;
-            if (k < 4) target = bLvl * (0.8 + 0.2 * (k % 2));
-            else if (k < 11) target = lLvl * (0.75 + 0.25 * ((k * 3) % 4) / 4.0);
-            else target = hLvl * (0.7 + 0.3 * (k % 3) / 3.0);
+            if (k < 4)
+                target = bLvl * (0.8 + 0.2 * (k % 2));
+            else if (k < 11)
+                target = lLvl * (0.75 + 0.25 * ((k * 3) % 4) / 4.0);
+            else
+                target = hLvl * (0.7 + 0.3 * (k % 3) / 3.0);
 
             if (!m_musicPlaying) target = 0;
             m_visualizer[k] = m_visualizer[k] * 0.65 + target * 0.35;
@@ -187,9 +181,8 @@ qint64 AudioGenerator::readData(char *data, qint64 maxlen) {
     return samplesToGenerate * 4;
 }
 
-AudioSynthesizer::AudioSynthesizer(QObject *parent)
-    : QObject(parent)
-{
+AudioSynthesizer::AudioSynthesizer(QObject* parent)
+    : QObject(parent) {
 }
 
 AudioSynthesizer::~AudioSynthesizer() {
@@ -248,7 +241,7 @@ void AudioSynthesizer::updateMusic(int track, bool playing, qreal volume) {
     }
 }
 
-void AudioSynthesizer::getVisualizer(qreal *levels, int count) {
+void AudioSynthesizer::getVisualizer(qreal* levels, int count) {
     if (m_generator) {
         m_generator->getVisualizer(levels, count);
     }

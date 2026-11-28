@@ -130,8 +130,7 @@ void Track::addRollingHills(int num, int waves, qreal amplitude, qreal curve) {
         seg.p1.worldY = m_currentY;
 
         qreal progress = (i + 1) / (qreal)num;
-        qreal waveY = hillAmp * qSin(progress * wCount * 2.0 * M_PI)
-                    + (hillAmp * 0.16) * qSin(progress * (wCount * 2) * 2.0 * M_PI);
+        qreal waveY = hillAmp * qSin(progress * wCount * 2.0 * M_PI) + (hillAmp * 0.16) * qSin(progress * (wCount * 2) * 2.0 * M_PI);
         m_currentY = startY + waveY;
 
         seg.p2.worldZ = (seg.index + 1) * m_info.segmentLength;

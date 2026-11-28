@@ -63,8 +63,7 @@ void PlayerProfile::ensureDatabaseInitialized() {
         "  relay_server TEXT DEFAULT '',"
         "  created_at TEXT NOT NULL,"
         "  last_login_at TEXT NOT NULL"
-        ");"
-    ));
+        ");"));
 
     q.exec(QStringLiteral(
         "CREATE TABLE IF NOT EXISTS race_history ("
@@ -75,8 +74,7 @@ void PlayerProfile::ensureDatabaseInitialized() {
         "  car_id INTEGER NOT NULL,"
         "  engine_id INTEGER NOT NULL,"
         "  played_at TEXT NOT NULL"
-        ");"
-    ));
+        ");"));
 }
 
 QString PlayerProfile::hashPasswordWithSalt(const QString& salt, const QString& password) {
@@ -112,8 +110,7 @@ QString PlayerProfile::encodePbkdf2(const QString& password) {
     const int iterations = pbkdf2Iterations();
     const QByteArray digest = QPasswordDigestor::deriveKeyPbkdf2(
         QCryptographicHash::Sha256, password.toUtf8(), salt, iterations, 32);
-    return QStringLiteral("%1$%2$%3$%4").arg(kPbkdf2Prefix).arg(iterations)
-        .arg(QString::fromLatin1(salt.toBase64()), QString::fromLatin1(digest.toBase64()));
+    return QStringLiteral("%1$%2$%3$%4").arg(kPbkdf2Prefix).arg(iterations).arg(QString::fromLatin1(salt.toBase64()), QString::fromLatin1(digest.toBase64()));
 }
 
 bool PlayerProfile::needsUpgrade(const QString& stored) {
@@ -189,7 +186,7 @@ bool PlayerProfile::registerAccount(const QString& user, const QString& password
     }
 
     // The salt lives inside the encoded hash string; the legacy salt column stays empty.
-    const QString salt = QStringLiteral("");   // non-null empty: a null QString would bind as SQL NULL
+    const QString salt = QStringLiteral(""); // non-null empty: a null QString would bind as SQL NULL
     const QString passHash = encodePbkdf2(password);
     QString nowIso = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
 
@@ -203,8 +200,7 @@ bool PlayerProfile::registerAccount(const QString& user, const QString& password
         "  relay_server, created_at, last_login_at"
         ") VALUES ("
         "  :u, :salt, :hash, :coins, :oc, :oe, :sc, :se, 0, 0, 0, :te, :relay, :now, :now"
-        ")"
-    ));
+        ")"));
     ins.bindValue(QStringLiteral(":u"), cleanUser);
     ins.bindValue(QStringLiteral(":salt"), salt);
     ins.bindValue(QStringLiteral(":hash"), passHash);
@@ -247,8 +243,7 @@ bool PlayerProfile::loginAccount(const QString& user, const QString& password, Q
     q.prepare(QStringLiteral(
         "SELECT username, password_salt, password_hash, coins, owned_cars, owned_engines,"
         "       selected_car, selected_engine, races_completed, wins, podiums, total_earned, relay_server "
-        "FROM users WHERE username = :u COLLATE NOCASE"
-    ));
+        "FROM users WHERE username = :u COLLATE NOCASE"));
     q.bindValue(QStringLiteral(":u"), cleanUser);
 
     if (!q.exec() || !q.next()) {
@@ -345,8 +340,7 @@ void PlayerProfile::save() const {
         "  podiums = :p, "
         "  total_earned = :te, "
         "  relay_server = :relay "
-        "WHERE username = :u COLLATE NOCASE"
-    ));
+        "WHERE username = :u COLLATE NOCASE"));
     q.bindValue(QStringLiteral(":coins"), coins);
     q.bindValue(QStringLiteral(":oc"), ownedCars);
     q.bindValue(QStringLiteral(":oe"), ownedEngines);
@@ -398,8 +392,7 @@ void PlayerProfile::recordRace(int position, int coinsEarned) {
             QSqlQuery ins(db);
             ins.prepare(QStringLiteral(
                 "INSERT INTO race_history (username, position, coins_earned, car_id, engine_id, played_at) "
-                "VALUES (:u, :pos, :coins, :car, :eng, :now)"
-            ));
+                "VALUES (:u, :pos, :coins, :car, :eng, :now)"));
             ins.bindValue(QStringLiteral(":u"), username);
             ins.bindValue(QStringLiteral(":pos"), position);
             ins.bindValue(QStringLiteral(":coins"), coinsEarned);

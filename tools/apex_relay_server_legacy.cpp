@@ -34,8 +34,7 @@ struct PendingTunnel {
 class ApexRelayServer : public QObject {
 public:
     explicit ApexRelayServer(quint16 port, QObject* parent = nullptr)
-        : QObject(parent), m_port(port)
-    {
+        : QObject(parent), m_port(port) {
         m_server = new QTcpServer(this);
         connect(m_server, &QTcpServer::newConnection, this, &ApexRelayServer::onNewConnection);
     }
@@ -49,7 +48,8 @@ public:
                   << "  APEX VELOCITY - GLOBAL WAN / CROSS-LAN RELAY SERVER\n"
                   << "  Listening on TCP 0.0.0.0:" << m_port << "\n"
                   << "  Players on any LAN can set WAN Relay to <your-ip>:" << m_port << "\n"
-                  << "=================================================================\n" << std::flush;
+                  << "=================================================================\n"
+                  << std::flush;
         return true;
     }
 
@@ -126,7 +126,8 @@ private:
                 m_hostSocketToRoom[sock] = roomId;
 
                 std::cout << "[RELAY] Host registered Room [" << roomId.toStdString()
-                          << "] (" << obj["name"].toString().toStdString() << ")\n" << std::flush;
+                          << "] (" << obj["name"].toString().toStdString() << ")\n"
+                          << std::flush;
                 broadcastBeaconsToLobby(beacon);
 
             } else if (type == "APEX_BEACON") {
@@ -151,8 +152,8 @@ private:
                 }
 
                 QString tunnelId = QString("T-%1-%2")
-                    .arg(QDateTime::currentMSecsSinceEpoch())
-                    .arg(QRandomGenerator::global()->bounded(1000, 9999));
+                                       .arg(QDateTime::currentMSecsSinceEpoch())
+                                       .arg(QRandomGenerator::global()->bounded(1000, 9999));
 
                 PendingTunnel pt;
                 pt.tunnelId = tunnelId;
@@ -193,7 +194,8 @@ private:
                 }
                 sock->flush();
                 std::cout << "[RELAY] Bridged WAN client into Room [" << pt.roomId.toStdString()
-                          << "] via tunnel " << tunnelId.toStdString() << "\n" << std::flush;
+                          << "] via tunnel " << tunnelId.toStdString() << "\n"
+                          << std::flush;
                 return;
             }
         }
@@ -205,7 +207,8 @@ private:
         if (m_hostSocketToRoom.contains(sock)) {
             QString roomId = m_hostSocketToRoom.take(sock);
             m_rooms.remove(roomId);
-            std::cout << "[RELAY] Room [" << roomId.toStdString() << "] closed (Host disconnected)\n" << std::flush;
+            std::cout << "[RELAY] Room [" << roomId.toStdString() << "] closed (Host disconnected)\n"
+                      << std::flush;
         }
 
         if (m_bridgedPeers.contains(sock)) {
@@ -216,7 +219,7 @@ private:
             }
         }
 
-        for (auto it = m_pendingTunnels.begin(); it != m_pendingTunnels.end(); ) {
+        for (auto it = m_pendingTunnels.begin(); it != m_pendingTunnels.end();) {
             if (it.value().clientSocket == sock) {
                 it = m_pendingTunnels.erase(it);
             } else {

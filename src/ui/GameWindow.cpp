@@ -7,9 +7,8 @@
 #include <QInputDialog>
 #include <QtMath>
 
-GameWindow::GameWindow(QWidget *parent)
-    : QWidget(parent)
-{
+GameWindow::GameWindow(QWidget* parent)
+    : QWidget(parent) {
     setWindowTitle("APEX VELOCITY - First Person Qt Racing Simulator");
     resize(1280, 720);
     setMinimumSize(960, 540);
@@ -201,7 +200,7 @@ void GameWindow::onGameLoop() {
 
     if (activeGameplay) {
         if (m_engine.isPaused()) {
-            m_stepper.reset();              // paused: no stepping and no banked time
+            m_stepper.reset(); // paused: no stepping and no banked time
         } else if (!countdownLocked) {
             const int steps = m_stepper.advance(rawDt);
             for (int i = 0; i < steps; ++i) {
@@ -228,7 +227,7 @@ void GameWindow::onGameLoop() {
     update(); // Request repaint
 }
 
-void GameWindow::paintEvent(QPaintEvent *event) {
+void GameWindow::paintEvent(QPaintEvent* event) {
     Q_UNUSED(event);
     QPainter painter(this);
 
@@ -330,7 +329,7 @@ void GameWindow::renderRaceTransitionOverlay(QPainter& p) {
     p.restore();
 }
 
-void GameWindow::keyPressEvent(QKeyEvent *event) {
+void GameWindow::keyPressEvent(QKeyEvent* event) {
     if (m_showMainMenu && (m_showAccountModal || !m_engine.getProfile().isLoggedIn)) {
         int k = event->key();
         if (k == Qt::Key_Tab || k == Qt::Key_Down || k == Qt::Key_Up) {
@@ -557,7 +556,7 @@ void GameWindow::keyPressEvent(QKeyEvent *event) {
     }
 }
 
-void GameWindow::keyReleaseEvent(QKeyEvent *event) {
+void GameWindow::keyReleaseEvent(QKeyEvent* event) {
     if (event->isAutoRepeat()) {
         QWidget::keyReleaseEvent(event);
         return;
@@ -603,7 +602,7 @@ void GameWindow::keyReleaseEvent(QKeyEvent *event) {
     }
 }
 
-void GameWindow::focusOutEvent(QFocusEvent *event) {
+void GameWindow::focusOutEvent(QFocusEvent* event) {
     Q_UNUSED(event);
     m_keyGas = false;
     m_keyBrake = false;
@@ -621,7 +620,7 @@ void GameWindow::focusOutEvent(QFocusEvent *event) {
     QWidget::focusOutEvent(event);
 }
 
-void GameWindow::mousePressEvent(QMouseEvent *event) {
+void GameWindow::mousePressEvent(QMouseEvent* event) {
     QPoint pos = event->pos();
     m_mousePos = pos;
 
@@ -715,7 +714,7 @@ void GameWindow::mousePressEvent(QMouseEvent *event) {
             m_showAccountModal = true;
             m_loginPassword.clear();
             m_loginStatusMsg = QString("Currently signed in as '%1'. Sign into another account or create a new one.")
-                .arg(m_engine.getProfile().username);
+                                   .arg(m_engine.getProfile().username);
             m_loginStatusIsError = false;
             update();
             return;
@@ -859,7 +858,7 @@ void GameWindow::mousePressEvent(QMouseEvent *event) {
                     return;
                 }
                 if (m_hostRandomIdBtn.contains(pos)) {
-                    static const QString prefixes[] = { "APEX", "TURBO", "VORTEX", "DRIFT", "NITRO", "CYBER", "HYPER", "MACH" };
+                    static const QString prefixes[] = {"APEX", "TURBO", "VORTEX", "DRIFT", "NITRO", "CYBER", "HYPER", "MACH"};
                     int pfx = QRandomGenerator::global()->generate() % 8;
                     int num = QRandomGenerator::global()->bounded(100, 999);
                     m_hostRoomId = QString("%1-%2").arg(prefixes[pfx]).arg(num);
@@ -1067,10 +1066,14 @@ void GameWindow::mousePressEvent(QMouseEvent *event) {
         for (int i = 0; i < 4; ++i) {
             QRect r(startX + i * (btnW + btnGap), btnY, btnW, btnH);
             if (r.contains(pos)) {
-                if (i == 0) m_engine.toggleZBuffer3DMode();
-                else if (i == 1) m_engine.toggleAdas();
-                else if (i == 2) m_engine.toggleArGuides();
-                else if (i == 3) m_engine.cyclePixelSize(1);
+                if (i == 0)
+                    m_engine.toggleZBuffer3DMode();
+                else if (i == 1)
+                    m_engine.toggleAdas();
+                else if (i == 2)
+                    m_engine.toggleArGuides();
+                else if (i == 3)
+                    m_engine.cyclePixelSize(1);
                 update();
                 return;
             }
@@ -1189,7 +1192,7 @@ void GameWindow::mousePressEvent(QMouseEvent *event) {
     QWidget::mousePressEvent(event);
 }
 
-void GameWindow::mouseReleaseEvent(QMouseEvent *event) {
+void GameWindow::mouseReleaseEvent(QMouseEvent* event) {
     if (event->button() == Qt::LeftButton) {
         m_mouseGas = false;
         m_engine.setThrottle(m_keyGas);
@@ -1203,7 +1206,7 @@ void GameWindow::mouseReleaseEvent(QMouseEvent *event) {
     QWidget::mouseReleaseEvent(event);
 }
 
-void GameWindow::mouseMoveEvent(QMouseEvent *event) {
+void GameWindow::mouseMoveEvent(QMouseEvent* event) {
     m_mousePos = event->pos();
     if (!m_showMainMenu) {
         int w = width();
@@ -1266,9 +1269,9 @@ void GameWindow::submitAccountLoginOrRegister() {
     }
 
     m_garageBannerText = QString("WELCOME BACK, %1!   •   %2 COINS AVAILABLE   •   %3 CAREER WINS")
-        .arg(prof.username.toUpper())
-        .arg(prof.coins)
-        .arg(prof.wins);
+                             .arg(prof.username.toUpper())
+                             .arg(prof.coins)
+                             .arg(prof.wins);
     m_garageBannerIsError = false;
     m_garageBannerTimer = 5.0;
 }
@@ -1375,7 +1378,7 @@ void GameWindow::renderAccountLoginOverlay(QPainter& p, int w, int h) {
     // 3. Mode Switcher Pills: [ SIGN IN ] | [ NEW DRIVER (+500 COINS) ]
     int tabY = heroBanner.bottom() + 12;
     int tabW = (cardW - 46) / 2;
-    m_loginSignInTabRect   = QRect(cx + 18, tabY, tabW, 32);
+    m_loginSignInTabRect = QRect(cx + 18, tabY, tabW, 32);
     m_loginRegisterTabRect = QRect(cx + 28 + tabW, tabY, tabW, 32);
 
     bool signAct = !m_loginRegisterMode;
@@ -1447,8 +1450,8 @@ void GameWindow::renderAccountLoginOverlay(QPainter& p, int w, int h) {
     p.setPen(m_loginUsername.isEmpty() ? QColor(95, 118, 145) : Qt::white);
     QString uCursor = (uFocus && cursorOn) ? " ▋" : "";
     QString uDisp = m_loginUsername.isEmpty()
-        ? (uFocus ? "Type your driver name..." : "Click or type driver name...")
-        : (m_loginUsername + uCursor);
+                        ? (uFocus ? "Type your driver name..." : "Click or type driver name...")
+                        : (m_loginUsername + uCursor);
     p.drawText(m_loginUserBoxRect.adjusted(40, 0, -12, 0), Qt::AlignVCenter | Qt::AlignLeft, uDisp);
 
     // 6. Password Input Field with Key Emblem & [VIEW / HIDE] Button
@@ -1457,7 +1460,7 @@ void GameWindow::renderAccountLoginOverlay(QPainter& p, int w, int h) {
     p.setPen(QColor(175, 200, 228));
     p.drawText(cx + 20, pY + 11, "SECURITY PASSKEY");
     int showBtnW = 78;
-    m_loginPassBoxRect  = QRect(cx + 18, pY + 16, cardW - 36 - showBtnW - 8, 38);
+    m_loginPassBoxRect = QRect(cx + 18, pY + 16, cardW - 36 - showBtnW - 8, 38);
     m_loginShowPassRect = QRect(card.right() - 18 - showBtnW, pY + 16, showBtnW, 38);
 
     bool pFocus = (m_loginFocusField == 1);
@@ -1478,8 +1481,8 @@ void GameWindow::renderAccountLoginOverlay(QPainter& p, int w, int h) {
     p.setPen(m_loginPassword.isEmpty() ? QColor(95, 118, 145) : QColor(255, 225, 90));
     QString pCursor = (pFocus && cursorOn) ? " ▋" : "";
     QString pDisp = m_loginPassword.isEmpty()
-        ? (pFocus ? "Type your passkey..." : "Click or type passkey...")
-        : (maskedPass + pCursor);
+                        ? (pFocus ? "Type your passkey..." : "Click or type passkey...")
+                        : (maskedPass + pCursor);
     p.drawText(m_loginPassBoxRect.adjusted(40, 0, -12, 0), Qt::AlignVCenter | Qt::AlignLeft, pDisp);
 
     bool showHov = m_loginShowPassRect.contains(m_mousePos);
@@ -1494,7 +1497,7 @@ void GameWindow::renderAccountLoginOverlay(QPainter& p, int w, int h) {
     int subY = pY + 64;
     int btnGap = 12;
     int halfBtnW = (cardW - 36 - btnGap) / 2;
-    m_loginSubmitBtnRect    = QRect(cx + 18, subY, halfBtnW, 42);
+    m_loginSubmitBtnRect = QRect(cx + 18, subY, halfBtnW, 42);
     m_registerDirectBtnRect = QRect(cx + 18 + halfBtnW + btnGap, subY, halfBtnW, 42);
 
     // Button 1: LOGIN
@@ -1581,13 +1584,17 @@ void GameWindow::handleCarSelectionOrPurchase(int carIdx) {
         m_engine.setSelectedCar(carIdx);
         NetworkManager::instance().notifyCarChange(carIdx);
         m_garageBannerText = QString("UNLOCKED & EQUIPPED: %1 (-%2 COINS)!  %3")
-            .arg(spec.name).arg(spec.price).arg(spec.feature);
+                                 .arg(spec.name)
+                                 .arg(spec.price)
+                                 .arg(spec.feature);
         m_garageBannerIsError = false;
         m_garageBannerTimer = 5.0;
     } else {
         int needed = spec.price - prof.coins;
         m_garageBannerText = QString("LOCKED SUPERCAR: %1 REQUIRES %2 COINS (NEED %3 MORE COINS — RACE TO EARN!)")
-            .arg(spec.name).arg(spec.price).arg(needed);
+                                 .arg(spec.name)
+                                 .arg(spec.price)
+                                 .arg(needed);
         m_garageBannerIsError = true;
         m_garageBannerTimer = 4.5;
     }
@@ -1603,19 +1610,26 @@ void GameWindow::handleEngineSelectionOrPurchase(int engineIdx) {
     if (prof.ownsEngine(engineIdx)) {
         m_engine.setSelectedEngine(engineIdx);
         m_garageBannerText = QString("POWERTRAIN INSTALLED: %1 (%2 HP)  —  %3")
-            .arg(eng.name).arg(eng.horsepower).arg(eng.feature);
+                                 .arg(eng.name)
+                                 .arg(eng.horsepower)
+                                 .arg(eng.feature);
         m_garageBannerIsError = false;
         m_garageBannerTimer = 4.0;
     } else if (prof.buyEngine(engineIdx)) {
         m_engine.setSelectedEngine(engineIdx);
         m_garageBannerText = QString("UNLOCKED & INSTALLED: %1 (%2 HP, -%3 COINS)!  %4")
-            .arg(eng.name).arg(eng.horsepower).arg(eng.price).arg(eng.feature);
+                                 .arg(eng.name)
+                                 .arg(eng.horsepower)
+                                 .arg(eng.price)
+                                 .arg(eng.feature);
         m_garageBannerIsError = false;
         m_garageBannerTimer = 5.0;
     } else {
         int needed = eng.price - prof.coins;
         m_garageBannerText = QString("LOCKED POWERTRAIN: %1 REQUIRES %2 COINS (NEED %3 MORE COINS!)")
-            .arg(eng.name).arg(eng.price).arg(needed);
+                                 .arg(eng.name)
+                                 .arg(eng.price)
+                                 .arg(needed);
         m_garageBannerIsError = true;
         m_garageBannerTimer = 4.5;
     }
@@ -1806,7 +1820,7 @@ void GameWindow::renderGarageTab(QPainter& p, int contentX, int contentW, int to
     p.setPen(QColor(255, 215, 70));
     qreal combSpeed = cSpec.maxSpeed + eSpec.topSpeedBonus;
     qreal combAccel = cSpec.accel + eSpec.accelBonus + (eSpec.lowSpeedTorque + eSpec.highSpeedBoost) * 0.35;
-    qreal combGrip  = cSpec.grip * eSpec.gripMod;
+    qreal combGrip = cSpec.grip * eSpec.gripMod;
     qreal combArmor = cSpec.armor * eSpec.armorMod;
     p.drawText(QRect(centerX + 12, specY + 18, centerW - 24, 16), Qt::AlignCenter,
                QString("POWER: %1 HP   •   MAX SPEED: %2 KM/H").arg(eSpec.horsepower).arg((int)combSpeed));
@@ -1824,7 +1838,7 @@ void GameWindow::renderGarageTab(QPainter& p, int contentX, int contentW, int to
         QRect track(bx, by + 15, bw, 8);
         p.fillRect(track, QColor(20, 28, 42));
         int baseW = qRound(bw * qBound(0.05, baseFrac, 1.0));
-        int totW  = qRound(bw * qBound(0.05, totalFrac, 1.0));
+        int totW = qRound(bw * qBound(0.05, totalFrac, 1.0));
         p.fillRect(QRect(bx, by + 15, qMin(baseW, totW), 8), col);
         if (totW > baseW) {
             p.fillRect(QRect(bx + baseW, by + 15, totW - baseW, 8), QColor(45, 245, 135));
@@ -1832,13 +1846,13 @@ void GameWindow::renderGarageTab(QPainter& p, int contentX, int contentW, int to
     };
 
     int barY = specY + 38;
-    drawDynoBar(barY,       "TOP SPEED",        QString("%1 KM/H (+%2)").arg((int)combSpeed).arg((int)eSpec.topSpeedBonus),
+    drawDynoBar(barY, "TOP SPEED", QString("%1 KM/H (+%2)").arg((int)combSpeed).arg((int)eSpec.topSpeedBonus),
                 (cSpec.maxSpeed - 180.0) / 60.0, (combSpeed - 180.0) / 60.0, QColor(0, 225, 255));
-    drawDynoBar(barY + 28,  "ACCELERATION",     QString("%1 RATING (%2 HP)").arg(qRound(combAccel)).arg(eSpec.horsepower),
+    drawDynoBar(barY + 28, "ACCELERATION", QString("%1 RATING (%2 HP)").arg(qRound(combAccel)).arg(eSpec.horsepower),
                 (cSpec.accel - 75.0) / 65.0, (combAccel - 75.0) / 65.0, QColor(255, 195, 45));
-    drawDynoBar(barY + 56,  "CORNERING GRIP",   QString("%1%").arg(qRound(combGrip * 100)),
+    drawDynoBar(barY + 56, "CORNERING GRIP", QString("%1%").arg(qRound(combGrip * 100)),
                 cSpec.grip / 1.40, combGrip / 1.40, QColor(175, 125, 255));
-    drawDynoBar(barY + 84,  "ARMOR DURABILITY", QString("%1%").arg(qRound(combArmor * 100)),
+    drawDynoBar(barY + 84, "ARMOR DURABILITY", QString("%1%").arg(qRound(combArmor * 100)),
                 cSpec.armor / 1.65, combArmor / 1.65, QColor(50, 235, 140));
 
     // Coin Prize Purse Guide Box at bottom of Center Card
@@ -2064,14 +2078,16 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
     p.setFont(QFont("Arial", 8, QFont::Black));
     p.setPen(prof.isLoggedIn ? QColor(85, 250, 160) : QColor(255, 220, 75));
     QString accHeader = prof.isLoggedIn
-        ? QString("DRIVER: %1   •   SWITCH").arg(prof.username.toUpper())
-        : QString("GUEST DRIVER   •   SIGN IN");
+                            ? QString("DRIVER: %1   •   SWITCH").arg(prof.username.toUpper())
+                            : QString("GUEST DRIVER   •   SIGN IN");
     p.drawText(m_accountBadgeRect.adjusted(40, 4, -8, -20), Qt::AlignLeft | Qt::AlignVCenter, accHeader);
     p.setFont(QFont("Arial", 7, QFont::Bold));
     p.setPen(QColor(185, 220, 250));
     p.drawText(m_accountBadgeRect.adjusted(40, 21, -8, -3), Qt::AlignLeft | Qt::AlignVCenter,
                QString("CAREER: %1 WINS  •  %2 PODIUMS  •  %3 RACES")
-                   .arg(prof.wins).arg(prof.podiums).arg(prof.racesCompleted));
+                   .arg(prof.wins)
+                   .arg(prof.podiums)
+                   .arg(prof.racesCompleted));
 
     // Center Main Championship Title
     p.setFont(QFont("Arial", 7, QFont::Bold));
@@ -2109,8 +2125,8 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
     p.setFont(QFont("Arial", 9, QFont::Black));
     p.setPen(QColor(255, 225, 80));
     QString coinStr = prof.isLoggedIn
-        ? QString("%1  •  %2 COINS").arg(prof.username.toUpper()).arg(prof.coins)
-        : QString("VAULT: %1 COINS").arg(prof.coins);
+                          ? QString("%1  •  %2 COINS").arg(prof.username.toUpper()).arg(prof.coins)
+                          : QString("VAULT: %1 COINS").arg(prof.coins);
     if (player.lastRaceCoinsEarned > 0) {
         coinStr += QString("  (+%1)").arg(player.lastRaceCoinsEarned);
     }
@@ -2129,9 +2145,9 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
     int tabGap = 10;
     int totalTabsW = 3 * tabW + 2 * tabGap;
     int tabsStartX = (w - totalTabsW) / 2;
-    m_soloTabBtn   = QRect(tabsStartX, 53, tabW, tabH);
+    m_soloTabBtn = QRect(tabsStartX, 53, tabW, tabH);
     m_garageTabBtn = QRect(tabsStartX + tabW + tabGap, 53, tabW, tabH);
-    m_mpTabBtn     = QRect(tabsStartX + 2 * (tabW + tabGap), 53, tabW, tabH);
+    m_mpTabBtn = QRect(tabsStartX + 2 * (tabW + tabGap), 53, tabW, tabH);
 
     // Tab 0: Solo / Circuits
     bool soloActive = (m_menuTab == 0 && !m_showMultiplayerTab);
@@ -2225,8 +2241,8 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
         p.setFont(QFont("Arial", 8, QFont::Bold));
         p.setPen(Qt::white);
         QString relayDisp = net.getRelayServerEndpoint().isEmpty()
-            ? "LOCAL NETWORK (CLICK FOR GLOBAL ONLINE)"
-            : net.getRelayServerEndpoint();
+                                ? "LOCAL NETWORK (CLICK FOR GLOBAL ONLINE)"
+                                : net.getRelayServerEndpoint();
         p.drawText(m_relayServerBtn.adjusted(8, 17, -8, -2), Qt::AlignLeft, relayDisp);
 
         // Direct Host Address Button
@@ -2241,8 +2257,8 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
         p.setFont(QFont("Arial", 8, QFont::Bold));
         p.setPen(Qt::white);
         QString remDisp = (net.getRemoteHostEndpoint().isEmpty() || net.getRemoteHostEndpoint() == "AUTO")
-            ? QString("AUTO-DETECT (%1)").arg(net.getLocalIpAddress())
-            : net.getRemoteHostEndpoint();
+                              ? QString("AUTO-DETECT (%1)").arg(net.getLocalIpAddress())
+                              : net.getRemoteHostEndpoint();
         p.drawText(m_remoteHostBtn.adjusted(8, 17, -8, -2), Qt::AlignLeft, remDisp);
 
         // Right Status Indicator
@@ -2293,8 +2309,8 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
             p.drawText(m_mpCarButtons[c].adjusted(32, 0, -3, 0), Qt::AlignVCenter | Qt::AlignLeft, label);
         }
 
-        const char* mpTrackNames[4] = { "PACIFIC COAST", "ALPINE SUMMIT", "NEO CITY", "RED ROCK" };
-        QColor mpTrackCols[4] = { QColor(255, 145, 45), QColor(75, 180, 255), QColor(245, 65, 165), QColor(240, 105, 55) };
+        const char* mpTrackNames[4] = {"PACIFIC COAST", "ALPINE SUMMIT", "NEO CITY", "RED ROCK"};
+        QColor mpTrackCols[4] = {QColor(255, 145, 45), QColor(75, 180, 255), QColor(245, 65, 165), QColor(240, 105, 55)};
         int trackStartX = paneX + 18 + halfW;
         int mpTrkBtnW = (halfW - 3 * 6) / 4;
         int curTrk = static_cast<int>(m_engine.getCurrentTheme());
@@ -2532,14 +2548,12 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
             p.setFont(QFont("Arial", 9, QFont::Bold));
             p.setPen(Qt::white);
             int totalConnected = net.getConnectedPlayerCount();
-            p.drawText(paneX + 240, currentY + 29, QString("GRID: %1 / 8 DRIVERS   •   ROLE: %2   •   1.25x MULTIPLAYER COIN BONUS")
-                .arg(totalConnected)
-                .arg(net.isHost() ? "ROOM HOST" : QString("DRIVER P%1").arg(net.getMyPeerId() + 1)));
+            p.drawText(paneX + 240, currentY + 29, QString("GRID: %1 / 8 DRIVERS   •   ROLE: %2   •   1.25x MULTIPLAYER COIN BONUS").arg(totalConnected).arg(net.isHost() ? "ROOM HOST" : QString("DRIVER P%1").arg(net.getMyPeerId() + 1)));
 
             p.setFont(QFont("Arial", 8, QFont::Bold));
             p.setPen(QColor(0, 220, 255));
             p.drawText(QRect(paneX + paneW - 310, currentY + 16, 294, 18), Qt::AlignRight,
-                QString("PING: %1 MS   •   SYNC: LIVE").arg(net.getAveragePingMs()));
+                       QString("PING: %1 MS   •   SYNC: LIVE").arg(net.getAveragePingMs()));
 
             // 8-Player Slot Grid (2 rows x 4 columns) with Supercar Thumbnails
             int slotCols = 4;
@@ -2634,8 +2648,8 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
             p.setFont(QFont("Arial", 9, QFont::Bold));
             p.setPen(canStart ? QColor(8, 20, 12) : Qt::white);
             QString startText = net.isHost()
-                ? (totalConnected >= 2 ? QString("LAUNCH MULTIPLAYER RACE  (%1 DRIVERS)").arg(totalConnected) : "LAUNCH PRACTICE OR WAIT FOR DRIVERS")
-                : "WAITING FOR HOST TO LAUNCH RACE";
+                                    ? (totalConnected >= 2 ? QString("LAUNCH MULTIPLAYER RACE  (%1 DRIVERS)").arg(totalConnected) : "LAUNCH PRACTICE OR WAIT FOR DRIVERS")
+                                    : "WAITING FOR HOST TO LAUNCH RACE";
             p.drawText(m_startMpBtn, Qt::AlignCenter, startText);
 
             int discW = 160;
@@ -2678,10 +2692,9 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
         QString desc;
         QColor accent;
     } diffs[] = {
-        { DIFFICULTY_EASY,   "TIER 1  •  ROOKIE SERIES",     "6-Car Grid   |   1.0x Coin Rewards (1st: 500 🪙)",   QColor(40, 225, 110) },
-        { DIFFICULTY_NORMAL, "TIER 2  •  PRO CIRCUIT",       "10-Car Grid  |   1.5x Coin Rewards (1st: 750 🪙)",   QColor(255, 195, 40) },
-        { DIFFICULTY_PRO,    "TIER 3  •  WORLD CHAMPIONSHIP","16-Car Grid  |   2.5x Coin Rewards (1st: 1,250 🪙)", QColor(255, 60, 80) }
-    };
+        {DIFFICULTY_EASY, "TIER 1  •  ROOKIE SERIES", "6-Car Grid   |   1.0x Coin Rewards (1st: 500 🪙)", QColor(40, 225, 110)},
+        {DIFFICULTY_NORMAL, "TIER 2  •  PRO CIRCUIT", "10-Car Grid  |   1.5x Coin Rewards (1st: 750 🪙)", QColor(255, 195, 40)},
+        {DIFFICULTY_PRO, "TIER 3  •  WORLD CHAMPIONSHIP", "16-Car Grid  |   2.5x Coin Rewards (1st: 1,250 🪙)", QColor(255, 60, 80)}};
 
     GameDifficulty curDiff = m_engine.getDifficulty();
 
@@ -2728,10 +2741,9 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
         QString label;
         QColor activeCol;
     } tods[] = {
-        { TIME_DAY, "DAYLIGHT", QColor(30, 150, 245) },
-        { TIME_SUNSET, "SUNSET", QColor(240, 120, 35) },
-        { TIME_NIGHT, "MIDNIGHT", QColor(140, 60, 240) }
-    };
+        {TIME_DAY, "DAYLIGHT", QColor(30, 150, 245)},
+        {TIME_SUNSET, "SUNSET", QColor(240, 120, 35)},
+        {TIME_NIGHT, "MIDNIGHT", QColor(140, 60, 240)}};
 
     for (int i = 0; i < 3; ++i) {
         m_todButtons[i] = QRect(contentX + i * (todW + 6), todY, todW, todH);
@@ -2794,8 +2806,8 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
         p.setFont(QFont("Arial", 6, QFont::Bold));
         p.setPen(owned ? QColor(145, 170, 195) : QColor(255, 195, 55));
         QString subInfo = owned
-            ? QString("%1 KM/H • OWNED").arg((int)(cs.maxSpeed + kEngines[player.selectedEngine].topSpeedBonus))
-            : QString("🔒 UNLOCK: %1 🪙").arg(cs.price);
+                              ? QString("%1 KM/H • OWNED").arg((int)(cs.maxSpeed + kEngines[player.selectedEngine].topSpeedBonus))
+                              : QString("🔒 UNLOCK: %1 🪙").arg(cs.price);
         p.drawText(m_carButtons[i].adjusted(44, 19, -4, -3), Qt::AlignLeft | Qt::AlignVCenter, subInfo);
     }
 
@@ -2817,11 +2829,10 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
         int difficulty;
         QColor accent;
     } cards[] = {
-        { THEME_SUNSET_COAST, "Pacific Coast", "Coastal Highway  •  Ocean Sweeps", "COASTAL GP", 2, 3, 2, QColor(255, 145, 45) },
-        { THEME_ALPINE_CLIMB, "Alpine Summit", "Mountain Pass  •  High Elevation", "ALPINE PASS", 5, 2, 5, QColor(75, 180, 255) },
-        { THEME_NEON_METROPOLIS, "Neo Metropolis", "Night Expressway  •  High Speed", "METRO CIRCUIT", 1, 5, 4, QColor(245, 65, 165) },
-        { THEME_RED_ROCK, "Red Rock Canyon", "Desert Speedway  •  Canyon Crests", "CANYON RUN", 3, 3, 3, QColor(240, 105, 55) }
-    };
+        {THEME_SUNSET_COAST, "Pacific Coast", "Coastal Highway  •  Ocean Sweeps", "COASTAL GP", 2, 3, 2, QColor(255, 145, 45)},
+        {THEME_ALPINE_CLIMB, "Alpine Summit", "Mountain Pass  •  High Elevation", "ALPINE PASS", 5, 2, 5, QColor(75, 180, 255)},
+        {THEME_NEON_METROPOLIS, "Neo Metropolis", "Night Expressway  •  High Speed", "METRO CIRCUIT", 1, 5, 4, QColor(245, 65, 165)},
+        {THEME_RED_ROCK, "Red Rock Canyon", "Desert Speedway  •  Canyon Crests", "CANYON RUN", 3, 3, 3, QColor(240, 105, 55)}};
 
     TrackTheme currentTheme = m_engine.getCurrentTheme();
     int p1Purse = qRound(500 * difficultyCoinMultiplier(static_cast<int>(curDiff)));

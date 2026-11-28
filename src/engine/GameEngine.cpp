@@ -15,9 +15,8 @@ void GameEngine::setSeed(quint32 seed) {
     seedGenerators();
 }
 
-GameEngine::GameEngine(QObject *parent)
-    : QObject(parent)
-{
+GameEngine::GameEngine(QObject* parent)
+    : QObject(parent) {
     m_seed = QRandomGenerator::system()->generate();
     seedGenerators();
     m_profile.load();
@@ -56,7 +55,7 @@ void GameEngine::resetPlayer() {
     }
     seedGenerators();
     qInfo() << "[RACE] seed" << m_seed;
-    m_renderAlpha = -1.0;   // snapshots are stale after a reset; render the live state until the next step
+    m_renderAlpha = -1.0; // snapshots are stale after a reset; render the live state until the next step
     m_player.worldZ = 0;
     m_player.x = 0;
     m_player.speed = 0;
@@ -141,8 +140,8 @@ void GameEngine::resetPlayer() {
         m_player.totalRacers = m_traffic.size() + 1;
     }
     m_player.lastAnnouncement = QString("STARTING GRID READY (%1 CARS • %2) — FLOOR THE THROTTLE!")
-        .arg(m_player.totalRacers)
-        .arg(m_player.carModelName);
+                                    .arg(m_player.totalRacers)
+                                    .arg(m_player.carModelName);
     m_player.announcementTimer = 2.0;
     m_player.crashTimer = 0;
 }
@@ -172,11 +171,11 @@ void GameEngine::setSelectedCar(int carIdx) {
     }
     applyCarAndEngineSpecs();
     m_player.lastAnnouncement = QString("CHASSIS: %1 + %2 (%3 HP • MAX %4 KM/H • %5% ARMOR)")
-        .arg(m_player.carModelName)
-        .arg(m_player.engineModelName)
-        .arg(m_player.horsepower)
-        .arg((int)m_player.maxSpeed)
-        .arg(qRound(m_player.armorMultiplier * 100));
+                                    .arg(m_player.carModelName)
+                                    .arg(m_player.engineModelName)
+                                    .arg(m_player.horsepower)
+                                    .arg((int)m_player.maxSpeed)
+                                    .arg(qRound(m_player.armorMultiplier * 100));
     m_player.announcementTimer = 2.4;
 }
 
@@ -188,49 +187,49 @@ void GameEngine::setSelectedEngine(int engineIdx) {
     }
     applyCarAndEngineSpecs();
     m_player.lastAnnouncement = QString("ENGINE INSTALLED: %1 (%2 HP • MAX %3 KM/H)")
-        .arg(m_player.engineModelName)
-        .arg(m_player.horsepower)
-        .arg((int)m_player.maxSpeed);
+                                    .arg(m_player.engineModelName)
+                                    .arg(m_player.horsepower)
+                                    .arg((int)m_player.maxSpeed);
     m_player.announcementTimer = 2.4;
 }
 
 void GameEngine::toggleAdas() {
     m_player.adasEnabled = !m_player.adasEnabled;
     m_player.lastAnnouncement = m_player.adasEnabled
-        ? "ADAS STEERING ASSIST: ON (APEX COMPENSATION & LANE STABILITY)"
-        : "ADAS STEERING ASSIST: OFF (100% MANUAL CENTRIFUGAL REALISM)";
+                                    ? "ADAS STEERING ASSIST: ON (APEX COMPENSATION & LANE STABILITY)"
+                                    : "ADAS STEERING ASSIST: OFF (100% MANUAL CENTRIFUGAL REALISM)";
     m_player.announcementTimer = 2.4;
 }
 
 void GameEngine::toggleArGuides() {
     m_player.arGuidesEnabled = !m_player.arGuidesEnabled;
     m_player.lastAnnouncement = m_player.arGuidesEnabled
-        ? "3D AR PASSING-GAP TRAJECTORY RAILS & TARGET BRACKETS: ON"
-        : "3D AR PASSING-GAP TRAJECTORY RAILS: OFF";
+                                    ? "3D AR PASSING-GAP TRAJECTORY RAILS & TARGET BRACKETS: ON"
+                                    : "3D AR PASSING-GAP TRAJECTORY RAILS: OFF";
     m_player.announcementTimer = 2.4;
 }
 
 void GameEngine::toggleZBuffer3DMode() {
     m_player.zBuffer3DMode = !m_player.zBuffer3DMode;
     m_player.lastAnnouncement = m_player.zBuffer3DMode
-        ? "FULL-DEPTH 3D Z-BUFFER & LAMBERTIAN SHADING PIPELINE: ON"
-        : "CLASSIC 2.5D SCANLINE RASTER PIPELINE: ON";
+                                    ? "FULL-DEPTH 3D Z-BUFFER & LAMBERTIAN SHADING PIPELINE: ON"
+                                    : "CLASSIC 2.5D SCANLINE RASTER PIPELINE: ON";
     m_player.announcementTimer = 2.4;
 }
 
 void GameEngine::setPixelSizePreset(int presetIdx) {
-    static const int kPresets[5] = { 1, 2, 3, 4, 6 };
+    static const int kPresets[5] = {1, 2, 3, 4, 6};
     int idx = qBound(0, presetIdx, 4);
     m_player.pixelSize = kPresets[idx];
     m_player.lastAnnouncement = QString("RETRO PIXEL RASTERIZER: %1px (%2x%3 INTERNAL BUFFER)")
-        .arg(m_player.pixelSize)
-        .arg(1280 / m_player.pixelSize)
-        .arg(720 / m_player.pixelSize);
+                                    .arg(m_player.pixelSize)
+                                    .arg(1280 / m_player.pixelSize)
+                                    .arg(720 / m_player.pixelSize);
     m_player.announcementTimer = 2.4;
 }
 
 void GameEngine::cyclePixelSize(int dir) {
-    static const int kPresets[5] = { 1, 2, 3, 4, 6 };
+    static const int kPresets[5] = {1, 2, 3, 4, 6};
     int curIdx = 0;
     for (int i = 0; i < 5; ++i) {
         if (kPresets[i] == m_player.pixelSize) {
@@ -245,8 +244,8 @@ void GameEngine::cyclePixelSize(int dir) {
 void GameEngine::toggleCrtScanlines() {
     m_player.crtScanlines = !m_player.crtScanlines;
     m_player.lastAnnouncement = m_player.crtScanlines
-        ? "RETRO CRT PHOSPHOR SCANLINES: ON"
-        : "RETRO CRT PHOSPHOR SCANLINES: OFF";
+                                    ? "RETRO CRT PHOSPHOR SCANLINES: ON"
+                                    : "RETRO CRT PHOSPHOR SCANLINES: OFF";
     m_player.announcementTimer = 2.2;
 }
 
@@ -342,8 +341,10 @@ void GameEngine::update(qreal dt) {
 
     // Smooth Sideways POV camera pan (-1.0 for look left, +1.0 for look right)
     qreal targetPan = 0;
-    if (m_keyLookLeft) targetPan = -1.0;
-    else if (m_keyLookRight) targetPan = 1.0;
+    if (m_keyLookLeft)
+        targetPan = -1.0;
+    else if (m_keyLookRight)
+        targetPan = 1.0;
     m_player.povPan += (targetPan - m_player.povPan) * 14.0 * dt;
 
     // Dynamic Windshield Wipers sweep animation
@@ -421,8 +422,7 @@ void GameEngine::setWebPage(int page) {
         "https://speedr-highway.io/live",
         "https://apex-records.net/leaderboard",
         "https://weather-sat.gov/doppler",
-        "https://gt-telemetry.org/v8-spec"
-    };
+        "https://gt-telemetry.org/v8-spec"};
     m_infoState.currentUrl = urls[m_infoState.currentWebPage];
     m_infoState.webScrollY = 0;
 }
@@ -452,8 +452,8 @@ void GameEngine::updatePlayerPhysics(qreal dt) {
     // Forward Ultrasonic Radar & ADAS Passing-Gap / Obstacle Avoidance Assist (Sayanaditya Feature)
     m_player.adasRadarDistM = 99.0;
     m_player.adasInterventionActive = false;
-    static const qreal kLaneCenters[4] = { -0.75, -0.25, 0.25, 0.75 };
-    qreal laneClearDist[4] = { 2600.0, 2600.0, 2600.0, 2600.0 };
+    static const qreal kLaneCenters[4] = {-0.75, -0.25, 0.25, 0.75};
+    qreal laneClearDist[4] = {2600.0, 2600.0, 2600.0, 2600.0};
     for (const NPCCar& npc : m_traffic) {
         qreal dz = npc.worldZ - m_player.worldZ;
         if (dz > 20.0 && dz < 2400.0) {
@@ -524,8 +524,8 @@ void GameEngine::updatePlayerPhysics(qreal dt) {
             }
         }
         qreal engineBandBonus = (m_player.speed < 95.0)
-            ? m_player.lowSpeedTorqueBonus
-            : ((m_player.speed > 130.0) ? m_player.highSpeedBoostBonus : (m_player.lowSpeedTorqueBonus * 0.35));
+                                    ? m_player.lowSpeedTorqueBonus
+                                    : ((m_player.speed > 130.0) ? m_player.highSpeedBoostBonus : (m_player.lowSpeedTorqueBonus * 0.35));
         accel = (m_player.accelRate + engineBandBonus) * powerFactor + (m_player.slipstreamActive ? 22.0 : 0.0);
         m_player.boostBar = qMin(1.0, m_player.boostBar + 1.2 * dt);
     } else {
@@ -536,7 +536,7 @@ void GameEngine::updatePlayerPhysics(qreal dt) {
     qreal segLen = (qreal)m_track.getInfo().segmentLength;
     qreal slope = (nextSeg.elevation - currentSeg.elevation) / segLen;
     m_player.roadSlopeDeg = qAtan(slope) * 57.2958;
-    m_player.roadBankDeg  = currentSeg.roadBank * 42.0;
+    m_player.roadBankDeg = currentSeg.roadBank * 42.0;
 
     // Scan ahead 18 segments for steep hill crests (Rally Crest Warning)
     m_player.crestWarning = false;
@@ -593,8 +593,8 @@ void GameEngine::updatePlayerPhysics(qreal dt) {
     qreal absSpd = qAbs(m_player.speed);
     qreal signSpd = (m_player.speed >= 0.0) ? 1.0 : -1.0;
     qreal worldSpeed = (absSpd > 0.2)
-        ? signSpd * ((absSpd / 3.6) * 62.0 + 240.0 * qMin(1.0, absSpd / 22.0)) * dt
-        : 0.0;
+                           ? signSpd * ((absSpd / 3.6) * 62.0 + 240.0 * qMin(1.0, absSpd / 22.0)) * dt
+                           : 0.0;
     if ((m_player.isAccelerating || absSpd > 0.5 || m_player.worldZ > 15.0) && !m_player.raceFinished) {
         m_player.raceTime += dt;
     }
@@ -647,9 +647,7 @@ void GameEngine::updatePlayerPhysics(qreal dt) {
         if (m_player.isOffroad) unevenness += 3.2;
 
         // Multi-frequency road wave excitation (triggers subtle upward & downward suspension motion)
-        qreal roadWave = qSin(m_player.worldZ * 0.011) * 0.55
-                       + qSin(m_player.worldZ * 0.029) * 0.35
-                       + (onKerb ? qSin(m_player.worldZ * 0.14) * 0.65 : 0.0);
+        qreal roadWave = qSin(m_player.worldZ * 0.011) * 0.55 + qSin(m_player.worldZ * 0.029) * 0.35 + (onKerb ? qSin(m_player.worldZ * 0.14) * 0.65 : 0.0);
         // Bias slightly upward on sharp bumps so the car visibly hops up a few pixels over uneven crests
         qreal bumpExcitation = (roadWave + 0.22 * qMax(0.0, roadWave)) * unevenness * speedNorm * 58.0;
 
@@ -772,7 +770,7 @@ void GameEngine::spawnCrashSparks(qreal z, qreal x, int count, bool isHeadOn, qr
 }
 
 void GameEngine::spawnTraffic() {
-    const qreal laneCoords[4] = { -0.75, -0.25, 0.25, 0.75 };
+    const qreal laneCoords[4] = {-0.75, -0.25, 0.25, 0.75};
     m_traffic.clear();
     m_sparks.clear();
     m_player.impactCameraShake = 0;
@@ -791,22 +789,21 @@ void GameEngine::spawnTraffic() {
         qreal baseSpd;
         qreal baseAccel;
     } roster[15] = {
-        { "VORTEX GT",   VEHICLE_SPORTS_RED,   0, 198.0, 48.0 },
-        { "NITRO RS",    VEHICLE_SEDAN_SILVER, 2, 196.0, 46.5 },
-        { "COBRA V8",    VEHICLE_COMPACT_BLUE, 1, 194.0, 45.0 },
-        { "TITAN GTR",   VEHICLE_SUV_BLACK,    3, 192.0, 44.0 },
-        { "PHANTOM X",   VEHICLE_SPORTS_RED,   0, 190.0, 43.0 },
-        { "FALCON R",    VEHICLE_COMPACT_BLUE, 3, 188.0, 42.0 },
-        { "BLITZ EVO",   VEHICLE_SEDAN_SILVER, 1, 186.0, 41.0 },
-        { "APEX FURY",   VEHICLE_SPORTS_RED,   2, 184.0, 40.0 },
-        { "HYPERION Z",  VEHICLE_SUV_BLACK,    0, 182.0, 39.0 },
-        { "SHADOW M8",   VEHICLE_SEDAN_SILVER, 3, 180.0, 38.0 },
-        { "VALKYRIE S",  VEHICLE_SPORTS_RED,   1, 178.0, 37.0 },
-        { "TEMPEST RS",  VEHICLE_COMPACT_BLUE, 2, 176.0, 36.0 },
-        { "MONARCH V12", VEHICLE_SUV_BLACK,    0, 175.0, 35.0 },
-        { "SPECTRE GT",  VEHICLE_SEDAN_SILVER, 3, 174.0, 34.0 },
-        { "KRAKEN R",    VEHICLE_COMPACT_BLUE, 1, 172.0, 33.0 }
-    };
+        {"VORTEX GT", VEHICLE_SPORTS_RED, 0, 198.0, 48.0},
+        {"NITRO RS", VEHICLE_SEDAN_SILVER, 2, 196.0, 46.5},
+        {"COBRA V8", VEHICLE_COMPACT_BLUE, 1, 194.0, 45.0},
+        {"TITAN GTR", VEHICLE_SUV_BLACK, 3, 192.0, 44.0},
+        {"PHANTOM X", VEHICLE_SPORTS_RED, 0, 190.0, 43.0},
+        {"FALCON R", VEHICLE_COMPACT_BLUE, 3, 188.0, 42.0},
+        {"BLITZ EVO", VEHICLE_SEDAN_SILVER, 1, 186.0, 41.0},
+        {"APEX FURY", VEHICLE_SPORTS_RED, 2, 184.0, 40.0},
+        {"HYPERION Z", VEHICLE_SUV_BLACK, 0, 182.0, 39.0},
+        {"SHADOW M8", VEHICLE_SEDAN_SILVER, 3, 180.0, 38.0},
+        {"VALKYRIE S", VEHICLE_SPORTS_RED, 1, 178.0, 37.0},
+        {"TEMPEST RS", VEHICLE_COMPACT_BLUE, 2, 176.0, 36.0},
+        {"MONARCH V12", VEHICLE_SUV_BLACK, 0, 175.0, 35.0},
+        {"SPECTRE GT", VEHICLE_SEDAN_SILVER, 3, 174.0, 34.0},
+        {"KRAKEN R", VEHICLE_COMPACT_BLUE, 1, 172.0, 33.0}};
 
     for (int i = 0; i < rivalCount; ++i) {
         NPCCar npc;
@@ -832,7 +829,7 @@ void GameEngine::spawnTraffic() {
         }
 
         npc.worldZ = m_player.worldZ + startZ;
-        npc.speed = 0.0;        // Starts stationary on the Starting Grid with the player!
+        npc.speed = 0.0; // Starts stationary on the Starting Grid with the player!
         npc.maxSpeed = qBound(168.0, roster[i].baseSpd + diffBoost, 200.0);
         npc.accelRate = roster[i].baseAccel + accelBoost;
         npc.hasFinished = false;
@@ -1068,211 +1065,211 @@ void GameEngine::clearAllRemotePlayers() {
 }
 
 void GameEngine::updateTraffic(qreal dt) {
-  {
-    const qreal laneCoords[4] = { -0.75, -0.25, 0.25, 0.75 };
-    int totalTrackLen = m_track.trackLength();
-    bool raceStarted = m_player.isAccelerating || m_player.speed > 0.5 || m_player.raceTime > 0.0 || m_player.worldZ > 15.0;
+    {
+        const qreal laneCoords[4] = {-0.75, -0.25, 0.25, 0.75};
+        int totalTrackLen = m_track.trackLength();
+        bool raceStarted = m_player.isAccelerating || m_player.speed > 0.5 || m_player.raceTime > 0.0 || m_player.worldZ > 15.0;
 
-    for (int i = 0; i < m_traffic.size(); ++i) {
-        NPCCar& npc = m_traffic[i];
+        for (int i = 0; i < m_traffic.size(); ++i) {
+            NPCCar& npc = m_traffic[i];
 
-        if (npc.isRemotePlayer) {
-            if (!npc.hasFinished && npc.worldZ >= m_player.finishLineZ) {
-                npc.hasFinished = true;
-                if (npc.finishTime <= 0) npc.finishTime = m_player.raceTime;
+            if (npc.isRemotePlayer) {
+                if (!npc.hasFinished && npc.worldZ >= m_player.finishLineZ) {
+                    npc.hasFinished = true;
+                    if (npc.finishTime <= 0) npc.finishTime = m_player.raceTime;
+                }
+                continue; // Movement controlled by network packets
             }
-            continue; // Movement controlled by network packets
-        }
-        npc.isOncoming = false; // Strictly one-sided race cars
+            npc.isOncoming = false; // Strictly one-sided race cars
 
-        // Post-crash skid, fishtailing & recovery
-        if (npc.isCrashing) {
-            npc.crashRecoveryTimer -= dt;
-            npc.x += npc.lateralVelocity * dt;
-            npc.x = qBound(-1.10, npc.x, 1.10);
-            npc.lateralVelocity *= (1.0 - 2.8 * dt);
-            npc.skidAngle = sin(npc.crashRecoveryTimer * 15.0) * 0.35 * qMax(0.0, npc.crashRecoveryTimer / 2.5);
-            npc.hazardLights = true;
-            npc.isBraking = true;
-            if (npc.crashRecoveryTimer <= 0) {
-                npc.isCrashing = false;
-                npc.hazardLights = false;
-                npc.skidAngle = 0;
-                npc.isBraking = false;
-                npc.targetX = laneCoords[qBound(0, npc.assignedLane, 3)];
-            }
-        } else if (raceStarted) {
-            // Detect lead car in same lane
-            qreal minLeadDist = 99999.0;
-            qreal leadSpeed = npc.maxSpeed;
-            for (int j = 0; j < m_traffic.size(); ++j) {
-                if (i == j) continue;
-                const NPCCar& other = m_traffic[j];
-                if (qAbs(other.x - npc.x) < 0.22) {
-                    qreal dist = other.worldZ - npc.worldZ;
-                    if (dist > 0 && dist < minLeadDist) {
-                        minLeadDist = dist;
-                        leadSpeed = other.speed;
+            // Post-crash skid, fishtailing & recovery
+            if (npc.isCrashing) {
+                npc.crashRecoveryTimer -= dt;
+                npc.x += npc.lateralVelocity * dt;
+                npc.x = qBound(-1.10, npc.x, 1.10);
+                npc.lateralVelocity *= (1.0 - 2.8 * dt);
+                npc.skidAngle = sin(npc.crashRecoveryTimer * 15.0) * 0.35 * qMax(0.0, npc.crashRecoveryTimer / 2.5);
+                npc.hazardLights = true;
+                npc.isBraking = true;
+                if (npc.crashRecoveryTimer <= 0) {
+                    npc.isCrashing = false;
+                    npc.hazardLights = false;
+                    npc.skidAngle = 0;
+                    npc.isBraking = false;
+                    npc.targetX = laneCoords[qBound(0, npc.assignedLane, 3)];
+                }
+            } else if (raceStarted) {
+                // Detect lead car in same lane
+                qreal minLeadDist = 99999.0;
+                qreal leadSpeed = npc.maxSpeed;
+                for (int j = 0; j < m_traffic.size(); ++j) {
+                    if (i == j) continue;
+                    const NPCCar& other = m_traffic[j];
+                    if (qAbs(other.x - npc.x) < 0.22) {
+                        qreal dist = other.worldZ - npc.worldZ;
+                        if (dist > 0 && dist < minLeadDist) {
+                            minLeadDist = dist;
+                            leadSpeed = other.speed;
+                        }
                     }
                 }
-            }
 
-            // Competitive Motorsport Pack Pacing — rivals race aggressively at up to 172-198 km/h!
-            qreal relDist = npc.worldZ - m_player.worldZ;
-            qreal targetRaceSpeed = npc.maxSpeed;
-            if (relDist < -250.0 && !npc.hasFinished) {
-                // Trailing rivals slipstream and attempt to counter-attack at near top speed
-                targetRaceSpeed = qBound(165.0, m_player.speed * 0.98, npc.maxSpeed);
-            }
-
-            if (minLeadDist < 220.0 && npc.laneChangeTimer <= 1.2) {
-                npc.isBraking = (npc.speed > leadSpeed + 8.0);
-                qreal followSpd = qMax(140.0, leadSpeed - 3.0);
-                npc.speed += (followSpd - npc.speed) * 3.5 * dt;
-            } else {
-                npc.isBraking = false;
-                if (npc.speed < targetRaceSpeed) {
-                    npc.speed += npc.accelRate * dt;
-                    if (npc.speed > targetRaceSpeed) npc.speed = targetRaceSpeed;
-                } else {
-                    npc.speed -= 28.0 * dt;
+                // Competitive Motorsport Pack Pacing — rivals race aggressively at up to 172-198 km/h!
+                qreal relDist = npc.worldZ - m_player.worldZ;
+                qreal targetRaceSpeed = npc.maxSpeed;
+                if (relDist < -250.0 && !npc.hasFinished) {
+                    // Trailing rivals slipstream and attempt to counter-attack at near top speed
+                    targetRaceSpeed = qBound(165.0, m_player.speed * 0.98, npc.maxSpeed);
                 }
-            }
 
-            // Overtaking AI across all 4 one-way racing lanes (0, 1, 2, 3)
-            npc.laneChangeTimer += dt;
-            if (minLeadDist < 320.0 && npc.laneChangeTimer > 1.2) {
-                npc.laneChangeTimer = 0;
-                int curLane = qBound(0, npc.assignedLane, 3);
-                int bestLane = curLane;
-                for (int cand = 0; cand < 4; ++cand) {
-                    if (cand == curLane || qAbs(cand - curLane) > 1) continue;
-                    bool clear = true;
-                    for (int k = 0; k < m_traffic.size(); ++k) {
-                        if (k == i) continue;
-                        if (qAbs(m_traffic[k].x - laneCoords[cand]) < 0.22 &&
-                            qAbs(m_traffic[k].worldZ - npc.worldZ) < 260.0) {
-                            clear = false;
+                if (minLeadDist < 220.0 && npc.laneChangeTimer <= 1.2) {
+                    npc.isBraking = (npc.speed > leadSpeed + 8.0);
+                    qreal followSpd = qMax(140.0, leadSpeed - 3.0);
+                    npc.speed += (followSpd - npc.speed) * 3.5 * dt;
+                } else {
+                    npc.isBraking = false;
+                    if (npc.speed < targetRaceSpeed) {
+                        npc.speed += npc.accelRate * dt;
+                        if (npc.speed > targetRaceSpeed) npc.speed = targetRaceSpeed;
+                    } else {
+                        npc.speed -= 28.0 * dt;
+                    }
+                }
+
+                // Overtaking AI across all 4 one-way racing lanes (0, 1, 2, 3)
+                npc.laneChangeTimer += dt;
+                if (minLeadDist < 320.0 && npc.laneChangeTimer > 1.2) {
+                    npc.laneChangeTimer = 0;
+                    int curLane = qBound(0, npc.assignedLane, 3);
+                    int bestLane = curLane;
+                    for (int cand = 0; cand < 4; ++cand) {
+                        if (cand == curLane || qAbs(cand - curLane) > 1) continue;
+                        bool clear = true;
+                        for (int k = 0; k < m_traffic.size(); ++k) {
+                            if (k == i) continue;
+                            if (qAbs(m_traffic[k].x - laneCoords[cand]) < 0.22 &&
+                                qAbs(m_traffic[k].worldZ - npc.worldZ) < 260.0) {
+                                clear = false;
+                                break;
+                            }
+                        }
+                        if (clear) {
+                            bestLane = cand;
                             break;
                         }
                     }
-                    if (clear) {
-                        bestLane = cand;
-                        break;
+                    npc.assignedLane = bestLane;
+                    npc.targetX = laneCoords[bestLane];
+                }
+            }
+
+            // Exact same road-speed formula as the player so relative speeds match 1:1!
+            qreal absSpd = qAbs(npc.speed);
+            qreal worldSpeed = (absSpd > 0.2)
+                                   ? ((absSpd / 3.6) * 62.0 + 240.0 * qMin(1.0, absSpd / 22.0)) * dt
+                                   : 0.0;
+            npc.worldZ += worldSpeed;
+
+            // Check if this AI racer crossed the Finish Line
+            if (!npc.hasFinished && npc.worldZ >= m_player.finishLineZ) {
+                npc.hasFinished = true;
+                npc.finishTime = qMax(0.1, m_player.raceTime);
+            }
+
+            // Blinker & lateral lane-change interpolation
+            npc.blinkerTimer += dt;
+            npc.blinkerFlash = (fmod(npc.blinkerTimer, 0.28) < 0.14);
+            if (qAbs(npc.x - npc.targetX) > 0.02) {
+                npc.x += (npc.targetX - npc.x) * 2.8 * dt;
+                if (!npc.hazardLights) {
+                    npc.turnLeft = (npc.targetX < npc.x);
+                    npc.turnRight = (npc.targetX > npc.x);
+                }
+            } else {
+                npc.x = npc.targetX;
+                if (!npc.hazardLights) {
+                    npc.turnLeft = false;
+                    npc.turnRight = false;
+                }
+            }
+        }
+
+        // Check if the Player crossed the Finish Line!
+        bool justFinishedNow = false;
+        if (!m_player.raceFinished && m_player.worldZ >= m_player.finishLineZ) {
+            m_player.raceFinished = true;
+            m_player.finishTime = qMax(0.1, m_player.raceTime);
+            justFinishedNow = true;
+
+            // Compute projected finish times for any AI racers still behind the finish line
+            for (int i = 0; i < m_traffic.size(); ++i) {
+                NPCCar& npc = m_traffic[i];
+                if (!npc.hasFinished) {
+                    qreal remZ = qMax(40.0, m_player.finishLineZ - npc.worldZ);
+                    qreal estSpd = qMax(165.0, npc.speed);
+                    qreal unitsPerSec = (estSpd / 3.6) * 62.0 + 240.0;
+                    npc.finishTime = m_player.finishTime + (remZ / unitsPerSec) + (i * 0.18);
+                    npc.hasFinished = true;
+                }
+            }
+        }
+
+        // Update live race positions (1st to 8th) for player and all AI racers
+        int prevPlayerPos = m_player.currentPosition;
+        QVector<RaceStandingEntry> standings = getRaceStandings();
+        for (const RaceStandingEntry& e : standings) {
+            if (e.isPlayer) {
+                m_player.currentPosition = e.position;
+            } else {
+                for (int i = 0; i < m_traffic.size(); ++i) {
+                    if (m_traffic[i].racerName == e.name) {
+                        m_traffic[i].currentPosition = e.position;
                     }
                 }
-                npc.assignedLane = bestLane;
-                npc.targetX = laneCoords[bestLane];
             }
         }
 
-        // Exact same road-speed formula as the player so relative speeds match 1:1!
-        qreal absSpd = qAbs(npc.speed);
-        qreal worldSpeed = (absSpd > 0.2)
-            ? ((absSpd / 3.6) * 62.0 + 240.0 * qMin(1.0, absSpd / 22.0)) * dt
-            : 0.0;
-        npc.worldZ += worldSpeed;
-
-        // Check if this AI racer crossed the Finish Line
-        if (!npc.hasFinished && npc.worldZ >= m_player.finishLineZ) {
-            npc.hasFinished = true;
-            npc.finishTime = qMax(0.1, m_player.raceTime);
+        // Award Career Coins based on final finishing position & difficulty multiplier
+        if (justFinishedNow && !m_player.raceRewardClaimed) {
+            m_player.raceRewardClaimed = true;
+            CoinReward reward = computeCoinReward(
+                m_player.currentPosition,
+                static_cast<int>(m_difficulty),
+                !m_remoteCars.isEmpty(),
+                m_player.crashCount);
+            m_player.lastRaceCoinsEarned = reward.total;
+            m_player.lastRaceBaseCoins = reward.base;
+            m_player.lastRaceCleanBonus = reward.cleanBonus;
+            m_player.lastRaceCoinMult = reward.difficultyMult * reward.multiplayerMult;
+            m_profile.recordRace(m_player.currentPosition, reward.total);
+            m_player.lastAnnouncement = QString("CHECKERED FLAG P%1/%2!  +%3 COINS EARNED (WALLET: %4 COINS)")
+                                            .arg(m_player.currentPosition)
+                                            .arg(m_player.totalRacers)
+                                            .arg(reward.total)
+                                            .arg(m_profile.coins);
+            m_player.announcementTimer = 4.5;
+            emit raceFinishedWithReward(m_player.currentPosition, reward.total);
+        }
+        if (!m_player.raceFinished && m_player.raceTime > 0.3 && m_player.currentPosition < prevPlayerPos) {
+            int gained = prevPlayerPos - m_player.currentPosition;
+            m_player.score += gained * 1000;
+            m_player.lastAnnouncement = (m_player.currentPosition == 1)
+                                            ? QString("RACE LEADER! OVERTAKE FOR P1 / %1 (+%2 PTS)").arg(m_player.totalRacers).arg(gained * 1000)
+                                            : QString("OVERTAKE! ADVANCED TO P%1 / %2 (+%3 PTS)").arg(m_player.currentPosition).arg(m_player.totalRacers).arg(gained * 1000);
+            m_player.announcementTimer = 2.4;
         }
 
-        // Blinker & lateral lane-change interpolation
-        npc.blinkerTimer += dt;
-        npc.blinkerFlash = (fmod(npc.blinkerTimer, 0.28) < 0.14);
-        if (qAbs(npc.x - npc.targetX) > 0.02) {
-            npc.x += (npc.targetX - npc.x) * 2.8 * dt;
-            if (!npc.hazardLights) {
-                npc.turnLeft = (npc.targetX < npc.x);
-                npc.turnRight = (npc.targetX > npc.x);
-            }
-        } else {
-            npc.x = npc.targetX;
-            if (!npc.hazardLights) {
-                npc.turnLeft = false;
-                npc.turnRight = false;
-            }
+        if (m_player.raceFinished && m_player.announcementTimer < 100.0) {
+            m_player.lastAnnouncement = QString("FINISH LINE! YOU FINISHED P%1 / %2 (%3s) — PRESS [R] TO RACE AGAIN")
+                                            .arg(m_player.currentPosition)
+                                            .arg(m_player.totalRacers)
+                                            .arg(QString::number(m_player.finishTime, 'f', 2));
+            m_player.announcementTimer = 999.0;
         }
-    }
 
-    // Check if the Player crossed the Finish Line!
-    bool justFinishedNow = false;
-    if (!m_player.raceFinished && m_player.worldZ >= m_player.finishLineZ) {
-        m_player.raceFinished = true;
-        m_player.finishTime = qMax(0.1, m_player.raceTime);
-        justFinishedNow = true;
-
-        // Compute projected finish times for any AI racers still behind the finish line
-        for (int i = 0; i < m_traffic.size(); ++i) {
-            NPCCar& npc = m_traffic[i];
-            if (!npc.hasFinished) {
-                qreal remZ = qMax(40.0, m_player.finishLineZ - npc.worldZ);
-                qreal estSpd = qMax(165.0, npc.speed);
-                qreal unitsPerSec = (estSpd / 3.6) * 62.0 + 240.0;
-                npc.finishTime = m_player.finishTime + (remZ / unitsPerSec) + (i * 0.18);
-                npc.hasFinished = true;
-            }
-        }
+        if (true) return;
     }
-
-    // Update live race positions (1st to 8th) for player and all AI racers
-    int prevPlayerPos = m_player.currentPosition;
-    QVector<RaceStandingEntry> standings = getRaceStandings();
-    for (const RaceStandingEntry& e : standings) {
-        if (e.isPlayer) {
-            m_player.currentPosition = e.position;
-        } else {
-            for (int i = 0; i < m_traffic.size(); ++i) {
-                if (m_traffic[i].racerName == e.name) {
-                    m_traffic[i].currentPosition = e.position;
-                }
-            }
-        }
-    }
-
-    // Award Career Coins based on final finishing position & difficulty multiplier
-    if (justFinishedNow && !m_player.raceRewardClaimed) {
-        m_player.raceRewardClaimed = true;
-        CoinReward reward = computeCoinReward(
-            m_player.currentPosition,
-            static_cast<int>(m_difficulty),
-            !m_remoteCars.isEmpty(),
-            m_player.crashCount);
-        m_player.lastRaceCoinsEarned = reward.total;
-        m_player.lastRaceBaseCoins = reward.base;
-        m_player.lastRaceCleanBonus = reward.cleanBonus;
-        m_player.lastRaceCoinMult = reward.difficultyMult * reward.multiplayerMult;
-        m_profile.recordRace(m_player.currentPosition, reward.total);
-        m_player.lastAnnouncement = QString("CHECKERED FLAG P%1/%2!  +%3 COINS EARNED (WALLET: %4 COINS)")
-            .arg(m_player.currentPosition)
-            .arg(m_player.totalRacers)
-            .arg(reward.total)
-            .arg(m_profile.coins);
-        m_player.announcementTimer = 4.5;
-        emit raceFinishedWithReward(m_player.currentPosition, reward.total);
-    }
-    if (!m_player.raceFinished && m_player.raceTime > 0.3 && m_player.currentPosition < prevPlayerPos) {
-        int gained = prevPlayerPos - m_player.currentPosition;
-        m_player.score += gained * 1000;
-        m_player.lastAnnouncement = (m_player.currentPosition == 1)
-            ? QString("RACE LEADER! OVERTAKE FOR P1 / %1 (+%2 PTS)").arg(m_player.totalRacers).arg(gained * 1000)
-            : QString("OVERTAKE! ADVANCED TO P%1 / %2 (+%3 PTS)").arg(m_player.currentPosition).arg(m_player.totalRacers).arg(gained * 1000);
-        m_player.announcementTimer = 2.4;
-    }
-
-    if (m_player.raceFinished && m_player.announcementTimer < 100.0) {
-        m_player.lastAnnouncement = QString("FINISH LINE! YOU FINISHED P%1 / %2 (%3s) — PRESS [R] TO RACE AGAIN")
-            .arg(m_player.currentPosition)
-            .arg(m_player.totalRacers)
-            .arg(QString::number(m_player.finishTime, 'f', 2));
-        m_player.announcementTimer = 999.0;
-    }
-
-    if (true) return;
-  }
-    const qreal laneCoords[4] = { -0.75, -0.25, 0.25, 0.75 };
+    const qreal laneCoords[4] = {-0.75, -0.25, 0.25, 0.75};
     int totalTrackLen = m_track.trackLength();
 
     for (int i = 0; i < m_traffic.size(); ++i) {
@@ -1447,9 +1444,12 @@ void GameEngine::updateTraffic(qreal dt) {
                 int curLane = npc.assignedLane;
                 int newLane = curLane;
 
-                if (curLane == 1) newLane = 2;
-                else if (curLane == 3) newLane = 2;
-                else newLane = (m_rng.generate() % 2 == 0) ? 1 : 3;
+                if (curLane == 1)
+                    newLane = 2;
+                else if (curLane == 3)
+                    newLane = 2;
+                else
+                    newLane = (m_rng.generate() % 2 == 0) ? 1 : 3;
 
                 npc.assignedLane = newLane;
                 npc.targetX = laneCoords[newLane];
@@ -1616,4 +1616,3 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
         }
     }
 }
-

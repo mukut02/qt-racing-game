@@ -33,20 +33,20 @@ enum MultiplayerState {
 #pragma pack(push, 1)
 struct TelemetryPacket {
     uint32_t magic;       // 0x41504558 ("APEX")
-    uint8_t  peerId;      // 0 for Host, 1-7 for clients
+    uint8_t peerId;       // 0 for Host, 1-7 for clients
     uint32_t sequence;    // Monotonic packet ID
     uint32_t timestampMs; // Elapsed ms for round-trip latency
-    float    worldZ;
-    float    x;
-    float    speed;
-    float    steerAngle;
-    float    pitchG;
-    float    rollG;
-    float    skidAngle;
-    uint8_t  carModel;
-    uint8_t  flags;       // bit 0: isBraking, 1: isCrashing, 2: hazardLights, 3: horn, 4: hasFinished
-    float    finishTime;
-    float    health;
+    float worldZ;
+    float x;
+    float speed;
+    float steerAngle;
+    float pitchG;
+    float rollG;
+    float skidAngle;
+    uint8_t carModel;
+    uint8_t flags; // bit 0: isBraking, 1: isCrashing, 2: hazardLights, 3: horn, 4: hasFinished
+    float finishTime;
+    float health;
 };
 #pragma pack(pop)
 
@@ -86,12 +86,12 @@ struct PeerInterpTarget {
     qreal targetPitchG = 0;
     qreal targetRollG = 0;
     qreal targetSkid = 0;
-    int   carModel = 0;
-    bool  isBraking = false;
-    bool  isCrashing = false;
-    bool  hazardLights = false;
-    bool  horn = false;
-    bool  hasFinished = false;
+    int carModel = 0;
+    bool isBraking = false;
+    bool isCrashing = false;
+    bool hazardLights = false;
+    bool horn = false;
+    bool hasFinished = false;
     qreal finishTime = 0;
     qreal health = 100.0;
     qint64 lastPacketTimeMs = 0;
@@ -222,15 +222,15 @@ private:
     QTimer* m_searchTimer = nullptr;
 
     QTcpServer* m_tcpServer = nullptr;
-    QTcpSocket* m_clientTcpSocket = nullptr; // For client connecting to host
+    QTcpSocket* m_clientTcpSocket = nullptr;    // For client connecting to host
     QTcpSocket* m_relayControlSocket = nullptr; // Host control link to Cloud/WAN Relay Server
     QTcpSocket* m_relayLobbySocket = nullptr;   // Global room browser link to Cloud/WAN Relay Server
-    QList<QTcpSocket*> m_pendingClients;     // Unauthenticated sockets awaiting AUTH
+    QList<QTcpSocket*> m_pendingClients;        // Unauthenticated sockets awaiting AUTH
     QUdpSocket* m_udpSocket = nullptr;
     QUdpSocket* m_beaconSocket = nullptr;
 
-    QString m_relayServerEndpoint;           // e.g. "relay.example.com:7779" or "127.0.0.1:7779"
-    QString m_remoteHostEndpoint = "AUTO";   // "AUTO" or "ip:port" / "domain:port" for direct cross-LAN join
+    QString m_relayServerEndpoint;         // e.g. "relay.example.com:7779" or "127.0.0.1:7779"
+    QString m_remoteHostEndpoint = "AUTO"; // "AUTO" or "ip:port" / "domain:port" for direct cross-LAN join
 
     quint16 m_localTcpPort = 7777;
     quint16 m_localUdpPort = 7778;

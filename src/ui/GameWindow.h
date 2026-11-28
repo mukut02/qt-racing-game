@@ -17,7 +17,7 @@
 class GameWindow : public QWidget {
     Q_OBJECT
 public:
-    explicit GameWindow(QWidget *parent = nullptr);
+    explicit GameWindow(QWidget* parent = nullptr);
     ~GameWindow() = default;
 
     void setShowMainMenu(bool show) {
@@ -30,13 +30,13 @@ public:
     GameEngine& getEngine() { return m_engine; }
 
 protected:
-    void paintEvent(QPaintEvent *event) override;
-    void keyPressEvent(QKeyEvent *event) override;
-    void keyReleaseEvent(QKeyEvent *event) override;
-    void focusOutEvent(QFocusEvent *event) override;
-    void mousePressEvent(QMouseEvent *event) override;
-    void mouseReleaseEvent(QMouseEvent *event) override;
-    void mouseMoveEvent(QMouseEvent *event) override;
+    void paintEvent(QPaintEvent* event) override;
+    void keyPressEvent(QKeyEvent* event) override;
+    void keyReleaseEvent(QKeyEvent* event) override;
+    void focusOutEvent(QFocusEvent* event) override;
+    void mousePressEvent(QMouseEvent* event) override;
+    void mouseReleaseEvent(QMouseEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
 
 private slots:
     void onGameLoop();
@@ -59,7 +59,7 @@ private:
     QTimer m_loopTimer;
     QElapsedTimer m_frameTimer;
     qreal m_lastDt = 0.016;
-    FixedStepper m_stepper;   // turns real frame time into fixed 1/120 s simulation steps
+    FixedStepper m_stepper; // turns real frame time into fixed 1/120 s simulation steps
     qreal m_menuAnimTime = 0.0;
 
     bool m_keyGas = false;

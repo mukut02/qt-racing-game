@@ -57,7 +57,7 @@ class TstProfile : public QObject {
 private slots:
     void initTestCase() {
         PlayerProfile p;
-        p.load();   // creates the schema
+        p.load(); // creates the schema
     }
 
     void registerThenLoginRoundTrip() {
@@ -146,7 +146,7 @@ private slots:
         QVERIFY(dbValue(user, "password_hash").startsWith("pbkdf2_sha256$"));
 
         p.logout();
-        QVERIFY2(p.loginAccount(user, "hunter22", err), qPrintable(err));   // still works afterwards
+        QVERIFY2(p.loginAccount(user, "hunter22", err), qPrintable(err)); // still works afterwards
     }
 
     void legacyAccountWithWrongPasswordIsNotUpgraded() {
@@ -162,13 +162,13 @@ private slots:
         QTest::addColumn<QString>("user");
         QTest::addColumn<QString>("password");
         QTest::addColumn<bool>("ok");
-        QTest::newRow("valid")          << "Racer_1-x"          << "longenough1"   << true;
-        QTest::newRow("short name")     << "ab"                 << "longenough1"   << false;
-        QTest::newRow("long name")      << QString(21, 'a')     << "longenough1"   << false;
-        QTest::newRow("space in name")  << "has space"          << "longenough1"   << false;
-        QTest::newRow("short password") << "Racer_2"            << "1234567"       << false;
-        QTest::newRow("long password")  << "Racer_3"            << QString(129, 'x') << false;
-        QTest::newRow("max password")   << "Racer_4"            << QString(128, 'x') << true;
+        QTest::newRow("valid") << "Racer_1-x" << "longenough1" << true;
+        QTest::newRow("short name") << "ab" << "longenough1" << false;
+        QTest::newRow("long name") << QString(21, 'a') << "longenough1" << false;
+        QTest::newRow("space in name") << "has space" << "longenough1" << false;
+        QTest::newRow("short password") << "Racer_2" << "1234567" << false;
+        QTest::newRow("long password") << "Racer_3" << QString(129, 'x') << false;
+        QTest::newRow("max password") << "Racer_4" << QString(128, 'x') << true;
     }
     void registrationRulesMatchTheServer() {
         QFETCH(QString, user);

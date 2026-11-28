@@ -8,8 +8,8 @@
 // It has no Qt dependency so it can be unit tested on its own.
 class FixedStepper {
 public:
-    static constexpr double kSimDt = 1.0 / 120.0;   // simulation step, seconds
-    static constexpr int kMaxStepsPerFrame = 8;     // spiral-of-death guard
+    static constexpr double kSimDt = 1.0 / 120.0; // simulation step, seconds
+    static constexpr int kMaxStepsPerFrame = 8;   // spiral-of-death guard
 
     // Adds `frameDt` seconds and returns how many simulation steps to run this frame (0..kMaxStepsPerFrame).
     // Time beyond the cap is dropped, so a long stall slows the game down instead of freezing it.

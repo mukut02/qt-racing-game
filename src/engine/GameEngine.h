@@ -12,13 +12,13 @@
 struct CrashSpark {
     qreal worldZ = 0;
     qreal x = 0;
-    qreal y = 0;      // World elevation height above road
+    qreal y = 0; // World elevation height above road
     qreal vx = 0;
     qreal vy = 0;
     qreal vz = 0;
     qreal life = 1.0;
     qreal maxLife = 1.0;
-    int type = 0;     // 0: golden spark, 1: glass fragment, 2: smoke puff
+    int type = 0; // 0: golden spark, 1: glass fragment, 2: smoke puff
     qreal size = 4.0;
 };
 
@@ -26,9 +26,9 @@ struct NPCCar {
     int id = 0;
     VehicleType type = VEHICLE_SEDAN_SILVER;
     qreal worldZ = 0;
-    qreal x = 0;          // -1.0 to 1.0 (lanes)
-    qreal targetX = 0;    // For lane changes
-    qreal speed = 100;    // km/h
+    qreal x = 0;       // -1.0 to 1.0 (lanes)
+    qreal targetX = 0; // For lane changes
+    qreal speed = 100; // km/h
     qreal maxSpeed = 130;
     int assignedLane = 0; // 0: Far Left (Oncoming), 1: Mid Left, 2: Mid Right, 3: Far Right
     bool isOncoming = false;
@@ -45,10 +45,10 @@ struct NPCCar {
     // Realistic Post-Crash Reaction & Dynamics
     bool isCrashing = false;
     qreal crashRecoveryTimer = 0;
-    qreal lateralVelocity = 0;    // Knockback sideways speed across lanes
-    qreal skidAngle = 0;          // Fishtailing rotation angle in radians
-    bool hazardLights = false;    // Emergency 4-way flashers
-    qreal signalWarnTimer = 0;    // Pre-lane-change signal warning duration
+    qreal lateralVelocity = 0; // Knockback sideways speed across lanes
+    qreal skidAngle = 0;       // Fishtailing rotation angle in radians
+    bool hazardLights = false; // Emergency 4-way flashers
+    qreal signalWarnTimer = 0; // Pre-lane-change signal warning duration
     bool isOvertaking = false;
     QString racerName;
     int currentPosition = 1;
@@ -85,24 +85,24 @@ struct InfotainmentState {
 
 struct PlayerCar {
     qreal worldZ = 0;
-    qreal x = 0;               // Road position: -1.0 to 1.0 (lanes)
-    qreal speed = 0;           // km/h (0 to 200)
-    qreal maxSpeed = 200;      // km/h (competitive cap)
-    qreal accelRate = 58;      // Base acceleration
-    qreal brakeRate = 95;      // Braking deceleration
-    qreal steerAngle = 0;      // -1.0 (left) to 1.0 (right)
+    qreal x = 0;          // Road position: -1.0 to 1.0 (lanes)
+    qreal speed = 0;      // km/h (0 to 200)
+    qreal maxSpeed = 200; // km/h (competitive cap)
+    qreal accelRate = 58; // Base acceleration
+    qreal brakeRate = 95; // Braking deceleration
+    qreal steerAngle = 0; // -1.0 (left) to 1.0 (right)
     qreal steerTarget = 0;
 
-    int gear = 1;              // 1 to 6, 0 for Neutral, -1 for Reverse
-    qreal rpm = 900;           // 800 to 8000
+    int gear = 1;    // 1 to 6, 0 for Neutral, -1 for Reverse
+    qreal rpm = 900; // 800 to 8000
     qreal targetRpm = 900;
-    qreal boostBar = 0.0;      // 0.0 to 1.0 (turbo boost)
+    qreal boostBar = 0.0; // 0.0 to 1.0 (turbo boost)
 
     // Cockpit dynamic suspension & track momentum
-    qreal pitchG = 0;          // Acceleration squat / braking dive / hill crest pitch
-    qreal rollG = 0;           // Lateral sway into turns
-    qreal roadBanking = 0;     // Dynamic track banking on curves
-    qreal vibration = 0;       // Road and engine vibration
+    qreal pitchG = 0;      // Acceleration squat / braking dive / hill crest pitch
+    qreal rollG = 0;       // Lateral sway into turns
+    qreal roadBanking = 0; // Dynamic track banking on curves
+    qreal vibration = 0;   // Road and engine vibration
     qreal suspensionRebound = 0;
     qreal verticalOffset = 0;   // Subtle upward/downward car body & suspension bump motion (px)
     qreal verticalVelocity = 0; // Vertical spring-damper velocity
@@ -111,10 +111,10 @@ struct PlayerCar {
     // Sideways POV glance
     bool lookingLeft = false;
     bool lookingRight = false;
-    qreal povPan = 0;          // -1.0 (left window glance), 0.0 (forward), +1.0 (right window glance)
+    qreal povPan = 0; // -1.0 (left window glance), 0.0 (forward), +1.0 (right window glance)
 
     // Dynamic front windshield glass states
-    qreal wiperAngle = 0;      // 0 to 75 deg
+    qreal wiperAngle = 0; // 0 to 75 deg
     bool wipersActive = true;
     qreal wiperDirection = 1.0;
     qreal glassReflectionOffset = 0;
@@ -129,24 +129,24 @@ struct PlayerCar {
     bool thirdPersonView = false;
 
     // Realistic Car Health & Crash Counter
-    int health = 100;              // 0 to 100%
-    int crashCount = 0;           // Total collisions
-    bool isWrecked = false;       // Health == 0 (engine totaled, must press R)
-    qreal collisionCooldown = 0;  // Debounce cooldown between crash impacts
-    qreal damageFlashTimer = 0;   // Red damage vignette on impact
+    int health = 100;            // 0 to 100%
+    int crashCount = 0;          // Total collisions
+    bool isWrecked = false;      // Health == 0 (engine totaled, must press R)
+    qreal collisionCooldown = 0; // Debounce cooldown between crash impacts
+    qreal damageFlashTimer = 0;  // Red damage vignette on impact
 
     // Stats & Scoring (Traffic Rider inspired)
     int score = 0;
     int nearMissCombo = 1;
     qreal comboTimer = 0;
-    qreal distanceTraveled = 0;   // km
+    qreal distanceTraveled = 0; // km
     int currentSector = 1;
     int lastSectorAnnounced = 1;
     QString lastAnnouncement;
     qreal announcementTimer = 0;
     qreal crashTimer = 0;
-    qreal impactCameraShake = 0;  // High-frequency crash camera jolt
-    qreal lateralRecoil = 0;      // Lateral displacement recoil from collision
+    qreal impactCameraShake = 0; // High-frequency crash camera jolt
+    qreal lateralRecoil = 0;     // Lateral displacement recoil from collision
     qreal raceTime = 0.0;
     qreal finishTime = 0.0;
     bool raceFinished = false;
@@ -155,15 +155,15 @@ struct PlayerCar {
     qreal finishLineZ = 48000.0;
 
     // Merged Contributor Features: 4 Selectable Supercars, 5 Engines, Coin Economy, ADAS, AR Guides & 3D Z-Buffer Mode
-    int selectedCar = 0;               // 0: APEX GT-R, 1: VORTEX V12, 2: DRIFT SPEC-R, 3: TITAN ENFORCER
-    int selectedEngine = 0;            // 0: STREET I4, 1: TWIN-TURBO V6, 2: SUPERCHARGED V8, 3: HYBRID V10, 4: QUAD-TURBO W16
+    int selectedCar = 0;    // 0: APEX GT-R, 1: VORTEX V12, 2: DRIFT SPEC-R, 3: TITAN ENFORCER
+    int selectedEngine = 0; // 0: STREET I4, 1: TWIN-TURBO V6, 2: SUPERCHARGED V8, 3: HYBRID V10, 4: QUAD-TURBO W16
     QString carModelName = "APEX GT-R";
     QString engineModelName = "STREET I4 TURBO";
     int horsepower = 280;
     qreal lowSpeedTorqueBonus = 0.0;
     qreal highSpeedBoostBonus = 0.0;
-    qreal armorMultiplier = 1.0;       // Damage resistance scaling per car + engine
-    qreal gripMultiplier = 1.0;        // Cornering & steering response scaling per car + engine
+    qreal armorMultiplier = 1.0; // Damage resistance scaling per car + engine
+    qreal gripMultiplier = 1.0;  // Cornering & steering response scaling per car + engine
 
     // Race Coin Reward Telemetry (populated at Finish Line)
     int lastRaceCoinsEarned = 0;
@@ -171,17 +171,17 @@ struct PlayerCar {
     int lastRaceCleanBonus = 0;
     qreal lastRaceCoinMult = 1.0;
     bool raceRewardClaimed = false;
-    bool adasEnabled = false;          // OFF by default so car drives straight unless ADAS ([2]/[G]) is enabled
-    bool arGuidesEnabled = true;       // Toggleable 3D AR Bumper Trajectory Rails & Passing Brackets ([F])
-    bool zBuffer3DMode = true;         // Toggleable Full-Depth 3D Z-Buffer & Polygon Shading Pipeline ([Z]/[L])
-    bool slipstreamActive = false;     // Active aerodynamic drafting lock behind lead car
-    int pixelSize = 1;                 // Variable Retro Software Pixelation: 1px, 2px, 3px, 4px, 6px ([J] / [5]-[9])
-    bool crtScanlines = false;         // Retro CRT Phosphor Scanline Toggle ([K])
-    qreal roadSlopeDeg = 0.0;          // Live uneven road vertical pitch/slope in degrees
-    qreal roadBankDeg = 0.0;           // Live 3D road camber/banking angle in degrees
-    bool crestWarning = false;         // True when approaching a steep hill crest
-    qreal adasRadarDistM = 99.0;       // Ultrasonic forward radar distance in meters
-    qreal adasBestLaneX = 0.25;        // Clearest passing lane center (-0.75, -0.25, +0.25, +0.75)
+    bool adasEnabled = false;            // OFF by default so car drives straight unless ADAS ([2]/[G]) is enabled
+    bool arGuidesEnabled = true;         // Toggleable 3D AR Bumper Trajectory Rails & Passing Brackets ([F])
+    bool zBuffer3DMode = true;           // Toggleable Full-Depth 3D Z-Buffer & Polygon Shading Pipeline ([Z]/[L])
+    bool slipstreamActive = false;       // Active aerodynamic drafting lock behind lead car
+    int pixelSize = 1;                   // Variable Retro Software Pixelation: 1px, 2px, 3px, 4px, 6px ([J] / [5]-[9])
+    bool crtScanlines = false;           // Retro CRT Phosphor Scanline Toggle ([K])
+    qreal roadSlopeDeg = 0.0;            // Live uneven road vertical pitch/slope in degrees
+    qreal roadBankDeg = 0.0;             // Live 3D road camber/banking angle in degrees
+    bool crestWarning = false;           // True when approaching a steep hill crest
+    qreal adasRadarDistM = 99.0;         // Ultrasonic forward radar distance in meters
+    qreal adasBestLaneX = 0.25;          // Clearest passing lane center (-0.75, -0.25, +0.25, +0.75)
     bool adasInterventionActive = false; // True when ADAS obstacle-avoidance steer/brake assist is active
 };
 
@@ -204,7 +204,7 @@ enum GameDifficulty {
 class GameEngine : public QObject {
     Q_OBJECT
 public:
-    explicit GameEngine(QObject *parent = nullptr);
+    explicit GameEngine(QObject* parent = nullptr);
 
     void setTrackTheme(TrackTheme theme);
     void setTimeOfDay(TimeOfDay tod) { m_timeOfDay = tod; }
@@ -309,7 +309,7 @@ public:
     void seekMusic(qreal fraction) {
         m_infoState.trackElapsed = qBound(0.0, fraction * m_infoState.trackDuration, m_infoState.trackDuration);
     }
-    void setVisualizerLevels(const qreal *levels, int count) {
+    void setVisualizerLevels(const qreal* levels, int count) {
         int n = qMin(count, 16);
         for (int i = 0; i < n; ++i) {
             m_infoState.visualizer[i] = levels[i];

@@ -71,10 +71,10 @@ private slots:
         const QString user = uniqueUser();
         QVERIFY2(p.registerAccount(user, "TurboPass99", err), qPrintable(err));
 
-        p.recordRace(1, 750);               // P1 win: 500 + 750
+        p.recordRace(1, 750); // P1 win: 500 + 750
         QCOMPARE(p.coins, 1250);
         QCOMPARE(p.wins, 1);
-        QVERIFY(p.buyEngine(1));            // TWIN-TURBO V6 costs 800
+        QVERIFY(p.buyEngine(1)); // TWIN-TURBO V6 costs 800
         QVERIFY(p.ownsEngine(1));
         QCOMPARE(p.coins, 450);
         p.logout();
@@ -111,7 +111,7 @@ private slots:
         QString err;
         QVERIFY2(p.registerAccount(uniqueUser(), "TurboPass99", err), qPrintable(err));
         const int before = p.coins;
-        QVERIFY(!p.buyEngine(3));           // far above the starting 500 coins
+        QVERIFY(!p.buyEngine(3)); // far above the starting 500 coins
         QCOMPARE(p.coins, before);
         QVERIFY(!p.ownsEngine(3));
     }

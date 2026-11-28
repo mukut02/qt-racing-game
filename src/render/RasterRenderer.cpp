@@ -110,35 +110,35 @@ void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int scr
             renderThirdPersonHUD(painter, engine, screenWidth, screenHeight);
         } else {
             // Side window glass tint & diagonal reflection highlights
-        painter.drawImage(QRect(0, 0, screenWidth, screenHeight), RasterAssets::instance().getSideGlassOverlay());
+            painter.drawImage(QRect(0, 0, screenWidth, screenHeight), RasterAssets::instance().getSideGlassOverlay());
 
-        // Adjacent side lane cars passing right outside the side windows!
-        renderSideWindowsAndAdjacentCars(painter, engine, screenWidth, screenHeight);
+            // Adjacent side lane cars passing right outside the side windows!
+            renderSideWindowsAndAdjacentCars(painter, engine, screenWidth, screenHeight);
 
-        // 3 Real-time Mirrors (Left side mirror, Center rearview mirror, Right side mirror)
-        // High-performance staggered mirror updates: all 3 mirrors remain active and displayed on screen,
-        // but only 1 mirror scene is re-rendered per frame, boosting overall gameplay FPS by over 2x!
-        bool updateRear = (!m_mirrorsInitialized || (m_frameCounter % 2 == 0));
-        bool updateLeft = (!m_mirrorsInitialized || (m_frameCounter % 4 == 1));
-        bool updateRight = (!m_mirrorsInitialized || (m_frameCounter % 4 == 3));
+            // 3 Real-time Mirrors (Left side mirror, Center rearview mirror, Right side mirror)
+            // High-performance staggered mirror updates: all 3 mirrors remain active and displayed on screen,
+            // but only 1 mirror scene is re-rendered per frame, boosting overall gameplay FPS by over 2x!
+            bool updateRear = (!m_mirrorsInitialized || (m_frameCounter % 2 == 0));
+            bool updateLeft = (!m_mirrorsInitialized || (m_frameCounter % 4 == 1));
+            bool updateRight = (!m_mirrorsInitialized || (m_frameCounter % 4 == 3));
 
-        renderRearviewMirror(painter, engine, screenWidth, screenHeight, updateRear);
-        renderSideMirrors(painter, engine, screenWidth, screenHeight, updateLeft, updateRight);
-        m_mirrorsInitialized = true;
+            renderRearviewMirror(painter, engine, screenWidth, screenHeight, updateRear);
+            renderSideMirrors(painter, engine, screenWidth, screenHeight, updateLeft, updateRight);
+            m_mirrorsInitialized = true;
 
-        // Dynamic Front Windshield Glass Scene (Sun glare, reflections, HUD)
-        renderDynamicGlassReflections(painter, engine, screenWidth, screenHeight);
+            // Dynamic Front Windshield Glass Scene (Sun glare, reflections, HUD)
+            renderDynamicGlassReflections(painter, engine, screenWidth, screenHeight);
 
-        // Cockpit dashboard, instruments, infotainment
-        renderCockpit(painter, engine, screenWidth, screenHeight);
+            // Cockpit dashboard, instruments, infotainment
+            renderCockpit(painter, engine, screenWidth, screenHeight);
 
-        // Dynamic Animated Windshield Wipers sweeping across the front glass
-        int pitchOffset = qRound(player.pitchG * 90.0);
-        int rollOffset = qRound(player.rollG * 60.0);
-        renderAnimatedWipers(painter, engine, screenWidth, screenHeight, rollOffset, pitchOffset);
+            // Dynamic Animated Windshield Wipers sweeping across the front glass
+            int pitchOffset = qRound(player.pitchG * 90.0);
+            int rollOffset = qRound(player.rollG * 60.0);
+            renderAnimatedWipers(painter, engine, screenWidth, screenHeight, rollOffset, pitchOffset);
 
-        // Windshield Holographic Head-Up Display (HUD)
-        renderWindshieldHolographicHUD(painter, engine, screenWidth, screenHeight, rollOffset, pitchOffset);
+            // Windshield Holographic Head-Up Display (HUD)
+            renderWindshieldHolographicHUD(painter, engine, screenWidth, screenHeight, rollOffset, pitchOffset);
 
             renderSteeringWheel(painter, engine, screenWidth, screenHeight);
         }
@@ -217,7 +217,7 @@ void RasterRenderer::renderBackdrop(QPainter& p, const GameEngine& engine, int w
         p.setRenderHint(QPainter::Antialiasing, true);
         qreal cloudShift = player.distanceTraveled * 80.0 + m_rainAnimTime * 25.0;
         QColor topCol = (tod == TIME_SUNSET) ? QColor(255, 225, 185, 105) : QColor(255, 255, 255, 115);
-        QColor botCol = (tod == TIME_SUNSET) ? QColor(195, 110, 95, 55)   : QColor(175, 195, 220, 60);
+        QColor botCol = (tod == TIME_SUNSET) ? QColor(195, 110, 95, 55) : QColor(175, 195, 220, 60);
 
         for (int c = 0; c < 5; ++c) {
             qreal cx = fmod(c * 260.0 + cloudShift * (0.35 + c * 0.12) - (m_cameraHeading * 240.0), w + 300.0) - 150.0;
@@ -499,9 +499,7 @@ void RasterRenderer::renderApproachingMountains(QPainter& p, const GameEngine& e
     foothills.lineTo(w, horizonY + 2);
     foothills.lineTo(0, horizonY + 2);
     foothills.closeSubpath();
-    QColor footColor = (theme == THEME_RED_ROCK) ? QColor(95, 42, 22) :
-                       (theme == THEME_ALPINE_CLIMB ? QColor(36, 48, 38) :
-                       (theme == THEME_SUNSET_COAST ? QColor(48, 62, 45) : QColor(18, 22, 35)));
+    QColor footColor = (theme == THEME_RED_ROCK) ? QColor(95, 42, 22) : (theme == THEME_ALPINE_CLIMB ? QColor(36, 48, 38) : (theme == THEME_SUNSET_COAST ? QColor(48, 62, 45) : QColor(18, 22, 35)));
     QLinearGradient footGouraud(0, horizonY - 46.0, 0, horizonY + 2.0);
     footGouraud.setColorAt(0.0, footColor.lighter(145));
     footGouraud.setColorAt(0.5, footColor);
@@ -510,8 +508,7 @@ void RasterRenderer::renderApproachingMountains(QPainter& p, const GameEngine& e
 
     // Soft atmospheric haze band across the mountain base
     QLinearGradient hazeGrad(0, horizonY - 45, 0, horizonY + 2);
-    QColor hazeCol = (tod == TIME_NIGHT) ? QColor(10, 14, 22, 130) :
-                     (tod == TIME_SUNSET ? QColor(245, 140, 75, 110) : QColor(210, 230, 255, 120));
+    QColor hazeCol = (tod == TIME_NIGHT) ? QColor(10, 14, 22, 130) : (tod == TIME_SUNSET ? QColor(245, 140, 75, 110) : QColor(210, 230, 255, 120));
     hazeGrad.setColorAt(0.0, QColor(hazeCol.red(), hazeCol.green(), hazeCol.blue(), 0));
     hazeGrad.setColorAt(1.0, hazeCol);
     p.fillRect(0, horizonY - 45, w, 47, hazeGrad);
@@ -573,7 +570,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
 
     qreal baseCurve = isMirror ? -baseSeg0.curve : baseSeg0.curve;
     qreal dx = -baseCurve * basePercent;
-    qreal x  = -dx * basePercent;
+    qreal x = -dx * basePercent;
 
     QVector<RoadSegment> segs;
     segs.reserve(drawDistance);
@@ -664,7 +661,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
 
         const qreal fog1 = fogAmount(s.p1.camZ);
         const qreal fog2 = fogAmount(s.p2.camZ);
-        const qreal fog  = fog1;
+        const qreal fog = fog1;
 
         // Per-Vertex 3D Surface Normals N1 (at near edge p1) and N2 (at far edge p2) for Gouraud & Phong Shading
         qreal slope1 = (s.p2.worldY - s.p1.worldY) / (qreal)segLen;
@@ -684,13 +681,15 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
         // Gouraud-interpolated terrain strip (smoothly interpolates vertex lighting & atmospheric fog from p2 to p1)
         {
             QColor tCol1 = fogMix(QColor(
-                qBound(6, qRound(terrainColor.red()   * nDotL1), 245),
-                qBound(6, qRound(terrainColor.green() * nDotL1), 245),
-                qBound(8, qRound(terrainColor.blue()  * nDotL1), 250)), fog1);
+                                      qBound(6, qRound(terrainColor.red() * nDotL1), 245),
+                                      qBound(6, qRound(terrainColor.green() * nDotL1), 245),
+                                      qBound(8, qRound(terrainColor.blue() * nDotL1), 250)),
+                                  fog1);
             QColor tCol2 = fogMix(QColor(
-                qBound(6, qRound(terrainColor.red()   * nDotL2 * 0.92), 245),
-                qBound(6, qRound(terrainColor.green() * nDotL2 * 0.92), 245),
-                qBound(8, qRound(terrainColor.blue()  * nDotL2 * 0.92), 250)), fog2);
+                                      qBound(6, qRound(terrainColor.red() * nDotL2 * 0.92), 245),
+                                      qBound(6, qRound(terrainColor.green() * nDotL2 * 0.92), 245),
+                                      qBound(8, qRound(terrainColor.blue() * nDotL2 * 0.92), 250)),
+                                  fog2);
             QLinearGradient terrainGouraud(0, s.p2.screenY, 0, s.p1.screenY + 1);
             terrainGouraud.setColorAt(0.0, tCol2);
             terrainGouraud.setColorAt(1.0, tCol1);
@@ -713,35 +712,34 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
             qreal ridgeH2 = s.p2.screenW * 0.24 * ridgeWave2;
 
             QColor baseBerm = (tod == TIME_NIGHT) ? QColor(18, 22, 30)
-                            : (theme == THEME_RED_ROCK ? QColor(138, 72, 42)
-                            : (theme == THEME_ALPINE_CLIMB ? QColor(175, 192, 212)
-                            : (theme == THEME_NEON_METROPOLIS ? QColor(34, 38, 52)
-                            : QColor(58, 78, 48))));
+                                                  : (theme == THEME_RED_ROCK ? QColor(138, 72, 42)
+                                                                             : (theme == THEME_ALPINE_CLIMB ? QColor(175, 192, 212)
+                                                                                                            : (theme == THEME_NEON_METROPOLIS ? QColor(34, 38, 52)
+                                                                                                                                              : QColor(58, 78, 48))));
             if (s.index % 2) baseBerm = baseBerm.darker(107);
 
             // Evaluate 3D surface normal N of left & right inner embankment slopes for Gouraud + Phong
             // Left embankment faces right (+X) and up (+Y); Right embankment faces left (-X) and up (+Y)
-            qreal leftNdotL  = qBound(0.42, 0.88 + 0.45 * lx + slope1 * 1.8, 1.48);
+            qreal leftNdotL = qBound(0.42, 0.88 + 0.45 * lx + slope1 * 1.8, 1.48);
             qreal rightNdotL = qBound(0.42, 0.88 - 0.45 * lx + slope1 * 1.8, 1.48);
-            qreal leftPhong  = qPow(qBound(0.0, 0.72 + 0.28 * lx, 1.0), 16.0) * (1.0 - fog1);
+            qreal leftPhong = qPow(qBound(0.0, 0.72 + 0.28 * lx, 1.0), 16.0) * (1.0 - fog1);
             qreal rightPhong = qPow(qBound(0.0, 0.72 - 0.28 * lx, 1.0), 16.0) * (1.0 - fog1);
 
             QColor leftInner1 = fogMix(baseBerm.lighter(qRound(100 * leftNdotL + leftPhong * 38.0)), fog1);
             QColor leftInner2 = fogMix(baseBerm.lighter(qRound(94 * leftNdotL)), fog2);
-            QColor leftOuter  = fogMix(baseBerm.darker(128), fog1);
+            QColor leftOuter = fogMix(baseBerm.darker(128), fog1);
 
             QColor rightInner1 = fogMix(baseBerm.lighter(qRound(100 * rightNdotL + rightPhong * 38.0)), fog1);
             QColor rightInner2 = fogMix(baseBerm.lighter(qRound(94 * rightNdotL)), fog2);
-            QColor rightOuter  = fogMix(baseBerm.darker(128), fog1);
+            QColor rightOuter = fogMix(baseBerm.darker(128), fog1);
 
             p.setPen(Qt::NoPen);
             // Left 3D Embankment Inner Slope (Roadside -> Ridge Crest)
             QPointF leftSlope[4] = {
                 QPointF(s.p1.screenX - bMid1, s.p1.screenY - ridgeH1),
                 QPointF(s.p2.screenX - bMid2, s.p2.screenY - ridgeH2),
-                QPointF(s.p2.screenX - bIn2,  s.p2.screenY),
-                QPointF(s.p1.screenX - bIn1,  s.p1.screenY)
-            };
+                QPointF(s.p2.screenX - bIn2, s.p2.screenY),
+                QPointF(s.p1.screenX - bIn1, s.p1.screenY)};
             QLinearGradient lgSlope(s.p1.screenX - bMid1, s.p1.screenY - ridgeH1, s.p1.screenX - bIn1, s.p1.screenY);
             lgSlope.setColorAt(0.0, leftInner1);
             lgSlope.setColorAt(1.0, leftInner2.darker(115));
@@ -753,18 +751,16 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
                 QPointF(s.p1.screenX - bOut1, s.p1.screenY),
                 QPointF(s.p2.screenX - bOut2, s.p2.screenY),
                 QPointF(s.p2.screenX - bMid2, s.p2.screenY - ridgeH2),
-                QPointF(s.p1.screenX - bMid1, s.p1.screenY - ridgeH1)
-            };
+                QPointF(s.p1.screenX - bMid1, s.p1.screenY - ridgeH1)};
             p.setBrush(leftOuter);
             p.drawPolygon(leftBack, 4);
 
             // Right 3D Embankment Inner Slope (Roadside -> Ridge Crest)
             QPointF rightSlope[4] = {
-                QPointF(s.p1.screenX + bIn1,  s.p1.screenY),
-                QPointF(s.p2.screenX + bIn2,  s.p2.screenY),
+                QPointF(s.p1.screenX + bIn1, s.p1.screenY),
+                QPointF(s.p2.screenX + bIn2, s.p2.screenY),
                 QPointF(s.p2.screenX + bMid2, s.p2.screenY - ridgeH2),
-                QPointF(s.p1.screenX + bMid1, s.p1.screenY - ridgeH1)
-            };
+                QPointF(s.p1.screenX + bMid1, s.p1.screenY - ridgeH1)};
             QLinearGradient rgSlope(s.p1.screenX + bMid1, s.p1.screenY - ridgeH1, s.p1.screenX + bIn1, s.p1.screenY);
             rgSlope.setColorAt(0.0, rightInner1);
             rgSlope.setColorAt(1.0, rightInner2.darker(115));
@@ -776,15 +772,15 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
                 QPointF(s.p1.screenX + bMid1, s.p1.screenY - ridgeH1),
                 QPointF(s.p2.screenX + bMid2, s.p2.screenY - ridgeH2),
                 QPointF(s.p2.screenX + bOut2, s.p2.screenY),
-                QPointF(s.p1.screenX + bOut1, s.p1.screenY)
-            };
+                QPointF(s.p1.screenX + bOut1, s.p1.screenY)};
             p.setBrush(rightOuter);
             p.drawPolygon(rightBack, 4);
 
             // 3D Phong Specular Ridge Crest Rim Line along both Embankment Peaks
             if (n < 32) {
                 QColor ridgeSpec = fogMix((tod == TIME_SUNSET) ? QColor(255, 200, 130, 120)
-                                        : (tod == TIME_NIGHT ? QColor(110, 175, 255, 95) : QColor(235, 245, 255, 115)), fog1);
+                                                               : (tod == TIME_NIGHT ? QColor(110, 175, 255, 95) : QColor(235, 245, 255, 115)),
+                                          fog1);
                 p.setPen(QPen(ridgeSpec, qMax(1.0, s.p1.screenW * 0.008)));
                 p.drawLine(QPointF(s.p2.screenX - bMid2, s.p2.screenY - ridgeH2),
                            QPointF(s.p1.screenX - bMid1, s.p1.screenY - ridgeH1));
@@ -797,7 +793,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
         // Gravel / dirt shoulder with Gouraud lateral bevel shading
         {
             QColor shoulderCol = (tod == TIME_NIGHT) ? QColor(22, 22, 26)
-                               : (theme == THEME_RED_ROCK ? QColor(120, 74, 44) : QColor(86, 80, 66));
+                                                     : (theme == THEME_RED_ROCK ? QColor(120, 74, 44) : QColor(86, 80, 66));
             if (s.index % 2) shoulderCol = shoulderCol.darker(108);
             qreal o1 = s.p1.screenW * 1.32;
             qreal o2 = s.p2.screenW * 1.32;
@@ -805,8 +801,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
                 QPointF(s.p1.screenX - o1, s.p1.screenY),
                 QPointF(s.p2.screenX - o2, s.p2.screenY),
                 QPointF(s.p2.screenX + o2, s.p2.screenY),
-                QPointF(s.p1.screenX + o1, s.p1.screenY)
-            };
+                QPointF(s.p1.screenX + o1, s.p1.screenY)};
             p.setPen(Qt::NoPen);
             QColor shLit = fogMix(shoulderCol.lighter(qRound(100 * nDotL1)), fog1);
             QColor shEdge = fogMix(shoulderCol.darker(132), fog2);
@@ -836,8 +831,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
             QPointF(s.p1.screenX - r1w, s.p1.screenY - kerbLip1),
             QPointF(s.p2.screenX - r2w, s.p2.screenY - kerbLip2),
             QPointF(s.p2.screenX + r2w, s.p2.screenY - kerbLip2),
-            QPointF(s.p1.screenX + r1w, s.p1.screenY - kerbLip1)
-        };
+            QPointF(s.p1.screenX + r1w, s.p1.screenY - kerbLip1)};
         QColor kerbTopCol = fogMix(rumbleColor.lighter(qRound(104 * nDotL1)), fog1);
         p.setBrush(kerbTopCol);
         p.setPen(Qt::NoPen);
@@ -876,16 +870,16 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
         int luma2 = qBound(-20, qRound((nDotL2 - 1.0) * 68.0), 28);
 
         QColor roadVertex1 = fogMix(QColor(
-            qBound(8, roadColor.red()   + luma1 + specBoost1, 245),
-            qBound(8, roadColor.green() + luma1 + qRound(specBoost1 * (tod == TIME_SUNSET ? 0.72 : 0.95)), 245),
-            qBound(10, roadColor.blue() + luma1 + qRound(specBoost1 * (tod == TIME_SUNSET ? 0.50 : 1.05)), 250)
-        ), fog1);
+                                        qBound(8, roadColor.red() + luma1 + specBoost1, 245),
+                                        qBound(8, roadColor.green() + luma1 + qRound(specBoost1 * (tod == TIME_SUNSET ? 0.72 : 0.95)), 245),
+                                        qBound(10, roadColor.blue() + luma1 + qRound(specBoost1 * (tod == TIME_SUNSET ? 0.50 : 1.05)), 250)),
+                                    fog1);
 
         QColor roadVertex2 = fogMix(QColor(
-            qBound(8, roadColor.red()   + luma2 + specBoost2, 245),
-            qBound(8, roadColor.green() + luma2 + qRound(specBoost2 * (tod == TIME_SUNSET ? 0.72 : 0.95)), 245),
-            qBound(10, roadColor.blue() + luma2 + qRound(specBoost2 * (tod == TIME_SUNSET ? 0.50 : 1.05)), 250)
-        ), fog2);
+                                        qBound(8, roadColor.red() + luma2 + specBoost2, 245),
+                                        qBound(8, roadColor.green() + luma2 + qRound(specBoost2 * (tod == TIME_SUNSET ? 0.72 : 0.95)), 245),
+                                        qBound(10, roadColor.blue() + luma2 + qRound(specBoost2 * (tod == TIME_SUNSET ? 0.50 : 1.05)), 250)),
+                                    fog2);
 
         // 3D Road Camber / Banking & Uneven Crown Tilt on road edges
         qreal bank1 = player.zBuffer3DMode ? (s.roadBank * s.p1.screenW * 0.045) : 0.0;
@@ -895,8 +889,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
             QPointF(s.p1.screenX - s.p1.screenW, s.p1.screenY - bank1),
             QPointF(s.p2.screenX - s.p2.screenW, s.p2.screenY - bank2),
             QPointF(s.p2.screenX + s.p2.screenW, s.p2.screenY + bank2),
-            QPointF(s.p1.screenX + s.p1.screenW, s.p1.screenY + bank1)
-        };
+            QPointF(s.p1.screenX + s.p1.screenW, s.p1.screenY + bank1)};
 
         // Smooth Gouraud Vertex Interpolation across the 3D Road Quad (p2 -> p1 + lateral crown)
         if (!isMirror && n < 45) {
@@ -920,11 +913,9 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
                 QPointF(sc1 - lobeW1, s.p1.screenY),
                 QPointF(sc2 - lobeW2, s.p2.screenY),
                 QPointF(sc2 + lobeW2, s.p2.screenY),
-                QPointF(sc1 + lobeW1, s.p1.screenY)
-            };
+                QPointF(sc1 + lobeW1, s.p1.screenY)};
             int peakAlpha = qBound(0, qRound(specBoost1 * (isWetRoad ? 2.4 : 1.35) * (1.0 - fog1)), 135);
-            QColor specHighlight = (tod == TIME_SUNSET) ? QColor(255, 185, 115, peakAlpha) :
-                                   (tod == TIME_NIGHT  ? QColor(125, 185, 255, peakAlpha) : QColor(225, 238, 255, peakAlpha));
+            QColor specHighlight = (tod == TIME_SUNSET) ? QColor(255, 185, 115, peakAlpha) : (tod == TIME_NIGHT ? QColor(125, 185, 255, peakAlpha) : QColor(225, 238, 255, peakAlpha));
             QLinearGradient phongLobeGrad(sc1 - lobeW1, s.p1.screenY, sc1 + lobeW1, s.p1.screenY);
             phongLobeGrad.setColorAt(0.0, QColor(specHighlight.red(), specHighlight.green(), specHighlight.blue(), 0));
             phongLobeGrad.setColorAt(0.5, specHighlight);
@@ -946,8 +937,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
                     QPointF(s.p1.screenX + side * e1 - ew1, s.p1.screenY),
                     QPointF(s.p2.screenX + side * e2 - ew2, s.p2.screenY),
                     QPointF(s.p2.screenX + side * e2 + ew2, s.p2.screenY),
-                    QPointF(s.p1.screenX + side * e1 + ew1, s.p1.screenY)
-                };
+                    QPointF(s.p1.screenX + side * e1 + ew1, s.p1.screenY)};
                 p.drawPolygon(edgePts, 4);
             }
         }
@@ -971,16 +961,14 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
                     QPointF(p1lx - off1 - lw1 * 0.4, s.p1.screenY),
                     QPointF(p2lx - off2 - lw2 * 0.4, s.p2.screenY),
                     QPointF(p2lx - off2 + lw2 * 0.4, s.p2.screenY),
-                    QPointF(p1lx - off1 + lw1 * 0.4, s.p1.screenY)
-                };
+                    QPointF(p1lx - off1 + lw1 * 0.4, s.p1.screenY)};
                 p.drawPolygon(yPts1, 4);
 
                 QPointF yPts2[4] = {
                     QPointF(p1lx + off1 - lw1 * 0.4, s.p1.screenY),
                     QPointF(p2lx + off2 - lw2 * 0.4, s.p2.screenY),
                     QPointF(p2lx + off2 + lw2 * 0.4, s.p2.screenY),
-                    QPointF(p1lx + off1 + lw1 * 0.4, s.p1.screenY)
-                };
+                    QPointF(p1lx + off1 + lw1 * 0.4, s.p1.screenY)};
                 p.drawPolygon(yPts2, 4);
             } else {
                 // Dashed White dividing lines between same-direction lanes
@@ -990,8 +978,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
                         QPointF(p1lx - lw1, s.p1.screenY),
                         QPointF(p2lx - lw2, s.p2.screenY),
                         QPointF(p2lx + lw2, s.p2.screenY),
-                        QPointF(p1lx + lw1, s.p1.screenY)
-                    };
+                        QPointF(p1lx + lw1, s.p1.screenY)};
                     p.drawPolygon(dashPts, 4);
                 }
             }
@@ -1000,8 +987,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
         // Asphalt tire-wear ruts & subtle horizon specular sheen across each lane (optimized)
         if (!isMirror && n < 22 && (n % 2 == 0) && s.p1.screenW > 35) {
             QColor rutCol = fogMix(roadColor.darker(114), fog);
-            QColor sheenCol = fogMix((tod == TIME_SUNSET) ? QColor(88, 66, 68) :
-                                     (tod == TIME_NIGHT  ? QColor(34, 40, 56) : QColor(70, 74, 82)), fog);
+            QColor sheenCol = fogMix((tod == TIME_SUNSET) ? QColor(88, 66, 68) : (tod == TIME_NIGHT ? QColor(34, 40, 56) : QColor(70, 74, 82)), fog);
             for (int l = 0; l < laneCount; ++l) {
                 qreal lc = -1.0 + (2.0 * l + 1.0) / (qreal)laneCount;
                 // Center lane specular highlight strip
@@ -1013,8 +999,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
                     QPointF(cx1 - sw1, s.p1.screenY),
                     QPointF(cx2 - sw2, s.p2.screenY),
                     QPointF(cx2 + sw2, s.p2.screenY),
-                    QPointF(cx1 + sw1, s.p1.screenY)
-                };
+                    QPointF(cx1 + sw1, s.p1.screenY)};
                 p.setBrush(sheenCol);
                 p.drawPolygon(sheenPts, 4);
 
@@ -1029,8 +1014,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
                         QPointF(wx1 - rw1, s.p1.screenY),
                         QPointF(wx2 - rw2, s.p2.screenY),
                         QPointF(wx2 + rw2, s.p2.screenY),
-                        QPointF(wx1 + rw1, s.p1.screenY)
-                    };
+                        QPointF(wx1 + rw1, s.p1.screenY)};
                     p.drawPolygon(rutPts, 4);
                 }
             }
@@ -1063,8 +1047,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
             qreal beamH1 = railH1 * 0.52;
             qreal beamH2 = railH2 * 0.52;
             QColor postCol = fogMix((tod == TIME_NIGHT) ? QColor(34, 38, 46) : QColor(78, 84, 94), fog);
-            QColor railLit = fogMix((tod == TIME_NIGHT) ? QColor(78, 86, 104) :
-                                    (tod == TIME_SUNSET ? QColor(210, 175, 160) : QColor(195, 202, 214)), fog);
+            QColor railLit = fogMix((tod == TIME_NIGHT) ? QColor(78, 86, 104) : (tod == TIME_SUNSET ? QColor(210, 175, 160) : QColor(195, 202, 214)), fog);
             QColor railShd = fogMix((tod == TIME_NIGHT) ? QColor(38, 42, 54) : QColor(112, 118, 130), fog);
 
             for (int side = -1; side <= 1; side += 2) {
@@ -1082,8 +1065,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
                     QPointF(gx1, s.p1.screenY - railH1),
                     QPointF(gx2, s.p2.screenY - railH2),
                     QPointF(gx2, s.p2.screenY - railH2 + beamH2 * 0.55),
-                    QPointF(gx1, s.p1.screenY - railH1 + beamH1 * 0.55)
-                };
+                    QPointF(gx1, s.p1.screenY - railH1 + beamH1 * 0.55)};
                 QLinearGradient upperPhong(gx1, s.p1.screenY - railH1, gx1, s.p1.screenY - railH1 + beamH1 * 0.55);
                 upperPhong.setColorAt(0.0, railLit.lighter(132)); // Sharp Phong metallic specular ridge
                 upperPhong.setColorAt(0.55, railLit);
@@ -1096,8 +1078,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
                     QPointF(gx1, s.p1.screenY - railH1 + beamH1 * 0.55),
                     QPointF(gx2, s.p2.screenY - railH2 + beamH2 * 0.55),
                     QPointF(gx2, s.p2.screenY - railH2 + beamH2),
-                    QPointF(gx1, s.p1.screenY - railH1 + beamH1)
-                };
+                    QPointF(gx1, s.p1.screenY - railH1 + beamH1)};
                 QLinearGradient lowerPhong(gx1, s.p1.screenY - railH1 + beamH1 * 0.55, gx1, s.p1.screenY - railH1 + beamH1);
                 lowerPhong.setColorAt(0.0, railShd.darker(118));
                 lowerPhong.setColorAt(0.65, railShd);
@@ -1122,8 +1103,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
                     QPointF(s.p1.screenX + s.p1.screenW * rA, s.p1.screenY),
                     QPointF(s.p2.screenX + s.p2.screenW * rA, s.p2.screenY),
                     QPointF(s.p2.screenX + s.p2.screenW * rB, s.p2.screenY),
-                    QPointF(s.p1.screenX + s.p1.screenW * rB, s.p1.screenY)
-                };
+                    QPointF(s.p1.screenX + s.p1.screenW * rB, s.p1.screenY)};
                 p.drawPolygon(chkPts, 4);
             }
         } else if (s.index >= 7 && s.index <= 18) {
@@ -1136,8 +1116,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
                     QPointF(s.p2.screenX + s.p2.screenW * (lc - 0.16), s.p2.screenY),
                     QPointF(s.p2.screenX + s.p2.screenW * (lc + 0.16), s.p2.screenY),
                     QPointF(s.p1.screenX + s.p1.screenW * (lc + 0.16), s.p2.screenY + (s.p1.screenY - s.p2.screenY) * 0.22),
-                    QPointF(s.p1.screenX + s.p1.screenW * (lc - 0.16), s.p2.screenY + (s.p1.screenY - s.p2.screenY) * 0.22)
-                };
+                    QPointF(s.p1.screenX + s.p1.screenW * (lc - 0.16), s.p2.screenY + (s.p1.screenY - s.p2.screenY) * 0.22)};
                 p.drawPolygon(frontBar, 4);
             }
         }
@@ -1155,9 +1134,9 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
             if (n % 2 == 0) {
                 int railAlpha = qBound(45, 210 - n * 4, 210);
                 QColor railCol = (arMinLat < 0.165) ? QColor(255, 50, 60, railAlpha)
-                               : (arMinLat < 0.27  ? QColor(255, 195, 35, railAlpha)
-                               : (player.slipstreamActive ? QColor(0, 240, 255, railAlpha)
-                                                          : QColor(45, 245, 130, railAlpha)));
+                                                    : (arMinLat < 0.27 ? QColor(255, 195, 35, railAlpha)
+                                                                       : (player.slipstreamActive ? QColor(0, 240, 255, railAlpha)
+                                                                                                  : QColor(45, 245, 130, railAlpha)));
                 p.setPen(QPen(railCol, qMax(1.8, s.p1.screenW * 0.0075)));
                 for (int side = -1; side <= 1; side += 2) {
                     qreal rx = player.x + side * 0.165;
@@ -1180,10 +1159,9 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
                     QPointF(s.p1.screenX + s.p1.screenW * (gx - 0.18), s.p1.screenY),
                     QPointF(s.p2.screenX + s.p2.screenW * (gx - 0.18), s.p2.screenY),
                     QPointF(s.p2.screenX + s.p2.screenW * (gx + 0.18), s.p2.screenY),
-                    QPointF(s.p1.screenX + s.p1.screenW * (gx + 0.18), s.p1.screenY)
-                };
+                    QPointF(s.p1.screenX + s.p1.screenW * (gx + 0.18), s.p1.screenY)};
                 p.setBrush(gapFill);
-                p.setPen( (n == 12 || n == 36 || n % 4 == 0) ? QPen(gapEdge, 1.8) : Qt::NoPen );
+                p.setPen((n == 12 || n == 36 || n % 4 == 0) ? QPen(gapEdge, 1.8) : Qt::NoPen);
                 p.drawPolygon(gapPoly, 4);
 
                 if (n == 22 && s.p1.screenW > 45) {
@@ -1329,20 +1307,19 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
 
         const RoadSegment& s = segs[idx];
 
-
         // Smoothly interpolate between p1 (start of segment) and p2 (end of segment)
         // This guarantees that roadScreenY is 100% physically on the asphalt!
         qreal roadScreenX = s.p1.screenX + (s.p2.screenX - s.p1.screenX) * fraction;
         qreal roadScreenY = s.p1.screenY + (s.p2.screenY - s.p1.screenY) * fraction;
         qreal roadScreenW = s.p1.screenW + (s.p2.screenW - s.p1.screenW) * fraction;
-        qreal roadScale   = s.p1.scale   + (s.p2.scale   - s.p1.scale)   * fraction;
-        qreal roadCamZ    = s.p1.camZ    + (s.p2.camZ    - s.p1.camZ)    * fraction;
-        qreal roadClip    = s.clip;
+        qreal roadScale = s.p1.scale + (s.p2.scale - s.p1.scale) * fraction;
+        qreal roadCamZ = s.p1.camZ + (s.p2.camZ - s.p1.camZ) * fraction;
+        qreal roadClip = s.clip;
 
         // Position car on the curved road surface: center + lane offset
         qreal screenX = roadScreenX + (npc.x * roadScreenW);
         qreal screenY = roadScreenY;
-        qreal scale   = roadScale;
+        qreal scale = roadScale;
 
         bool showRear = isMirror ? npc.isOncoming : !npc.isOncoming;
         bool flashLeft = (npc.turnLeft || npc.hazardLights) && npc.blinkerFlash;
@@ -1426,14 +1403,14 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
 
             // Fast tail-light reflection pool
             QColor glowCol = s.showRear
-                ? (s.isBraking ? QColor(255, 35, 35, 110) : QColor(235, 30, 35, 60))
-                : QColor(245, 245, 255, 75);
+                                 ? (s.isBraking ? QColor(255, 35, 35, 110) : QColor(235, 30, 35, 60))
+                                 : QColor(245, 245, 255, 75);
             qreal poolRx = s.width * (s.isBraking ? 0.22 : 0.16);
             qreal poolRy = qMax(2.0, s.height * 0.055);
-            qreal poolY  = contactY + s.height * 0.035;
+            qreal poolY = contactY + s.height * 0.035;
             p.setBrush(glowCol);
             p.drawEllipse(QPointF(-s.width * 0.26, poolY), poolRx, poolRy);
-            p.drawEllipse(QPointF( s.width * 0.26, poolY), poolRx, poolRy);
+            p.drawEllipse(QPointF(s.width * 0.26, poolY), poolRx, poolRy);
         }
 
         // 3D Ground Contact Ambient Occlusion Shadow for Roadside Scenery Objects (Trees, Rocks, Arches, Poles)
@@ -1457,7 +1434,7 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
             qreal rimRx = s.width * 0.26;
             qreal rimRy = s.height * 0.22;
             QColor scSpecCol = (scTod == TIME_SUNSET) ? QColor(255, 195, 115, 64)
-                             : (scTod == TIME_NIGHT  ? QColor(120, 190, 255, 48) : QColor(255, 252, 230, 58));
+                                                      : (scTod == TIME_NIGHT ? QColor(120, 190, 255, 48) : QColor(255, 252, 230, 58));
             QRadialGradient scPhong(rimX, rimY, qMax(rimRx, rimRy));
             scPhong.setColorAt(0.0, scSpecCol);
             scPhong.setColorAt(0.55, QColor(scSpecCol.red(), scSpecCol.green(), scSpecCol.blue(), scSpecCol.alpha() / 3));
@@ -1477,8 +1454,7 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
             qreal specRadY = s.height * 0.14;
 
             TimeOfDay carTod = engine.getTimeOfDay();
-            QColor phongCol = (carTod == TIME_SUNSET) ? QColor(255, 220, 165, 138) :
-                              (carTod == TIME_NIGHT  ? QColor(165, 225, 255, 118) : QColor(255, 255, 255, 142));
+            QColor phongCol = (carTod == TIME_SUNSET) ? QColor(255, 220, 165, 138) : (carTod == TIME_NIGHT ? QColor(165, 225, 255, 118) : QColor(255, 255, 255, 142));
             p.setPen(Qt::NoPen);
 
             // 1. Primary 3D Roof Dome Blinn-Phong Hotspot (N . H)^64
@@ -1519,7 +1495,7 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
                 // C-Pillar & Roofline 3D Fresnel Edge Highlights
                 p.setPen(QPen(QColor(phongCol.red(), phongCol.green(), phongCol.blue(), 125), qMax(1.0, s.width * 0.015), Qt::SolidLine, Qt::RoundCap));
                 p.drawLine(QPointF(-s.width * 0.24, s.height * 0.28), QPointF(-s.width * 0.35, s.height * 0.50));
-                p.drawLine(QPointF( s.width * 0.24, s.height * 0.28), QPointF( s.width * 0.35, s.height * 0.50));
+                p.drawLine(QPointF(s.width * 0.24, s.height * 0.28), QPointF(s.width * 0.35, s.height * 0.50));
             }
         }
 
@@ -1534,10 +1510,9 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
             // 1. 3D Shaded Upper Cabin Prism Facet
             QPointF roofFacet[4] = {
                 QPointF(-rwTop, roofTopY),
-                QPointF( rwTop, roofTopY),
-                QPointF( rwBot, roofBotY),
-                QPointF(-rwBot, roofBotY)
-            };
+                QPointF(rwTop, roofTopY),
+                QPointF(rwBot, roofBotY),
+                QPointF(-rwBot, roofBotY)};
             p.setBrush(QColor(0, 230, 255, 42));
             p.setPen(QPen(QColor(0, 245, 255, 210), 1.4));
             p.drawPolygon(roofFacet, 4);
@@ -1547,7 +1522,7 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
             p.setPen(QPen(QColor(0, 240, 255, 185), 1.3));
             p.drawRect(QRectF(-rwBot, roofBotY, rwBot * 2.0, bodyBotY - roofBotY));
             p.drawLine(QPointF(-rwTop, roofTopY), QPointF(-rwBot, bodyBotY));
-            p.drawLine(QPointF( rwTop, roofTopY), QPointF( rwBot, bodyBotY));
+            p.drawLine(QPointF(rwTop, roofTopY), QPointF(rwBot, bodyBotY));
 
             // 3. 3D Extruded Rear Aero Wing Bar
             QRectF wingRect(-s.width * 0.36, s.height * 0.51, s.width * 0.72, qMax(2.5, s.height * 0.036));
@@ -1576,7 +1551,7 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
             QRect tagRect(-tagW / 2, roofY - tagH - 3, tagW, tagH);
             p.setBrush(QColor(10, 14, 22, 220));
             QColor posCol = (s.racerPos == 1) ? QColor(255, 205, 55)
-                          : (s.racerPos <= 3 ? QColor(0, 230, 255) : QColor(185, 200, 225));
+                                              : (s.racerPos <= 3 ? QColor(0, 230, 255) : QColor(185, 200, 225));
             p.setPen(QPen(posCol, 1.3));
             p.drawRoundedRect(tagRect, 4, 4);
             p.setFont(QFont("Arial", 6, QFont::Bold));
@@ -1836,8 +1811,8 @@ void RasterRenderer::renderSidewaysPOV(QPainter& p, const GameEngine& engine, in
     // High-speed sideways motion lines & lane dashes
     int scrollX = (int)(player.worldZ * 8.0 * dir) % 180;
     for (int lx = -180 + scrollX; lx < w + 180; lx += 180) {
-        p.fillRect(lx, 385, 110, 6, QColor(240, 240, 245, 140)); // Lane dividing dash
-        p.fillRect(lx + 45, 425, 80, 4, QColor(240, 240, 245, 85));  // Asphalt speed line
+        p.fillRect(lx, 385, 110, 6, QColor(240, 240, 245, 140));    // Lane dividing dash
+        p.fillRect(lx + 45, 425, 80, 4, QColor(240, 240, 245, 85)); // Asphalt speed line
     }
     // Solid highway edge line
     p.fillRect(0, 320, w, 8, QColor(245, 245, 250, 190));
@@ -2135,9 +2110,15 @@ void RasterRenderer::renderWindshieldHolographicHUD(QPainter& p, const GameEngin
     // 3. Glowing Race Gear Badge
     QString gearStr;
     QColor gearCol = QColor(0, 240, 255);
-    if (player.gear == -1) { gearStr = "R"; gearCol = QColor(255, 50, 50); }
-    else if (player.gear == 0) { gearStr = "N"; gearCol = QColor(255, 200, 40); }
-    else { gearStr = QString("D%1").arg(player.gear); }
+    if (player.gear == -1) {
+        gearStr = "R";
+        gearCol = QColor(255, 50, 50);
+    } else if (player.gear == 0) {
+        gearStr = "N";
+        gearCol = QColor(255, 200, 40);
+    } else {
+        gearStr = QString("D%1").arg(player.gear);
+    }
 
     QRect gearBox(hudX + 24, hudY - 24, 32, 18);
     p.setBrush(QColor(gearCol.red(), gearCol.green(), gearCol.blue(), 35));
@@ -2361,7 +2342,6 @@ void RasterRenderer::renderSideMirrors(QPainter& p, const GameEngine& engine, in
             flankGrad.setColorAt(0.65, QColor(44, 50, 58));
             flankGrad.setColorAt(1.0, QColor(24, 28, 34));
 
-
             lmp.setBrush(flankGrad);
             lmp.setPen(QColor(45, 10, 10));
             lmp.drawPolygon(carFlank);
@@ -2457,7 +2437,6 @@ void RasterRenderer::renderSideMirrors(QPainter& p, const GameEngine& engine, in
             flankGrad.setColorAt(0.0, QColor(24, 28, 34));
             flankGrad.setColorAt(0.35, QColor(44, 50, 58));
             flankGrad.setColorAt(1.0, QColor(74, 82, 94));
-
 
             rmp.setBrush(flankGrad);
             rmp.setPen(QColor(45, 10, 10));
@@ -2594,7 +2573,7 @@ void RasterRenderer::renderDashboardInstruments(QPainter& p, const GameEngine& e
         qreal pad = 11.0 * dialScale;
         QRectF arcRect(rpmX + pad, rpmY + pad, dialSize - 2 * pad, dialSize - 2 * pad);
         QColor rpmArcCol = (rpmRatio > 0.82) ? QColor(255, 50, 55)
-                         : (rpmRatio > 0.60 ? QColor(255, 185, 30) : QColor(0, 230, 165));
+                                             : (rpmRatio > 0.60 ? QColor(255, 185, 30) : QColor(0, 230, 165));
         p.save();
         p.setBrush(Qt::NoBrush);
         QColor glow = rpmArcCol;
@@ -2616,9 +2595,12 @@ void RasterRenderer::renderDashboardInstruments(QPainter& p, const GameEngine& e
     p.restore();
 
     QString gearStr;
-    if (player.gear == -1) gearStr = "R";
-    else if (player.gear == 0) gearStr = "N";
-    else gearStr = QString("D%1").arg(player.gear);
+    if (player.gear == -1)
+        gearStr = "R";
+    else if (player.gear == 0)
+        gearStr = "N";
+    else
+        gearStr = QString("D%1").arg(player.gear);
 
     p.setFont(numFont);
     p.setPen(isNight ? QColor(255, 160, 40) : QColor(0, 240, 255));
@@ -2665,11 +2647,10 @@ void RasterRenderer::renderInfotainmentScreen(QPainter& p, const GameEngine& eng
         InfotainmentMode mode;
         QString title;
     } tabs[4] = {
-        { INFO_MODE_WEB, "WEB" },
-        { INFO_MODE_MUSIC, "MUSIC" },
-        { INFO_MODE_RADAR, "GPS" },
-        { INFO_MODE_CAR, "CAR" }
-    };
+        {INFO_MODE_WEB, "WEB"},
+        {INFO_MODE_MUSIC, "MUSIC"},
+        {INFO_MODE_RADAR, "GPS"},
+        {INFO_MODE_CAR, "CAR"}};
 
     int tabW = sw / 4;
     QFont tabFont("Arial", 7, QFont::Bold);
@@ -2724,11 +2705,10 @@ void RasterRenderer::renderInfotainmentScreen(QPainter& p, const GameEngine& eng
             QString label;
             QColor col;
         } pills[4] = {
-            { 0, "FEED", QColor(0, 220, 255) },
-            { 1, "NEWS", QColor(255, 180, 40) },
-            { 2, "WX", QColor(80, 220, 120) },
-            { 3, "SPEC", QColor(255, 70, 70) }
-        };
+            {0, "FEED", QColor(0, 220, 255)},
+            {1, "NEWS", QColor(255, 180, 40)},
+            {2, "WX", QColor(80, 220, 120)},
+            {3, "SPEC", QColor(255, 70, 70)}};
 
         int pillW = (sw - 18) / 4;
         for (int c = 0; c < 4; ++c) {
@@ -2764,10 +2744,9 @@ void RasterRenderer::renderInfotainmentScreen(QPainter& p, const GameEngine& eng
                 QString time;
                 QColor tagCol;
             } posts[3] = {
-                { "@HighwayPatrol", "ALERT: Speed enforcement active Sec 2. Limit 120.", "1m", QColor(255, 190, 40) },
-                { "@TurboGT_Driver", "Clocked 294 km/h through coastal sweep!", "2m", QColor(0, 240, 255) },
-                { "@TruckerDave", "Heavy freight in lane 3. Pass on left lanes.", "4m", QColor(80, 220, 120) }
-            };
+                {"@HighwayPatrol", "ALERT: Speed enforcement active Sec 2. Limit 120.", "1m", QColor(255, 190, 40)},
+                {"@TurboGT_Driver", "Clocked 294 km/h through coastal sweep!", "2m", QColor(0, 240, 255)},
+                {"@TruckerDave", "Heavy freight in lane 3. Pass on left lanes.", "4m", QColor(80, 220, 120)}};
 
             int postH = pageH / 3;
             for (int i = 0; i < 3; ++i) {
@@ -2875,11 +2854,10 @@ void RasterRenderer::renderInfotainmentScreen(QPainter& p, const GameEngine& eng
             QString album;
             QColor accent;
         } songList[4] = {
-            { "MIDNIGHT HIGHWAY 101", "Apex Synth Collective", "Neon Horizon", QColor(0, 240, 255) },
-            { "TURBO OUTRUN 84", "Kavinsky Soundworks", "Redline Velocity", QColor(255, 60, 160) },
-            { "PACIFIC SUNSET CHILL", "Sunset Dreamwave", "Golden Memories", QColor(255, 180, 40) },
-            { "NEO MATRIX OVERDRIVE", "Tokyo Cyber Knights", "Expressway Run", QColor(80, 255, 120) }
-        };
+            {"MIDNIGHT HIGHWAY 101", "Apex Synth Collective", "Neon Horizon", QColor(0, 240, 255)},
+            {"TURBO OUTRUN 84", "Kavinsky Soundworks", "Redline Velocity", QColor(255, 60, 160)},
+            {"PACIFIC SUNSET CHILL", "Sunset Dreamwave", "Golden Memories", QColor(255, 180, 40)},
+            {"NEO MATRIX OVERDRIVE", "Tokyo Cyber Knights", "Expressway Run", QColor(80, 255, 120)}};
 
         const TrackMeta& curSong = songList[info.currentTrack];
 
@@ -3132,9 +3110,7 @@ void RasterRenderer::renderSteeringWheel(QPainter& p, const GameEngine& engine, 
     p.drawImage(-wheel.width() / 2, -wheel.height() / 2, wheel);
 
     // 12 o'clock motorsport centering stripe (matches selected car color)
-    QColor stripeCol = (player.selectedCar == 1) ? QColor(255, 40, 50) :
-                       ((player.selectedCar == 2) ? QColor(245, 185, 45) :
-                       ((player.selectedCar == 3) ? QColor(45, 220, 110) : QColor(228, 182, 86)));
+    QColor stripeCol = (player.selectedCar == 1) ? QColor(255, 40, 50) : ((player.selectedCar == 2) ? QColor(245, 185, 45) : ((player.selectedCar == 3) ? QColor(45, 220, 110) : QColor(228, 182, 86)));
     p.setBrush(stripeCol);
     p.setPen(Qt::NoPen);
     p.drawRoundedRect(QRectF(-6, -wheel.height() / 2 + 8, 12, 16), 2, 2);
@@ -3147,9 +3123,7 @@ void RasterRenderer::renderSteeringWheel(QPainter& p, const GameEngine& engine, 
 
     p.setFont(QFont("Arial", 7, QFont::Bold));
     p.setPen(stripeCol);
-    QString crestText = (player.selectedCar == 1) ? "V12" :
-                        ((player.selectedCar == 2) ? "SPEC-R" :
-                        ((player.selectedCar == 3) ? "ENFORCE" : "GT-R"));
+    QString crestText = (player.selectedCar == 1) ? "V12" : ((player.selectedCar == 2) ? "SPEC-R" : ((player.selectedCar == 3) ? "ENFORCE" : "GT-R"));
     p.drawText(hubBadge, Qt::AlignCenter, crestText);
 
     p.restore();
@@ -3627,11 +3601,10 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
             QColor col;
         };
         FeatPill pills[4] = {
-            { QString("[1] 3D MESH: %1").arg(player.zBuffer3DMode ? "ON" : "OFF"), player.zBuffer3DMode, QColor(0, 230, 255) },
-            { QString("[2] ADAS: %1").arg(player.adasEnabled ? "ON" : "OFF"), player.adasEnabled, QColor(45, 240, 130) },
-            { QString("[3] AR GAP: %1").arg(player.arGuidesEnabled ? "ON" : "OFF"), player.arGuidesEnabled, QColor(255, 205, 55) },
-            { QString("[4] PIXEL: %1px").arg(player.pixelSize), player.pixelSize > 1, QColor(235, 115, 255) }
-        };
+            {QString("[1] 3D MESH: %1").arg(player.zBuffer3DMode ? "ON" : "OFF"), player.zBuffer3DMode, QColor(0, 230, 255)},
+            {QString("[2] ADAS: %1").arg(player.adasEnabled ? "ON" : "OFF"), player.adasEnabled, QColor(45, 240, 130)},
+            {QString("[3] AR GAP: %1").arg(player.arGuidesEnabled ? "ON" : "OFF"), player.arGuidesEnabled, QColor(255, 205, 55)},
+            {QString("[4] PIXEL: %1px").arg(player.pixelSize), player.pixelSize > 1, QColor(235, 115, 255)}};
 
         p.setFont(QFont("Arial", 7, QFont::Bold));
         for (int i = 0; i < 4; ++i) {
@@ -3655,11 +3628,11 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
             p.setFont(QFont("Arial", 7, QFont::Bold));
             p.setPen(aCol);
             QString laneDir = (player.adasBestLaneX < player.x - 0.08) ? "◀◀ AUTO-STEERING LEFT TO CLEAR GAP"
-                            : ((player.adasBestLaneX > player.x + 0.08) ? "AUTO-STEERING RIGHT TO CLEAR GAP ▶▶"
-                            : "✓ LANE CENTER LOCKED");
+                                                                       : ((player.adasBestLaneX > player.x + 0.08) ? "AUTO-STEERING RIGHT TO CLEAR GAP ▶▶"
+                                                                                                                   : "✓ LANE CENTER LOCKED");
             QString radarStr = (player.adasRadarDistM < 90.0)
-                ? QString("ADAS RADAR: %1m • %2").arg(qRound(player.adasRadarDistM)).arg(laneDir)
-                : QString("ADAS ASSIST ACTIVE • %1").arg(laneDir);
+                                   ? QString("ADAS RADAR: %1m • %2").arg(qRound(player.adasRadarDistM)).arg(laneDir)
+                                   : QString("ADAS ASSIST ACTIVE • %1").arg(laneDir);
             p.drawText(adasBox, Qt::AlignCenter, radarStr);
         }
     }
@@ -3726,8 +3699,8 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         QVector<RaceStandingEntry> liveStandings = engine.getRaceStandings();
         qreal finishZ = qMax(1000.0, player.finishLineZ);
         qreal totalCircuitKm = finishZ / 20000.0;
-        qreal doneCircuitKm  = qBound(0.0, player.worldZ / 20000.0, totalCircuitKm);
-        qreal remCircuitKm   = qMax(0.0, totalCircuitKm - doneCircuitKm);
+        qreal doneCircuitKm = qBound(0.0, player.worldZ / 20000.0, totalCircuitKm);
+        qreal remCircuitKm = qMax(0.0, totalCircuitKm - doneCircuitKm);
 
         // 1. LEFT SIDE PANEL: LIVE 8-CAR STANDINGS TOWER (x = 14, y = 56, w = 208, h = 246)
         QRect towerRect(14, 56, 208, 246);
@@ -3860,8 +3833,10 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         qreal minX = rawPts[0].x(), maxX = rawPts[0].x();
         qreal minY = rawPts[0].y(), maxY = rawPts[0].y();
         for (const QPointF& pt : rawPts) {
-            minX = qMin(minX, pt.x()); maxX = qMax(maxX, pt.x());
-            minY = qMin(minY, pt.y()); maxY = qMax(maxY, pt.y());
+            minX = qMin(minX, pt.x());
+            maxX = qMax(maxX, pt.x());
+            minY = qMin(minY, pt.y());
+            maxY = qMax(maxY, pt.y());
         }
         qreal spanX = qMax(1.0, maxX - minX);
         qreal spanY = qMax(1.0, maxY - minY);
@@ -3873,9 +3848,11 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
             qreal nx = (rawPts[s].x() - minX) / spanX;
             qreal ny = (rawPts[s].y() - minY) / spanY;
             mapPts[s] = QPointF(innerMap.left() + nx * innerMap.width(),
-                                innerMap.top()  + ny * innerMap.height());
-            if (s == 0) fullCircuitPath.moveTo(mapPts[s]);
-            else fullCircuitPath.lineTo(mapPts[s]);
+                                innerMap.top() + ny * innerMap.height());
+            if (s == 0)
+                fullCircuitPath.moveTo(mapPts[s]);
+            else
+                fullCircuitPath.lineTo(mapPts[s]);
         }
 
         auto posOnCircuit = [&](qreal worldZVal) -> QPointF {
@@ -3907,7 +3884,7 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
 
         // Start Node [S] & Finish Line Node [FIN]
         QPointF startPt = mapPts.first();
-        QPointF finPt   = mapPts.last();
+        QPointF finPt = mapPts.last();
         p.setBrush(QColor(40, 235, 115));
         p.setPen(QPen(Qt::white, 1.2));
         p.drawEllipse(startPt, 4.5, 4.5);
@@ -3928,7 +3905,7 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
                 p.drawRect(QRectF(nPt.x() - 3.5, nPt.y() - 3.5, 7, 7));
             } else {
                 QColor nCol = (npc.currentPosition == 1) ? QColor(255, 205, 55)
-                            : (npc.currentPosition <= 3 ? QColor(0, 225, 255) : QColor(255, 85, 85));
+                                                         : (npc.currentPosition <= 3 ? QColor(0, 225, 255) : QColor(255, 85, 85));
                 p.setBrush(nCol);
                 p.setPen(QPen(QColor(12, 16, 22), 1.0));
                 p.drawEllipse(nPt, 3.6, 3.6);
@@ -4020,11 +3997,11 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         p.setFont(QFont("Arial", 9, QFont::Black));
         p.setPen(QColor(255, 225, 85));
         QString breakdown = QString("RACE REWARD: +%1 COINS  (P%2 Base: %3%4  ×  %5x Difficulty)")
-            .arg(player.lastRaceCoinsEarned)
-            .arg(player.currentPosition)
-            .arg(player.lastRaceBaseCoins)
-            .arg(player.lastRaceCleanBonus > 0 ? QString(" + %1 Clean").arg(player.lastRaceCleanBonus) : QString(""))
-            .arg(QString::number(player.lastRaceCoinMult, 'f', 2));
+                                .arg(player.lastRaceCoinsEarned)
+                                .arg(player.currentPosition)
+                                .arg(player.lastRaceBaseCoins)
+                                .arg(player.lastRaceCleanBonus > 0 ? QString(" + %1 Clean").arg(player.lastRaceCleanBonus) : QString(""))
+                                .arg(QString::number(player.lastRaceCoinMult, 'f', 2));
         p.drawText(coinBanner.adjusted(12, 0, -165, 0), Qt::AlignVCenter | Qt::AlignLeft, breakdown);
 
         p.setFont(QFont("Arial", 9, QFont::Black));
@@ -4036,8 +4013,8 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         int rowStartY = by + 98;
         p.setFont(QFont("Arial", 8, QFont::Bold));
         p.setPen(QColor(150, 170, 195));
-        p.drawText(bx + 26,  rowStartY, "POS");
-        p.drawText(bx + 90,  rowStartY, "DRIVER / VEHICLE");
+        p.drawText(bx + 26, rowStartY, "POS");
+        p.drawText(bx + 90, rowStartY, "DRIVER / VEHICLE");
         p.drawText(bx + 380, rowStartY, "FINISH TIME");
         p.drawText(bx + 510, rowStartY, "GAP");
 
@@ -4353,7 +4330,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
             // VORTEX V12: Double-Deck Le Mans Diffuser + Center Triple-Jet Exhaust Cluster
             QPolygonF diffuser;
             diffuser << QPointF(-W * 0.38, -38) << QPointF(W * 0.38, -38)
-                     << QPointF(W * 0.34, -10)  << QPointF(-W * 0.34, -10);
+                     << QPointF(W * 0.34, -10) << QPointF(-W * 0.34, -10);
             p.setBrush(QColor(18, 20, 24));
             p.setPen(QPen(QColor(215, 38, 48), 1.5));
             p.drawPolygon(diffuser);
@@ -4365,7 +4342,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
             }
 
             // High-Mounted Center Triple-Jet Cluster (/\ configuration)
-            QPointF triTips[3] = { QPointF(0.0, -48.0), QPointF(-16.0, -34.0), QPointF(16.0, -34.0) };
+            QPointF triTips[3] = {QPointF(0.0, -48.0), QPointF(-16.0, -34.0), QPointF(16.0, -34.0)};
             for (int t = 0; t < 3; ++t) {
                 p.setBrush(QColor(160, 165, 175));
                 p.setPen(QPen(QColor(240, 245, 255), 1.5));
@@ -4388,13 +4365,13 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
             // DRIFT SPEC-R: Angled Dual JDM Blast Pipes on Left Rear Bumper
             QPolygonF diffuser;
             diffuser << QPointF(-W * 0.35, -34) << QPointF(W * 0.35, -34)
-                     << QPointF(W * 0.31, -12)  << QPointF(-W * 0.31, -12);
+                     << QPointF(W * 0.31, -12) << QPointF(-W * 0.31, -12);
             p.setBrush(QColor(16, 18, 22));
             p.setPen(QPen(QColor(235, 168, 38), 1.5));
             p.drawPolygon(diffuser);
 
             // Dual Jumbo Slash-Cut Blast Pipes angled out to the left
-            QPointF blastTips[2] = { QPointF(-94.0, -22.0), QPointF(-72.0, -22.0) };
+            QPointF blastTips[2] = {QPointF(-94.0, -22.0), QPointF(-72.0, -22.0)};
             for (int b = 0; b < 2; ++b) {
                 p.setBrush(QColor(175, 160, 130));
                 p.setPen(QPen(QColor(245, 215, 150), 1.8));
@@ -4423,7 +4400,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
             // Dual Heavy-Bore Rectangular Black Chrome Exhausts
             QRectF rectExLeft(-106, -26, 24, 11);
             QRectF rectExRight(82, -26, 24, 11);
-            QRectF rectEx[2] = { rectExLeft, rectExRight };
+            QRectF rectEx[2] = {rectExLeft, rectExRight};
             for (int r = 0; r < 2; ++r) {
                 p.setBrush(QColor(60, 65, 72));
                 p.setPen(QPen(QColor(135, 145, 155), 1.5));
@@ -4445,7 +4422,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
             // APEX GT-R: Carbon Venturi Diffuser + Quad Titanium Exhaust Tips + F1 Strobe
             QPolygonF diffuser;
             diffuser << QPointF(-W * 0.34, -36) << QPointF(W * 0.34, -36)
-                     << QPointF(W * 0.31, -12)  << QPointF(-W * 0.31, -12);
+                     << QPointF(W * 0.31, -12) << QPointF(-W * 0.31, -12);
             p.setBrush(QColor(22, 25, 30));
             p.setPen(QPen(QColor(68, 74, 84), 1.5));
             p.drawPolygon(diffuser);
@@ -4458,7 +4435,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
             }
 
             // Quad Brushed Titanium Exhaust Tips
-            qreal exCenters[4] = { -88.0, -70.0, 70.0, 88.0 };
+            qreal exCenters[4] = {-88.0, -70.0, 70.0, 88.0};
             for (int e = 0; e < 4; ++e) {
                 QPointF ep(exCenters[e], -22.0);
                 p.setBrush(QColor(155, 150, 140));
@@ -4493,20 +4470,20 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
         if (carModel == 1) { // VORTEX V12 (Ultra-Low Exotic Hypercar Wedge)
             lowerBody.moveTo(-W * 0.50, -32);
             lowerBody.cubicTo(-W * 0.52, -58, -W * 0.46, -82, -W * 0.36 + yawShift * 0.25, -88);
-            lowerBody.lineTo( W * 0.36 + yawShift * 0.25, -88);
-            lowerBody.cubicTo( W * 0.46, -82,  W * 0.52, -58,  W * 0.50, -32);
-            lowerBody.lineTo( W * 0.38, -32);
-            lowerBody.lineTo( W * 0.34, -22);
+            lowerBody.lineTo(W * 0.36 + yawShift * 0.25, -88);
+            lowerBody.cubicTo(W * 0.46, -82, W * 0.52, -58, W * 0.50, -32);
+            lowerBody.lineTo(W * 0.38, -32);
+            lowerBody.lineTo(W * 0.34, -22);
             lowerBody.lineTo(-W * 0.34, -22);
             lowerBody.lineTo(-W * 0.38, -32);
             lowerBody.closeSubpath();
         } else if (carModel == 2) { // DRIFT SPEC-R (Aggressive JDM Bolt-On Overfenders)
             lowerBody.moveTo(-W * 0.52, -30);
             lowerBody.cubicTo(-W * 0.54, -64, -W * 0.49, -88, -W * 0.39 + yawShift * 0.25, -96);
-            lowerBody.lineTo( W * 0.39 + yawShift * 0.25, -96);
-            lowerBody.cubicTo( W * 0.49, -88,  W * 0.54, -64,  W * 0.52, -30);
-            lowerBody.lineTo( W * 0.35, -30);
-            lowerBody.lineTo( W * 0.32, -22);
+            lowerBody.lineTo(W * 0.39 + yawShift * 0.25, -96);
+            lowerBody.cubicTo(W * 0.49, -88, W * 0.54, -64, W * 0.52, -30);
+            lowerBody.lineTo(W * 0.35, -30);
+            lowerBody.lineTo(W * 0.32, -22);
             lowerBody.lineTo(-W * 0.32, -22);
             lowerBody.lineTo(-W * 0.35, -30);
             lowerBody.closeSubpath();
@@ -4514,21 +4491,21 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
             lowerBody.moveTo(-W * 0.49, -32);
             lowerBody.lineTo(-W * 0.49, -70);
             lowerBody.lineTo(-W * 0.41 + yawShift * 0.25, -98);
-            lowerBody.lineTo( W * 0.41 + yawShift * 0.25, -98);
-            lowerBody.lineTo( W * 0.49, -70);
-            lowerBody.lineTo( W * 0.49, -32);
-            lowerBody.lineTo( W * 0.36, -32);
-            lowerBody.lineTo( W * 0.34, -24);
+            lowerBody.lineTo(W * 0.41 + yawShift * 0.25, -98);
+            lowerBody.lineTo(W * 0.49, -70);
+            lowerBody.lineTo(W * 0.49, -32);
+            lowerBody.lineTo(W * 0.36, -32);
+            lowerBody.lineTo(W * 0.34, -24);
             lowerBody.lineTo(-W * 0.34, -24);
             lowerBody.lineTo(-W * 0.36, -32);
             lowerBody.closeSubpath();
         } else { // APEX GT-R (Sculpted Twin-Turbo Coupe)
             lowerBody.moveTo(-W * 0.48, -32);
             lowerBody.cubicTo(-W * 0.51, -62, -W * 0.47, -86, -W * 0.38 + yawShift * 0.25, -94);
-            lowerBody.lineTo( W * 0.38 + yawShift * 0.25, -94);
-            lowerBody.cubicTo( W * 0.47, -86,  W * 0.51, -62,  W * 0.48, -32);
-            lowerBody.lineTo( W * 0.35, -32);
-            lowerBody.lineTo( W * 0.32, -24);
+            lowerBody.lineTo(W * 0.38 + yawShift * 0.25, -94);
+            lowerBody.cubicTo(W * 0.47, -86, W * 0.51, -62, W * 0.48, -32);
+            lowerBody.lineTo(W * 0.35, -32);
+            lowerBody.lineTo(W * 0.32, -24);
             lowerBody.lineTo(-W * 0.32, -24);
             lowerBody.lineTo(-W * 0.35, -32);
             lowerBody.closeSubpath();
@@ -4538,21 +4515,30 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
         // Gives the car unmistakable 3D depth from front fenders back to the wide rear haunches
         {
             QColor flankLight, flankDark;
-            if (carModel == 1)      { flankLight = QColor(235, 48, 58);  flankDark = QColor(58, 8, 14); }
-            else if (carModel == 2) { flankLight = QColor(245, 182, 48); flankDark = QColor(62, 38, 8); }
-            else if (carModel == 3) { flankLight = QColor(58, 148, 106); flankDark = QColor(14, 34, 24); }
-            else                    { flankLight = QColor(118, 130, 148); flankDark = QColor(24, 28, 36); }
+            if (carModel == 1) {
+                flankLight = QColor(235, 48, 58);
+                flankDark = QColor(58, 8, 14);
+            } else if (carModel == 2) {
+                flankLight = QColor(245, 182, 48);
+                flankDark = QColor(62, 38, 8);
+            } else if (carModel == 3) {
+                flankLight = QColor(58, 148, 106);
+                flankDark = QColor(14, 34, 24);
+            } else {
+                flankLight = QColor(118, 130, 148);
+                flankDark = QColor(24, 28, 36);
+            }
 
             for (int side = -1; side <= 1; side += 2) {
                 QPolygonF sideFlank;
-                qreal rearOutX  = side * W * 0.49;
-                qreal rearTopX  = side * W * 0.38 + yawShift * 0.25;
+                qreal rearOutX = side * W * 0.49;
+                qreal rearTopX = side * W * 0.38 + yawShift * 0.25;
                 qreal frontOutX = side * W * 0.36 + yawShift * 0.65;
                 qreal frontTopX = side * W * 0.29 + yawShift * 0.60;
-                sideFlank << QPointF(rearOutX,  -42)
+                sideFlank << QPointF(rearOutX, -42)
                           << QPointF(frontOutX, -76)
                           << QPointF(frontTopX, -104)
-                          << QPointF(rearTopX,  -92);
+                          << QPointF(rearTopX, -92);
                 QLinearGradient fGrad(frontTopX, -104, rearOutX, -42);
                 qreal sideNdotL = qBound(0.45, 0.90 - side * (player.steerAngle * 0.42 + player.rollG * 0.45), 1.35);
                 fGrad.setColorAt(0.0, flankLight.lighter(qRound(105 * sideNdotL)));
@@ -4579,33 +4565,33 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
         qreal pitchLightBoost = qBound(0.85, 1.0 - player.pitchG * 0.45, 1.25);
         QLinearGradient bodyGrad(lightShiftX, -98, -lightShiftX * 0.5, -22);
         if (player.selectedCar == 1) { // VORTEX V12 (Rosso Corsa Crimson)
-            bodyGrad.setColorAt(0.0,  QColor(255, 88, 96).lighter(qRound(100 * pitchLightBoost)));
+            bodyGrad.setColorAt(0.0, QColor(255, 88, 96).lighter(qRound(100 * pitchLightBoost)));
             bodyGrad.setColorAt(0.18, QColor(235, 38, 48));
             bodyGrad.setColorAt(0.34, QColor(68, 8, 14));   // 3D Automotive Dark Horizon Reflection Band
             bodyGrad.setColorAt(0.48, QColor(215, 32, 42)); // Lower bumper secondary sky bounce
             bodyGrad.setColorAt(0.76, QColor(115, 14, 22));
-            bodyGrad.setColorAt(1.0,  QColor(28, 4, 8));
+            bodyGrad.setColorAt(1.0, QColor(28, 4, 8));
         } else if (player.selectedCar == 2) { // DRIFT SPEC-R (Solar Amber-Gold)
-            bodyGrad.setColorAt(0.0,  QColor(255, 222, 98).lighter(qRound(100 * pitchLightBoost)));
+            bodyGrad.setColorAt(0.0, QColor(255, 222, 98).lighter(qRound(100 * pitchLightBoost)));
             bodyGrad.setColorAt(0.18, QColor(232, 162, 32));
-            bodyGrad.setColorAt(0.34, QColor(74, 44, 6));   // 3D Automotive Dark Horizon Reflection Band
+            bodyGrad.setColorAt(0.34, QColor(74, 44, 6)); // 3D Automotive Dark Horizon Reflection Band
             bodyGrad.setColorAt(0.48, QColor(212, 142, 26));
             bodyGrad.setColorAt(0.76, QColor(118, 74, 12));
-            bodyGrad.setColorAt(1.0,  QColor(34, 20, 4));
+            bodyGrad.setColorAt(1.0, QColor(34, 20, 4));
         } else if (player.selectedCar == 3) { // TITAN ENFORCER (Tactical Emerald-Obsidian)
-            bodyGrad.setColorAt(0.0,  QColor(92, 202, 148).lighter(qRound(100 * pitchLightBoost)));
+            bodyGrad.setColorAt(0.0, QColor(92, 202, 148).lighter(qRound(100 * pitchLightBoost)));
             bodyGrad.setColorAt(0.18, QColor(52, 142, 102));
-            bodyGrad.setColorAt(0.34, QColor(14, 38, 28));  // 3D Automotive Dark Horizon Reflection Band
+            bodyGrad.setColorAt(0.34, QColor(14, 38, 28)); // 3D Automotive Dark Horizon Reflection Band
             bodyGrad.setColorAt(0.48, QColor(44, 118, 84));
             bodyGrad.setColorAt(0.76, QColor(20, 58, 42));
-            bodyGrad.setColorAt(1.0,  QColor(8, 20, 14));
+            bodyGrad.setColorAt(1.0, QColor(8, 20, 14));
         } else { // APEX GT-R (Liquid Gunmetal Metallic)
-            bodyGrad.setColorAt(0.0,  QColor(172, 186, 208).lighter(qRound(100 * pitchLightBoost)));
+            bodyGrad.setColorAt(0.0, QColor(172, 186, 208).lighter(qRound(100 * pitchLightBoost)));
             bodyGrad.setColorAt(0.18, QColor(104, 116, 134));
-            bodyGrad.setColorAt(0.34, QColor(24, 28, 36));  // 3D Automotive Dark Horizon Reflection Band
+            bodyGrad.setColorAt(0.34, QColor(24, 28, 36)); // 3D Automotive Dark Horizon Reflection Band
             bodyGrad.setColorAt(0.48, QColor(86, 96, 114));
             bodyGrad.setColorAt(0.76, QColor(38, 44, 54));
-            bodyGrad.setColorAt(1.0,  QColor(14, 16, 22));
+            bodyGrad.setColorAt(1.0, QColor(14, 16, 22));
         }
         p.setBrush(bodyGrad);
         p.setPen(QPen(QColor(155, 168, 188), 1.6));
@@ -4617,8 +4603,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
         p.setClipPath(lowerBody);
         p.setPen(Qt::NoPen);
         TimeOfDay carTod = engine.getTimeOfDay();
-        QColor specTone = (carTod == TIME_SUNSET) ? QColor(255, 220, 168, 195) :
-                          (carTod == TIME_NIGHT  ? QColor(175, 230, 255, 175) : QColor(255, 255, 255, 210));
+        QColor specTone = (carTod == TIME_SUNSET) ? QColor(255, 220, 168, 195) : (carTod == TIME_NIGHT ? QColor(175, 230, 255, 175) : QColor(255, 255, 255, 210));
         for (int side = -1; side <= 1; side += 2) {
             qreal sideNdotH = qBound(0.40, 0.88 - side * (player.steerAngle * 0.45 + player.rollG * 0.55), 1.30);
             int lobeAlpha = qBound(40, qRound(specTone.alpha() * sideNdotH), 245);
@@ -4655,7 +4640,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
         p.setBrush(Qt::NoBrush);
         p.setPen(QPen(QColor(235, 245, 255, 215), 2.6, Qt::SolidLine, Qt::RoundCap));
         p.drawLine(QPointF(-W * 0.47, -75), QPointF(-W * 0.34, -89));
-        p.drawLine(QPointF( W * 0.47, -75), QPointF( W * 0.34, -89));
+        p.drawLine(QPointF(W * 0.47, -75), QPointF(W * 0.34, -89));
     }
 
     // 5. Tapered 3D Fastback Cabin, Sculpted Flying Buttress C-Pillars & Exterior Wing Mirrors
@@ -4676,8 +4661,8 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
         QPainterPath cabinPath;
         cabinPath.moveTo(-W * 0.36 + yawShift * 0.25, -92);
         cabinPath.cubicTo(-W * 0.31 + yawShift * 0.45, -124, -W * 0.23 + yawShift * 0.55, -138, -W * 0.16 + yawShift * 0.6, -140);
-        cabinPath.lineTo( W * 0.16 + yawShift * 0.6, -140);
-        cabinPath.cubicTo( W * 0.23 + yawShift * 0.55, -138,  W * 0.31 + yawShift * 0.45, -124,  W * 0.36 + yawShift * 0.25, -92);
+        cabinPath.lineTo(W * 0.16 + yawShift * 0.6, -140);
+        cabinPath.cubicTo(W * 0.23 + yawShift * 0.55, -138, W * 0.31 + yawShift * 0.45, -124, W * 0.36 + yawShift * 0.25, -92);
         cabinPath.closeSubpath();
 
         qreal roofLightShiftX = -yawShift * 1.4 - bodyRollDeg * 3.0;
@@ -4712,8 +4697,8 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
             // Raised 3D Central Roof / Engine Spine Dome
             QPolygonF powerDome;
             powerDome << QPointF(-18 + yawShift * 0.58, -140)
-                      << QPointF( 18 + yawShift * 0.58, -140)
-                      << QPointF( 26 + yawShift * 0.28, -92)
+                      << QPointF(18 + yawShift * 0.58, -140)
+                      << QPointF(26 + yawShift * 0.28, -92)
                       << QPointF(-26 + yawShift * 0.28, -92);
             QLinearGradient domeGrad(-24 + yawShift * 0.4, -120, 24 + yawShift * 0.4, -120);
             domeGrad.setColorAt(0.0, QColor(0, 0, 0, 75));
@@ -4736,16 +4721,16 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
             // Left & Right 3D Flying-Buttress C-Pillar Specular Bevel Ribs
             p.setPen(QPen(QColor(240, 248, 255, 195), 2.2, Qt::SolidLine, Qt::RoundCap));
             p.drawLine(QPointF(-W * 0.16 + yawShift * 0.58, -138), QPointF(-W * 0.34 + yawShift * 0.26, -93));
-            p.drawLine(QPointF( W * 0.16 + yawShift * 0.58, -138), QPointF( W * 0.34 + yawShift * 0.26, -93));
+            p.drawLine(QPointF(W * 0.16 + yawShift * 0.58, -138), QPointF(W * 0.34 + yawShift * 0.26, -93));
         }
 
         if (carModel == 1) {
             // VORTEX V12: Transparent Engine Canopy with Red V12 Cylinder Heads & Le Mans Dorsal Shark Fin
             QPolygonF engineGlass;
             engineGlass << QPointF(-W * 0.16 + yawShift * 0.55, -132)
-                        << QPointF( W * 0.16 + yawShift * 0.55, -132)
-                        << QPointF( W * 0.23 + yawShift * 0.30,  -94)
-                        << QPointF(-W * 0.23 + yawShift * 0.30,  -94);
+                        << QPointF(W * 0.16 + yawShift * 0.55, -132)
+                        << QPointF(W * 0.23 + yawShift * 0.30, -94)
+                        << QPointF(-W * 0.23 + yawShift * 0.30, -94);
             p.setBrush(QColor(12, 16, 22, 230));
             p.setPen(QPen(QColor(215, 38, 48), 1.2));
             p.drawPolygon(engineGlass);
@@ -4754,14 +4739,14 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
             p.setBrush(QColor(215, 35, 45, 190));
             p.setPen(QPen(QColor(255, 205, 55), 1.2));
             p.drawRoundedRect(QRectF(-22 + yawShift * 0.42, -122, 18, 20), 3, 3);
-            p.drawRoundedRect(QRectF(  4 + yawShift * 0.42, -122, 18, 20), 3, 3);
+            p.drawRoundedRect(QRectF(4 + yawShift * 0.42, -122, 18, 20), 3, 3);
 
             // Le Mans Center Aerodynamic Dorsal Shark Fin
             QPolygonF sharkFin;
             sharkFin << QPointF(yawShift * 0.58 - 2.5, -146)
                      << QPointF(yawShift * 0.58 + 2.5, -146)
-                     << QPointF(yawShift * 0.25 + 3.0,  -88)
-                     << QPointF(yawShift * 0.25 - 3.0,  -88);
+                     << QPointF(yawShift * 0.25 + 3.0, -88)
+                     << QPointF(yawShift * 0.25 - 3.0, -88);
             p.setBrush(QColor(22, 25, 30));
             p.setPen(QPen(QColor(215, 38, 48), 1.5));
             p.drawPolygon(sharkFin);
@@ -4770,9 +4755,9 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
             // DRIFT SPEC-R: JDM Carbon Deck & Decal Accent
             QPolygonF rearGlass;
             rearGlass << QPointF(-W * 0.15 + yawShift * 0.55, -132)
-                      << QPointF( W * 0.15 + yawShift * 0.55, -132)
-                      << QPointF( W * 0.22 + yawShift * 0.30,  -95)
-                      << QPointF(-W * 0.22 + yawShift * 0.30,  -95);
+                      << QPointF(W * 0.15 + yawShift * 0.55, -132)
+                      << QPointF(W * 0.22 + yawShift * 0.30, -95)
+                      << QPointF(-W * 0.22 + yawShift * 0.30, -95);
             p.setBrush(QColor(12, 14, 18, 240));
             p.setPen(QPen(QColor(235, 168, 38), 1.2));
             p.drawPolygon(rearGlass);
@@ -4786,9 +4771,9 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
             // TITAN ENFORCER: Horizontal Armored Steel Window Louvers + Roof Emergency Strobe Bar
             QPolygonF rearGlass;
             rearGlass << QPointF(-W * 0.15 + yawShift * 0.55, -132)
-                      << QPointF( W * 0.15 + yawShift * 0.55, -132)
-                      << QPointF( W * 0.22 + yawShift * 0.30,  -95)
-                      << QPointF(-W * 0.22 + yawShift * 0.30,  -95);
+                      << QPointF(W * 0.15 + yawShift * 0.55, -132)
+                      << QPointF(W * 0.22 + yawShift * 0.30, -95)
+                      << QPointF(-W * 0.22 + yawShift * 0.30, -95);
             p.setBrush(QColor(10, 12, 14, 250));
             p.setPen(QPen(QColor(60, 68, 76), 1.5));
             p.drawPolygon(rearGlass);
@@ -4821,15 +4806,15 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
                 qreal sxTop = s * 10.0 + yawShift * 0.55;
                 qreal sxBot = s * 13.0 + yawShift * 0.25;
                 stripe << QPointF(sxTop - 4.5, -139) << QPointF(sxTop + 4.5, -139)
-                       << QPointF(sxBot + 6.0,  -86) << QPointF(sxBot - 6.0,  -86);
+                       << QPointF(sxBot + 6.0, -86) << QPointF(sxBot - 6.0, -86);
                 p.drawPolygon(stripe);
             }
 
             QPolygonF rearGlass;
             rearGlass << QPointF(-W * 0.15 + yawShift * 0.55, -132)
-                      << QPointF( W * 0.15 + yawShift * 0.55, -132)
-                      << QPointF( W * 0.22 + yawShift * 0.30,  -95)
-                      << QPointF(-W * 0.22 + yawShift * 0.30,  -95);
+                      << QPointF(W * 0.15 + yawShift * 0.55, -132)
+                      << QPointF(W * 0.22 + yawShift * 0.30, -95)
+                      << QPointF(-W * 0.22 + yawShift * 0.30, -95);
             QLinearGradient glassGrad(0, -132, 0, -95);
             glassGrad.setColorAt(0.0, QColor(14, 18, 24, 235));
             glassGrad.setColorAt(1.0, QColor(6, 8, 12, 245));
@@ -4841,7 +4826,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
             p.setBrush(QColor(195, 152, 72, 165));
             p.setPen(QPen(QColor(240, 198, 105, 180), 1));
             p.drawRoundedRect(QRectF(-18 + yawShift * 0.42, -124, 15, 22), 3, 3);
-            p.drawRoundedRect(QRectF(  3 + yawShift * 0.42, -124, 15, 22), 3, 3);
+            p.drawRoundedRect(QRectF(3 + yawShift * 0.42, -124, 15, 22), 3, 3);
 
             // 5 Horizontal Carbon Engine Bay Louvers with 3D top-edge Phong highlight
             for (int lv = 0; lv < 5; ++lv) {
@@ -4910,7 +4895,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
                 }
             };
             drawRoundLights(-W * 0.28);
-            drawRoundLights( W * 0.28);
+            drawRoundLights(W * 0.28);
 
         } else if (carModel == 3) {
             // TITAN ENFORCER: Solid Blocky Armored Rectangular LED Tail Light Clusters
@@ -4925,7 +4910,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
                 p.drawLine(tx + 42, -80, tx + 42, -62);
             };
             drawArmoredCluster(-W * 0.40);
-            drawArmoredCluster( W * 0.40 - 64);
+            drawArmoredCluster(W * 0.40 - 64);
 
         } else {
             // APEX GT-R: Continuous Crimson LED Lightbar Strip + Dual Halo Clusters
@@ -4959,7 +4944,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
                 }
             };
             drawTailCluster(-W * 0.41, true);
-            drawTailCluster( W * 0.41 - 76, false);
+            drawTailCluster(W * 0.41 - 76, false);
         }
 
         // Center Rear License Plate & Model Tag
@@ -4981,8 +4966,8 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
             qreal wingY = -92.0 - aeroLift * 0.8;
             QPainterPath activeBlade;
             activeBlade.moveTo(-W * 0.46 + yawShift * 0.25, wingY);
-            activeBlade.lineTo( W * 0.46 + yawShift * 0.25, wingY);
-            activeBlade.lineTo( W * 0.43 + yawShift * 0.25, wingY + 7);
+            activeBlade.lineTo(W * 0.46 + yawShift * 0.25, wingY);
+            activeBlade.lineTo(W * 0.43 + yawShift * 0.25, wingY + 7);
             activeBlade.lineTo(-W * 0.43 + yawShift * 0.25, wingY + 7);
             activeBlade.closeSubpath();
             p.setBrush(QColor(24, 27, 34));
@@ -4996,13 +4981,13 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
             p.setBrush(QColor(185, 190, 200));
             p.setPen(QPen(QColor(40, 44, 52), 1.5));
             p.drawRect(QRectF(-68 + yawShift * 0.25, wingY + 6, 8, 30));
-            p.drawRect(QRectF( 60 + yawShift * 0.25, wingY + 6, 8, 30));
+            p.drawRect(QRectF(60 + yawShift * 0.25, wingY + 6, 8, 30));
 
             // Massive Wide Aluminum Wing Airfoil
             QPainterPath bigWing;
             bigWing.moveTo(-W * 0.51 + yawShift * 0.25, wingY);
-            bigWing.lineTo( W * 0.51 + yawShift * 0.25, wingY);
-            bigWing.lineTo( W * 0.48 + yawShift * 0.25, wingY + 12);
+            bigWing.lineTo(W * 0.51 + yawShift * 0.25, wingY);
+            bigWing.lineTo(W * 0.48 + yawShift * 0.25, wingY + 12);
             bigWing.lineTo(-W * 0.48 + yawShift * 0.25, wingY + 12);
             bigWing.closeSubpath();
             QLinearGradient driftGrad(0, wingY, 0, wingY + 12);
@@ -5016,7 +5001,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
             p.setBrush(QColor(235, 168, 38));
             p.setPen(QPen(QColor(20, 22, 26), 1.2));
             p.drawRoundedRect(QRectF(-W * 0.52 + yawShift * 0.25, wingY - 6, 8, 24), 2, 2);
-            p.drawRoundedRect(QRectF( W * 0.52 - 8 + yawShift * 0.25, wingY - 6, 8, 24), 2, 2);
+            p.drawRoundedRect(QRectF(W * 0.52 - 8 + yawShift * 0.25, wingY - 6, 8, 24), 2, 2);
 
         } else if (carModel == 3) {
             // TITAN ENFORCER: Aggressive NASCAR Drag Ducktail Spoiler with Reinforcing Struts
@@ -5024,8 +5009,8 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
             QPainterPath ducktail;
             ducktail.moveTo(-W * 0.46 + yawShift * 0.25, wingY + 6);
             ducktail.lineTo(-W * 0.43 + yawShift * 0.25, wingY - 6);
-            ducktail.lineTo( W * 0.43 + yawShift * 0.25, wingY - 6);
-            ducktail.lineTo( W * 0.46 + yawShift * 0.25, wingY + 6);
+            ducktail.lineTo(W * 0.43 + yawShift * 0.25, wingY - 6);
+            ducktail.lineTo(W * 0.46 + yawShift * 0.25, wingY + 6);
             ducktail.closeSubpath();
             p.setBrush(QColor(24, 30, 26));
             p.setPen(QPen(QColor(95, 115, 105), 2.0));
@@ -5034,7 +5019,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
             // Steel stay rods
             p.setPen(QPen(QColor(160, 170, 180), 2.0));
             p.drawLine(QPointF(-48 + yawShift * 0.25, wingY - 4), QPointF(-48 + yawShift * 0.25, wingY + 14));
-            p.drawLine(QPointF( 48 + yawShift * 0.25, wingY - 4), QPointF( 48 + yawShift * 0.25, wingY + 14));
+            p.drawLine(QPointF(48 + yawShift * 0.25, wingY - 4), QPointF(48 + yawShift * 0.25, wingY + 14));
 
         } else {
             // APEX GT-R: Active Carbon-Fiber Swan-Neck GT Rear Wing
@@ -5042,12 +5027,12 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
             p.setBrush(QColor(155, 148, 135));
             p.setPen(QPen(QColor(40, 44, 52), 1.2));
             p.drawRect(QRectF(-56 + yawShift * 0.25, wingY + 4, 7, 14 + aeroLift));
-            p.drawRect(QRectF( 49 + yawShift * 0.25, wingY + 4, 7, 14 + aeroLift));
+            p.drawRect(QRectF(49 + yawShift * 0.25, wingY + 4, 7, 14 + aeroLift));
 
             QPainterPath wingBlade;
             wingBlade.moveTo(-W * 0.44 + yawShift * 0.25, wingY + 3);
             wingBlade.quadTo(yawShift * 0.25, wingY - (player.isBraking ? 7.0 : 3.0), W * 0.44 + yawShift * 0.25, wingY + 3);
-            wingBlade.lineTo( W * 0.42 + yawShift * 0.25, wingY + 11);
+            wingBlade.lineTo(W * 0.42 + yawShift * 0.25, wingY + 11);
             wingBlade.quadTo(yawShift * 0.25, wingY + 7, -W * 0.42 + yawShift * 0.25, wingY + 11);
             wingBlade.closeSubpath();
 
@@ -5062,7 +5047,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
             p.setBrush(QColor(24, 27, 34));
             p.setPen(QPen(QColor(185, 155, 95), 1.2));
             p.drawRoundedRect(QRectF(-W * 0.45 + yawShift * 0.25, wingY - 2, 7, 18), 2, 2);
-            p.drawRoundedRect(QRectF( W * 0.45 - 7 + yawShift * 0.25, wingY - 2, 7, 18), 2, 2);
+            p.drawRoundedRect(QRectF(W * 0.45 - 7 + yawShift * 0.25, wingY - 2, 7, 18), 2, 2);
         }
     }
 
@@ -5118,7 +5103,7 @@ void RasterRenderer::renderThirdPersonHUD(QPainter& p, const GameEngine& engine,
     p.drawArc(arcRect, 225 * 16, -270 * 16);
 
     QColor rpmCol = (rpmRatio > 0.82) ? QColor(255, 50, 55)
-                  : (rpmRatio > 0.58 ? QColor(245, 188, 65) : QColor(0, 230, 255));
+                                      : (rpmRatio > 0.58 ? QColor(245, 188, 65) : QColor(0, 230, 255));
     p.setPen(QPen(rpmCol, 5.0, Qt::SolidLine, Qt::RoundCap));
     p.drawArc(arcRect, 225 * 16, qRound(-rpmRatio * 270.0 * 16.0));
 

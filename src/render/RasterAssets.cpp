@@ -58,11 +58,15 @@ const QImage& RasterAssets::getScenery(SceneryType type) const {
 
 const QImage& RasterAssets::getGrassTexture(TrackTheme theme) const {
     switch (theme) {
-        case THEME_ALPINE_CLIMB: return m_grassAlpineTex;
-        case THEME_NEON_METROPOLIS: return m_grassNeonTex;
-        case THEME_RED_ROCK: return m_grassDesertTex;
+        case THEME_ALPINE_CLIMB:
+            return m_grassAlpineTex;
+        case THEME_NEON_METROPOLIS:
+            return m_grassNeonTex;
+        case THEME_RED_ROCK:
+            return m_grassDesertTex;
         case THEME_SUNSET_COAST:
-        default: return m_grassSunsetTex;
+        default:
+            return m_grassSunsetTex;
     }
 }
 
@@ -182,7 +186,7 @@ void RasterAssets::generateCockpitAssets() {
         p.setBrush(QColor(16, 18, 22));
         p.setPen(QPen(QColor(62, 68, 78), 1));
         QPolygon leftVent, rightVent;
-        leftVent  << QPoint(470, 448) << QPoint(535, 446) << QPoint(525, 458) << QPoint(458, 460);
+        leftVent << QPoint(470, 448) << QPoint(535, 446) << QPoint(525, 458) << QPoint(458, 460);
         rightVent << QPoint(745, 446) << QPoint(810, 448) << QPoint(822, 460) << QPoint(755, 458);
         p.drawPolygon(leftVent);
         p.drawPolygon(rightVent);
@@ -660,13 +664,13 @@ void RasterAssets::generateSteeringWheel() {
         p.setPen(QPen(QColor(225, 218, 202), 1.5));
 
         QPolygonF leftPaddle, rightPaddle;
-        leftPaddle  << QPointF(center.x() - 138, center.y() - 88)
-                    << QPointF(center.x() - 112, center.y() - 98)
-                    << QPointF(center.x() - 98,  center.y() + 18)
-                    << QPointF(center.x() - 132, center.y() + 8);
+        leftPaddle << QPointF(center.x() - 138, center.y() - 88)
+                   << QPointF(center.x() - 112, center.y() - 98)
+                   << QPointF(center.x() - 98, center.y() + 18)
+                   << QPointF(center.x() - 132, center.y() + 8);
         rightPaddle << QPointF(center.x() + 138, center.y() - 88)
                     << QPointF(center.x() + 112, center.y() - 98)
-                    << QPointF(center.x() + 98,  center.y() + 18)
+                    << QPointF(center.x() + 98, center.y() + 18)
                     << QPointF(center.x() + 132, center.y() + 8);
         p.drawPolygon(leftPaddle);
         p.drawPolygon(rightPaddle);
@@ -713,8 +717,8 @@ void RasterAssets::generateSteeringWheel() {
             p.setPen(QPen(QColor(175, 145, 105, 160), 1.5));
             p.drawPath(grip);
         };
-        drawLeatherGripArc(-46.0, 92.0);   // Right grip (3 o'clock)
-        drawLeatherGripArc(134.0, 92.0);   // Left grip (9 o'clock)
+        drawLeatherGripArc(-46.0, 92.0); // Right grip (3 o'clock)
+        drawLeatherGripArc(134.0, 92.0); // Left grip (9 o'clock)
 
         // Upper carbon-fiber rim gloss clearcoat highlight arc & 5-LED shift-light array
         p.setBrush(Qt::NoBrush);
@@ -1768,7 +1772,7 @@ void RasterAssets::generateSceneryAssets() {
 
         auto drawCactusCyl = [&](int x, int y, int w, int h, int rad) {
             QLinearGradient cg(x, y, x + w, y);
-            cg.setColorAt(0.0, QColor(98, 175, 82));   // Sunlit rim
+            cg.setColorAt(0.0, QColor(98, 175, 82));    // Sunlit rim
             cg.setColorAt(0.28, QColor(135, 210, 105)); // Phong waxy specular ridge
             cg.setColorAt(0.55, QColor(52, 122, 58));   // Gouraud diffuse core
             cg.setColorAt(1.0, QColor(22, 64, 28));     // Shadowed side
@@ -2484,9 +2488,9 @@ void RasterAssets::generateSceneryAssets() {
             p.restore();
         };
 
-        drawBlade(0);    // Blade 1: pointing up
-        drawBlade(120);  // Blade 2: pointing down-right
-        drawBlade(240);  // Blade 3: pointing down-left
+        drawBlade(0);   // Blade 1: pointing up
+        drawBlade(120); // Blade 2: pointing down-right
+        drawBlade(240); // Blade 3: pointing down-left
 
         // Central Rotor Spinner Dome
         QRadialGradient hubGrad(hubX - 2, hubY - 2, 10);
@@ -2722,9 +2726,9 @@ QImage RasterAssets::createVehicleSprite(VehicleType type, bool rearView, bool b
 
         // Per-Pixel 3D Phong + Gouraud Illumination Pass across Curved Automotive Bodywork
         // Evaluates N(x,y), L, V, H = normalize(L + V), Diffuse (N.L), Specular (N.H)^48, and Fresnel Rim
-        const qreal lx = -0.32, ly = -0.74, lz = 0.59; // Directional Sun/Sky Light Vector L
+        const qreal lx = -0.32, ly = -0.74, lz = 0.59;    // Directional Sun/Sky Light Vector L
         const qreal hx1 = -0.18, hy1 = -0.48, hz1 = 0.86; // Primary Blinn-Phong Halfway Vector H1
-        const qreal hx2 =  0.22, hy2 = -0.62, hz2 = 0.75; // Secondary Sky-Fill Halfway Vector H2
+        const qreal hx2 = 0.22, hy2 = -0.62, hz2 = 0.75;  // Secondary Sky-Fill Halfway Vector H2
         const int yMin = qMax(0, carY);
         const int yMax = qMin(H - 1, carY + carHeight);
         const int xMin = qMax(0, left - 12);
@@ -2746,11 +2750,10 @@ QImage RasterAssets::createVehicleSprite(VehicleType type, bool rearView, bool b
                     nx += (u > 0 ? 1.0 : -1.0) * (qAbs(u) - 0.40) * 1.05 * fenderWave;
                 }
                 // Sharp 3D beltline horizon-reflection crease at v = 0.44 and rear bumper bevel at v = 0.66
-                qreal creasePerturb = -0.32 * qExp(-qPow((v - 0.44) / 0.045, 2.0))
-                                    +  0.24 * qExp(-qPow((v - 0.64) / 0.055, 2.0));
+                qreal creasePerturb = -0.32 * qExp(-qPow((v - 0.44) / 0.045, 2.0)) + 0.24 * qExp(-qPow((v - 0.64) / 0.055, 2.0));
                 qreal ny = (v < 0.42)
-                    ? ((v - 0.30) * 1.58 - 0.56) // 3D Fastback roof dome & C-pillar slope
-                    : ((v - 0.56) * 1.68 - 0.44 * fenderWave + creasePerturb); // 3D haunches & bumper
+                               ? ((v - 0.30) * 1.58 - 0.56)                               // 3D Fastback roof dome & C-pillar slope
+                               : ((v - 0.56) * 1.68 - 0.44 * fenderWave + creasePerturb); // 3D haunches & bumper
                 nx = qBound(-0.94, nx, 0.94);
                 ny = qBound(-0.94, ny, 0.94);
                 qreal nz = qSqrt(qMax(0.05, 1.0 - nx * nx - ny * ny));
@@ -2965,8 +2968,8 @@ QImage RasterAssets::createVehicleSprite(VehicleType type, bool rearView, bool b
             if (type == VEHICLE_SPORTS_RED) {
                 // VORTEX V12: Center Triple-Jet Exhaust Cluster (/\)
                 drawExhaust(cx - 12, carY + carHeight - 14, 10, 8);
-                drawExhaust(cx + 2,  carY + carHeight - 14, 10, 8);
-                drawExhaust(cx - 5,  carY + carHeight - 22, 10, 8);
+                drawExhaust(cx + 2, carY + carHeight - 14, 10, 8);
+                drawExhaust(cx - 5, carY + carHeight - 22, 10, 8);
             } else if (type == VEHICLE_COMPACT_BLUE) {
                 // DRIFT SPEC-R: Dual Angled JDM Blast Pipes on left side
                 drawExhaust(left + 36, carY + carHeight - 13, 13, 10);
@@ -3002,7 +3005,7 @@ QImage RasterAssets::createVehicleSprite(VehicleType type, bool rearView, bool b
         // Plate text
         p.setFont(QFont("Arial", 6, QFont::Bold));
         p.setPen(QColor(20, 22, 28));
-        const char* pNames[5] = { "V12", "GT-R", "SPEC-R", "TITAN", "SEMI" };
+        const char* pNames[5] = {"V12", "GT-R", "SPEC-R", "TITAN", "SEMI"};
         p.drawText(QRect(cx - 18, carY + carHeight - 30, 42, 16), Qt::AlignCenter, pNames[type]);
         // Plate LED lamps
         p.setBrush(QColor(255, 255, 240, 160));
@@ -3184,11 +3187,21 @@ QImage RasterAssets::createSideVehicleSprite(VehicleType type, bool facingLeft) 
 
     QColor bodyColor;
     switch (type) {
-        case VEHICLE_SPORTS_RED: bodyColor = QColor(220, 28, 34); break;    // VORTEX V12 (Rosso Corsa)
-        case VEHICLE_SEDAN_SILVER: bodyColor = QColor(118, 128, 142); break; // APEX GT-R (Gunmetal Titanium)
-        case VEHICLE_SUV_BLACK: bodyColor = QColor(28, 48, 38); break;       // TITAN ENFORCER (Tactical Emerald)
-        case VEHICLE_COMPACT_BLUE: bodyColor = QColor(235, 172, 38); break;  // DRIFT SPEC-R (Solar Gold)
-        case VEHICLE_TRUCK_SEMI: bodyColor = QColor(226, 229, 235); break;
+        case VEHICLE_SPORTS_RED:
+            bodyColor = QColor(220, 28, 34);
+            break; // VORTEX V12 (Rosso Corsa)
+        case VEHICLE_SEDAN_SILVER:
+            bodyColor = QColor(118, 128, 142);
+            break; // APEX GT-R (Gunmetal Titanium)
+        case VEHICLE_SUV_BLACK:
+            bodyColor = QColor(28, 48, 38);
+            break; // TITAN ENFORCER (Tactical Emerald)
+        case VEHICLE_COMPACT_BLUE:
+            bodyColor = QColor(235, 172, 38);
+            break; // DRIFT SPEC-R (Solar Gold)
+        case VEHICLE_TRUCK_SEMI:
+            bodyColor = QColor(226, 229, 235);
+            break;
     }
 
     // 1. Soft Asphalt Drop Shadow
@@ -3455,24 +3468,23 @@ void RasterAssets::generateVehicles() {
         VEHICLE_SEDAN_SILVER,
         VEHICLE_SUV_BLACK,
         VEHICLE_COMPACT_BLUE,
-        VEHICLE_TRUCK_SEMI
-    };
+        VEHICLE_TRUCK_SEMI};
 
     for (VehicleType t : types) {
         // Rear views with all lighting combinations
-        int k1 = (int)t * 1000 + 100 + 0;           // Normal running lights
+        int k1 = (int)t * 1000 + 100 + 0; // Normal running lights
         m_vehicleSprites[k1] = createVehicleSprite(t, true, false, false, false);
-        int k2 = (int)t * 1000 + 100 + 10;          // Braking
+        int k2 = (int)t * 1000 + 100 + 10; // Braking
         m_vehicleSprites[k2] = createVehicleSprite(t, true, true, false, false);
-        int k3 = (int)t * 1000 + 100 + 0 + 1;       // Turn left
+        int k3 = (int)t * 1000 + 100 + 0 + 1; // Turn left
         m_vehicleSprites[k3] = createVehicleSprite(t, true, false, true, false);
-        int k4 = (int)t * 1000 + 100 + 0 + 2;       // Turn right
+        int k4 = (int)t * 1000 + 100 + 0 + 2; // Turn right
         m_vehicleSprites[k4] = createVehicleSprite(t, true, false, false, true);
 
         // Brake + Turn combinations
-        int k5 = (int)t * 1000 + 100 + 10 + 1;      // Braking + Turn left
+        int k5 = (int)t * 1000 + 100 + 10 + 1; // Braking + Turn left
         m_vehicleSprites[k5] = createVehicleSprite(t, true, true, true, false);
-        int k6 = (int)t * 1000 + 100 + 10 + 2;      // Braking + Turn right
+        int k6 = (int)t * 1000 + 100 + 10 + 2; // Braking + Turn right
         m_vehicleSprites[k6] = createVehicleSprite(t, true, true, false, true);
 
         // Front view (seen in rearview mirror or oncoming)
@@ -3487,8 +3499,7 @@ void RasterAssets::generateSideVehicles() {
         VEHICLE_SEDAN_SILVER,
         VEHICLE_SUV_BLACK,
         VEHICLE_COMPACT_BLUE,
-        VEHICLE_TRUCK_SEMI
-    };
+        VEHICLE_TRUCK_SEMI};
 
     for (VehicleType t : types) {
         m_vehicleSideSprites[(int)t * 10 + 1] = createSideVehicleSprite(t, true);  // Facing left

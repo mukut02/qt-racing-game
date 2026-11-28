@@ -38,10 +38,10 @@ public:
     void recordRace(int position, int coinsEarned);
 
     bool isLoggedIn = false;
-    QString username;           // Logged-in account username
+    QString username; // Logged-in account username
     int coins = kStartingCoins;
-    quint32 ownedCars = 1u;     // bit 0 = APEX GT-R
-    quint32 ownedEngines = 1u;  // bit 0 = STREET I4
+    quint32 ownedCars = 1u;    // bit 0 = APEX GT-R
+    quint32 ownedEngines = 1u; // bit 0 = STREET I4
     int selectedCar = 0;
     int selectedEngine = 0;
     int racesCompleted = 0;
@@ -49,7 +49,7 @@ public:
     int podiums = 0;
     qint64 totalEarned = 0;
     QString driverName;
-    QString relayServer;        // "host:port" of the online relay server
+    QString relayServer; // "host:port" of the online relay server
 
 private:
     static void ensureDatabaseInitialized();

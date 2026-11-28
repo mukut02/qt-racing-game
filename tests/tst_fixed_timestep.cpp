@@ -60,7 +60,7 @@ private slots:
     void accumulatorKeepsTheRemainder() {
         FixedStepper s;
         int total = 0;
-        for (int i = 0; i < 144; ++i) total += s.advance(1.0 / 144.0);    // one real second at 144 fps
+        for (int i = 0; i < 144; ++i) total += s.advance(1.0 / 144.0); // one real second at 144 fps
         QVERIFY2(total >= 119 && total <= 120, qPrintable(QString::number(total)));
     }
 
@@ -68,7 +68,7 @@ private slots:
         FixedStepper s;
         QCOMPARE(s.advance(5.0), FixedStepper::kMaxStepsPerFrame);
         QVERIFY(s.alpha() < 1.0);
-        QCOMPARE(s.advance(0.0), 0);          // the dropped time is gone, not repaid later
+        QCOMPARE(s.advance(0.0), 0); // the dropped time is gone, not repaid later
     }
 
     void alphaStaysInUnitRange() {
@@ -87,13 +87,13 @@ private slots:
     }
 
     void tenSecondsGiveBitIdenticalStateAtAnyFrameRate() {
-        const int N = 1200;   // 10 s of simulation at 120 Hz
-        const QByteArray at30  = run(N, [] { return 1.0 / 30.0; });
-        const QByteArray at60  = run(N, [] { return 1.0 / 60.0; });
+        const int N = 1200; // 10 s of simulation at 120 Hz
+        const QByteArray at30 = run(N, [] { return 1.0 / 30.0; });
+        const QByteArray at60 = run(N, [] { return 1.0 / 60.0; });
         const QByteArray at144 = run(N, [] { return 1.0 / 144.0; });
         quint32 seed = 7;
         const QByteArray jitter = run(N, [&seed] {
-            seed = seed * 1664525u + 1013904223u;                        // deterministic jitter, 2 ms to 60 ms
+            seed = seed * 1664525u + 1013904223u; // deterministic jitter, 2 ms to 60 ms
             return 0.002 + (seed >> 8) % 58000 / 1.0e6;
         });
         const QByteArray direct = run(N, [] { return FixedStepper::kSimDt; });
@@ -111,8 +111,7 @@ private slots:
             e.resetPlayer();
             QByteArray raw;
             for (const NPCCar& n : e.getTraffic()) {
-                raw.append(QByteArray::number(n.id)).append(QByteArray::number(n.worldZ, 'f', 6))
-                   .append(QByteArray::number(n.speed, 'f', 6));
+                raw.append(QByteArray::number(n.id)).append(QByteArray::number(n.worldZ, 'f', 6)).append(QByteArray::number(n.speed, 'f', 6));
             }
             return raw;
         };
@@ -123,9 +122,9 @@ private slots:
         e.setSeed(99);
         QCOMPARE(e.seed(), 99u);
         e.resetPlayer();
-        QCOMPARE(e.seed(), 99u);            // a pinned seed is used once...
+        QCOMPARE(e.seed(), 99u); // a pinned seed is used once...
         e.resetPlayer();
-        QVERIFY(e.seed() != 0u);            // ...then the next race picks a fresh one
+        QVERIFY(e.seed() != 0u); // ...then the next race picks a fresh one
     }
 
     void renderStateInterpolatesBetweenSteps() {
@@ -133,7 +132,7 @@ private slots:
         e.setSeed(5);
         e.resetPlayer();
         e.setThrottle(true);
-        for (int i = 0; i < 240; ++i) e.update(GameEngine::kSimDt);      // get moving
+        for (int i = 0; i < 240; ++i) e.update(GameEngine::kSimDt); // get moving
         const qreal before = e.getPlayer().worldZ;
         e.update(GameEngine::kSimDt);
         const qreal after = e.getPlayer().worldZ;

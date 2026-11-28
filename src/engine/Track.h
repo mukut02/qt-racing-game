@@ -25,10 +25,10 @@ struct RoadSegment {
     ProjectedPoint p1;
     ProjectedPoint p2;
 
-    qreal curve = 0;      // Horizontal curvature
-    qreal elevation = 0;  // Height Y in world space
-    qreal roadBank = 0;   // 3D lateral road camber / uneven crown tilt
-    qreal clip = 0;       // Screen clipping plane for hill occlusions
+    qreal curve = 0;     // Horizontal curvature
+    qreal elevation = 0; // Height Y in world space
+    qreal roadBank = 0;  // 3D lateral road camber / uneven crown tilt
+    qreal clip = 0;      // Screen clipping plane for hill occlusions
 
     int sector = 1;
     QString sectorName;
@@ -53,9 +53,9 @@ struct TrackInfo {
     qreal roadWidth = 2200;
     int totalSegments = 1600;
     int segmentLength = 200;
-    int hillRating = 2;       // 1 - 5 stars
-    int trafficRating = 3;    // 1 - 5 stars
-    int difficulty = 2;       // 1 - 5 stars
+    int hillRating = 2;    // 1 - 5 stars
+    int trafficRating = 3; // 1 - 5 stars
+    int difficulty = 2;    // 1 - 5 stars
 };
 
 class Track {

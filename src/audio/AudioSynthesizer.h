@@ -10,20 +10,24 @@
 class AudioGenerator : public QIODevice {
     Q_OBJECT
 public:
-    explicit AudioGenerator(QObject *parent = nullptr);
+    explicit AudioGenerator(QObject* parent = nullptr);
 
     void start();
     void stop();
 
-    qint64 readData(char *data, qint64 maxlen) override;
-    qint64 writeData(const char *data, qint64 len) override { Q_UNUSED(data); Q_UNUSED(len); return 0; }
+    qint64 readData(char* data, qint64 maxlen) override;
+    qint64 writeData(const char* data, qint64 len) override {
+        Q_UNUSED(data);
+        Q_UNUSED(len);
+        return 0;
+    }
     qint64 bytesAvailable() const override { return 4096 + QIODevice::bytesAvailable(); }
 
     void setEngineParameters(qreal rpm, bool throttle, bool braking, qreal speed);
     void triggerCrash();
     void setHorn(bool active);
     void setMusic(int track, bool playing, qreal volume);
-    void getVisualizer(qreal *levels, int count);
+    void getVisualizer(qreal* levels, int count);
 
 private:
     qreal m_rpm = 900;
@@ -51,7 +55,7 @@ private:
 class AudioSynthesizer : public QObject {
     Q_OBJECT
 public:
-    explicit AudioSynthesizer(QObject *parent = nullptr);
+    explicit AudioSynthesizer(QObject* parent = nullptr);
     ~AudioSynthesizer();
 
     void initialize();
@@ -59,11 +63,11 @@ public:
     void playCrash();
     void setHorn(bool active);
     void updateMusic(int track, bool playing, qreal volume);
-    void getVisualizer(qreal *levels, int count);
+    void getVisualizer(qreal* levels, int count);
 
 private:
-    QAudioSink *m_audioSink = nullptr;
-    AudioGenerator *m_generator = nullptr;
+    QAudioSink* m_audioSink = nullptr;
+    AudioGenerator* m_generator = nullptr;
     bool m_initialized = false;
 };
 

@@ -4,7 +4,7 @@
 #include <QMediaDevices>
 #include <QDebug>
 
-int main(int argc, char *argv[]) {
+int main(int argc, char* argv[]) {
     QAudioFormat format;
     format.setSampleRate(44100);
     format.setChannelCount(2);
