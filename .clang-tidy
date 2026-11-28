@@ -1,0 +1,17 @@
+# Run with: clang-tidy -p build <file>   (needs build/compile_commands.json: -DCMAKE_EXPORT_COMPILE_COMMANDS=ON)
+Checks: >
+  -*,
+  bugprone-*,
+  performance-*,
+  modernize-use-override,
+  modernize-use-nullptr,
+  readability-braces-around-statements,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-branch-clone,
+  -performance-no-int-to-ptr,
+  -performance-avoid-endl
+WarningsAsErrors: ''
+HeaderFilterRegex: '^.*/src/.*$'
+FormatStyle: file

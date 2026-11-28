@@ -1,0 +1,19 @@
+# Matches the style already used in the code base (4-space indent, attached braces).
+# ColumnLimit is 0 so reformatting never re-wraps the long procedural-drawing lines.
+BasedOnStyle: LLVM
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 0
+BreakBeforeBraces: Attach
+AccessModifierOffset: -4
+NamespaceIndentation: None
+PointerAlignment: Left
+ReferenceAlignment: Left
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortLoopsOnASingleLine: true
+AllowShortFunctionsOnASingleLine: All
+AllowShortBlocksOnASingleLine: Always
+SortIncludes: Never
+IndentCaseLabels: true
+SpaceAfterTemplateKeyword: true
