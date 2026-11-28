@@ -264,6 +264,7 @@ bool NetworkManager::startHostRoom(const QString& roomId, const QString& passwor
     m_state = MP_STATE_LOBBY;
     m_peers.clear();
     m_peerTargets.clear();
+    m_snapshots.clear();
     m_pendingClients.clear();
 
     connectRelayControlSocket();
@@ -642,6 +643,7 @@ void NetworkManager::disconnectSession() {
     m_localReady = false;
     m_peers.clear();
     m_peerTargets.clear();
+    m_snapshots.clear();
     m_countdownTimer = -1.0;
 }
 
@@ -921,6 +923,7 @@ void NetworkManager::processTcpMessage(const QJsonObject& json, QTcpSocket* send
 
         m_peers.clear();
         m_peerTargets.clear();
+        m_snapshots.clear();
 
         // Host is Peer 0
         RemotePeerInfo hostInfo;
@@ -1032,6 +1035,9 @@ void NetworkManager::processTcpMessage(const QJsonObject& json, QTcpSocket* send
             tgt.finishTime = json["ft"].toDouble();
             tgt.health = json["hp"].toDouble(100.0);
             tgt.lastPacketTimeMs = m_uptime.elapsed();
+            if (json.contains("tick")) { // older senders omit it; the UDP stream still feeds the buffer
+                m_snapshots[pid].push({qint64(json["tick"].toDouble()), tgt.targetZ, tgt.targetX, tgt.targetSpeed}, 0, m_uptime.elapsed());
+            }
 
             if (m_role == NET_ROLE_HOST) {
                 broadcastTcpJson(json, senderSocket);
@@ -1387,6 +1393,7 @@ void NetworkManager::sendTelemetry(const PlayerCar& player) {
         tObj["f"] = (int)flags;
         tObj["ft"] = (double)player.finishTime;
         tObj["hp"] = (double)player.health;
+        tObj["tick"] = (double)(m_uptime.elapsed() & 0xFFFFFFFF); // sender clock, for receiver-side interpolation
         if (m_role == NET_ROLE_CLIENT) {
             sendTcpJson(tObj, m_clientTcpSocket);
         } else if (m_role == NET_ROLE_HOST) {
@@ -1440,6 +1447,7 @@ void NetworkManager::onUdpReadyRead() {
                 tgt.finishTime = pkt.finishTime;
                 tgt.health = pkt.health;
                 tgt.lastPacketTimeMs = m_uptime.elapsed();
+                m_snapshots[pid].push({qint64(pkt.timestampMs), qreal(pkt.worldZ), qreal(pkt.x), qreal(pkt.speed)}, pkt.sequence, m_uptime.elapsed());
                 continue;
             }
         }
@@ -1484,22 +1492,23 @@ void NetworkManager::update(qreal dt, GameEngine& engine) {
             }
 
             const PeerInterpTarget& tgt = m_peerTargets[pid];
-            qreal dtSincePacket = qBound(0.0, (m_uptime.elapsed() - tgt.lastPacketTimeMs) / 1000.0, 0.25);
-            qreal absSpd = qAbs(tgt.targetSpeed);
-            qreal signSpd = (tgt.targetSpeed >= 0.0) ? 1.0 : -1.0;
-            qreal worldVel = (absSpd > 0.2)
-                                 ? signSpd * ((absSpd / 3.6) * 62.0 + 240.0 * qMin(1.0, absSpd / 22.0))
-                                 : 0.0;
-            qreal extrapolatedZ = tgt.targetZ + worldVel * dtSincePacket;
+            // Draw the car ~100 ms in the past, between the two snapshots around that time (extrapolating at most 250 ms).
+            NetSnapshot snap;
+            if (!m_snapshots.value(pid).sample(m_uptime.elapsed(), snap)) {
+                snap.z = tgt.targetZ;
+                snap.x = tgt.targetX;
+                snap.speed = tgt.targetSpeed;
+            }
+            const qreal extrapolatedZ = snap.z;
 
             NPCCar remoteCar;
             remoteCar.id = 9000 + pid;
             remoteCar.isRemotePlayer = true;
             remoteCar.racerName = it.value().name;
             remoteCar.worldZ = extrapolatedZ;
-            remoteCar.x = tgt.targetX;
-            remoteCar.targetX = tgt.targetX;
-            remoteCar.speed = tgt.targetSpeed;
+            remoteCar.x = snap.x;
+            remoteCar.targetX = snap.x;
+            remoteCar.speed = snap.speed;
             remoteCar.maxSpeed = 200.0;
             remoteCar.isBraking = tgt.isBraking;
             remoteCar.isCrashing = tgt.isCrashing;
@@ -1529,4 +1538,20 @@ void NetworkManager::update(qreal dt, GameEngine& engine) {
             engine.setRemotePlayerCar(pid, remoteCar);
         }
     }
+}
+
+QString NetworkManager::debugStatsText() const {
+    QString out;
+    const qint64 now = m_uptime.elapsed();
+    for (auto it = m_peers.constBegin(); it != m_peers.constEnd(); ++it) {
+        if (it.key() == m_myPeerId) continue;
+        const NetStats st = m_snapshots.value(it.key()).stats(now);
+        out += QString("P%1 ping %2 ms  jitter %3 ms  buffer %4  loss %5%\n")
+                   .arg(it.key())
+                   .arg(it.value().pingMs)
+                   .arg(st.jitterMs, 0, 'f', 1)
+                   .arg(st.bufferDepth)
+                   .arg(st.lossPercent, 0, 'f', 1);
+    }
+    return out;
 }

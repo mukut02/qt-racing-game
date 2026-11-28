@@ -85,6 +85,7 @@ add_library(apex_ui STATIC
     src/ui/AccountOverlay.cpp
     src/ui/GarageTab.cpp
     src/ui/MainMenu.cpp
+    src/net/SnapshotBuffer.h
     src/net/NetworkManager.h
     src/net/NetworkManager.cpp
     src/audio/AudioSynthesizer.h

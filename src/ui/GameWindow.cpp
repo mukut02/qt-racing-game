@@ -292,6 +292,15 @@ void GameWindow::paintEvent(QPaintEvent* event) {
     if (m_isTransitioningToRace || m_raceTransitionFlash > 0.005) {
         renderRaceTransitionOverlay(painter);
     }
+
+    // Network debug readout (ping, jitter, interpolation buffer, packet loss). Developer-only: APEX_DEV=1.
+    static const bool devOverlay = qEnvironmentVariableIsSet("APEX_DEV");
+    if (devOverlay && NetworkManager::instance().isConnected()) {
+        const QString text = NetworkManager::instance().debugStatsText();
+        painter.setPen(QColor(120, 255, 160));
+        painter.setFont(QFont("monospace", 9));
+        painter.drawText(QRect(10, height() - 110, 460, 100), Qt::AlignLeft | Qt::AlignBottom, text);
+    }
 }
 
 void GameWindow::renderRaceTransitionOverlay(QPainter& p) {

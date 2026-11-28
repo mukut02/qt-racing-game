@@ -40,3 +40,8 @@ set_tests_properties(tst_sim_headless PROPERTIES
 add_executable(tst_gamedata tst_gamedata.cpp)
 target_link_libraries(tst_gamedata PRIVATE apex_sim Qt6::Test apex_warnings)
 add_test(NAME tst_gamedata COMMAND tst_gamedata)
+
+add_executable(tst_snapshot_buffer tst_snapshot_buffer.cpp)
+target_include_directories(tst_snapshot_buffer PRIVATE ${CMAKE_SOURCE_DIR}/src/net)
+target_link_libraries(tst_snapshot_buffer PRIVATE Qt6::Core Qt6::Test apex_warnings)
+add_test(NAME tst_snapshot_buffer COMMAND tst_snapshot_buffer)

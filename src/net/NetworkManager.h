@@ -15,6 +15,7 @@
 #include <QSet>
 #include <QElapsedTimer>
 #include "GameEngine.h"
+#include "SnapshotBuffer.h"
 
 enum NetworkRole {
     NET_ROLE_NONE = 0,
@@ -117,6 +118,8 @@ public:
     int getMyPeerId() const { return m_myPeerId; }
     int getConnectedPlayerCount() const { return isConnected() ? (m_peers.size() + 1) : 1; }
     const QMap<int, RemotePeerInfo>& getPeers() const { return m_peers; }
+    // Ping, jitter, buffer depth and packet loss for the developer overlay (APEX_DEV=1).
+    QString debugStatsText() const;
     const QVector<DiscoveredHost>& getDiscoveredHosts() const { return m_discoveredHosts; }
     QString getLocalIpAddress() const;
     qint64 getAveragePingMs() const;
@@ -243,6 +246,7 @@ private:
 
     QMap<int, RemotePeerInfo> m_peers;
     QMap<int, PeerInterpTarget> m_peerTargets;
+    QMap<int, SnapshotBuffer> m_snapshots; // per remote peer: stamped history for interpolation (plan M3)
     QVector<DiscoveredHost> m_discoveredHosts;
 
     QTimer* m_beaconTimer = nullptr;

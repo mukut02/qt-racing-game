@@ -11,6 +11,14 @@
 #include "GameData.h"
 #include <QRandomGenerator>
 
+// A nearby rival heard through the speakers: pan -1 (left) to +1 (right), gain 0..1, pitch scale (Doppler).
+struct RivalVoice {
+    float pan = 0;
+    float gain = 0;
+    float pitch = 1;
+};
+constexpr int kRivalVoices = 3;
+
 class AudioGenerator : public QIODevice {
     Q_OBJECT
 public:
@@ -75,14 +83,6 @@ private:
     qint64 m_musicSampleCount = 0;
     qreal m_visualizer[16] = {0};
 };
-
-// A nearby rival heard through the speakers: pan -1 (left) to +1 (right), gain 0..1, pitch scale (Doppler).
-struct RivalVoice {
-    float pan = 0;
-    float gain = 0;
-    float pitch = 1;
-};
-constexpr int kRivalVoices = 3;
 
 struct MixerSettings {
     qreal master = 1.0;

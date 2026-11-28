@@ -748,10 +748,10 @@ docs/
 
 ### M3 Remote-car interpolation
 **Depends on:** M1, E4  **Size:** M
-- [ ] Senders stamp each update with their simulation tick. Receivers buffer about 100 ms and interpolate between snapshots, extrapolating at most 250 ms when packets are late.
-- [ ] Your own car stays locally simulated (client authority, checked by **S9**).
-- [ ] Add a debug overlay with ping, jitter, buffer depth and packet loss.
-- [ ] Test with simulated latency and loss (a test relay that delays and drops packets).
+- [x] Senders stamp each update with their simulation tick. Receivers buffer about 100 ms and interpolate between snapshots, extrapolating at most 250 ms when packets are late.
+- [x] Your own car stays locally simulated (client authority, checked by **S9**).
+- [x] Add a debug overlay with ping, jitter, buffer depth and packet loss. *(Text readout, shown with `APEX_DEV=1`; it moves into the developer overlay with G4.)*
+- [x] Test with simulated latency and loss (a test relay that delays and drops packets). *(`tst_snapshot_buffer` feeds the buffer through a simulated network with random delay, 10% loss, reordering, duplicates and a different clock offset. It does not run a real relay.)*
 
 ### M4 Reconnects and clean disconnects
 **Depends on:** M2, S3  **Size:** M
