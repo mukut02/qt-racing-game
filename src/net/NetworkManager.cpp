@@ -539,6 +539,7 @@ void NetworkManager::probeCandidateHostString(const QString& hostOrIp, quint16 p
 
         QJsonObject auth;
         auth["type"] = "AUTH";
+        auth["v"] = kProtocolVersion;
         auth["roomId"] = m_roomId;
         auth["password"] = m_roomPassword;
         auth["name"] = m_localName;
@@ -754,6 +755,19 @@ void NetworkManager::processTcpMessage(const QJsonObject& json, QTcpSocket* send
 
     // 1. Host side handling of AUTH / HELLO
     if ((type == "AUTH" || type == "HELLO") && m_role == NET_ROLE_HOST) {
+        // Version gate first: an old or new client may not understand the rest of the protocol.
+        const int clientVersion = json["v"].toInt(0);
+        if (clientVersion != kProtocolVersion) {
+            QJsonObject rej;
+            rej["type"] = "AUTH_FAILED";
+            rej["code"] = "version_mismatch";
+            rej["reason"] = QString("Update required: this host speaks protocol v%1, your game speaks v%2").arg(kProtocolVersion).arg(clientVersion);
+            sendTcpJson(rej, senderSocket);
+            senderSocket->flush();
+            senderSocket->disconnectFromHost();
+            m_pendingClients.removeOne(senderSocket);
+            return;
+        }
         QString reqRoomId = json["roomId"].toString().trimmed();
         QString reqPassword = json["password"].toString().trimmed();
 

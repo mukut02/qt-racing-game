@@ -97,6 +97,10 @@ struct PeerInterpTarget {
     qint64 lastPacketTimeMs = 0;
 };
 
+// Wire protocol version, sent as "v" in the AUTH/HELLO (join) message. A host or server that sees a different
+// version rejects the join with the code "version_mismatch". Bump it for any incompatible message change.
+constexpr int kProtocolVersion = 1;
+
 class NetworkManager : public QObject {
     Q_OBJECT
 

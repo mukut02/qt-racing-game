@@ -737,13 +737,13 @@ docs/
 
 ### M1 Document the three paths and the wire protocol
 **Depends on:** A4  **Files:** new `docs/multiplayer.md`, `docs/protocol.md`  **Size:** S
-- [ ] Explain **LAN host** (UDP beacon on 7779, direct TCP/UDP), **relay server** (desktop over TCP or WebSocket via Render) and **web WebSocket** (browser).
-- [ ] For every message type: direction, fields, rate, and who validates it.
-- [ ] In the UI, give clear labels in Multiplayer: "Online (internet)" or "Local network (LAN)", with a one-line explanation each.
+- [x] Explain **LAN host** (UDP beacon on 7779, direct TCP/UDP), **relay server** (desktop over TCP or WebSocket via Render) and **web WebSocket** (browser).
+- [x] For every message type: direction, fields, rate, and who validates it.
+- [ ] *(Not done: it belongs to the menu rebuild, G3, which waits on the G1 review.)* In the UI, give clear labels in Multiplayer: "Online (internet)" or "Local network (LAN)", with a one-line explanation each.
 
 ### M2 Protocol versioning
 **Depends on:** M1  **Size:** S
-- [ ] Add `"v": <int>` to the hello and join messages. The server and host reject mismatches with a `version_mismatch` error that the client shows as "Update required".
+- [x] Add `"v": <int>` to the hello and join messages. The server and host reject mismatches with a `version_mismatch` error that the client shows as "Update required".
 
 ### M3 Remote-car interpolation
 **Depends on:** M1, E4  **Size:** M

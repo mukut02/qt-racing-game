@@ -95,6 +95,16 @@ HEADER_TIMEOUT = 10.0              # seconds to receive the headers
 BODY_TIMEOUT = 10.0                # seconds to receive the body
 MAX_WS_FRAME = 64 * 1024
 
+# Wire protocol version (plan M2). Clients send it as "v" in WS_HOST_ROOM / WS_JOIN_ROOM and in the desktop AUTH message.
+# A different (or missing) version is refused with code "version_mismatch". Keep in step with kProtocolVersion in
+# src/net/NetworkManager.h and PROTOCOL_VERSION in web/index.html.
+PROTOCOL_VERSION = 1
+
+
+def version_mismatch_reply(prefix: str, sent) -> dict:
+    return {"type": f"{prefix}AUTH_FAILED", "code": "version_mismatch",
+            "reason": f"Update required: this server speaks protocol v{PROTOCOL_VERSION}, your game speaks v{sent}"}
+
 
 # ----------------------------------------------------------------------------
 #  Rate limiting and lockout (plan S4)
@@ -838,6 +848,9 @@ async def handle_browser_websocket(reader: asyncio.StreamReader, writer: asyncio
                 await broadcast_ws_room_list()
 
             elif mtype == "WS_HOST_ROOM":
+                if as_int(obj.get("v"), 0, 1000, 0) != PROTOCOL_VERSION:
+                    await ws_send_json(writer, version_mismatch_reply("WS_", as_int(obj.get("v"), 0, 1000, 0)))
+                    continue
                 await cleanup_ws_client(writer)
                 WS_CLIENTS.add(writer)
                 rid = as_str(obj.get("roomId"), 24, "APEX-101").upper() or "APEX-101"
@@ -858,6 +871,9 @@ async def handle_browser_websocket(reader: asyncio.StreamReader, writer: asyncio
                 await broadcast_ws_room_list()
 
             elif mtype == "WS_JOIN_ROOM":
+                if as_int(obj.get("v"), 0, 1000, 0) != PROTOCOL_VERSION:
+                    await ws_send_json(writer, version_mismatch_reply("WS_", as_int(obj.get("v"), 0, 1000, 0)))
+                    continue
                 rid = as_str(obj.get("roomId"), 24, "APEX-101").upper() or "APEX-101"
                 pwd = as_str(obj.get("password"), 28)
                 name = as_str(obj.get("name"), 22, "Driver") or "Driver"
@@ -1272,6 +1288,11 @@ async def handle_client(reader: asyncio.StreamReader, writer: asyncio.StreamWrit
                         send_json(sub, obj)
 
             elif msg_type in ("AUTH", "HELLO"):
+                if as_int(obj.get("v"), 0, 1000, 0) != PROTOCOL_VERSION:
+                    send_json(writer, version_mismatch_reply("", as_int(obj.get("v"), 0, 1000, 0)))
+                    await writer.drain()
+                    writer.close()
+                    return
                 room_id = str(obj.get("roomId", "APEX-101")).strip().upper()
                 room = ROOMS.get(room_id)
                 if not room or room["writer"].is_closing():

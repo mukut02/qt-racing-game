@@ -22,13 +22,14 @@ class TstNetworkAuth : public QObject {
     }
 
     // Connects to the test host, sends an AUTH packet and returns the first reply object.
-    QJsonObject authenticate(const QString& roomId, const QString& pass, QTcpSocket& sock) {
+    QJsonObject authenticate(const QString& roomId, const QString& pass, QTcpSocket& sock, int version = kProtocolVersion) {
         sock.connectToHost(QHostAddress::LocalHost, kTcpPort);
         if (!sock.waitForConnected(3000)) {
             return {};
         }
         QJsonObject auth;
         auth["type"] = "AUTH";
+        if (version >= 0) auth["v"] = version; // a negative version means "send no v at all" (an old client)
         auth["roomId"] = roomId;
         auth["password"] = pass;
         auth["name"] = "TesterBot";
@@ -129,6 +130,20 @@ private slots:
         QTcpSocket sock;
         const QJsonObject reply = authenticate(kRoom, "INCORRECT-PASSWORD", sock);
         QCOMPARE(reply["type"].toString(), QStringLiteral("AUTH_FAILED"));
+    }
+
+    void roomAuth_oldClientWithoutVersionIsRefused() {
+        QTcpSocket sock;
+        const QJsonObject reply = authenticate(kRoom, kPass, sock, -1);
+        QCOMPARE(reply["type"].toString(), QStringLiteral("AUTH_FAILED"));
+        QCOMPARE(reply["code"].toString(), QStringLiteral("version_mismatch"));
+        QVERIFY(reply["reason"].toString().contains("Update required"));
+    }
+
+    void roomAuth_wrongVersionIsRefused() {
+        QTcpSocket sock;
+        const QJsonObject reply = authenticate(kRoom, kPass, sock, kProtocolVersion + 1);
+        QCOMPARE(reply["code"].toString(), QStringLiteral("version_mismatch"));
     }
 
     void roomAuth_validCredentials() {

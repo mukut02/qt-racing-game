@@ -78,7 +78,9 @@ class WsClient:
             pass
         return cls(reader, writer)
 
-    async def send(self, obj):
+    async def send(self, obj, add_version=True):
+        if add_version and obj.get("type") in ("WS_HOST_ROOM", "WS_JOIN_ROOM"):
+            obj = {"v": srv.PROTOCOL_VERSION, **obj}          # tests override "v" explicitly to test mismatches
         payload = json.dumps(obj).encode()
         mask = os.urandom(4)
         n = len(payload)

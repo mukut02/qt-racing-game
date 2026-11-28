@@ -35,6 +35,10 @@ const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d', { alpha: false });
 const W = 1280, H = 720;
 
+// Wire protocol version. Keep in step with PROTOCOL_VERSION in server/apex_relay_server.py and kProtocolVersion in
+// src/net/NetworkManager.h. The server refuses a different version with the code "version_mismatch".
+const PROTOCOL_VERSION = 1;
+
 // Named gameplay constants. Mirrors namespace `tuning` in src/engine/Tuning.h (same names, same units)
 // until the shared data files land (plan E8). Change both together.
 const TUNING = {
@@ -483,7 +487,9 @@ function ensureWebSocket() {
       mpState.peers = {};
       mpState.statusText = `HOSTING ROOM [${msg.roomId}]`;
     } else if (t === "WS_AUTH_FAILED") {
-      mpState.errorText = msg.reason || "Unable to join room";
+      mpState.errorText = (msg.code === "version_mismatch")
+        ? "UPDATE REQUIRED: reload the page to get the latest version of the game."
+        : (msg.reason || "Unable to join room");
       mpState.errorTimer = 5.0;
     } else if (t === "WS_WELCOME") {
       mpState.connected = true;
@@ -2460,6 +2466,7 @@ canvas.addEventListener('mousedown', (e) => {
         if (hitRect(uiRects.mpCreateBtn)) {
           sendWs({
             type: "WS_HOST_ROOM",
+            v: PROTOCOL_VERSION,
             roomId: mpState.roomId,
             password: mpState.password,
             name: profile.username || "HostDriver",
@@ -2483,6 +2490,7 @@ canvas.addEventListener('mousedown', (e) => {
         if (hitRect(uiRects.mpJoinBtn)) {
           sendWs({
             type: "WS_JOIN_ROOM",
+            v: PROTOCOL_VERSION,
             roomId: mpState.joinRoomId,
             password: mpState.joinPassword,
             name: profile.username || "Driver",
