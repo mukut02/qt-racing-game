@@ -919,8 +919,8 @@ docs/
 
 ### J5 Deploy docs
 **Depends on:** S10, S12, S13  **Size:** S
-- [ ] `docs/deploy.md`: Render (primary) and Railway, every env var (`PORT`, `APEX_DB_PATH`, `APEX_BACKUP_DIR`, `APEX_ALLOWED_ORIGINS`, `TRUST_PROXY`, `APEX_WEB_ROOT`, `APEX_LOG_FILE`), the persistent-disk caveat, health checks, and a rollback procedure.
-- [ ] **❓DECIDE:** keep both deploy configs or drop one.
+- [x] `docs/deploy.md`: Render (primary) and Railway, every env var (`PORT`, `APEX_DB_PATH`, `APEX_BACKUP_DIR`, `APEX_ALLOWED_ORIGINS`, `TRUST_PROXY`, `APEX_WEB_ROOT`, `APEX_LOG_FILE`), the persistent-disk caveat, health checks, and a rollback procedure.
+- [x] **❓DECIDE:** keep both deploy configs or drop one. *(Plan default applied: Render primary, Railway documented as an alternative. Reversible.)*
 
 ### J6 Install and packaging (from the build section)
 **Depends on:** A4, J4  **Size:** M
