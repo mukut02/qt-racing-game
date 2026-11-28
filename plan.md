@@ -498,10 +498,10 @@ docs/
 
 ### G1 Player-journey audit
 **Depends on:** T6  **Files:** new `docs/ux-audit.md`  **Size:** S
-- [ ] Capture every screen (launch, login, main menu tabs, garage, track select, grid, race in each camera, finish, results, multiplayer lobby, web equivalents).
-- [ ] For each screen, write what the player sees first, what they must do, which hotkeys they need to know, and what's confusing or developer-facing.
-- [ ] Count the inputs from launch to driving (today: login first). The target is **2 or fewer** (Enter for Quick Race, plus the start lights).
-- [ ] List every hotkey in `keyPressEvent`, classed as **Driving**, **Camera**, **Menu** or **Developer**.
+- [x] Capture every screen (launch, login, main menu tabs, garage, track select, grid, race in each camera, finish, results, multiplayer lobby, web equivalents).
+- [x] For each screen, write what the player sees first, what they must do, which hotkeys they need to know, and what's confusing or developer-facing.
+- [x] Count the inputs from launch to driving (today: login first). The target is **2 or fewer** (Enter for Quick Race, plus the start lights).
+- [x] List every hotkey in `keyPressEvent`, classed as **Driving**, **Camera**, **Menu** or **Developer**.
 - [ ] **👤 HUMAN** reviews the audit before G2–G9 begin. It may reorder them.
 
 ### G2 The first 60 seconds
