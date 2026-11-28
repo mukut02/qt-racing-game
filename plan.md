@@ -508,12 +508,12 @@ docs/
 
 ### G2 The first 60 seconds
 **Depends on:** G1, E4  **Files:** `GameWindow` / `MainMenu`, `AccountOverlay`  **Size:** M
-- [ ] Launch onto a **title screen**: logo, "Press Enter / A", and an attract mode with AI cars racing behind a blurred overlay. Reuse the existing engine with an AI player.
-- [ ] Make **guest play** the default. Stop opening the account modal at launch for signed-out players (`GameWindow.cpp:35`). Coins and unlocks are stored locally for guests, and an account is offered as "Sign in to save online and race others".
-- [ ] One press of Enter on the title leads to a menu with **Quick Race** focused. A second press starts a race on the last-used car and track, or Rookie defaults.
-- [ ] When guests later sign in, merge the local progress once (the server clamps it as usual).
+- [x] Launch onto a **title screen**: logo, "Press Enter / A", and an attract mode with AI cars racing behind a blurred overlay. Reuse the existing engine with an AI player. *(Dimmed rather than blurred. The autopilot is `GameWindow::driveAttractMode`.)*
+- [x] Make **guest play** the default. Stop opening the account modal at launch for signed-out players (`GameWindow.cpp:35`). Coins and unlocks are stored locally for guests, and an account is offered as "Sign in to save online and race others".
+- [x] One press of Enter on the title leads to a menu with **Quick Race** focused. A second press starts a race on the last-used car and track, or Rookie defaults.
+- [ ] When guests later sign in, merge the local progress once (the server clamps it as usual). *(Not applicable yet: desktop accounts are local-only, so there is no online sign-in to merge into. The web client keeps guests offline too.)*
 
-**Done when:** a fresh install reaches driving in 2 key presses with no login.
+**Done when:** a fresh install reaches driving in 2 key presses with no login. *(Verified by `tst_title_flow` with real key events on the window: Enter, Enter, then hold W.)*
 
 ### G3 Main menu rebuild with keyboard and gamepad focus
 **Depends on:** G2, E1  **Files:** new `src/ui/Widgets.{h,cpp}`, `MainMenu.cpp`, `GarageTab.cpp`, `InputHandling.cpp`  **Size:** L

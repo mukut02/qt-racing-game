@@ -157,6 +157,10 @@ void PlayerProfile::load() {
 bool PlayerProfile::registerAccount(const QString& user, const QString& password, QString& outError) {
     ensureDatabaseInitialized();
     QString cleanUser = user.trimmed();
+    if (cleanUser.compare(QLatin1String(kGuestName), Qt::CaseInsensitive) == 0) {
+        outError = QStringLiteral("'Guest' is reserved. Please choose another name.");
+        return false;
+    }
     // Same rules as the relay server (plan S1): 3-20 letters, digits, '_' or '-'; password 8-128 characters.
     static const QRegularExpression kUserRe(QStringLiteral("^[A-Za-z0-9_-]{3,20}$"));
     if (!kUserRe.match(cleanUser).hasMatch()) {
@@ -228,6 +232,10 @@ bool PlayerProfile::registerAccount(const QString& user, const QString& password
 bool PlayerProfile::loginAccount(const QString& user, const QString& password, QString& outError) {
     ensureDatabaseInitialized();
     QString cleanUser = user.trimmed();
+    if (!m_guestLoginInProgress && cleanUser.compare(QLatin1String(kGuestName), Qt::CaseInsensitive) == 0) {
+        outError = QStringLiteral("'Guest' is a local guest profile. Register your own name to sign in online.");
+        return false;
+    }
     if (cleanUser.isEmpty() || password.isEmpty()) {
         outError = QStringLiteral("Please enter both Username and Password.");
         return false;
@@ -296,6 +304,36 @@ bool PlayerProfile::loginAccount(const QString& user, const QString& password, Q
     return true;
 }
 
+bool PlayerProfile::loginGuest() {
+    ensureDatabaseInitialized();
+    QSqlDatabase db = QSqlDatabase::database(QLatin1String(kDbConnName));
+    if (!db.isOpen()) return false;
+    // The guest row is created on first use with a fixed local secret. The normal forms refuse the name, so
+    // nobody can reach it by typing "Guest", and it is never sent anywhere.
+    const QString secret = QStringLiteral("guest-local-profile");
+    QSqlQuery check(db);
+    check.prepare(QStringLiteral("SELECT id FROM users WHERE username = :u COLLATE NOCASE"));
+    check.bindValue(QStringLiteral(":u"), QLatin1String(kGuestName));
+    if (!(check.exec() && check.next())) {
+        const QString now = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
+        QSqlQuery ins(db);
+        ins.prepare(QStringLiteral(
+            "INSERT INTO users (username, password_salt, password_hash, coins, owned_cars, owned_engines, selected_car, selected_engine,"
+            " races_completed, wins, podiums, total_earned, relay_server, created_at, last_login_at)"
+            " VALUES (:u, '', :h, :c, 1, 1, 0, 0, 0, 0, 0, :c, '', :n, :n)"));
+        ins.bindValue(QStringLiteral(":u"), QLatin1String(kGuestName));
+        ins.bindValue(QStringLiteral(":h"), encodePbkdf2(secret));
+        ins.bindValue(QStringLiteral(":c"), kStartingCoins);
+        ins.bindValue(QStringLiteral(":n"), now);
+        if (!ins.exec()) return false;
+    }
+    QString err;
+    m_guestLoginInProgress = true;
+    const bool ok = loginAccount(QLatin1String(kGuestName), secret, err);
+    m_guestLoginInProgress = false;
+    return ok;
+}
+
 void PlayerProfile::logout() {
     if (isLoggedIn) {
         save();
@@ -313,7 +351,7 @@ QStringList PlayerProfile::listRegisteredUsernames() const {
     if (!db.isOpen()) return list;
 
     QSqlQuery q(db);
-    if (q.exec(QStringLiteral("SELECT username FROM users ORDER BY last_login_at DESC LIMIT 6"))) {
+    if (q.exec(QStringLiteral("SELECT username FROM users WHERE username <> 'Guest' COLLATE NOCASE ORDER BY last_login_at DESC LIMIT 6"))) {
         while (q.next()) {
             list.append(q.value(0).toString());
         }

@@ -21,11 +21,14 @@ public:
     ~GameWindow() = default;
 
     void setShowMainMenu(bool show) {
+        m_showTitle = false; // callers that place the menu themselves (tools, tests) want it, not the title
         m_showMainMenu = show;
         m_isTransitioningToRace = false;
         m_menuOpacity = show ? 1.0 : 0.0;
         m_raceTransitionFlash = 0.0;
     }
+    // Renders the title screen exactly as a first launch shows it (for the screenshot tool).
+    bool isTitleShown() const { return m_showTitle; }
     bool isMainMenuShown() const { return m_showMainMenu; }
     GameEngine& getEngine() { return m_engine; }
 
@@ -70,6 +73,11 @@ private:
     QRect m_brakePedalRect;
     QRect m_gasPedalRect;
 
+    // Title screen (plan G2): the first thing a player sees. An AI drives behind it ("attract mode").
+    bool m_showTitle = true;
+    qreal m_titleTime = 0;
+    void renderTitleOverlay(QPainter& p);
+    void driveAttractMode();
     bool m_showMainMenu = true;
     bool m_isTransitioningToRace = false;
     qreal m_menuOpacity = 1.0;

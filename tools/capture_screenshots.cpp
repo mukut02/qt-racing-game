@@ -99,6 +99,15 @@ int main(int argc, char* argv[]) {
     GameWindow window;
     window.resize(1280, 720);
 
+    // The title screen as a first launch shows it (attract mode needs a few frames to be under way).
+    {
+        QPixmap titleShot(1280, 720);
+        window.getEngine().setSeed(20260101);
+        window.render(&titleShot);
+        titleShot.save(outPath("title_screen_view.png"));
+        qInfo() << "Saved title screen screenshot";
+    }
+
     GameEngine& engine = window.getEngine();
     engine.setTrackTheme(THEME_SUNSET_COAST);
     engine.setTimeOfDay(TIME_SUNSET);

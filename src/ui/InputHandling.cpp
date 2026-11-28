@@ -9,6 +9,18 @@
 #include <QtMath>
 
 void GameWindow::keyPressEvent(QKeyEvent* event) {
+    if (m_showTitle) { // any confirm key leaves the title for the main menu (Quick Race is the focused action)
+        const int tk = event->key();
+        if (tk == Qt::Key_Return || tk == Qt::Key_Enter || tk == Qt::Key_Space) {
+            m_showTitle = false;
+            m_engine.setInput(InputFrame());
+            m_engine.resetPlayer(); // the attract race must not leak into the real one
+            m_showMainMenu = true;
+            m_menuOpacity = 0.0;
+            update();
+        }
+        return;
+    }
     if (m_showMainMenu && (m_showAccountModal || !m_engine.getProfile().isLoggedIn)) {
         int k = event->key();
         if (k == Qt::Key_Tab || k == Qt::Key_Down || k == Qt::Key_Up) {
@@ -303,6 +315,11 @@ void GameWindow::focusOutEvent(QFocusEvent* event) {
 }
 
 void GameWindow::mousePressEvent(QMouseEvent* event) {
+    if (m_showTitle) {
+        QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+        keyPressEvent(&enter);
+        return;
+    }
     QPoint pos = event->pos();
     m_mousePos = pos;
 

@@ -33,7 +33,19 @@ GameWindow::GameWindow(QWidget* parent)
     // Initialize SQLite User Account Login state
     m_previewCarIdx = m_engine.getPlayer().selectedCar;
     m_previewEngineIdx = m_engine.getPlayer().selectedEngine;
-    m_showAccountModal = !m_engine.getProfile().isLoggedIn;
+    // Guest play is the default: no sign-in wall. An account is offered from the menu ("sign in to save online").
+    if (!m_engine.getProfile().isLoggedIn) {
+        m_engine.getProfileMutable().loginGuest();
+        m_engine.setSelectedCar(m_engine.getProfile().selectedCar);
+        m_engine.setSelectedEngine(m_engine.getProfile().selectedEngine);
+        m_previewCarIdx = m_engine.getProfile().selectedCar;
+        m_previewEngineIdx = m_engine.getProfile().selectedEngine;
+    }
+    m_showAccountModal = false;
+    // Start on the title screen with a quiet attract-mode race behind it.
+    m_showTitle = true;
+    m_showMainMenu = false;
+    m_menuOpacity = 0.0;
     QStringList existingUsers = m_engine.getProfile().listRegisteredUsernames();
     if (existingUsers.isEmpty()) {
         m_loginRegisterMode = true; // Default to Create Account if DB has no users yet
@@ -181,6 +193,10 @@ void GameWindow::onGameLoop() {
     }
 
     NetworkManager& net = NetworkManager::instance();
+    if (m_showTitle) {
+        m_titleTime += dt;
+        driveAttractMode();
+    }
     bool activeGameplay = (!m_showMainMenu || m_isTransitioningToRace);
 
     // Hold vehicles on starting grid during pre-race 3-2-1 countdown
@@ -189,7 +205,7 @@ void GameWindow::onGameLoop() {
         m_engine.setThrottle(false);
         m_engine.setBrake(false);
         m_engine.getPlayerMutable().speed = 0.0;
-    } else if (activeGameplay) {
+    } else if (activeGameplay && !m_showTitle) {
         m_engine.setThrottle(m_keyGas || m_mouseGas);
         m_engine.setBrake(m_keyBrake || m_mouseBrake);
     }
@@ -276,6 +292,10 @@ void GameWindow::paintEvent(QPaintEvent* event) {
         painter.drawImage(rect(), lowImg);
     } else {
         m_renderer.render(painter, m_engine, width(), height(), m_lastDt);
+    }
+
+    if (m_showTitle) {
+        renderTitleOverlay(painter);
     }
 
     // Render Main Menu & Difficulty Overlay with smooth cubic fade opacity

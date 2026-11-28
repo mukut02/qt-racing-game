@@ -38,6 +38,7 @@ private slots:
             "side_mirrors_and_pedals_view.png",
             "sideways_poles_hoardings_view.png",
             "third_person_chase_view.png",
+            "title_screen_view.png",
         };
         for (const QString& name : expected) {
             const QString path = out.filePath(name);

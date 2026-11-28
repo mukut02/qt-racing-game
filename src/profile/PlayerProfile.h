@@ -25,6 +25,12 @@ public:
     bool registerAccount(const QString& user, const QString& password, QString& outError);
     bool loginAccount(const QString& user, const QString& password, QString& outError);
     void logout();
+
+    // Guest play (plan G2): a reserved local account ("Guest") so progress is kept without registering. It cannot
+    // be signed in to or registered through the normal forms, and it never goes online.
+    static constexpr const char* kGuestName = "Guest";
+    bool loginGuest();
+    bool isGuest() const { return isLoggedIn && username.compare(QLatin1String(kGuestName), Qt::CaseInsensitive) == 0; }
     QStringList listRegisteredUsernames() const;
 
     bool ownsCar(int idx) const { return idx >= 0 && idx < 32 && (ownedCars & (1u << idx)); }
@@ -52,6 +58,7 @@ public:
     QString relayServer; // "host:port" of the online relay server
 
 private:
+    bool m_guestLoginInProgress = false;
     static void ensureDatabaseInitialized();
     // Legacy salted single-round SHA-256 (rows created before PBKDF2). Only used to verify and upgrade.
     static QString hashPasswordWithSalt(const QString& salt, const QString& password);
