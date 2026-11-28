@@ -148,7 +148,7 @@ def test_a_rejected_claim_is_not_recorded_in_the_history(clock):
 
 def test_purchases_still_work_without_a_race(clock):
     tok = user()
-    set_coins(2000)
-    srv.db_save_profile({"ownedCars": 0b101, "coins": 2000}, tok)
+    set_coins(6000)
+    srv.db_save_profile({"ownedCars": 0b101, "coins": 6000}, tok)
     state = srv.db_login_user("Racer1", "secret123")
-    assert state["ownedCars"] == 0b101 and state["coins"] == 2000 - 1200
+    assert state["ownedCars"] == 0b101 and state["coins"] == 6000 - 4000

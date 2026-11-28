@@ -24,22 +24,22 @@ def test_save_without_token_is_unauthorized():
 
 def test_purchase_deducts_its_cost():
     name, _ = make_user()
-    # Engine 1 costs 800, but the player only has 500 coins, so the unlock must be refused.
+    # Engine 1 costs 1,400, but the player only has 500 coins, so the unlock must be refused.
     save(name, ownedEngines=0b11, coins=0)
     assert state(name)["ownedEngines"] == 1
 
 
 def test_affordable_purchase_is_accepted_and_priced():
     name, _ = make_user()
-    # Car 2 costs 1200: give the player the coins by direct DB update (setup only), then buy it.
+    # Car 2 costs 4,000: give the player the coins by direct DB update (setup only), then buy it.
     conn = srv.get_db()
-    conn.execute("UPDATE users SET coins = 2000 WHERE username = ?", (name,))
+    conn.execute("UPDATE users SET coins = 6000 WHERE username = ?", (name,))
     conn.commit()
     conn.close()
-    save(name, ownedCars=0b101, coins=2000)
+    save(name, ownedCars=0b101, coins=6000)
     res = state(name)
     assert res["ownedCars"] == 0b101
-    assert res["coins"] == 2000 - 1200          # client claimed 2000, server charges the price
+    assert res["coins"] == 6000 - 4000          # client claimed 6000, server charges the price
 
 
 def test_selecting_unowned_car_reverts_the_choice():

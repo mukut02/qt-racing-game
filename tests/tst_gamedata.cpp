@@ -9,11 +9,11 @@ private slots:
     void carsAndEnginesLoad() {
         QCOMPARE(QString(kCars[0].name), QStringLiteral("APEX GT-R"));
         QCOMPARE(kCars[0].price, 0);
-        QCOMPARE(kCars[1].price, 5000);
+        QCOMPARE(kCars[1].price, 32000);
         QCOMPARE(kCars[3].sprite, VEHICLE_SUV_BLACK);
         QCOMPARE(kCars[2].accentRgb, 0xFFB52Eu);
         QCOMPARE(kCarDisplayOrder[3], 1);
-        QCOMPARE(kEngines[4].price, 8000);
+        QCOMPARE(kEngines[4].price, 45000);
         QCOMPARE(kEngines[4].horsepower, 1500);
         QCOMPARE(QString(kEngines[1].name), QStringLiteral("TWIN-TURBO V6"));
     }

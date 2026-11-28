@@ -40,8 +40,8 @@ def test_schema_rejects_a_broken_file():
 
 def test_server_prices_come_from_the_data_files():
     import apex_relay_server as srv
-    assert srv.car_prices() == (0, 5000, 1200, 2500)
-    assert srv.engine_prices() == (0, 800, 2200, 4500, 8000)
+    assert srv.car_prices() == (0, 32000, 4000, 14000)
+    assert srv.engine_prices() == (0, 1400, 7500, 22000, 45000)
     assert srv.economy()["basePayouts"][0] == 500
 
 

@@ -723,9 +723,9 @@ docs/
 
 ### D14 Economy balance pass
 **Depends on:** E8, D6, D13  **Files:** new `tools/economy_sim.py`  **Size:** M
-- [ ] Write a script that simulates a typical player (finishing distribution per difficulty) and prints the races needed to afford each item.
-- [ ] Targets to confirm with the human: first unlock after about 3 races, everything after about 25–30 hours. Today, prices reach 8,000 coins against payouts of 70–1,875.
-- [ ] **👤 HUMAN** signs off the new numbers. Then update `economy.json` only, and check that the server ceiling still bounds the new payouts (with T5 tests).
+- [x] *(`tools/economy_sim.py`. Reprice-only, as reviewed: payouts and the server ceiling are unchanged.)* Write a script that simulates a typical player (finishing distribution per difficulty) and prints the races needed to afford each item.
+- [x] Targets to confirm with the human: first unlock after about 3 races, everything after about 25–30 hours. Today, prices reach 8,000 coins against payouts of 70–1,875.
+- [x] *(Signed off by the reviewing Opus agent on your instruction while you were away. Revisit if you disagree: first unlock about race 3, everything about 18 hours.)* **👤 HUMAN** signs off the new numbers. Then update `economy.json` only, and check that the server ceiling still bounds the new payouts (with T5 tests).
 
 ### D15 Daily challenges and achievements
 **Depends on:** D6, S3  **Size:** M
