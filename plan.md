@@ -227,7 +227,7 @@ docs/
 - [x] Add a `.clang-format` close to the current style (4-space indent, attached braces). Detect the style from the code, don't impose a new one.
 - [x] Add a `.clang-tidy` with `bugprone-*,performance-*,modernize-use-override,modernize-use-nullptr,readability-braces-around-statements` and turn off noisy checks.
 - [x] Reformat everything in **one dedicated commit** and add its hash to `.git-blame-ignore-revs`.
-- [ ] Add `ruff` config for the Python server in `pyproject.toml`.
+- [x] Add `ruff` config for the Python server in `pyproject.toml`.
 
 ### A8 GitHub Actions CI
 **Depends on:** A2, A10, T1  **Files:** new `.github/workflows/ci.yml`  **Size:** M
