@@ -27,9 +27,9 @@
 
 ### 0.3 Hard rules
 - **Never** commit `build/`, `*.db`, `.DS_Store`, `.qtcreator/` or any secret.
-- **Never** change a `TODO(human)` block. There is one in `relay_server/apex_relay_server.py` (`race_reward_ceiling`).
+- **Never** change a `TODO(human)` block. There is one in `server/apex_relay_server.py` (`race_reward_ceiling`).
 - **Keep moves separate from behaviour changes.** A commit that moves or renames files must not change logic, so reviewers can trust the diff.
-- **Parity rule:** until chunk **E8** (shared data files) lands, every change to a gameplay or economy constant must be made in all three places: `GameData.h`, `relay_server/apex_relay_server.py` and `relay_server/web_game.html`. Search for the constant in all three.
+- **Parity rule:** until chunk **E8** (shared data files) lands, every change to a gameplay or economy constant must be made in all three places: `src/engine/GameData.h`, `server/apex_relay_server.py` and `web/index.html`. Search for the constant in all three.
 - Keep each chunk under about 400 changed lines of logic. Split it if it grows. Pure moves can be larger.
 - Use `QRandomGenerator::system()` for anything security-related (salts, tokens), and the injected engine RNG (after **E3**) for anything gameplay-related.
 - Never use `assert()` as a test check, because it disappears under `NDEBUG`. Use `QVERIFY`/`QCOMPARE` or pytest `assert`.
@@ -204,17 +204,17 @@ web/          index.html (was web_game.html), assets/
 data/         (from E8)
 docs/
 ```
-- [ ] Do only `git mv` moves in one commit. Then make a second commit that fixes `#include` paths, `CMakeLists.txt` (use `target_include_directories`), the `Dockerfile` `COPY` lines, `render.yaml` and `railway.json`.
-- [ ] Make the server find the web files through `APEX_WEB_ROOT`, defaulting to `../web` relative to the script. Update the `Dockerfile` to copy `web/` and set `APEX_WEB_ROOT`.
-- [ ] Rebuild and run `docker build .` locally if Docker is available. Otherwise write in the progress log that it wasn't verified.
+- [x] Do only `git mv` moves in one commit. Then make a second commit that fixes `#include` paths, `CMakeLists.txt` (use `target_include_directories`), the `Dockerfile` `COPY` lines, `render.yaml` and `railway.json`.
+- [x] Make the server find the web files through `APEX_WEB_ROOT`, defaulting to `../web` relative to the script. Update the `Dockerfile` to copy `web/` and set `APEX_WEB_ROOT`.
+- [x] Rebuild and run `docker build .` locally if Docker is available. Otherwise write in the progress log that it wasn't verified. *(Verified: image builds, `GET /` and `/assets/wheel.png` return 200.)*
 
 **Done when:** the repo root holds only top-level config and docs, everything builds, and the server still serves the web game at `/`.
 
 ### A5 Tests folder and removing the trivial smoke programs
 **Depends on:** A4, T1  **Files:** `main_test.cpp`, `audio_test.cpp`, `network_auth_test.cpp`  **Size:** S
-- [ ] Delete `main_test.cpp`, which does nothing useful.
-- [ ] Keep `audio_test.cpp` only until **AU1**, which replaces it with a real no-device test.
-- [ ] Move `network_auth_test.cpp` into `tests/` (it gets converted in **T2**).
+- [x] Delete `main_test.cpp`, which does nothing useful.
+- [x] Keep `audio_test.cpp` only until **AU1**, which replaces it with a real no-device test.
+- [x] Move `network_auth_test.cpp` into `tests/` (it gets converted in **T2**).
 
 ### A6 Decide what happens to `apex_relay_server.cpp`
 **Depends on:** P0.1  **Files:** `apex_relay_server.cpp`, `relay_server/apex_relay_server.py`  **Size:** S

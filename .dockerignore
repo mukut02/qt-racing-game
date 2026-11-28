@@ -11,9 +11,9 @@ __pycache__/
 .venv/
 docs/
 tests/
-relay_server/tests/
-relay_server/pytest.ini
-relay_server/requirements-dev.txt
+server/tests/
+server/pytest.ini
+server/requirements-dev.txt
 *.md
 *.cpp
 *.h

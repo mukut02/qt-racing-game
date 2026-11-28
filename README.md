@@ -147,14 +147,21 @@ An arcade and circuit motorsport racing simulator engineered from the ground up 
 ```text
 qt-racing-game/
 ├── CMakeLists.txt            # CMake build configuration (Qt6 Core, Gui, Widgets, Multimedia, Network)
-├── main.cpp                  # Application entry point
-├── GameWindow.h / .cpp       # Main window, keyboard/mouse input, 60 FPS PreciseTimer, Main Menu overlay
-├── GameEngine.h / .cpp       # Physics, 6/10/16-car starting grid, AI pack pacing, standings & collisions
-├── RasterRenderer.h / .cpp   # Pure software raster renderer (1st/3rd person, 3D gantries, side track map, HUD)
-├── RasterAssets.h / .cpp     # Procedural raster bitmap generator (cockpit, steering wheel, vehicles, scenery)
-├── Track.h / .cpp            # Procedural multi-sector circuit generator (curves, hills, 4 track themes)
-├── AudioSynthesizer.h / .cpp # Real-time 44.1 kHz PCM procedural engine & synthwave music synthesizer
-└── capture_screenshots.cpp   # Automated offscreen/windowed verification screenshot generator
+├── src/
+│   ├── main.cpp                       # Application entry point
+│   ├── ui/GameWindow.h / .cpp         # Main window, keyboard/mouse input, 60 FPS PreciseTimer, Main Menu overlay
+│   ├── engine/GameEngine.h / .cpp     # Physics, 6/10/16-car starting grid, AI pack pacing, standings & collisions
+│   ├── engine/Track.h / .cpp          # Procedural multi-sector circuit generator (curves, hills, 4 track themes)
+│   ├── render/RasterRenderer.h / .cpp # Pure software raster renderer (1st/3rd person, 3D gantries, side track map, HUD)
+│   ├── render/RasterAssets.h / .cpp   # Procedural raster bitmap generator (cockpit, steering wheel, vehicles, scenery)
+│   ├── audio/AudioSynthesizer.h / .cpp# Real-time 44.1 kHz PCM procedural engine & synthwave music synthesizer
+│   ├── net/NetworkManager.h / .cpp    # LAN and relay multiplayer client
+│   └── profile/PlayerProfile.h / .cpp # Local accounts and progress (SQLite)
+├── tools/capture_screenshots.cpp      # Offscreen screenshot generator (also exports the web assets)
+├── tests/                             # Qt Test suites, run with ctest
+├── server/                            # Python relay server and account API, plus its pytest suite
+├── web/                               # Browser build: index.html and assets/
+└── docs/                              # Baseline, security, deployment and server notes
 ```
 
 ---

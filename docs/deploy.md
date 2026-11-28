@@ -6,7 +6,7 @@
 
 ## What runs
 
-`relay_server/apex_relay_server.py` is one asyncio process that serves the web game, the account API, WebSocket rooms
+`server/apex_relay_server.py` is one asyncio process that serves the web game, the account API, WebSocket rooms
 and the desktop relay on a single port. The `Dockerfile` runs it as an unprivileged user (`apex`, uid 10001) and keeps
 all writable data under `/data`.
 

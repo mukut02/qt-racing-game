@@ -32,8 +32,13 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-WEB_GAME_PATH = os.path.join(HERE, "web_game.html")
-ASSETS_DIR = os.path.join(HERE, "assets")
+
+
+def web_root() -> str:
+    """Folder holding index.html and assets/. APEX_WEB_ROOT overrides it; the default is ../web next to this script's folder."""
+    return os.environ.get("APEX_WEB_ROOT", os.path.join(os.path.dirname(HERE), "web"))
+
+
 DEFAULT_DB_PATH = os.path.join(HERE, "apex_accounts.db")
 
 
@@ -1152,7 +1157,7 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
     if path.startswith("/assets/"):
         fname = os.path.basename(path[len("/assets/"):])
         if fname.endswith(".png"):
-            fpath = os.path.join(ASSETS_DIR, fname)
+            fpath = os.path.join(web_root(), "assets", fname)
             if os.path.isfile(fpath):
                 with open(fpath, "rb") as f:
                     img_bytes = f.read()
@@ -1191,8 +1196,9 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
         return "CLOSED"
 
     # Default: GET / -> Serve the full playable 60 FPS APEX VELOCITY game in the browser!
-    if os.path.exists(WEB_GAME_PATH):
-        with open(WEB_GAME_PATH, "rb") as f:
+    index_path = os.path.join(web_root(), "index.html")
+    if os.path.exists(index_path):
+        with open(index_path, "rb") as f:
             html_bytes = f.read()
         await send_http_response(writer, "200 OK", "text/html; charset=utf-8", html_bytes)
         return "CLOSED"

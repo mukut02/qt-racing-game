@@ -29,32 +29,44 @@ endif()
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
+# Generated moc/rcc files must be findable from sources in sub-folders.
+set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
 # 6.4 is the oldest version verified to build (Ubuntu 24.04 distro Qt), see docs/baseline.md.
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets Multimedia Network Sql Test)
 
 # Everything except main() is built once into a static library and shared by the game,
 # the screenshot tool and the tests.
+set(APEX_SRC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 add_library(apex_core STATIC
-    GameData.h
-    PlayerProfile.h
-    PlayerProfile.cpp
-    GameWindow.h
-    GameWindow.cpp
-    GameEngine.h
-    GameEngine.cpp
-    Track.h
-    Track.cpp
-    RasterAssets.h
-    RasterAssets.cpp
-    RasterRenderer.h
-    RasterRenderer.cpp
-    AudioSynthesizer.h
-    AudioSynthesizer.cpp
-    NetworkManager.h
-    NetworkManager.cpp
+    src/engine/GameData.h
+    src/engine/FixedStepper.h
+    src/engine/GameEngine.h
+    src/engine/GameEngine.cpp
+    src/engine/Track.h
+    src/engine/Track.cpp
+    src/render/RasterAssets.h
+    src/render/RasterAssets.cpp
+    src/render/RasterRenderer.h
+    src/render/RasterRenderer.cpp
+    src/ui/GameWindow.h
+    src/ui/GameWindow.cpp
+    src/net/NetworkManager.h
+    src/net/NetworkManager.cpp
+    src/audio/AudioSynthesizer.h
+    src/audio/AudioSynthesizer.cpp
+    src/profile/PlayerProfile.h
+    src/profile/PlayerProfile.cpp
 )
-target_include_directories(apex_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+# Headers are included by bare name (e.g. "GameEngine.h"), so every source folder is on the include path.
+target_include_directories(apex_core PUBLIC
+    ${APEX_SRC}/engine
+    ${APEX_SRC}/render
+    ${APEX_SRC}/ui
+    ${APEX_SRC}/net
+    ${APEX_SRC}/audio
+    ${APEX_SRC}/profile
+)
 target_link_libraries(apex_core PUBLIC
     Qt6::Core
     Qt6::Gui
@@ -65,14 +77,14 @@ target_link_libraries(apex_core PUBLIC
 )
 target_link_libraries(apex_core PRIVATE apex_warnings)
 
-add_executable(ApexVelocity main.cpp)
+add_executable(ApexVelocity src/main.cpp)
 target_link_libraries(ApexVelocity PRIVATE apex_core apex_warnings)
 
-add_executable(capture_screenshots capture_screenshots.cpp)
+add_executable(capture_screenshots tools/capture_screenshots.cpp)
 target_link_libraries(capture_screenshots PRIVATE apex_core apex_warnings)
 
 # Legacy C++ relay (see docs/servers.md); superseded by relay_server/apex_relay_server.py.
-add_executable(apex_relay_server apex_relay_server.cpp)
+add_executable(apex_relay_server tools/apex_relay_server_legacy.cpp)
 target_link_libraries(apex_relay_server PRIVATE
     Qt6::Core
     Qt6::Network

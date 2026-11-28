@@ -19,7 +19,7 @@ int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
 
     if (argc > 1 && QString(argv[1]) == "--export-assets") {
-        QString outDir = qEnvironmentVariable("APEX_ASSET_DIR", "relay_server/assets");
+        QString outDir = qEnvironmentVariable("APEX_ASSET_DIR", "web/assets");
         QDir().mkpath(outDir);
         RasterAssets& assets = RasterAssets::instance();
         assets.initialize();
