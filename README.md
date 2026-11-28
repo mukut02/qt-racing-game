@@ -219,4 +219,4 @@ ctest --test-dir build --output-on-failure
 ---
 
 ## 📜 License
-Developed with Qt 6 Open Source Edition. Free for educational, evaluation, and motorsport simulation demonstration purposes.
+MIT (see [LICENSE](LICENSE)). Built with Qt 6 under the LGPL v3, linked dynamically: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -219,7 +219,7 @@ docs/
 ### A6 Decide what happens to `apex_relay_server.cpp`
 **Depends on:** P0.1  **Files:** `apex_relay_server.cpp`, `relay_server/apex_relay_server.py`  **Size:** S
 - [x] List every message type and endpoint the C++ relay handles, and check that the Python server handles each one.
-- [ ] If the Python server covers everything: **👤 HUMAN** confirms, then remove the file and its CMake target.
+- [x] If the Python server covers everything: **👤 HUMAN** confirms, then remove the file and its CMake target. *(Removed, using the plan default as you asked. It stays in git history.)*
 - [ ] If not, write `docs/servers.md` explaining why both exist and which deployment uses which.
 
 ### A7 Formatting and lint config
@@ -241,8 +241,8 @@ docs/
 **Done when:** a push to a branch runs all jobs and they pass. (**👤 HUMAN** pushes; you don't.)
 
 ### A9 👤 HUMAN — License
-- [ ] **❓DECIDE / 👤 HUMAN:** choose a license (MIT, Apache-2.0, GPL-3.0…). Note that Qt is used under the LGPL, so dynamic linking is fine, and deployment tools must ship Qt as shared libraries.
-- [ ] Agent adds `LICENSE`, plus `THIRD_PARTY_NOTICES.md` listing Qt (LGPLv3) and any later dependencies.
+- [x] **❓DECIDE / 👤 HUMAN:** choose a license *(MIT, the plan default. Reversible: it's one file.)* (MIT, Apache-2.0, GPL-3.0…). Note that Qt is used under the LGPL, so dynamic linking is fine, and deployment tools must ship Qt as shared libraries.
+- [x] Agent adds `LICENSE`, plus `THIRD_PARTY_NOTICES.md` listing Qt (LGPLv3) and any later dependencies.
 
 ### A10 README build section
 **Depends on:** A1, A2  **Files:** `README.md`  **Size:** S
@@ -867,7 +867,7 @@ docs/
 
 ### AU5 Music
 **Depends on:** AU2  **Size:** S
-- [ ] **❓DECIDE:** procedural music from the synth, or CC0 or licensed tracks (check the license and add it to `THIRD_PARTY_NOTICES.md`).
+- [x] **❓DECIDE:** procedural music from the synth, or CC0 or licensed tracks *(Plan default: procedural. It is what the game already plays.)* (check the license and add it to `THIRD_PARTY_NOTICES.md`).
 - [ ] Separate menu and race music, with ducking under announcements.
 
 ---

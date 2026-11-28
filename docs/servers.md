@@ -12,4 +12,4 @@ Two relay implementations exist in the repo.
 
 **Audit result (plan A6):** the Python server handles every message type the C++ relay handles, plus accounts, saving and the web client. Nothing in the C++ relay is missing from the Python server.
 
-**Pending decision (👤 HUMAN):** delete `tools/apex_relay_server_legacy.cpp` and its CMake target. Until the owner confirms, the file stays and still builds (it is only a CMake target, not a dependency of the game).
+**Decision (plan default applied):** the legacy C++ relay (`tools/apex_relay_server_legacy.cpp`) and its CMake target were removed, because the Python server handles every message it did. It remains in git history.

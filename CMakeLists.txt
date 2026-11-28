@@ -107,15 +107,6 @@ target_link_libraries(ApexVelocity PRIVATE apex_core apex_warnings)
 add_executable(capture_screenshots tools/capture_screenshots.cpp)
 target_link_libraries(capture_screenshots PRIVATE apex_core apex_warnings)
 
-# Legacy C++ relay (see docs/servers.md); superseded by relay_server/apex_relay_server.py.
-add_executable(apex_relay_server tools/apex_relay_server_legacy.cpp)
-target_link_libraries(apex_relay_server PRIVATE
-    Qt6::Core
-    Qt6::Network
-    Qt6::Sql
-    apex_warnings
-)
-
 # --- Tests (run with: ctest --test-dir build --output-on-failure) ---
 enable_testing()
 add_subdirectory(tests)
