@@ -375,9 +375,9 @@ docs/
 
 ### S8 LAN and room password challenge
 **Depends on:** S2  **Files:** `NetworkManager.cpp`, server WebSocket rooms, `web_game.html`  **Size:** M
-- [ ] LAN host and join: the host sends `{nonce}`, and the joiner replies with `HMAC-SHA256(key = PBKDF2(password, roomId, 50k), nonce)`. The host verifies with a constant-time comparison. The plaintext password never leaves the machine.
-- [ ] Server WebSocket rooms: store only a hash of the room password in `WS_ROOMS`, and don't echo it in any broadcast or in `/status`.
-- [ ] Bump the protocol version (see **M2**), so old clients get a clear "update required" message.
+- [ ] *(Not done: needs a C++ and protocol change, version 2, with an interop test.)* LAN host and join: the host sends `{nonce}`, and the joiner replies with `HMAC-SHA256(key = PBKDF2(password, roomId, 50k), nonce)`. The host verifies with a constant-time comparison. The plaintext password never leaves the machine.
+- [x] Server WebSocket rooms: store only a hash of the room password in `WS_ROOMS`, and don't echo it in any broadcast or in `/status`.
+- [ ] *(Waits on the LAN challenge.)* Bump the protocol version (see **M2**), so old clients get a clear "update required" message.
 
 ### S9 Server-side telemetry sanity checks
 **Depends on:** E8 (needs car max speeds as data), M1  **Files:** server  **Size:** M

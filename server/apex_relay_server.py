@@ -481,6 +481,31 @@ def parse_password_hash(stored: str):
         return None
 
 
+ROOM_PBKDF2_ITERATIONS = 50_000
+
+
+def room_iterations() -> int:
+    return min(ROOM_PBKDF2_ITERATIONS, pbkdf2_iterations())     # tests lower the account cost; rooms follow it
+
+
+def hash_room_password(room_id: str, password: str) -> str:
+    """Room passwords are salted with the room ID and stored only as a hash, never echoed or broadcast (plan S8)."""
+    if not password:
+        return ""
+    return hash_password(password, salt=room_id.encode("utf-8"), iterations=room_iterations())
+
+
+def room_password_ok(stored: str, room_id: str, candidate: str) -> bool:
+    if not stored:
+        return True
+    parsed = parse_password_hash(stored)
+    if parsed is None:
+        return False
+    iterations, salt, digest = parsed
+    cand = hashlib.pbkdf2_hmac("sha256", candidate.encode("utf-8"), salt, iterations)
+    return hmac.compare_digest(cand, digest)
+
+
 def verify_password(row, password: str) -> bool:
     stored = row["password_hash"]
     parsed = parse_password_hash(stored)
@@ -1038,7 +1063,7 @@ async def handle_browser_websocket(reader: asyncio.StreamReader, writer: asyncio
                 name = as_str(obj.get("name"), 22, "HostDriver") or "HostDriver"
                 car = as_int(obj.get("car"), 0, 31, 0)
                 WS_ROOMS[rid] = {
-                    "password": pwd,
+                    "password": await asyncio.to_thread(hash_room_password, rid, pwd),
                     "theme": as_int(obj.get("theme"), 0, 31, 0),
                     "tod": as_int(obj.get("tod"), 0, 31, 1),
                     "members": {
@@ -1062,7 +1087,7 @@ async def handle_browser_websocket(reader: asyncio.StreamReader, writer: asyncio
                 if not room:
                     await ws_send_json(writer, {"type": "WS_AUTH_FAILED", "reason": f"Room '{rid}' does not exist"})
                     continue
-                if room["password"] and room["password"] != pwd:
+                if not await asyncio.to_thread(room_password_ok, room["password"], rid, pwd):
                     await ws_send_json(writer, {"type": "WS_AUTH_FAILED", "reason": "Incorrect Room Passkey"})
                     continue
                 if len(room["members"]) >= 8:
