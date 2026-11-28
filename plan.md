@@ -346,11 +346,11 @@ docs/
 
 ### S4 Rate limiting and lockout
 **Depends on:** S1  **Files:** server  **Size:** S
-- [ ] Token bucket per IP and per username for `/api/login` and `/api/register`, 10 requests per minute by default.
-- [ ] After 5 consecutive failures for one username, apply exponential backoff (2ⁿ seconds, up to 15 minutes). Respond with `429` and `Retry-After`.
-- [ ] Only trust `X-Forwarded-For` when `TRUST_PROXY=1` (Render sets it), and then only its first entry.
-- [ ] Memory bound: evict idle entries after 1 hour.
-- [ ] Tests using an injected fake clock.
+- [x] Token bucket per IP and per username for `/api/login` and `/api/register`, 10 requests per minute by default.
+- [x] After 5 consecutive failures for one username, apply exponential backoff (2ⁿ seconds, up to 15 minutes). Respond with `429` and `Retry-After`.
+- [x] Only trust `X-Forwarded-For` when `TRUST_PROXY=1` (Render sets it), and then only its first entry.
+- [x] Memory bound: evict idle entries after 1 hour.
+- [x] Tests using an injected fake clock.
 
 ### S5 CORS and Origin checks
 **Depends on:** S1  **Files:** server  **Size:** S

@@ -52,6 +52,107 @@ BODY_TIMEOUT = 10.0                # seconds to receive the body
 MAX_WS_FRAME = 64 * 1024
 
 
+# ----------------------------------------------------------------------------
+#  Rate limiting and lockout (plan S4)
+# ----------------------------------------------------------------------------
+CLOCK = time.monotonic                 # tests replace this with a fake clock
+RATE_LIMIT_PER_MINUTE = 10             # token bucket size and refill per minute
+IDLE_EVICT_SECONDS = 3600              # forget idle keys after an hour (bounds memory)
+LOCKOUT_AFTER_FAILURES = 5
+LOCKOUT_MAX_SECONDS = 15 * 60
+
+
+class TokenBuckets:
+    """One token bucket per key. allow() returns (allowed, retry_after_seconds)."""
+
+    def __init__(self, per_minute: int = RATE_LIMIT_PER_MINUTE):
+        self.capacity = float(per_minute)
+        self.refill_per_sec = per_minute / 60.0
+        self.buckets = {}              # key -> [tokens, last_seen]
+        self._last_purge = CLOCK()
+
+    def allow(self, key: str):
+        now = CLOCK()
+        self._purge(now)
+        tokens, last = self.buckets.get(key, (self.capacity, now))
+        tokens = min(self.capacity, tokens + (now - last) * self.refill_per_sec)
+        if tokens >= 1.0:
+            self.buckets[key] = [tokens - 1.0, now]
+            return True, 0
+        self.buckets[key] = [tokens, now]
+        return False, int(((1.0 - tokens) / self.refill_per_sec) + 0.999)
+
+    def _purge(self, now: float):
+        if now - self._last_purge < 60:
+            return
+        self._last_purge = now
+        for key in [k for k, (_, seen) in self.buckets.items() if now - seen > IDLE_EVICT_SECONDS]:
+            del self.buckets[key]
+
+
+class LoginLockout:
+    """After 5 consecutive failures a username is locked for 2^n seconds (n grows with each failure), capped at 15 min."""
+
+    def __init__(self):
+        self.state = {}                # username -> [consecutive_failures, locked_until, last_seen]
+
+    def retry_after(self, user: str) -> int:
+        now = CLOCK()
+        entry = self.state.get(user)
+        if entry and entry[1] > now:
+            return int(entry[1] - now + 0.999)
+        return 0
+
+    def record_failure(self, user: str):
+        now = CLOCK()
+        self._purge(now)
+        entry = self.state.setdefault(user, [0, 0.0, now])
+        entry[0] += 1
+        entry[2] = now
+        if entry[0] >= LOCKOUT_AFTER_FAILURES:
+            entry[1] = now + min(2 ** (entry[0] - LOCKOUT_AFTER_FAILURES + 1), LOCKOUT_MAX_SECONDS)
+
+    def record_success(self, user: str):
+        self.state.pop(user, None)
+
+    def _purge(self, now: float):
+        for key in [k for k, e in self.state.items() if now - e[2] > IDLE_EVICT_SECONDS and e[1] <= now]:
+            del self.state[key]
+
+
+IP_LIMITER = TokenBuckets()
+USER_LIMITER = TokenBuckets()
+LOCKOUT = LoginLockout()
+
+
+def reset_rate_limits():
+    global IP_LIMITER, USER_LIMITER, LOCKOUT
+    IP_LIMITER, USER_LIMITER, LOCKOUT = TokenBuckets(), TokenBuckets(), LoginLockout()
+
+
+def client_ip(writer, headers: dict) -> str:
+    """The TCP peer address. X-Forwarded-For is only believed behind a trusted proxy (TRUST_PROXY=1, as on Render),
+    and then only its first entry, because anything after that can be appended by the client."""
+    if os.environ.get("TRUST_PROXY") == "1":
+        first = headers.get("x-forwarded-for", "").split(",")[0].strip()
+        if first:
+            return first[:64]
+    peer = writer.get_extra_info("peername")
+    return str(peer[0]) if peer else "unknown"
+
+
+def check_auth_rate_limit(ip: str, username: str):
+    """Returns 0 if the request may proceed, else the Retry-After seconds."""
+    ok, retry = IP_LIMITER.allow("ip:" + ip)
+    if not ok:
+        return retry
+    if username:
+        ok, retry = USER_LIMITER.allow("user:" + username.lower())
+        if not ok:
+            return retry
+    return 0
+
+
 def as_int(value, lo: int, hi: int, default):
     """Accepts only a real int (not bool, float or str) within [lo, hi]; anything else gives `default`."""
     if isinstance(value, bool) or not isinstance(value, int) or value < lo or value > hi:
@@ -743,18 +844,28 @@ async def pipe_stream(reader: asyncio.StreamReader, writer: asyncio.StreamWriter
             pass
 
 
-async def send_http_response(writer: asyncio.StreamWriter, status: str, content_type: str, body: bytes):
+async def send_http_response(writer: asyncio.StreamWriter, status: str, content_type: str, body: bytes,
+                            extra_headers: dict = None):
+    extra = "".join(f"{k}: {v}\r\n" for k, v in (extra_headers or {}).items())
     hdr = (
         f"HTTP/1.1 {status}\r\n"
         f"Content-Type: {content_type}\r\n"
         f"Content-Length: {len(body)}\r\n"
         "Cache-Control: no-cache\r\n"
+        f"{extra}"
         "Connection: close\r\n"
         "\r\n"
     ).encode("utf-8")
     writer.write(hdr + body)
     await writer.drain()
     writer.close()
+
+
+async def send_rate_limited(writer: asyncio.StreamWriter, retry_after: int):
+    body = json.dumps({"ok": False, "error": f"Too many attempts. Try again in {retry_after} s.",
+                       "retryAfter": retry_after}).encode("utf-8")
+    await send_http_response(writer, "429 Too Many Requests", "application/json; charset=utf-8", body,
+                             {"Retry-After": str(retry_after)})
 
 
 async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> str:
@@ -840,6 +951,11 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
             payload = {}
         if not isinstance(payload, dict):
             payload = {}
+        uname = as_str(payload.get("username"), 64)
+        retry = check_auth_rate_limit(client_ip(writer, headers), uname)
+        if retry:
+            await send_rate_limited(writer, retry)
+            return "CLOSED"
         res = await asyncio.to_thread(db_register_user, payload.get("username", ""), payload.get("password", ""))
         await send_http_response(writer, "200 OK", "application/json; charset=utf-8", json.dumps(res).encode("utf-8"))
         return "CLOSED"
@@ -851,7 +967,16 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
             payload = {}
         if not isinstance(payload, dict):
             payload = {}
+        uname = as_str(payload.get("username"), 64)
+        retry = check_auth_rate_limit(client_ip(writer, headers), uname) or LOCKOUT.retry_after(uname.lower())
+        if retry:
+            await send_rate_limited(writer, retry)
+            return "CLOSED"
         res = await asyncio.to_thread(db_login_user, payload.get("username", ""), payload.get("password", ""))
+        if res.get("ok"):
+            LOCKOUT.record_success(uname.lower())
+        else:
+            LOCKOUT.record_failure(uname.lower())
         await send_http_response(writer, "200 OK", "application/json; charset=utf-8", json.dumps(res).encode("utf-8"))
         return "CLOSED"
 

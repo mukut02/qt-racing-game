@@ -22,6 +22,7 @@ def temp_db(tmp_path, monkeypatch):
 
 @pytest.fixture(autouse=True)
 def clean_server_state():
+    srv.reset_rate_limits()
     for d in (srv.WS_ROOMS, srv.WS_CLIENT_ROOM, srv.ROOMS, srv.WRITER_TO_ROOM, srv.PENDING_TUNNELS):
         d.clear()
     srv.WS_CLIENTS.clear()
