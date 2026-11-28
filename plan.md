@@ -160,11 +160,11 @@ flowchart LR
 
 ### A1 Make `run.ps1` portable
 **Depends on:** P0.1  **Files:** `run.ps1`, `run.sh` (as reference)  **Size:** S
-- [ ] Accept the parameters `-QtPrefix`, `-BuildDir` (default `build`) and `-Config` (default `Release`). Also read the `QT_PREFIX` environment variable.
-- [ ] Look for Qt in this order: the parameter or env var, then `qtpaths`/`qmake` on `PATH` (use `qtpaths --query QT_INSTALL_PREFIX`), then the newest `C:\Qt\6.*\mingw_64` or `msvc*_64` folder found by glob.
-- [ ] Find CMake and Ninja on `PATH` first, then fall back to `C:\Qt\Tools\CMake_64\bin` and `C:\Qt\Tools\Ninja`. For MinGW, take the compiler from the matching `C:\Qt\Tools\mingw*_64` instead of hardcoding `mingw1310_64`.
-- [ ] Fail with a clear message that says how to set `-QtPrefix` if Qt is not found.
-- [ ] Rebuild when sources are newer than the exe. At minimum, always run `cmake --build`, which is incremental and cheap.
+- [x] Accept the parameters `-QtPrefix`, `-BuildDir` (default `build`) and `-Config` (default `Release`). Also read the `QT_PREFIX` environment variable.
+- [x] Look for Qt in this order: the parameter or env var, then `qtpaths`/`qmake` on `PATH` (use `qtpaths --query QT_INSTALL_PREFIX`), then the newest `C:\Qt\6.*\mingw_64` or `msvc*_64` folder found by glob.
+- [x] Find CMake and Ninja on `PATH` first, then fall back to `C:\Qt\Tools\CMake_64\bin` and `C:\Qt\Tools\Ninja`. For MinGW, take the compiler from the matching `C:\Qt\Tools\mingw*_64` instead of hardcoding `mingw1310_64`.
+- [x] Fail with a clear message that says how to set `-QtPrefix` if Qt is not found.
+- [x] Rebuild when sources are newer than the exe. At minimum, always run `cmake --build`, which is incremental and cheap.
 
 **Done when:** the script has no hardcoded version path, and `pwsh -NoProfile -Command "./run.ps1 -?"` (or a read-through) shows the parameters. CI (**A8**) runs a Windows build that uses the same logic.
 
