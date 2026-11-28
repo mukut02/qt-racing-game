@@ -1,0 +1,21 @@
+#ifndef ENGINEEVENTS_H
+#define ENGINEEVENTS_H
+
+#include <QtGlobal>
+
+// Things that happened during a simulation step, for audio, UI and game feel to react to (plan E7, G7).
+// Delivered through a plain std::function (GameEngine::setEventListener), so listeners need no Qt GUI.
+struct EngineEvent {
+    enum Type { Collision,
+                NearMiss,
+                Overtake,
+                SectorComplete,
+                Finish,
+                GearChange };
+    Type type = Collision;
+    int a = 0;       // NearMiss: points. Overtake: positions gained. Finish: final position. GearChange: new gear. SectorComplete: sector.
+    int b = 0;       // NearMiss: combo. Overtake: new position. Finish: coins earned.
+    qreal value = 0; // reserved for severity (Collision) once the world-space collision work lands (D3)
+};
+
+#endif // ENGINEEVENTS_H

@@ -3,8 +3,11 @@
 
 #include "Track.h"
 #include "InputFrame.h"
+#include "EngineEvents.h"
+#include <functional>
 #include "GameData.h"
 #include "PlayerProfile.h"
+#include <QMap>
 #include <QObject>
 #include <QRandomGenerator>
 #include <QVector>
@@ -220,6 +223,9 @@ public:
     void update(qreal dt); // 60 FPS update step
 
     // Inputs
+    // Plain-callback event hook. Called synchronously from update(); keep the handler short.
+    void setEventListener(std::function<void(const EngineEvent&)> listener) { m_eventListener = std::move(listener); }
+
     // Whole-tick input. The per-button setters below are thin wrappers that edit the same frame.
     void setInput(const InputFrame& frame) { m_input = frame; }
     const InputFrame& input() const { return m_input; }
@@ -370,6 +376,10 @@ private:
     void placeOnGrid(NPCCar& npc, int i, const GridPlan& plan) const;
 
     void seedGenerators();
+    void notify(const EngineEvent& e) const {
+        if (m_eventListener) m_eventListener(e);
+    }
+    std::function<void(const EngineEvent&)> m_eventListener;
 
     // Simulation randomness (traffic, AI, damage). Cosmetic effects use m_fxRng so visuals never
     // change the simulation's random sequence.

@@ -470,10 +470,10 @@ docs/
 
 ### E7 Separate simulation from rendering
 **Depends on:** E6  **Files:** `CMakeLists.txt`, `GameEngine.h`, engine sources  **Size:** M
-- [ ] Split `apex_core` into `apex_sim` (links only `Qt6::Core`) and `apex_render`/`apex_ui` (link Gui, Widgets and Multimedia).
-- [ ] `GameEngine.h` must not include `<QPainter>`, `<QImage>`, `<QWidget>` or audio headers. Move presentation-only state (wiper angle, particles, camera shake, announcements) into a `Presentation` struct owned by the UI layer, or update it from simulation events.
-- [ ] The engine emits events (`Collision`, `Overtake`, `NearMiss`, `LapComplete`, `Finish`) through a plain callback or queue, not through Qt signals that need the GUI. Audio and UI subscribe to them, which is also the hook for game feel in **G7**.
-- [ ] Add a headless test that runs a full race with an AI-driven player and checks that a finish is reached.
+- [x] Split `apex_core` into `apex_sim` (links only `Qt6::Core`) and `apex_render`/`apex_ui` (link Gui, Widgets and Multimedia). *(Done as `apex_sim` + `apex_ui`, with `apex_core` kept as an alias. `apex_sim` links Core + Sql + Network, not Core alone, because `PlayerProfile` (SQLite, PBKDF2) lives in it. It has no Gui, Widgets or Multimedia. `tst_sim_headless` links only `apex_sim` and a GUI-less main.)*
+- [x] `GameEngine.h` must not include `<QPainter>`, `<QImage>`, `<QWidget>` or audio headers. *(Done: the enums moved to `GameTypes.h`, which was the only leak.)* Move presentation-only state (wiper angle, particles, camera shake, announcements) into a `Presentation` struct owned by the UI layer, or update it from simulation events. *(Not done: that state still lives in `PlayerCar`/`InfotainmentState`, and the renderers read it from there. It needs a renderer-wide change, so it is left for a later pass.)*
+- [x] The engine emits events (`Collision`, `Overtake`, `NearMiss`, `LapComplete`, `Finish`) through a plain callback or queue, not through Qt signals that need the GUI. Audio and UI subscribe to them, which is also the hook for game feel in **G7**.
+- [x] Add a headless test that runs a full race with an AI-driven player and checks that a finish is reached.
 
 ### E8 Data-driven cars, engines, tracks and economy
 **Depends on:** E7  **Files:** new `data/*.json`, `GameData.h`, `Track.cpp`, server, `web_game.html`  **Size:** L

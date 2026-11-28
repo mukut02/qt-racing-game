@@ -6,43 +6,7 @@
 #include <QVector>
 #include <QMap>
 #include <QString>
-
-enum TrackTheme {
-    THEME_SUNSET_COAST = 0,
-    THEME_ALPINE_CLIMB = 1,
-    THEME_NEON_METROPOLIS = 2,
-    THEME_RED_ROCK = 3
-};
-
-enum TimeOfDay {
-    TIME_DAY = 0,
-    TIME_SUNSET = 1,
-    TIME_NIGHT = 2
-};
-
-enum VehicleType {
-    VEHICLE_SPORTS_RED = 0,
-    VEHICLE_SEDAN_SILVER = 1,
-    VEHICLE_SUV_BLACK = 2,
-    VEHICLE_COMPACT_BLUE = 3,
-    VEHICLE_TRUCK_SEMI = 4
-};
-
-enum SceneryType {
-    SCENERY_PALM_TREE = 0,
-    SCENERY_PINE_TREE = 1,
-    SCENERY_STREETLIGHT = 2,
-    SCENERY_CACTUS = 3,
-    SCENERY_BOULDER = 4,
-    SCENERY_BILLBOARD_1 = 5,
-    SCENERY_BILLBOARD_2 = 6,
-    SCENERY_GUARDRAIL = 7,
-    SCENERY_HIGHWAY_GANTRY = 8,
-    SCENERY_WIND_TURBINE = 9,
-    SCENERY_ROCK_ARCH = 10,
-    SCENERY_UTILITY_POLE = 11,
-    SCENERY_HOARDING_NEON = 12
-};
+#include "GameTypes.h"
 
 class RasterAssets {
 public:

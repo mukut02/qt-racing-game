@@ -8,7 +8,7 @@
 
 #include <QtGlobal>
 #include <QString>
-#include "RasterAssets.h"
+#include "GameTypes.h"
 
 struct CarSpec {
     const char* name;

@@ -1,7 +1,7 @@
 #ifndef TRACK_H
 #define TRACK_H
 
-#include "RasterAssets.h"
+#include "GameTypes.h"
 #include <QVector>
 #include <QString>
 

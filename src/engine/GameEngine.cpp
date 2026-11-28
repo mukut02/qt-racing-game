@@ -625,6 +625,7 @@ qreal GameEngine::integrateMotion(const RoadSegment& currentSeg, qreal accel, qr
         m_player.lastAnnouncement = QString("CHECKPOINT ARCH: SECTOR %1 - %2 (+25% HEALTH)").arg(m_player.currentSector).arg(currentSeg.sectorName);
         m_player.announcementTimer = 3.5;
         m_player.score += 500;
+        notify({EngineEvent::SectorComplete, m_player.currentSector, 0, 0});
     }
 
     // Continuous distance & high-speed scoring
@@ -778,6 +779,7 @@ void GameEngine::updateGearAndRpm(qreal /*dt*/) {
 
     if (m_player.gear != oldGear) {
         emit gearChanged(m_player.gear);
+        notify({EngineEvent::GearChange, m_player.gear, 0, 0});
     }
 }
 
@@ -1184,6 +1186,7 @@ void GameEngine::awardRaceReward() {
                                     .arg(m_profile.coins);
     m_player.announcementTimer = 4.5;
     emit raceFinishedWithReward(m_player.currentPosition, reward.total);
+    notify({EngineEvent::Finish, m_player.currentPosition, reward.total, 0});
 }
 
 // Banners for gaining a position and for finishing.
@@ -1191,6 +1194,7 @@ void GameEngine::announceRaceProgress(int prevPlayerPos) {
     if (!m_player.raceFinished && m_player.raceTime > 0.3 && m_player.currentPosition < prevPlayerPos) {
         int gained = prevPlayerPos - m_player.currentPosition;
         m_player.score += gained * 1000;
+        notify({EngineEvent::Overtake, gained, m_player.currentPosition, 0});
         m_player.lastAnnouncement = (m_player.currentPosition == 1)
                                         ? QString("RACE LEADER! OVERTAKE FOR P1 / %1 (+%2 PTS)").arg(m_player.totalRacers).arg(gained * 1000)
                                         : QString("OVERTAKE! ADVANCED TO P%1 / %2 (+%3 PTS)").arg(m_player.currentPosition).arg(m_player.totalRacers).arg(gained * 1000);
@@ -1372,6 +1376,7 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
                 m_player.announcementTimer = 2.2;
             }
             emit collisionOccurred();
+            notify({EngineEvent::Collision, 0, 0, 0});
         }
 
         // Near Miss Check
@@ -1391,6 +1396,7 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
             }
             m_player.announcementTimer = 1.8;
             emit nearMissOccurred(points, m_player.nearMissCombo);
+            notify({EngineEvent::NearMiss, points, m_player.nearMissCombo, 0});
         }
     }
 }

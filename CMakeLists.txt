@@ -38,7 +38,10 @@ find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets Multimedia Network Sql
 # Everything except main() is built once into a static library and shared by the game,
 # the screenshot tool and the tests.
 set(APEX_SRC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-add_library(apex_core STATIC
+# apex_sim: the simulation (engine, track, tuning, profile). No Qt GUI, Widgets or Multimedia: it builds and runs
+# headless. The profile needs Qt Sql and Qt Network (SQLite and PBKDF2), so this is Core + Sql + Network.
+add_library(apex_sim STATIC
+    src/engine/GameTypes.h
     src/engine/GameData.h
     src/engine/FixedStepper.h
     src/engine/Tuning.h
@@ -48,6 +51,15 @@ add_library(apex_core STATIC
     src/engine/GameEngine.cpp
     src/engine/Track.h
     src/engine/Track.cpp
+    src/profile/PlayerProfile.h
+    src/profile/PlayerProfile.cpp
+)
+target_include_directories(apex_sim PUBLIC ${APEX_SRC}/engine ${APEX_SRC}/profile)
+target_link_libraries(apex_sim PUBLIC Qt6::Core Qt6::Sql Qt6::Network)
+target_link_libraries(apex_sim PRIVATE apex_warnings)
+
+# apex_ui: everything that draws, plays sound, opens windows or talks to other players.
+add_library(apex_ui STATIC
     src/render/RasterAssets.h
     src/render/RasterAssets.cpp
     src/render/AssetsCockpit.cpp
@@ -73,27 +85,14 @@ add_library(apex_core STATIC
     src/net/NetworkManager.cpp
     src/audio/AudioSynthesizer.h
     src/audio/AudioSynthesizer.cpp
-    src/profile/PlayerProfile.h
-    src/profile/PlayerProfile.cpp
 )
-# Headers are included by bare name (e.g. "GameEngine.h"), so every source folder is on the include path.
-target_include_directories(apex_core PUBLIC
-    ${APEX_SRC}/engine
-    ${APEX_SRC}/render
-    ${APEX_SRC}/ui
-    ${APEX_SRC}/net
-    ${APEX_SRC}/audio
-    ${APEX_SRC}/profile
-)
-target_link_libraries(apex_core PUBLIC
-    Qt6::Core
-    Qt6::Gui
-    Qt6::Widgets
-    Qt6::Multimedia
-    Qt6::Network
-    Qt6::Sql
-)
-target_link_libraries(apex_core PRIVATE apex_warnings)
+target_include_directories(apex_ui PUBLIC ${APEX_SRC}/render ${APEX_SRC}/ui ${APEX_SRC}/net ${APEX_SRC}/audio)
+target_link_libraries(apex_ui PUBLIC apex_sim Qt6::Gui Qt6::Widgets Qt6::Multimedia Qt6::Network)
+target_link_libraries(apex_ui PRIVATE apex_warnings)
+
+# Convenience alias used by the game, the tools and most tests.
+add_library(apex_core INTERFACE)
+target_link_libraries(apex_core INTERFACE apex_ui)
 
 add_executable(ApexVelocity src/main.cpp)
 target_link_libraries(ApexVelocity PRIVATE apex_core apex_warnings)
