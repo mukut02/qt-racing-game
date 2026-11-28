@@ -6,7 +6,7 @@ Recorded on Ubuntu 24.04, GCC 13.3, Qt 6.4.2 (distro packages), Ninja, before an
 |---|---|
 | Release build (clean, 38 steps) | about 23 s |
 | Debug build | succeeds |
-| Compiler warnings | 0 with the default flags (no `-Wall` yet). The count with `-Wall -Wextra -Wpedantic` is recorded in the progress log under **A2**. |
+| Compiler warnings | 0 with the default flags (no `-Wall` yet). With `-Wall -Wextra -Wpedantic` (added in A2): **31** (18 `-Wunused-variable`, 13 `-Wunused-parameter`). |
 | `ctest` | 1/1 passed (`network_auth`, 0.34 s) |
 | Start-up (process start to window shown and two event-loop passes, offscreen) | about 310 ms (3 runs: 315, 311, 311 ms) |
 | Minimum Qt that builds | **6.4.2** (Ubuntu 24.04 distro Qt). No newer API was needed. |

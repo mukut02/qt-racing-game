@@ -170,11 +170,11 @@ flowchart LR
 
 ### A2 Build types and compiler flags
 **Depends on:** P0.1  **Files:** `CMakeLists.txt`  **Size:** S
-- [ ] Default `CMAKE_BUILD_TYPE` to `Release` when it's empty and the generator is single-config.
-- [ ] Remove `-ffast-math` and `/fp:fast` completely. They break NaN and Inf checks and make results differ across compilers, which **E5** (determinism) needs to avoid. Keep `-O2` (or `-O3`) for Release through CMake's defaults instead of hardcoded flags.
-- [ ] Add an interface target `apex_warnings` with `-Wall -Wextra -Wpedantic` (`/W4` on MSVC) and link it to every target. Don't use `-Werror` yet (see **Q1**).
-- [ ] Add `option(APEX_SANITIZE "Enable ASan+UBSan" OFF)`, which adds `-fsanitize=address,undefined -fno-omit-frame-pointer` to compile and link.
-- [ ] Set the minimum version found in **P0.2** with `find_package(Qt6 <min> REQUIRED ...)`.
+- [x] Default `CMAKE_BUILD_TYPE` to `Release` when it's empty and the generator is single-config.
+- [x] Remove `-ffast-math` and `/fp:fast` completely. They break NaN and Inf checks and make results differ across compilers, which **E5** (determinism) needs to avoid. Keep `-O2` (or `-O3`) for Release through CMake's defaults instead of hardcoded flags.
+- [x] Add an interface target `apex_warnings` with `-Wall -Wextra -Wpedantic` (`/W4` on MSVC) and link it to every target. Don't use `-Werror` yet (see **Q1**).
+- [x] Add `option(APEX_SANITIZE "Enable ASan+UBSan" OFF)`, which adds `-fsanitize=address,undefined -fno-omit-frame-pointer` to compile and link.
+- [x] Set the minimum version found in **P0.2** with `find_package(Qt6 <min> REQUIRED ...)`.
 
 **Done when:** a Debug build has no `-O3`, a Release build has no fast-math, and `-DAPEX_SANITIZE=ON` builds on Linux.
 
