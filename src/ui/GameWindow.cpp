@@ -294,6 +294,13 @@ void GameWindow::paintEvent(QPaintEvent* event) {
     QPainter painter(this);
 
     int pSize = m_engine.getPlayer().pixelSize;
+    {
+        RasterRenderer::HudOptions ho;
+        const bool chase = m_engine.getPlayer().thirdPersonView;
+        ho.broadcastPanels = m_broadcastOverride >= 0 ? m_broadcastOverride == 1 : chase;
+        ho.resultsOpen = m_resultsOpen;
+        m_renderer.setHudOptions(ho);
+    }
     if (pSize > 1 && (!m_showMainMenu || m_isTransitioningToRace)) {
         static QImage s_fullImg;
         if (s_fullImg.size() != size()) {

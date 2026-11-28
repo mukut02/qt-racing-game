@@ -560,8 +560,8 @@ docs/
 
 ### G8 Declutter the HUD
 **Depends on:** G1, E1  **Size:** M
-- [ ] Information order: **position**, **lap or progress**, **speed and gear**, **gap ahead/behind**, then everything else.
-- [ ] Make the broadcast panels (standings tower, track map) toggleable with one key and off by default in cockpit view.
+- [ ] *(Partly: a gap ahead/behind readout now sits under the turn advisory and the old finish board gives way to the results screen. The top bar is not yet reordered by priority.)* Information order: **position**, **lap or progress**, **speed and gear**, **gap ahead/behind**, then everything else.
+- [x] *(U toggles; default is on in the chase camera and off in the cockpit; switching camera resets to that default. Covered by `tst_title_flow`.)* Make the broadcast panels (standings tower, track map) toggleable with one key and off by default in cockpit view.
 - [ ] Give each camera its own minimal layout, and make sure no HUD element covers the road ahead.
 - [ ] Check readability at 1280×720 and 1920×1080.
 

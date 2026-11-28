@@ -808,11 +808,32 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
     p.setPen(player.crashCount > 0 ? QColor(255, 110, 110) : QColor(140, 170, 205));
     p.drawText(QRect(rx - 65, hpY - 1, 65, 12), Qt::AlignRight | Qt::AlignVCenter, QString("%1 HITS").arg(player.crashCount));
 
+    // Gap readout (plan G8): the car ahead and behind, in seconds, always visible under the turn advisory.
+    if (!player.raceFinished && player.totalRacers > 1) {
+        const QVector<RaceStandingEntry> order = engine.getRaceStandings();
+        int me = -1;
+        for (int i = 0; i < order.size(); ++i)
+            if (order[i].isPlayer) me = i;
+        if (me >= 0) {
+            QString txt;
+            if (me > 0) txt += QString("AHEAD +%1s").arg((order[me - 1].progressZ - player.worldZ) / 3100.0, 0, 'f', 1);
+            if (me + 1 < order.size()) {
+                if (!txt.isEmpty()) txt += "   ";
+                txt += QString("BEHIND -%1s").arg((player.worldZ - order[me + 1].progressZ) / 3100.0, 0, 'f', 1);
+            }
+            if (!txt.isEmpty()) {
+                p.setFont(QFont("Arial", 8, QFont::Bold));
+                p.setPen(QColor(235, 242, 255));
+                p.drawText(QRect(cx - 160, 31, 320, 16), Qt::AlignCenter, txt);
+            }
+        }
+    }
+
     // -------------------------------------------------------------------------
-    // PROFESSIONAL SIDE PANELS: LEFT LIVE STANDINGS TOWER & RIGHT 2D TRACK MAP
-    // Visible in both 1st-Person and 3rd-Person views!
+    // BROADCAST PANELS: LEFT LIVE STANDINGS TOWER & RIGHT 2D TRACK MAP
+    // On in the chase camera, off in the cockpit so nothing covers the road. U toggles them (plan G8).
     // -------------------------------------------------------------------------
-    if (!player.raceFinished && !player.lookingBack && qAbs(player.povPan) < 0.25) {
+    if (m_hud.broadcastPanels && !player.raceFinished && !player.lookingBack && qAbs(player.povPan) < 0.25) {
         QVector<RaceStandingEntry> liveStandings = engine.getRaceStandings();
         qreal finishZ = qMax(1000.0, player.finishLineZ);
         qreal totalCircuitKm = finishZ / 20000.0;
@@ -1075,7 +1096,7 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
     }
 
     // Championship Final Race Standings Leaderboard Overlay when crossing the Finish Line!
-    if (player.raceFinished) {
+    if (player.raceFinished && !m_hud.resultsOpen) {
         int bw = qMin(660, w - 40);
         int bh = 408;
         int bx = (w - bw) / 2;

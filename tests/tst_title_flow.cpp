@@ -218,6 +218,21 @@ private slots:
         QVERIFY(w.getEngine().isPaused());
     }
 
+    // ---------------- G8: broadcast panels follow the camera and U toggles them
+    void broadcastPanelsFollowTheCameraAndUToggles() {
+        GameWindow w;
+        startRace(w);
+        const bool chase = w.getEngine().getPlayer().thirdPersonView;
+        QCOMPARE(w.broadcastPanelsShown(), chase); // off in the cockpit, on in the chase camera
+        QTest::keyClick(&w, Qt::Key_U);
+        QCOMPARE(w.broadcastPanelsShown(), !chase);
+        QTest::keyClick(&w, Qt::Key_U);
+        QCOMPARE(w.broadcastPanelsShown(), chase);
+        QTest::keyClick(&w, Qt::Key_C); // switching the camera resets to that camera's default
+        QCOMPARE(w.broadcastPanelsShown(), !chase);
+        QVERIFY(w.grab().toImage().width() > 0);
+    }
+
     // ---------------- G6: results screen
     static void forceFinish(GameWindow& w, int position) {
         PlayerCar& p = w.getEngine().getPlayerMutable();

@@ -215,8 +215,15 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
         case Qt::Key_F7:
             NetworkManager::instance().sendQuickChat("See you at the finish line!");
             break;
+        case Qt::Key_U: { // broadcast panels: standings tower and track map
+            const bool shown = m_broadcastOverride >= 0 ? m_broadcastOverride == 1 : m_engine.getPlayer().thirdPersonView;
+            m_broadcastOverride = shown ? 0 : 1;
+            update();
+            break;
+        }
         case Qt::Key_C:
         case Qt::Key_V:
+            m_broadcastOverride = -1; // each camera starts from its own default layout
             m_engine.toggleCameraView();
             update();
             break;

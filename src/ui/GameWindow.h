@@ -30,6 +30,9 @@ public:
     // Renders the title screen exactly as a first launch shows it (for the screenshot tool).
     bool isTitleShown() const { return m_showTitle; }
     void startBenchmark(double seconds, const QString& csvPath);
+    bool broadcastPanelsShown() const {
+        return m_broadcastOverride >= 0 ? m_broadcastOverride == 1 : const_cast<GameWindow*>(this)->m_engine.getPlayer().thirdPersonView;
+    }
     bool isResultsOpen() const { return m_resultsOpen; }
     bool isPauseOpen() const { return m_pauseOpen; }
     bool isMainMenuShown() const { return m_showMainMenu; }
@@ -85,6 +88,7 @@ private:
     void benchmarkTick(double frameSeconds);
     // Results screen (plan G6)
     bool m_resultsOpen = false;
+    int m_broadcastOverride = -1; // -1 follow the camera, 0 hide, 1 show (plan G8)
     qreal m_finishedFor = 0, m_resultsT = 0;
     int m_resultsTicks = 0;
     bool promotionEarned() const;

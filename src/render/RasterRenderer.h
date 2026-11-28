@@ -11,11 +11,19 @@ class RasterRenderer {
 public:
     RasterRenderer();
 
+    // HUD layout switches (plan G8). The window decides them from the camera and the player's U toggle.
+    struct HudOptions {
+        bool broadcastPanels = true; // standings tower and track map
+        bool resultsOpen = false;    // the results screen replaces the old finish board
+    };
+    void setHudOptions(const HudOptions& o) { m_hud = o; }
+
     // Main render call
     void render(QPainter& painter, const GameEngine& engine, int screenWidth, int screenHeight, qreal dt = 0.016);
     void renderThirdPersonPlayerCar(QPainter& p, const GameEngine& engine, int w, int h);
 
 private:
+    HudOptions m_hud;
     void renderBackdrop(QPainter& p, const GameEngine& engine, int w, int h);
     void renderApproachingMountains(QPainter& p, const GameEngine& engine, int w, int h, qreal horizonY);
     void renderRoad(QPainter& p, const GameEngine& engine, int w, int h, bool isMirror, qreal mirrorOffsetAngle = 0);
