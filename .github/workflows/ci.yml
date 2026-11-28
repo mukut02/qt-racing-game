@@ -54,6 +54,37 @@ jobs:
         run: ctest --test-dir build --output-on-failure
         env:
           QT_QPA_PLATFORM: offscreen
+          APEX_HASH_OUT: ${{ runner.temp }}/determinism-${{ runner.os }}.txt
+
+      - name: Keep determinism hashes
+        uses: actions/upload-artifact@v4
+        with:
+          name: determinism-${{ runner.os }}
+          path: ${{ runner.temp }}/determinism-${{ runner.os }}.txt
+          if-no-files-found: warn
+
+  determinism-compare:
+    name: Cross-OS determinism (warning only)
+    needs: cpp
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: determinism-*
+          merge-multiple: true
+      - name: Compare hashes between operating systems
+        run: |
+          ls -l
+          first=$(ls determinism-*.txt | head -n1)
+          status=0
+          for f in determinism-*.txt; do
+            if ! diff -q "$first" "$f" >/dev/null; then
+              echo "::warning::Simulation hashes differ between $first and $f (cross-platform equality is a goal, not yet a requirement)"
+              status=1
+            fi
+          done
+          if [ $status -eq 0 ]; then echo "All operating systems produced identical per-second simulation hashes."; fi
+          exit 0
 
   sanitizers:
     name: C++ Debug + ASan/UBSan (Linux)

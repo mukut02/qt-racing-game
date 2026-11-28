@@ -455,10 +455,10 @@ docs/
 
 ### E5 Determinism harness
 **Depends on:** E3, E4  **Files:** new `src/engine/InputFrame.h`, `tests/tst_determinism.cpp`  **Size:** M
-- [ ] Add a per-tick `struct InputFrame { quint16 buttons; qint8 steer; … }` that the engine reads, instead of the separate `setThrottle`/`setBrake`/… calls. Keep those setters as thin wrappers.
-- [ ] Add `quint64 GameEngine::stateHash() const`, a hash of the simulation fields only.
-- [ ] Test: run 3,600 ticks with a recorded input sequence twice and compare the hash every 60 ticks. Run it on Release and Debug, and in CI on all three OSes, comparing hashes across OSes as an artifact. Cross-platform equality is the goal but it's optional, so log a warning rather than fail at first.
-- [ ] This harness is the base for replays (**D7**) and lockstep netcode.
+- [x] Add a per-tick `struct InputFrame { quint16 buttons; qint8 steer; … }` that the engine reads, instead of the separate `setThrottle`/`setBrake`/… calls. Keep those setters as thin wrappers.
+- [x] Add `quint64 GameEngine::stateHash() const`, a hash of the simulation fields only.
+- [x] Test: run 3,600 ticks with a recorded input sequence twice and compare the hash every 60 ticks. Run it on Release and Debug, and in CI on all three OSes, comparing hashes across OSes as an artifact. Cross-platform equality is the goal but it's optional, so log a warning rather than fail at first.
+- [x] This harness is the base for replays (**D7**) and lockstep netcode.
 
 ### E6 Break up the giant functions
 **Depends on:** E5  **Files:** `GameEngine.cpp`, `GameWindow`/`InputHandling.cpp`  **Size:** L

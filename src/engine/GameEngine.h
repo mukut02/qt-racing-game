@@ -2,6 +2,7 @@
 #define GAMEENGINE_H
 
 #include "Track.h"
+#include "InputFrame.h"
 #include "GameData.h"
 #include "PlayerProfile.h"
 #include <QObject>
@@ -219,6 +220,13 @@ public:
     void update(qreal dt); // 60 FPS update step
 
     // Inputs
+    // Whole-tick input. The per-button setters below are thin wrappers that edit the same frame.
+    void setInput(const InputFrame& frame) { m_input = frame; }
+    const InputFrame& input() const { return m_input; }
+
+    // Hash of the simulation state only (no presentation fields), used to prove two runs are identical.
+    quint64 stateHash() const;
+
     void setThrottle(bool active);
     void setBrake(bool active);
     void setSteerLeft(bool active);
@@ -355,16 +363,8 @@ private:
     InfotainmentState m_infoState;
     TimeOfDay m_timeOfDay = TIME_SUNSET;
 
-    // Input states
-    bool m_keyUp = false;
-    bool m_keyDown = false;
-    bool m_keyLeft = false;
-    bool m_keyRight = false;
-    bool m_keySpace = false;
-    bool m_keyLookBack = false;
-    bool m_keyLookLeft = false;
-    bool m_keyLookRight = false;
-    bool m_keyHorn = false;
+    // Input for the current tick (set through setInput() or the per-button setters)
+    InputFrame m_input;
 
     bool m_paused = false;
     int m_nextNpcId = 1;

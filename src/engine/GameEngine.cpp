@@ -262,39 +262,39 @@ void GameEngine::fieldRepair() {
 }
 
 void GameEngine::setThrottle(bool active) {
-    m_keyUp = active;
+    m_input.set(InputFrame::Throttle, active);
 }
 
 void GameEngine::setBrake(bool active) {
-    m_keyDown = active;
+    m_input.set(InputFrame::Brake, active);
 }
 
 void GameEngine::setSteerLeft(bool active) {
-    m_keyLeft = active;
+    m_input.set(InputFrame::SteerLeft, active);
 }
 
 void GameEngine::setSteerRight(bool active) {
-    m_keyRight = active;
+    m_input.set(InputFrame::SteerRight, active);
 }
 
 void GameEngine::setHandbrake(bool active) {
-    m_keySpace = active;
+    m_input.set(InputFrame::Handbrake, active);
 }
 
 void GameEngine::setLookBack(bool active) {
-    m_keyLookBack = active;
+    m_input.set(InputFrame::LookBack, active);
 }
 
 void GameEngine::setLookLeft(bool active) {
-    m_keyLookLeft = active;
+    m_input.set(InputFrame::LookLeft, active);
 }
 
 void GameEngine::setLookRight(bool active) {
-    m_keyLookRight = active;
+    m_input.set(InputFrame::LookRight, active);
 }
 
 void GameEngine::setHorn(bool active) {
-    m_keyHorn = active;
+    m_input.set(InputFrame::Horn, active);
 }
 
 void GameEngine::updateRenderState(qreal alpha) {
@@ -335,16 +335,16 @@ void GameEngine::update(qreal dt) {
     m_prevPlayer = m_player;
     m_prevTraffic = m_traffic;
 
-    m_player.lookingBack = m_keyLookBack;
-    m_player.lookingLeft = m_keyLookLeft;
-    m_player.lookingRight = m_keyLookRight;
-    m_player.hornActive = m_keyHorn;
+    m_player.lookingBack = m_input.has(InputFrame::LookBack);
+    m_player.lookingLeft = m_input.has(InputFrame::LookLeft);
+    m_player.lookingRight = m_input.has(InputFrame::LookRight);
+    m_player.hornActive = m_input.has(InputFrame::Horn);
 
     // Smooth Sideways POV camera pan (-1.0 for look left, +1.0 for look right)
     qreal targetPan = 0;
-    if (m_keyLookLeft)
+    if (m_input.has(InputFrame::LookLeft))
         targetPan = -1.0;
-    else if (m_keyLookRight)
+    else if (m_input.has(InputFrame::LookRight))
         targetPan = 1.0;
     m_player.povPan += (targetPan - m_player.povPan) * 14.0 * dt;
 
@@ -431,8 +431,9 @@ void GameEngine::setWebPage(int page) {
 void GameEngine::updatePlayerPhysics(qreal dt) {
     // 1. Steering dynamics (easier, highly responsive, smooth, and natural)
     m_player.steerTarget = 0;
-    if (m_keyLeft) m_player.steerTarget -= 1.0;
-    if (m_keyRight) m_player.steerTarget += 1.0;
+    if (m_input.has(InputFrame::SteerLeft)) m_player.steerTarget -= 1.0;
+    if (m_input.has(InputFrame::SteerRight)) m_player.steerTarget += 1.0;
+    if (m_input.steer != 0) m_player.steerTarget += m_input.steer / 127.0; // analog axis (gamepad, wheel)
 
     // Fast turn-in response with smooth, confident auto-centering
     qreal steerSpeedFactor = qBound(0.60, 1.0 - (m_player.speed / 480.0), 1.0);
@@ -505,9 +506,9 @@ void GameEngine::updatePlayerPhysics(qreal dt) {
     m_player.isOffroad = (qAbs(m_player.x) > 1.02);
 
     // 2. Acceleration & Braking
-    m_player.isAccelerating = m_keyUp && (m_player.crashTimer <= 0) && !m_player.isWrecked;
-    m_player.isBraking = m_keyDown;
-    m_player.isHandbraking = m_keySpace;
+    m_player.isAccelerating = m_input.has(InputFrame::Throttle) && (m_player.crashTimer <= 0) && !m_player.isWrecked;
+    m_player.isBraking = m_input.has(InputFrame::Brake);
+    m_player.isHandbraking = m_input.has(InputFrame::Handbrake);
 
     qreal accel = 0;
     if (m_player.isWrecked) {
@@ -1617,4 +1618,44 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
             emit nearMissOccurred(points, m_player.nearMissCombo);
         }
     }
+}
+
+namespace {
+// FNV-1a over raw bytes. Doubles are hashed by bit pattern, so any floating-point difference shows up.
+class StateHasher {
+public:
+    template <typename T>
+    void add(T value) {
+        const unsigned char* bytes = reinterpret_cast<const unsigned char*>(&value);
+        for (size_t i = 0; i < sizeof(T); ++i) {
+            m_hash ^= bytes[i];
+            m_hash *= 1099511628211ull;
+        }
+    }
+    quint64 value() const { return m_hash; }
+
+private:
+    quint64 m_hash = 14695981039346656037ull;
+};
+} // namespace
+
+quint64 GameEngine::stateHash() const {
+    StateHasher h;
+    const PlayerCar& p = m_player;
+    for (qreal v : {p.worldZ, p.x, p.speed, p.steerAngle, p.steerTarget, p.rpm, p.boostBar, p.pitchG, p.rollG, p.roadBanking,
+                    p.vibration, p.verticalOffset, p.verticalVelocity, p.comboTimer, p.distanceTraveled, p.raceTime, p.finishTime}) {
+        h.add(v);
+    }
+    for (int v : {p.gear, p.health, p.crashCount, p.score, p.nearMissCombo, p.currentPosition, int(p.raceFinished), int(p.isWrecked)}) {
+        h.add(v);
+    }
+    for (const NPCCar& n : m_traffic) {
+        h.add(n.id);
+        for (qreal v : {n.worldZ, n.x, n.targetX, n.speed, n.finishTime}) h.add(v);
+        for (int v : {n.assignedLane, n.currentPosition, int(n.hasFinished), int(n.isCrashing)}) h.add(v);
+    }
+    // The next value the simulation generator will produce: proves both runs consumed the same randomness.
+    QRandomGenerator rngCopy = m_rng;
+    h.add(rngCopy.generate());
+    return h.value();
 }
