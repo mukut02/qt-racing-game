@@ -7,6 +7,7 @@
 #include <QRandomGenerator>
 #include <QInputDialog>
 #include <QtMath>
+#include <algorithm>
 
 GameWindow::GameWindow(QWidget* parent)
     : QWidget(parent) {
@@ -214,7 +215,30 @@ void GameWindow::onGameLoop() {
         m_audio.setEngineVoice(p.selectedEngine);
         m_audio.updateEngine(p.rpm, p.isAccelerating, p.isBraking, p.speed);
         m_audio.setHorn(p.hornActive);
+        m_audio.setSurface(qAbs(p.steerAngle) * qBound(0.0, (p.speed - 60.0) / 120.0, 1.0) * (p.isBraking ? 1.0 : 0.6),
+                           p.isOffroad || (qAbs(p.x) > 0.88 && qAbs(p.x) <= 1.04));
+
+        // The three nearest rivals within earshot: pan from lateral offset, loudness from distance, Doppler from closing speed.
+        RivalVoice voices[kRivalVoices];
+        int used = 0;
+        QVector<const NPCCar*> near;
+        for (const NPCCar& n : m_engine.getTraffic()) {
+            if (qAbs(n.worldZ - p.worldZ) < 1500.0) near.append(&n);
+        }
+        std::sort(near.begin(), near.end(), [&](const NPCCar* a, const NPCCar* b) { return qAbs(a->worldZ - p.worldZ) < qAbs(b->worldZ - p.worldZ); });
+        for (const NPCCar* n : near) {
+            if (used >= kRivalVoices) break;
+            const qreal dz = n->worldZ - p.worldZ;
+            const qreal closing = (p.speed - n->speed) * (dz > 0 ? 1.0 : -1.0) / 3.6; // m/s, positive when approaching
+            voices[used].pan = float(qBound(-1.0, (n->x - p.x) * 1.5, 1.0));
+            voices[used].gain = float(1.0 / (1.0 + qAbs(dz) / 180.0));
+            voices[used].pitch = float(qBound(0.8, 1.0 + closing / 120.0, 1.25));
+            ++used;
+        }
+        m_audio.setRivals(voices, used);
     } else {
+        m_audio.setSurface(0, false);
+        m_audio.setRivals(nullptr, 0);
         m_audio.updateEngine(850, false, false, 0); // Subtle showroom idle purr in menu
         m_audio.setHorn(false);
     }

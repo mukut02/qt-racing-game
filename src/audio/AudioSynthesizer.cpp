@@ -28,6 +28,20 @@ void AudioGenerator::setEngineVoice(const EngineSound& v) {
     m_voice = v;
 }
 
+void AudioGenerator::setSurface(qreal slip, bool kerb) {
+    m_slip = float(qBound(0.0, slip, 1.0));
+    m_kerb = kerb;
+}
+
+void AudioGenerator::setRivals(const RivalVoice* voices, int count) {
+    for (int i = 0; i < 3; ++i) {
+        const bool on = voices && i < count;
+        m_rivalPan[i] = on ? voices[i].pan : 0.f;
+        m_rivalGain[i] = on ? voices[i].gain : 0.f;
+        m_rivalPitch[i] = on ? voices[i].pitch : 1.f;
+    }
+}
+
 void AudioGenerator::triggerCrash() {
     m_crashTimer = 0.45; // 450ms crash sound
 }
@@ -131,6 +145,25 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
             sfxBus += (qSin(m_phaseHorn1) + qSin(m_phaseHorn2)) * 0.22;
         }
 
+        // Wind noise rising with speed (one-pole low-pass of white noise)
+        {
+            const qreal white = (m_rng.generate() % 2000) / 1000.0 - 1.0;
+            m_windState += (white - m_windState) * (0.02 + 0.10 * qBound(0.0, m_speed / 250.0, 1.0));
+            sfxBus += m_windState * 0.55 * qBound(0.0, (m_speed - 20.0) / 230.0, 1.0);
+        }
+        // Tyre squeal from slip: a thin, wavering high tone plus hiss
+        if (m_slip.load() > 0.05f && m_speed > 30) {
+            m_squealPhase += (2.0 * M_PI * (1500.0 + 500.0 * m_slip.load())) / sampleRate;
+            if (m_squealPhase > 2.0 * M_PI) m_squealPhase -= 2.0 * M_PI;
+            sfxBus += (qSin(m_squealPhase) * 0.6 + ((m_rng.generate() % 1000) / 1000.0 - 0.5) * 0.4) * 0.12 * m_slip.load();
+        }
+        // Kerb / off-road rumble: low pulsing thump
+        if (m_kerb.load()) {
+            m_kerbPhase += (2.0 * M_PI * 24.0) / sampleRate;
+            if (m_kerbPhase > 2.0 * M_PI) m_kerbPhase -= 2.0 * M_PI;
+            sfxBus += qSin(m_kerbPhase) * qSin(m_kerbPhase * 3.1) * 0.35;
+        }
+
         // 4. Crash impact sound
         if (m_crashTimer > 0) {
             qreal crashNoise = ((m_rng.generate() % 1000) / 1000.0 - 0.5) * (m_crashTimer / 0.45) * 0.6;
@@ -191,11 +224,25 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
 
         // Clamp to 16-bit range
         totalSample = qBound(-1.0, totalSample, 1.0);
-        qint16 val = static_cast<qint16>(totalSample * 32767);
+
+        // Rivals: panned, distance-attenuated, Doppler-shifted engine drones (on the effects bus)
+        qreal left = totalSample, right = totalSample;
+        for (int v = 0; v < 3; ++v) {
+            const qreal g = m_rivalGain[v].load();
+            if (g <= 0.001) continue;
+            m_rivalPhase[v] += (2.0 * M_PI * 96.0 * m_rivalPitch[v].load()) / sampleRate;
+            if (m_rivalPhase[v] > 2.0 * M_PI) m_rivalPhase[v] -= 2.0 * M_PI;
+            const qreal tone = (qSin(m_rivalPhase[v]) * 0.6 + qSin(m_rivalPhase[v] * 2.0) * 0.3) * g * 0.35 * m_gainSfx.load() * master;
+            const qreal pan = qBound(-1.0, qreal(m_rivalPan[v].load()), 1.0);
+            left += tone * qSqrt(0.5 * (1.0 - pan));
+            right += tone * qSqrt(0.5 * (1.0 + pan));
+        }
+        left = qBound(-1.0, left, 1.0);
+        right = qBound(-1.0, right, 1.0);
 
         // Stereo out
-        *out++ = val;
-        *out++ = val;
+        *out++ = static_cast<qint16>(left * 32767);
+        *out++ = static_cast<qint16>(right * 32767);
     }
 
     // Update 16-band visualizer spectrum smoothly
@@ -355,6 +402,14 @@ void AudioSynthesizer::loadVolumes() {
 
 void AudioSynthesizer::applyMixer() {
     if (m_generator) m_generator->setBusGains(m_mixer.master, m_mixer.music, m_mixer.engine, m_mixer.sfx, m_mixer.muted);
+}
+
+void AudioSynthesizer::setSurface(qreal slip, bool kerb) {
+    if (m_generator) m_generator->setSurface(slip, kerb);
+}
+
+void AudioSynthesizer::setRivals(const RivalVoice* voices, int count) {
+    if (m_generator) m_generator->setRivals(voices, count);
 }
 
 void AudioSynthesizer::setEngineVoice(int engineIndex) {

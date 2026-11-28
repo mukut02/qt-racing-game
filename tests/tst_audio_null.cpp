@@ -125,6 +125,46 @@ private slots:
         QVERIFY(energyVariance(6990) > energyVariance(4000) * 3.0); // at the limiter the loudness pumps
     }
 
+    void aRivalOnTheRightIsLouderInTheRightChannel() {
+        AudioGenerator g;
+        g.start();
+        g.setBusGains(1, 0, 0, 1, false);
+        g.setMusic(0, false, 0);
+        g.setEngineParameters(900, false, false, 0);
+        RivalVoice v;
+        v.pan = 1.0f;
+        v.gain = 1.0f;
+        g.setRivals(&v, 1);
+        QByteArray buf(4 * 4410, 0);
+        g.readData(buf.data(), buf.size());
+        const qint16* s = reinterpret_cast<const qint16*>(buf.constData());
+        double l = 0, r = 0;
+        for (int i = 0; i < 4410; ++i) {
+            l += qAbs(double(s[i * 2]));
+            r += qAbs(double(s[i * 2 + 1]));
+        }
+        QVERIFY(r > l * 3.0);
+    }
+
+    void windAndSquealAddSoundOnTheEffectsBusOnly() {
+        auto level = [](double speed, double slip, int engineBusOn) {
+            AudioGenerator g;
+            g.start();
+            g.setBusGains(1, 0, engineBusOn, 1, false);
+            g.setMusic(0, false, 0);
+            g.setEngineParameters(900, false, false, speed);
+            g.setSurface(slip, false);
+            QByteArray buf(4 * 8820, 0);
+            g.readData(buf.data(), buf.size());
+            const qint16* s = reinterpret_cast<const qint16*>(buf.constData());
+            double e = 0;
+            for (int i = 0; i < 8820; ++i) e += qAbs(double(s[i * 2]));
+            return e;
+        };
+        QVERIFY(level(200, 0, 0) > level(0, 0, 0) * 5.0);     // wind grows with speed (engine bus muted)
+        QVERIFY(level(100, 1.0, 0) > level(100, 0, 0) * 1.3); // squeal adds to it
+    }
+
     void volumesPersistInSettings() {
         QCoreApplication::setOrganizationName("ApexTest");
         QCoreApplication::setApplicationName("tst_audio_mixer");

@@ -861,9 +861,9 @@ docs/
 
 ### AU4 SFX and positional audio
 **Depends on:** AU2, E7  **Size:** M
-- [ ] Tyre squeal from slip, wind from speed, collisions by severity, gear shifts, kerb rumble, UI focus and activate sounds, countdown beeps and the results coin ticks.
-- [ ] Rivals: pan and volume from their x/z relative to the camera, plus a simple Doppler pitch shift.
-- [ ] Subscribe everything through the engine event hook from **E7**.
+- [ ] *(Partly done: tyre squeal from slip, wind from speed, kerb rumble, gear-shift thump (AU3) and the existing crash sound. Left: collision sounds by severity (needs D3), UI focus and activate sounds (G3), countdown beeps and coin ticks (G6).)* Tyre squeal from slip, wind from speed, collisions by severity, gear shifts, kerb rumble, UI focus and activate sounds, countdown beeps and the results coin ticks.
+- [x] Rivals: pan and volume from their x/z relative to the camera, plus a simple Doppler pitch shift.
+- [ ] Subscribe everything through the engine event hook from **E7**. *(Not yet: crash still uses the Qt signal and the new sounds are driven from the game loop. Moves to the event hook with G7.)*
 
 ### AU5 Music
 **Depends on:** AU2  **Size:** S
