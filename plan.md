@@ -312,9 +312,9 @@ docs/
 
 ### S0 Schema versioning and migrations
 **Depends on:** T4  **Files:** `apex_relay_server.py`  **Size:** S
-- [ ] Add a `schema_version` table and an ordered list of migration functions that run at startup inside a transaction.
-- [ ] Record the current schema as migration 1, a no-op for existing DBs.
-- [ ] Test: a fresh DB and a v1 DB both reach the latest version.
+- [x] Add a `schema_version` table and an ordered list of migration functions that run at startup inside a transaction.
+- [x] Record the current schema as migration 1, a no-op for existing DBs.
+- [x] Test: a fresh DB and a v1 DB both reach the latest version.
 
 ### S1 Input and size limits
 **Depends on:** T4  **Files:** `apex_relay_server.py`, `NetworkManager.cpp`, `web_game.html`  **Size:** S

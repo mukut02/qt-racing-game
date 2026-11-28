@@ -41,9 +41,8 @@ WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 # ============================================================================
 #  1. SQLITE DATABASE (apex_accounts.db) FOR USER ACCOUNTS & COINS
 # ============================================================================
-def get_db():
-    conn = sqlite3.connect(db_path())
-    conn.row_factory = sqlite3.Row
+def _migration_1_base_schema(conn):
+    """Original schema. A no-op for databases created before schema versioning existed."""
     conn.execute("""
         CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -75,7 +74,50 @@ def get_db():
             played_at TEXT NOT NULL
         );
     """)
+
+
+# Ordered list: MIGRATIONS[i] upgrades the schema from version i to i + 1. Append only, never edit.
+MIGRATIONS = [_migration_1_base_schema]
+_MIGRATED_PATHS = set()
+
+
+def schema_version(conn) -> int:
+    row = conn.execute("SELECT MAX(version) AS v FROM schema_version").fetchone()
+    return int(row["v"] or 0)
+
+
+def migrate(conn):
+    """Bring the database to the latest schema. Each step runs in its own transaction."""
+    conn.execute("CREATE TABLE IF NOT EXISTS schema_version ("
+                 "version INTEGER NOT NULL, applied_at TEXT NOT NULL)")
     conn.commit()
+    current = schema_version(conn)
+    previous_isolation = conn.isolation_level
+    conn.isolation_level = None          # we issue BEGIN/COMMIT ourselves
+    try:
+        for target, step in enumerate(MIGRATIONS, start=1):
+            if target <= current:
+                continue
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                step(conn)
+                conn.execute("INSERT INTO schema_version (version, applied_at) VALUES (?, ?)",
+                             (target, datetime.datetime.now(datetime.timezone.utc).isoformat()))
+                conn.execute("COMMIT")
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
+    finally:
+        conn.isolation_level = previous_isolation
+
+
+def get_db():
+    path = db_path()
+    conn = sqlite3.connect(path)
+    conn.row_factory = sqlite3.Row
+    if path not in _MIGRATED_PATHS:
+        migrate(conn)
+        _MIGRATED_PATHS.add(path)
     return conn
 
 
