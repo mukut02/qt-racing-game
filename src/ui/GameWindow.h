@@ -74,6 +74,10 @@ private:
     QRect m_gasPedalRect;
 
     // Title screen (plan G2): the first thing a player sees. An AI drives behind it ("attract mode").
+    // Developer mode (--dev or APEX_DEV=1): unlocks the developer hotkeys and the F12 overlay (plan G4).
+    bool m_devMode = false;
+    bool m_devOverlay = false;
+    static bool isDeveloperKey(int key);
     bool m_showTitle = true;
     qreal m_titleTime = 0;
     void renderTitleOverlay(QPainter& p);

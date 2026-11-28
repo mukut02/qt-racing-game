@@ -716,12 +716,13 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         };
         FeatPill pills[4] = {
             {QString("[1] 3D MESH: %1").arg(player.zBuffer3DMode ? "ON" : "OFF"), player.zBuffer3DMode, QColor(0, 230, 255)},
-            {QString("[2] ADAS: %1").arg(player.adasEnabled ? "ON" : "OFF"), player.adasEnabled, QColor(45, 240, 130)},
-            {QString("[3] AR GAP: %1").arg(player.arGuidesEnabled ? "ON" : "OFF"), player.arGuidesEnabled, QColor(255, 205, 55)},
+            {engine.devHud() ? QString("[2] ADAS: %1").arg(player.adasEnabled ? "ON" : "OFF") : QString("STEERING ASSIST [G]: %1").arg(player.adasEnabled ? "ON" : "OFF"), player.adasEnabled, QColor(45, 240, 130)},
+            {engine.devHud() ? QString("[3] AR GAP: %1").arg(player.arGuidesEnabled ? "ON" : "OFF") : QString("RACING LINE [F]: %1").arg(player.arGuidesEnabled ? "ON" : "OFF"), player.arGuidesEnabled, QColor(255, 205, 55)},
             {QString("[4] PIXEL: %1px").arg(player.pixelSize), player.pixelSize > 1, QColor(235, 115, 255)}};
 
         p.setFont(QFont("Arial", 7, QFont::Bold));
         for (int i = 0; i < 4; ++i) {
+            if (!engine.devHud() && (i == 0 || i == 3)) continue; // developer toggles (G4)
             QRect r(startX + i * (btnW + btnGap), btnY, btnW, btnH);
             p.setBrush(pills[i].active ? QColor(pills[i].col.red(), pills[i].col.green(), pills[i].col.blue(), 58)
                                        : QColor(14, 18, 28, 215));

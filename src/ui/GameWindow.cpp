@@ -1,4 +1,5 @@
 #include "GameWindow.h"
+#include <QCoreApplication>
 #include "Tuning.h"
 #include <QPainter>
 #include <QPainterPath>
@@ -33,6 +34,9 @@ GameWindow::GameWindow(QWidget* parent)
     // Initialize SQLite User Account Login state
     m_previewCarIdx = m_engine.getPlayer().selectedCar;
     m_previewEngineIdx = m_engine.getPlayer().selectedEngine;
+    m_devMode = qEnvironmentVariableIsSet("APEX_DEV") || QCoreApplication::arguments().contains(QStringLiteral("--dev"));
+    m_engine.setDevHud(m_devMode);
+
     // Guest play is the default: no sign-in wall. An account is offered from the menu ("sign in to save online").
     if (!m_engine.getProfile().isLoggedIn) {
         m_engine.getProfileMutable().loginGuest();
@@ -314,9 +318,9 @@ void GameWindow::paintEvent(QPaintEvent* event) {
     }
 
     // Network debug readout (ping, jitter, interpolation buffer, packet loss). Developer-only: APEX_DEV=1.
-    static const bool devOverlay = qEnvironmentVariableIsSet("APEX_DEV");
-    if (devOverlay && NetworkManager::instance().isConnected()) {
-        const QString text = NetworkManager::instance().debugStatsText();
+    if (m_devMode && m_devOverlay) {
+        QString text = QString("DEV  frame %1 ms (%2 fps)  seed %3  speed %4 km/h\n").arg(m_lastDt * 1000.0, 0, 'f', 1).arg(m_lastDt > 0 ? 1.0 / m_lastDt : 0.0, 0, 'f', 0).arg(m_engine.seed()).arg(m_engine.getPlayer().speed, 0, 'f', 0);
+        if (NetworkManager::instance().isConnected()) text += NetworkManager::instance().debugStatsText();
         painter.setPen(QColor(120, 255, 160));
         painter.setFont(QFont("monospace", 9));
         painter.drawText(QRect(10, height() - 110, 460, 100), Qt::AlignLeft | Qt::AlignBottom, text);

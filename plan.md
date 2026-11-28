@@ -525,9 +525,9 @@ docs/
 
 ### G4 Put developer toggles away
 **Depends on:** G3  **Files:** `InputHandling.cpp`, new `DebugOverlay`  **Size:** S
-- [ ] Driving hotkeys: steer, throttle, brake, handbrake, camera (C), look back, horn, pause (Esc). Optional: look left and right.
-- [ ] Move the Z-buffer mode, pixel-size presets (`[`/`]`), CRT scanlines, F5–F7, infotainment pages and ADAS/AR toggles to **Settings → Graphics / Assists**, or to a **developer overlay** that appears only with `--dev` or `APEX_DEV=1` (F12 toggles it).
-- [ ] Keep the assists that help players (ADAS, AR racing line) in Settings → Assists, with plain-language names ("Steering assist", "Racing line").
+- [x] Driving hotkeys: steer, throttle, brake, handbrake, camera (C), look back, horn, pause (Esc). Optional: look left and right.
+- [x] *(Done as: those keys and the matching HUD buttons are dead unless `--dev` or `APEX_DEV=1`; F12 toggles a frame-time / seed / network overlay. Quick chat (F5 to F7) stays because it is social, and there is no Settings screen yet (G10) for the graphics options, so players cannot change pixel size or CRT until it exists.)* Move the Z-buffer mode, pixel-size presets (`[`/`]`), CRT scanlines, F5–F7, infotainment pages and ADAS/AR toggles to **Settings → Graphics / Assists**, or to a **developer overlay** that appears only with `--dev` or `APEX_DEV=1` (F12 toggles it).
+- [x] Keep the assists that help players *(HUD buttons now read "STEERING ASSIST [G]" and "RACING LINE [F]"; the Settings entries come with G10.)* (ADAS, AR racing line) in Settings → Assists, with plain-language names ("Steering assist", "Racing line").
 - [ ] Update the controls documentation (**G17**).
 
 ### G5 Pause menu

@@ -8,7 +8,40 @@
 #include <QInputDialog>
 #include <QtMath>
 
+// Keys that only make sense to a developer: renderer debug modes, pixel-size presets, CRT, infotainment shortcuts.
+bool GameWindow::isDeveloperKey(int key) {
+    switch (key) {
+        case Qt::Key_1:
+        case Qt::Key_4:
+        case Qt::Key_5:
+        case Qt::Key_6:
+        case Qt::Key_7:
+        case Qt::Key_8:
+        case Qt::Key_9:
+        case Qt::Key_Z:
+        case Qt::Key_L:
+        case Qt::Key_J:
+        case Qt::Key_K:
+        case Qt::Key_P:
+        case Qt::Key_BracketLeft:
+        case Qt::Key_BracketRight:
+        case Qt::Key_I:
+        case Qt::Key_Tab:
+            return true;
+        default:
+            return false;
+    }
+}
+
 void GameWindow::keyPressEvent(QKeyEvent* event) {
+    if (event->key() == Qt::Key_F12 && m_devMode) { // developer overlay
+        m_devOverlay = !m_devOverlay;
+        update();
+        return;
+    }
+    if (!m_devMode && !m_showMainMenu && isDeveloperKey(event->key())) {
+        return; // not for players; see Settings (plan G10) for the useful ones
+    }
     if (m_showTitle) { // any confirm key leaves the title for the main menu (Quick Race is the focused action)
         const int tk = event->key();
         if (tk == Qt::Key_Return || tk == Qt::Key_Enter || tk == Qt::Key_Space) {
@@ -765,6 +798,7 @@ void GameWindow::mousePressEvent(QMouseEvent* event) {
         for (int i = 0; i < 4; ++i) {
             QRect r(startX + i * (btnW + btnGap), btnY, btnW, btnH);
             if (r.contains(pos)) {
+                if (!m_devMode && (i == 0 || i == 3)) break; // developer toggles are hidden for players
                 if (i == 0)
                     m_engine.toggleZBuffer3DMode();
                 else if (i == 1)

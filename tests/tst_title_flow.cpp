@@ -1,3 +1,4 @@
+#include <QFile>
 #include <QPixmap>
 #include <QtTest>
 
@@ -15,6 +16,8 @@ class TstTitleFlow : public QObject {
     }
 
 private slots:
+    void initTestCase() { QFile::remove(PlayerProfile::databaseFilePath()); } // a fresh install
+
     void guestProfileIsReservedAndHidden() {
         PlayerProfile p;
         p.load();
@@ -71,6 +74,43 @@ private slots:
         w.show();
         pump(1500);
         QVERIFY2(w.getEngine().getPlayer().speed > 20.0, qPrintable(QString::number(w.getEngine().getPlayer().speed)));
+    }
+
+    void developerHotkeysAreInertForPlayers() {
+        qunsetenv("APEX_DEV");
+        GameWindow w;
+        w.resize(1280, 720);
+        w.show();
+        QTest::keyClick(&w, Qt::Key_Return);
+        pump(100);
+        QTest::keyClick(&w, Qt::Key_Return);
+        pump(1200);
+        const int pixelBefore = w.getEngine().getPlayer().pixelSize;
+        const bool zBefore = w.getEngine().getPlayer().zBuffer3DMode;
+        QTest::keyClick(&w, Qt::Key_4);
+        QTest::keyClick(&w, Qt::Key_Z);
+        QTest::keyClick(&w, Qt::Key_K);
+        pump(100);
+        QCOMPARE(w.getEngine().getPlayer().pixelSize, pixelBefore);
+        QCOMPARE(w.getEngine().getPlayer().zBuffer3DMode, zBefore);
+        QVERIFY(!w.getEngine().devHud());
+    }
+
+    void developerHotkeysWorkInDevMode() {
+        qputenv("APEX_DEV", "1");
+        GameWindow w;
+        w.resize(1280, 720);
+        w.show();
+        QTest::keyClick(&w, Qt::Key_Return);
+        pump(100);
+        QTest::keyClick(&w, Qt::Key_Return);
+        pump(1200);
+        QVERIFY(w.getEngine().devHud());
+        const bool zBefore = w.getEngine().getPlayer().zBuffer3DMode;
+        QTest::keyClick(&w, Qt::Key_Z);
+        pump(100);
+        QVERIFY(w.getEngine().getPlayer().zBuffer3DMode != zBefore);
+        qunsetenv("APEX_DEV");
     }
 
     void twoEnterPressesThenGasMeansDriving() {

@@ -324,6 +324,9 @@ public:
     QVector<NPCCar>& getTrafficMutable() { return m_traffic; }
     const QVector<CrashSpark>& getSparks() const { return m_sparks; }
     TrackTheme getCurrentTheme() const { return m_track.getInfo().theme; }
+    // Developer HUD (plan G4): off for players. The window sets it from --dev / APEX_DEV=1.
+    void setDevHud(bool on) { m_devHud = on; }
+    bool devHud() const { return m_devHud; }
     bool isPaused() const { return m_paused; }
     void togglePause() { m_paused = !m_paused; }
     void resetPlayer();
@@ -450,6 +453,7 @@ private:
     InputFrame m_input;
 
     bool m_paused = false;
+    bool m_devHud = false;
     int m_nextNpcId = 1;
     GameDifficulty m_difficulty = DIFFICULTY_NORMAL;
     PlayerProfile m_profile;
