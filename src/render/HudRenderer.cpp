@@ -1331,6 +1331,18 @@ void RasterRenderer::renderThirdPersonHUD(QPainter& p, const GameEngine& engine,
     bg.setColorAt(1.0, QColor(255, 50, 55));
     p.fillRect(QRect(boostTrack.left(), boostTrack.top(), qRound(boostTrack.width() * player.boostBar), boostTrack.height()), bg);
 
+    // Damage diagram: six parts, green (new) to red (destroyed)
+    {
+        const char* labels[PlayerCar::PartCount] = {"F", "R", "L", "RT", "E", "S"};
+        for (int i = 0; i < PlayerCar::PartCount; ++i) {
+            const qreal d = player.damage[i];
+            QRect cell(boostTrack.left() + i * 22, podRect.top() + 122, 20, 12);
+            p.fillRect(cell, QColor(qRound(40 + 215 * d), qRound(200 - 160 * d), 60));
+            p.setPen(QColor(10, 12, 18));
+            p.drawText(cell, Qt::AlignCenter, labels[i]);
+        }
+    }
+
     // Slipstream gauge and live drift score
     p.setPen(QColor(165, 180, 200));
     p.drawText(rightX + 6, podRect.top() + 112, player.driftScore > 1.0 ? QString("DRIFT +%1  x%2").arg(qRound(player.driftScore)).arg(1.0 + 0.5 * player.driftChain, 0, 'f', 1) : QString("SLIPSTREAM"));

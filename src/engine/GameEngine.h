@@ -144,6 +144,15 @@ struct PlayerCar {
     bool thirdPersonView = false;
 
     // Realistic Car Health & Crash Counter
+    // Per-part damage, 0 (new) to 1 (destroyed). Collisions add to these; fieldRepair() removes it (plan D10).
+    enum Part { PartFront = 0,
+                PartRear,
+                PartLeft,
+                PartRight,
+                PartEngine,
+                PartSteering,
+                PartCount };
+    qreal damage[PartCount] = {0, 0, 0, 0, 0, 0};
     int health = 100;            // 0 to 100%
     int crashCount = 0;          // Total collisions
     bool isWrecked = false;      // Health == 0 (engine totaled, must press R)
@@ -362,6 +371,8 @@ private:
     void updatePlayerPhysics(qreal dt);
     // Pieces of updatePlayerPhysics (E6)
     void applySteering(qreal dt);
+    void addCollisionDamage(qreal amount, qreal relZ, qreal lateralOffset);
+    void updateDamageEffects(qreal dt);
     void updateSlipstream(qreal dt);
     void updateDrift(qreal dt);
     void applyCurveForce(const RoadSegment& currentSeg, qreal dt);

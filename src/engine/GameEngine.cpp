@@ -111,6 +111,7 @@ void GameEngine::resetPlayer() {
         }
     }
     m_player.raceTime = 0.0;
+    for (qreal& d : m_player.damage) d = 0.0;
     m_player.slipAngle = 0;
     m_player.driftScore = 0;
     m_player.driftChain = 0;
@@ -257,7 +258,45 @@ void GameEngine::toggleCrtScanlines() {
     m_player.announcementTimer = 2.2;
 }
 
+// Spreads a collision over the parts by direction (plan D10). Hitting a car ahead damages the front, a rear hit the rear,
+// and the side that scraped takes the sideswipe. Hard front hits reach the engine, side hits the steering.
+void GameEngine::addCollisionDamage(qreal amount, qreal relZ, qreal lateralOffset) {
+    PlayerCar& p = m_player;
+    auto add = [&p](PlayerCar::Part part, qreal v) { p.damage[part] = qMin(1.0, p.damage[part] + v); };
+    const bool sideways = qAbs(lateralOffset) > 0.09 && qAbs(relZ) < 200.0;
+    if (relZ >= 0 && !sideways) {
+        add(PlayerCar::PartFront, amount);
+        add(PlayerCar::PartEngine, amount * 0.45);
+    } else if (relZ < 0 && !sideways) {
+        add(PlayerCar::PartRear, amount);
+    } else {
+        add(lateralOffset >= 0 ? PlayerCar::PartRight : PlayerCar::PartLeft, amount * 0.8); // player is right of the rival: our left side touched
+        add(PlayerCar::PartSteering, amount * 0.35);
+        add(PlayerCar::PartFront, amount * 0.2);
+    }
+}
+
+// Smoke from a damaged engine and sparks from scraping bodywork. Uses the effects RNG, so it never changes the simulation.
+void GameEngine::updateDamageEffects(qreal dt) {
+    PlayerCar& p = m_player;
+    if (p.damage[PlayerCar::PartEngine] > tuning::kEngineSmokeDamage && m_fxRng.generateDouble() < 25.0 * dt * p.damage[PlayerCar::PartEngine]) {
+        CrashSpark puff;
+        puff.worldZ = p.worldZ + 160.0;
+        puff.x = p.x;
+        puff.y = 60.0;
+        puff.vy = 40.0 + m_fxRng.generateDouble() * 40.0;
+        puff.life = puff.maxLife = 0.8 + m_fxRng.generateDouble() * 0.5;
+        puff.type = 2;
+        puff.size = 16.0;
+        m_sparks.append(puff);
+    }
+    const qreal worstBody = qMax(qMax(p.damage[PlayerCar::PartFront], p.damage[PlayerCar::PartRear]), qMax(p.damage[PlayerCar::PartLeft], p.damage[PlayerCar::PartRight]));
+    if (worstBody > 0.5 && p.speed > 80.0 && m_fxRng.generateDouble() < 10.0 * dt) spawnCrashSparks(p.worldZ + 100.0, p.x, 3, false, 0.25);
+    if (m_sparks.size() > 400) m_sparks.remove(0, m_sparks.size() - 400);
+}
+
 void GameEngine::fieldRepair() {
+    for (qreal& d : m_player.damage) d = qMax(0.0, d - 0.5); // field repair restores half of every part
     m_player.health = qMin(100, m_player.health + 50);
     m_player.isWrecked = false;
     m_player.crashTimer = 0;
@@ -368,6 +407,7 @@ void GameEngine::update(qreal dt) {
     }
 
     updatePlayerPhysics(dt);
+    updateDamageEffects(dt);
     updateGearAndRpm(dt);
     updateTraffic(dt);
     checkCollisionsAndNearMisses(dt);
@@ -451,6 +491,11 @@ void GameEngine::applySteering(qreal dt) {
     // Agile and effortless lateral maneuverability for dodging traffic smoothly
     qreal lateralSpeed = m_player.steerAngle * m_player.gripMultiplier * (qMax(45.0, m_player.speed) / 125.0) * 4.0 * dt;
     m_player.x += lateralSpeed;
+
+    // Damage pulls the car sideways: a bent steering arm drifts one way, and the more damaged side drags.
+    const qreal pull = (m_player.damage[PlayerCar::PartRight] - m_player.damage[PlayerCar::PartLeft]) * tuning::kSidePull +
+                       m_player.damage[PlayerCar::PartSteering] * tuning::kSteeringPull * ((m_player.damage[PlayerCar::PartRight] >= m_player.damage[PlayerCar::PartLeft]) ? 1.0 : -1.0);
+    m_player.x += pull * (qMax(45.0, m_player.speed) / 125.0) * dt;
 }
 
 // Gentle centrifugal curve push so taking corners feels effortless and intuitive.
@@ -556,7 +601,8 @@ qreal GameEngine::computeAcceleration(qreal slope, qreal dt) {
         qreal engineBandBonus = (m_player.speed < 95.0)
                                     ? m_player.lowSpeedTorqueBonus
                                     : ((m_player.speed > 130.0) ? m_player.highSpeedBoostBonus : (m_player.lowSpeedTorqueBonus * 0.35));
-        accel = (m_player.accelRate + engineBandBonus) * powerFactor + (m_player.slipstreamStrength * tuning::kSlipstreamAccelKmhPerS);
+        accel = ((m_player.accelRate + engineBandBonus) * powerFactor + (m_player.slipstreamStrength * tuning::kSlipstreamAccelKmhPerS)) *
+                (1.0 - tuning::kEnginePowerLoss * m_player.damage[PlayerCar::PartEngine]);
         m_player.boostBar = qMin(1.0, m_player.boostBar + 1.2 * dt);
     } else {
         m_player.boostBar = qMax(0.0, m_player.boostBar - 2.5 * dt);
@@ -581,7 +627,9 @@ qreal GameEngine::computeAcceleration(qreal slope, qreal dt) {
         accel -= m_player.brakeRate * 1.6;
     }
 
-    qreal drag = 0.00018 * m_player.speed * m_player.speed;
+    // Aero loss: a damaged nose or tail adds drag.
+    qreal drag = 0.00018 * m_player.speed * m_player.speed *
+                 (1.0 + tuning::kAeroDragLoss * 0.5 * (m_player.damage[PlayerCar::PartFront] + m_player.damage[PlayerCar::PartRear]));
     qreal rollingResistance = 4.0;
     accel -= (drag + rollingResistance);
 
@@ -602,7 +650,7 @@ qreal GameEngine::integrateMotion(const RoadSegment& currentSeg, qreal accel, qr
     if (m_player.isBraking && m_player.speed < 0) {
         m_player.speed = qMax(-45.0, m_player.speed);
     } else {
-        m_player.speed = qBound(0.0, m_player.speed, qBound(180.0, m_player.maxSpeed, 250.0));
+        m_player.speed = qBound(0.0, m_player.speed, qBound(180.0, m_player.maxSpeed, 250.0) * (1.0 - tuning::kEngineTopSpeedLoss * m_player.damage[PlayerCar::PartEngine]));
     }
 
     qreal absSpd = qAbs(m_player.speed);
@@ -1440,6 +1488,7 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
             damageTaken = qMax(3, qRound(damageTaken * damageScale));
 
             m_player.health = qMax(0, m_player.health - damageTaken);
+            addCollisionDamage(damageTaken / 100.0, relZ, lateralOffset);
             m_player.crashCount++;
             m_player.collisionCooldown = 0.8;
             m_player.crashTimer = 3.0;
@@ -1508,6 +1557,7 @@ quint64 GameEngine::stateHash() const {
                     p.vibration, p.verticalOffset, p.verticalVelocity, p.comboTimer, p.distanceTraveled, p.raceTime, p.finishTime}) {
         h.add(v);
     }
+    for (qreal d : p.damage) h.add(d);
     h.add(p.slipAngle);
     h.add(p.driftScore);
     h.add(p.slipstreamStrength);

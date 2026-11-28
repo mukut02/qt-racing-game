@@ -38,6 +38,14 @@ constexpr double kDriftEndGapS = 0.7;      // a drift that stops this long is ba
 constexpr double kDriftChainWindowS = 2.0; // another drift within this time continues the chain
 constexpr double kDriftMaxChain = 4;       // chain multiplier is 1 + 0.5 * chain, up to 3x
 
+// --- Damage model (plan D10): each part runs from 0 (new) to 1 (destroyed) ---
+constexpr double kEnginePowerLoss = 0.30;    // acceleration lost at engine damage 1
+constexpr double kEngineTopSpeedLoss = 0.25; // top speed lost at engine damage 1
+constexpr double kAeroDragLoss = 0.60;       // extra drag at front and rear damage 1
+constexpr double kSteeringPull = 0.10;       // sideways drift at steering damage 1 (lane units per second at 125 km/h)
+constexpr double kSidePull = 0.15;           // pull towards the more damaged side
+constexpr double kEngineSmokeDamage = 0.45;  // engine damage above which the car smokes
+
 // --- Effects ---
 constexpr double kGravityParticles = 420.0; // downward acceleration of sparks and debris, world units per second squared
 

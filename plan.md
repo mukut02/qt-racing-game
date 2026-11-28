@@ -696,9 +696,9 @@ docs/
 
 ### D10 Damage model
 **Depends on:** D3  **Size:** M
-- [ ] Track damage per part (front, rear, left, right, engine, steering), driven by collision direction and severity.
-- [ ] Effects: steering pull, lower top speed, less acceleration, aero loss. Visuals: smoke and sparks.
-- [ ] `fieldRepair()` and pit stops restore parts. Add a damage diagram on the HUD.
+- [x] Track damage per part (front, rear, left, right, engine, steering), driven by collision direction and severity.
+- [x] Effects: steering pull, lower top speed, less acceleration, aero loss. Visuals: smoke and sparks.
+- [x] `fieldRepair()` and pit stops restore parts. Add a damage diagram on the HUD. *(`fieldRepair()` restores half of every part. Pit stops do not exist yet (D8). The HUD diagram is in one layout and was not checked by eye.)*
 
 ### D11 Penalties
 **Depends on:** D3, G6  **Size:** M
