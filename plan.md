@@ -387,29 +387,29 @@ docs/
 
 ### S10 Data durability
 **Depends on:** S0  **Files:** server, `render.yaml`, docs  **Size:** S (code) + 👤 decision
-- [ ] On connect, set `PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;`.
-- [ ] Add a periodic backup task using `sqlite3.Connection.backup()` to `${APEX_BACKUP_DIR}`, keeping the last 7.
+- [x] On connect, set `PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;`.
+- [x] Add a periodic backup task using `sqlite3.Connection.backup()` to `${APEX_BACKUP_DIR}`, keeping the last 7.
 - [ ] **👤 HUMAN / ❓DECIDE:** the free Render disk is wiped on redeploy, so accounts are lost today. The options are (a) a Render persistent disk (paid) mounted at `/data` with `APEX_DB_PATH=/data/apex_accounts.db`, (b) managed Postgres (the code would need an abstraction layer), or (c) accept the risk for now and say so in the README.
-- [ ] Until that's decided, add a prominent note in the deploy docs.
+- [x] Until that's decided, add a prominent note in the deploy docs.
 
 ### S11 Structured logging
 **Depends on:** T4  **Files:** server  **Size:** S
-- [ ] Use the `logging` module with a JSON formatter for events (`login_ok`, `login_fail`, `register`, `save`, `room_create`, `cheat_flag`, …), written to stdout because Render captures it.
-- [ ] Optional `RotatingFileHandler` when `APEX_LOG_FILE` is set.
-- [ ] **Never** log passwords, tokens or full request bodies. Add a test that captures logs and asserts no secret appears.
+- [x] Use the `logging` module with a JSON formatter for events (`login_ok`, `login_fail`, `register`, `save`, `room_create`, `cheat_flag`, …), written to stdout because Render captures it.
+- [x] Optional `RotatingFileHandler` when `APEX_LOG_FILE` is set.
+- [x] **Never** log passwords, tokens or full request bodies. Add a test that captures logs and asserts no secret appears.
 
 ### S12 Separate `/health` and lock down `/status`
 **Depends on:** S1  **Files:** server, `render.yaml`  **Size:** S
-- [ ] `/health` returns `200 ok` and checks that the DB can open, with no details.
-- [ ] `/status` returns only aggregate counts (rooms, players). No room names, members or passwords. Optionally require an admin token from env.
-- [ ] Set `healthCheckPath: /health` in `render.yaml`.
+- [x] `/health` returns `200 ok` and checks that the DB can open, with no details.
+- [x] `/status` returns only aggregate counts (rooms, players). No room names, members or passwords. Optionally require an admin token from env.
+- [x] Set `healthCheckPath: /health` in `render.yaml`.
 
 ### S13 Harden the container
 **Depends on:** A4  **Files:** `Dockerfile`  **Size:** S
-- [ ] Create a non-root user (`useradd -r -u 10001 apex`) and add `USER apex`. Make sure the DB and backup directories are writable by it.
-- [ ] Set `ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1`.
-- [ ] Add a `HEALTHCHECK` that calls `/health`.
-- [ ] Copy only what's needed, and add a `.dockerignore` (build/, .git/, *.db, tests).
+- [x] Create a non-root user (`useradd -r -u 10001 apex`) and add `USER apex`. Make sure the DB and backup directories are writable by it.
+- [x] Set `ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1`.
+- [x] Add a `HEALTHCHECK` that calls `/health`.
+- [x] Copy only what's needed, and add a `.dockerignore` (build/, .git/, *.db, tests).
 
 ---
 

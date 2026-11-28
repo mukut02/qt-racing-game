@@ -6,6 +6,7 @@
   },
   "deploy": {
     "startCommand": "python /app/apex_relay_server.py",
-    "restartPolicyType": "ON_FAILURE"
+    "restartPolicyType": "ON_FAILURE",
+    "healthcheckPath": "/health"
   }
 }

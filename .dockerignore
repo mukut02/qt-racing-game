@@ -1,0 +1,20 @@
+# Keep the image small and free of local data and secrets.
+.git
+.github
+.qtcreator
+build*/
+*.db
+.DS_Store
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.venv/
+docs/
+tests/
+relay_server/tests/
+relay_server/pytest.ini
+relay_server/requirements-dev.txt
+*.md
+*.cpp
+*.h
+CMakeLists.txt

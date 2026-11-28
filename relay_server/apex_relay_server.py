@@ -20,6 +20,8 @@ import datetime
 import hashlib
 import hmac
 import json
+import logging
+import logging.handlers
 import os
 import random
 import re
@@ -40,6 +42,42 @@ def db_path() -> str:
     return os.environ.get("APEX_DB_PATH", DEFAULT_DB_PATH)
 
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+
+# ----------------------------------------------------------------------------
+#  Structured logging (plan S11): one JSON object per line on stdout (Render captures it).
+#  Never pass passwords, tokens or request bodies to log_event(); only identifiers and outcomes.
+# ----------------------------------------------------------------------------
+logger = logging.getLogger("apex")
+
+
+class JsonFormatter(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        entry = {
+            "ts": datetime.datetime.fromtimestamp(record.created, datetime.timezone.utc).isoformat(),
+            "level": record.levelname.lower(),
+            "event": getattr(record, "event", record.getMessage()),
+        }
+        entry.update(getattr(record, "fields", {}))
+        return json.dumps(entry, separators=(",", ":"), default=str)
+
+
+def log_event(event: str, level: int = logging.INFO, **fields):
+    logger.log(level, event, extra={"event": event, "fields": fields})
+
+
+def setup_logging():
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
+    if logger.handlers:
+        return
+    handlers = [logging.StreamHandler(sys.stdout)]
+    log_file = os.environ.get("APEX_LOG_FILE")
+    if log_file:
+        handlers.append(logging.handlers.RotatingFileHandler(log_file, maxBytes=5_000_000, backupCount=3))
+    for h in handlers:
+        h.setFormatter(JsonFormatter())
+        logger.addHandler(h)
+
 
 # ----------------------------------------------------------------------------
 #  Input and size limits (plan S1). The clients mirror the account rules for friendly errors.
@@ -289,6 +327,10 @@ def get_db():
     path = db_path()
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
+    # WAL lets readers and the writer overlap, NORMAL is safe with WAL, and FK enforcement is on for future tables.
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA synchronous=NORMAL")
+    conn.execute("PRAGMA foreign_keys=ON")
     if path not in _MIGRATED_PATHS:
         migrate(conn)
         _MIGRATED_PATHS.add(path)
@@ -309,6 +351,45 @@ PBKDF2_ITERATIONS = 600_000
 def pbkdf2_iterations() -> int:
     """APEX_PBKDF2_ITERATIONS exists only so the test suite is fast; production uses the default."""
     return int(os.environ.get("APEX_PBKDF2_ITERATIONS", PBKDF2_ITERATIONS))
+
+
+def db_healthcheck():
+    """Raises if the database cannot be opened and queried. Runs in a worker thread (sqlite connections are per-thread)."""
+    conn = get_db()
+    try:
+        conn.execute("SELECT 1").fetchone()
+    finally:
+        conn.close()
+
+
+def backup_database(dest_dir: str, keep: int = 7) -> str:
+    """Online backup with sqlite3's backup API (safe while the server is writing). Keeps the newest `keep` files."""
+    os.makedirs(dest_dir, exist_ok=True)
+    stamp = _now().strftime("%Y%m%d-%H%M%S")
+    target = os.path.join(dest_dir, f"apex_accounts-{stamp}.db")
+    src = get_db()
+    try:
+        dst = sqlite3.connect(target)
+        try:
+            src.backup(dst)
+        finally:
+            dst.close()
+    finally:
+        src.close()
+    backups = sorted(f for f in os.listdir(dest_dir) if f.startswith("apex_accounts-") and f.endswith(".db"))
+    for old in backups[:-keep] if keep > 0 else backups:
+        os.remove(os.path.join(dest_dir, old))
+    return target
+
+
+async def backup_loop(dest_dir: str, interval_seconds: float):
+    while True:
+        await asyncio.sleep(interval_seconds)
+        try:
+            path = await asyncio.to_thread(backup_database, dest_dir)
+            log_event("backup_ok", file=os.path.basename(path))
+        except Exception as exc:   # a failed backup must never take the game server down
+            log_event("backup_failed", level=logging.ERROR, error=type(exc).__name__)
 
 
 def hash_password_legacy(salt: str, password: str) -> str:
@@ -767,6 +848,7 @@ async def handle_browser_websocket(reader: asyncio.StreamReader, writer: asyncio
                     }
                 }
                 WS_CLIENT_ROOM[writer] = (rid, 0)
+                log_event("room_create", room=rid, protected=bool(pwd))
                 await ws_send_json(writer, {"type": "WS_HOST_OK", "roomId": rid})
                 await broadcast_ws_room_list()
 
@@ -791,6 +873,7 @@ async def handle_browser_websocket(reader: asyncio.StreamReader, writer: asyncio
                     pid += 1
                 room["members"][pid] = {"writer": writer, "name": name, "car": car, "ready": False}
                 WS_CLIENT_ROOM[writer] = (rid, pid)
+                log_event("room_join", room=rid, peer=pid)
 
                 roster = [{"id": k, "name": v["name"], "car": v["car"], "ready": v["ready"]} for k, v in room["members"].items()]
                 await ws_send_json(writer, {
@@ -895,6 +978,7 @@ async def send_http_response(writer: asyncio.StreamWriter, status: str, content_
 
 
 async def send_rate_limited(writer: asyncio.StreamWriter, retry_after: int):
+    log_event("rate_limited", level=logging.WARNING, retry_after=retry_after)
     body = json.dumps({"ok": False, "error": f"Too many attempts. Try again in {retry_after} s.",
                        "retryAfter": retry_after}).encode("utf-8")
     await send_http_response(writer, "429 Too Many Requests", "application/json; charset=utf-8", body,
@@ -1014,6 +1098,7 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
             await send_rate_limited(writer, retry)
             return "CLOSED"
         res = await asyncio.to_thread(db_register_user, payload.get("username", ""), payload.get("password", ""))
+        log_event("register" if res.get("ok") else "register_fail", user=uname, ip=client_ip(writer, headers))
         await send_http_response(writer, "200 OK", "application/json; charset=utf-8", json.dumps(res).encode("utf-8"))
         return "CLOSED"
 
@@ -1032,8 +1117,10 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
         res = await asyncio.to_thread(db_login_user, payload.get("username", ""), payload.get("password", ""))
         if res.get("ok"):
             LOCKOUT.record_success(uname.lower())
+            log_event("login_ok", user=uname, ip=client_ip(writer, headers))
         else:
             LOCKOUT.record_failure(uname.lower())
+            log_event("login_fail", level=logging.WARNING, user=uname, ip=client_ip(writer, headers))
         await send_http_response(writer, "200 OK", "application/json; charset=utf-8", json.dumps(res).encode("utf-8"))
         return "CLOSED"
 
@@ -1045,6 +1132,8 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
         if not isinstance(payload, dict):
             payload = {}
         res = await asyncio.to_thread(db_save_profile, payload, bearer_token(headers, payload))
+        log_event("save" if res.get("ok") else "save_denied", has_race=isinstance(payload.get("raceRecord"), dict),
+                  ip=client_ip(writer, headers))
         await send_http_response(writer, "200 OK", "application/json; charset=utf-8", json.dumps(res).encode("utf-8"))
         return "CLOSED"
 
@@ -1081,14 +1170,23 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
         await send_http_response(writer, "404 Not Found", "text/plain; charset=utf-8", b"Asset Not Found")
         return "CLOSED"
 
+    if path == "/health":
+        try:
+            await asyncio.to_thread(db_healthcheck)
+            await send_http_response(writer, "200 OK", "text/plain; charset=utf-8", b"ok")
+        except Exception:
+            await send_http_response(writer, "503 Service Unavailable", "text/plain; charset=utf-8", b"database unavailable")
+        return "CLOSED"
+
     if path == "/status":
-        active_rooms = list(set(list(ROOMS.keys()) + list(WS_ROOMS.keys())))
-        body = json.dumps({
-            "service": "Apex Velocity Global Multiplayer Relay Server",
-            "status": "ONLINE",
-            "activeRoomsCount": len(active_rooms),
-            "activeRooms": active_rooms,
-        }, indent=2).encode("utf-8")
+        admin = os.environ.get("APEX_ADMIN_TOKEN", "")
+        if admin and not hmac.compare_digest(headers.get("authorization", ""), f"Bearer {admin}"):
+            await send_http_response(writer, "401 Unauthorized", "text/plain; charset=utf-8", b"Unauthorized")
+            return "CLOSED"
+        rooms = set(ROOMS) | set(WS_ROOMS)
+        players = len(WS_CLIENT_ROOM) + len(ROOMS)
+        # Aggregate counts only: no room names, members or passwords.
+        body = json.dumps({"status": "ONLINE", "rooms": len(rooms), "players": players}).encode("utf-8")
         await send_http_response(writer, "200 OK", "application/json; charset=utf-8", body)
         return "CLOSED"
 
@@ -1155,7 +1253,7 @@ async def handle_client(reader: asyncio.StreamReader, writer: asyncio.StreamWrit
                 beacon["type"] = "APEX_BEACON"
                 ROOMS[room_id] = {"writer": writer, "beacon": beacon}
                 WRITER_TO_ROOM[writer] = room_id
-                print(f"[RELAY] Host registered Room [{room_id}] from {peer}", flush=True)
+                log_event("relay_host_registered", room=room_id, peer=str(peer))
                 for sub in list(SUBSCRIBERS):
                     send_json(sub, beacon)
                 await broadcast_ws_room_list()
@@ -1216,7 +1314,7 @@ async def handle_client(reader: asyncio.StreamReader, writer: asyncio.StreamWrit
 
                 writer.write(pt["initial_data"])
                 await writer.drain()
-                print(f"[RELAY] Bridged client into Room [{pt['roomId']}] ({tunnel_id})", flush=True)
+                log_event("relay_bridged", room=pt["roomId"])
 
                 await asyncio.gather(
                     pipe_stream(c_reader, writer),
@@ -1230,7 +1328,7 @@ async def handle_client(reader: asyncio.StreamReader, writer: asyncio.StreamWrit
         if writer in WRITER_TO_ROOM:
             rid = WRITER_TO_ROOM.pop(writer)
             ROOMS.pop(rid, None)
-            print(f"[RELAY] Room [{rid}] closed", flush=True)
+            log_event("relay_room_closed", room=rid)
             await broadcast_ws_room_list()
         try:
             writer.close()
@@ -1239,7 +1337,13 @@ async def handle_client(reader: asyncio.StreamReader, writer: asyncio.StreamWrit
 
 
 async def main():
+    setup_logging()
     get_db().close()
+    backup_dir = os.environ.get("APEX_BACKUP_DIR")
+    if backup_dir:
+        interval = float(os.environ.get("APEX_BACKUP_INTERVAL_SECONDS", "21600"))
+        asyncio.get_running_loop().create_task(backup_loop(backup_dir, interval))
+        log_event("backup_enabled", dir=backup_dir, interval_s=interval)
     port = int(os.environ.get("PORT", sys.argv[1] if len(sys.argv) > 1 else "7779"))
     server = await asyncio.start_server(handle_client, "0.0.0.0", port)
     print("=================================================================", flush=True)

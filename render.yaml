@@ -4,3 +4,7 @@ services:
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: TRUST_PROXY        # Render terminates TLS and forwards the client address in X-Forwarded-For
+        value: "1"
