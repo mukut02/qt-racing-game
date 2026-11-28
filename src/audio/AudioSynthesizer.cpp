@@ -1,5 +1,6 @@
 #include "AudioSynthesizer.h"
 #include <QDebug>
+#include <QSettings>
 #include <QMediaDevices>
 #include <QtMath>
 #include <QRandomGenerator>
@@ -79,12 +80,14 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
 
         // Subtle exhaust rumble
         qreal noise = ((m_rng.generate() % 1000) / 1000.0 - 0.5) * 0.08;
-        qreal totalSample = (sampleEngine + noise) * engineVol;
+        qreal engineBus = (sampleEngine + noise) * engineVol;
+        qreal sfxBus = 0;
+        qreal musicBus = 0;
 
         // 2. Tire screech sound on heavy braking at speed
         if (m_braking && m_speed > 40) {
             qreal screechNoise = ((m_rng.generate() % 1000) / 1000.0 - 0.5) * 0.25;
-            totalSample += screechNoise;
+            sfxBus += screechNoise;
         }
 
         // 3. Horn sound (400 Hz + 500 Hz dual-tone)
@@ -93,13 +96,13 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
             m_phaseHorn2 += (2.0 * M_PI * 520.0) / sampleRate;
             if (m_phaseHorn1 > 2.0 * M_PI) m_phaseHorn1 -= 2.0 * M_PI;
             if (m_phaseHorn2 > 2.0 * M_PI) m_phaseHorn2 -= 2.0 * M_PI;
-            totalSample += (qSin(m_phaseHorn1) + qSin(m_phaseHorn2)) * 0.22;
+            sfxBus += (qSin(m_phaseHorn1) + qSin(m_phaseHorn2)) * 0.22;
         }
 
         // 4. Crash impact sound
         if (m_crashTimer > 0) {
             qreal crashNoise = ((m_rng.generate() % 1000) / 1000.0 - 0.5) * (m_crashTimer / 0.45) * 0.6;
-            totalSample += crashNoise;
+            sfxBus += crashNoise;
             m_crashTimer -= (1.0 / sampleRate);
         }
 
@@ -146,9 +149,13 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
             curHihatEnergy += qAbs(hihat);
 
             qreal musicSample = (bassSample + leadSample + kickSample + hihat) * m_musicVolume;
-            totalSample += musicSample;
+            musicBus += musicSample;
             m_musicSampleCount++;
         }
+
+        // Mixer: per-bus gains, then master (all set from the GUI thread, read here without locks)
+        const qreal master = m_muted.load() ? 0.0 : m_gainMaster.load();
+        qreal totalSample = (engineBus * m_gainEngine.load() + sfxBus * m_gainSfx.load() + musicBus * m_gainMusic.load()) * master;
 
         // Clamp to 16-bit range
         totalSample = qBound(-1.0, totalSample, 1.0);
@@ -207,6 +214,7 @@ void AudioSynthesizer::closeOutput() {
 void AudioSynthesizer::initialize() {
     if (m_initialized) return;
     m_initialized = true;
+    loadVolumes();
     if (!m_devices) {
         m_devices = new QMediaDevices(this);
         connect(m_devices, &QMediaDevices::audioOutputsChanged, this, &AudioSynthesizer::onAudioOutputsChanged);
@@ -258,6 +266,7 @@ void AudioSynthesizer::openOutput() {
 
     m_audioSink = sink;
     m_generator = generator;
+    applyMixer();
     m_openDeviceId = device.id();
     m_loggedNull = false; // a later failure should be reported again
 }
@@ -268,6 +277,52 @@ void AudioSynthesizer::onAudioOutputsChanged() {
     if (!m_generator || device.id() != m_openDeviceId) {
         openOutput();
     }
+}
+
+void AudioGenerator::setBusGains(qreal master, qreal music, qreal engine, qreal sfx, bool muted) {
+    m_gainMaster = qBound(0.0, master, 1.0);
+    m_gainMusic = qBound(0.0, music, 1.0);
+    m_gainEngine = qBound(0.0, engine, 1.0);
+    m_gainSfx = qBound(0.0, sfx, 1.0);
+    m_muted = muted;
+}
+
+void AudioSynthesizer::setVolumes(const MixerSettings& m, bool save) {
+    m_mixer.master = qBound(0.0, m.master, 1.0);
+    m_mixer.music = qBound(0.0, m.music, 1.0);
+    m_mixer.engine = qBound(0.0, m.engine, 1.0);
+    m_mixer.sfx = qBound(0.0, m.sfx, 1.0);
+    m_mixer.muted = m.muted;
+    applyMixer();
+    if (save) {
+        QSettings q;
+        q.setValue("audio/master", m_mixer.master);
+        q.setValue("audio/music", m_mixer.music);
+        q.setValue("audio/engine", m_mixer.engine);
+        q.setValue("audio/sfx", m_mixer.sfx);
+        q.setValue("audio/muted", m_mixer.muted);
+    }
+}
+
+void AudioSynthesizer::toggleMute() {
+    MixerSettings m = m_mixer;
+    m.muted = !m.muted;
+    setVolumes(m);
+}
+
+void AudioSynthesizer::loadVolumes() {
+    QSettings q;
+    MixerSettings m;
+    m.master = q.value("audio/master", 1.0).toDouble();
+    m.music = q.value("audio/music", 1.0).toDouble();
+    m.engine = q.value("audio/engine", 1.0).toDouble();
+    m.sfx = q.value("audio/sfx", 1.0).toDouble();
+    m.muted = q.value("audio/muted", false).toBool();
+    setVolumes(m, false);
+}
+
+void AudioSynthesizer::applyMixer() {
+    if (m_generator) m_generator->setBusGains(m_mixer.master, m_mixer.music, m_mixer.engine, m_mixer.sfx, m_mixer.muted);
 }
 
 void AudioSynthesizer::updateEngine(qreal rpm, bool throttle, bool braking, qreal speed) {

@@ -152,6 +152,9 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
             m_showMainMenu = true;
             update();
             break;
+        case Qt::Key_F8: // mute / unmute all sound (M is taken by the menu)
+            m_audio.toggleMute();
+            break;
         case Qt::Key_F5:
             NetworkManager::instance().sendQuickChat("Nice driving!");
             break;

@@ -1,3 +1,4 @@
+#include <QSettings>
 #include <QtTest>
 
 #include "AudioSynthesizer.h"
@@ -37,6 +38,60 @@ private slots:
         for (qreal& l : levels) l = 12345.0; // poison: the call must overwrite every entry
         audio.getVisualizer(levels, 16);
         for (qreal l : levels) QCOMPARE(l, 0.0);
+    }
+
+    static double rms(AudioGenerator& g) {
+        QByteArray buf(8192, 0);
+        const qint64 n = g.readData(buf.data(), buf.size());
+        const qint16* s = reinterpret_cast<const qint16*>(buf.constData());
+        double sum = 0;
+        for (qint64 i = 0; i < n / 2; ++i) sum += double(s[i]) * s[i];
+        return std::sqrt(sum / double(n / 2));
+    }
+
+    void mixerBusesScaleTheirOwnSoundOnly() {
+        AudioGenerator g;
+        g.start();
+        g.setEngineParameters(4000, true, false, 100);
+        g.setMusic(0, false, 0.0);
+        g.setHorn(true);
+        g.setBusGains(1, 1, 1, 1, false);
+        const double both = rms(g);
+        g.setBusGains(1, 1, 0, 1, false); // engine bus off: only the horn remains
+        const double hornOnly = rms(g);
+        g.setBusGains(1, 1, 1, 0, false); // effects bus off: only the engine remains
+        const double engineOnly = rms(g);
+        QVERIFY(both > 0 && hornOnly > 0 && engineOnly > 0);
+        QVERIFY(hornOnly < both && engineOnly < both);
+        g.setBusGains(0.5, 1, 1, 1, false);
+        QVERIFY(rms(g) < both * 0.7);
+        g.setBusGains(1, 1, 1, 1, true); // muted
+        QCOMPARE(rms(g), 0.0);
+    }
+
+    void volumesPersistInSettings() {
+        QCoreApplication::setOrganizationName("ApexTest");
+        QCoreApplication::setApplicationName("tst_audio_mixer");
+        QSettings().clear();
+        {
+            AudioSynthesizer a;
+            a.initialize();
+            MixerSettings m;
+            m.master = 0.4;
+            m.music = 0.3;
+            m.engine = 0.8;
+            m.sfx = 0.6;
+            m.muted = true;
+            a.setVolumes(m);
+        }
+        AudioSynthesizer b;
+        b.initialize();
+        QCOMPARE(b.volumes().master, 0.4);
+        QCOMPARE(b.volumes().sfx, 0.6);
+        QVERIFY(b.volumes().muted);
+        b.toggleMute();
+        QVERIFY(!b.volumes().muted);
+        QSettings().clear();
     }
 
     void aShortRaceRunsHeadlessWithTheNullBackend() {

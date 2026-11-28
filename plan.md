@@ -851,8 +851,8 @@ docs/
 
 ### AU2 Mixer and volume
 **Depends on:** AU1, G10  **Size:** S
-- [ ] Buses for master, music, engine and SFX, each with its own gain, persisted in `QSettings` and wired to the Settings sliders.
-- [ ] A mute toggle on a free key (check `keyPressEvent`, because `M` is taken by the menu), also in the pause menu.
+- [x] Buses for master, music, engine and SFX, each with its own gain, persisted in `QSettings` and wired to the Settings sliders. *(Buses and persistence are done and tested (`AudioSynthesizer::setVolumes`). The sliders wait for the Settings screen (G10).)*
+- [x] A mute toggle on a free key (check `keyPressEvent`, because `M` is taken by the menu), also in the pause menu. *(`F8` mutes. The pause-menu entry waits for G5.)*
 
 ### AU3 Engine sound from RPM and load
 **Depends on:** AU2, E8  **Size:** M

@@ -7,6 +7,7 @@
 #include <QAudioSink>
 #include <QMediaDevices>
 #include <QByteArray>
+#include <atomic>
 #include <QRandomGenerator>
 
 class AudioGenerator : public QIODevice {
@@ -30,8 +31,12 @@ public:
     void setHorn(bool active);
     void setMusic(int track, bool playing, qreal volume);
     void getVisualizer(qreal* levels, int count);
+    // Mixer buses (0..1 each). Set from the GUI thread; the audio thread only reads them.
+    void setBusGains(qreal master, qreal music, qreal engine, qreal sfx, bool muted);
 
 private:
+    std::atomic<qreal> m_gainMaster{1.0}, m_gainMusic{1.0}, m_gainEngine{1.0}, m_gainSfx{1.0};
+    std::atomic<bool> m_muted{false};
     qreal m_rpm = 900;
     bool m_throttle = false;
     bool m_braking = false;
@@ -55,6 +60,14 @@ private:
     qreal m_visualizer[16] = {0};
 };
 
+struct MixerSettings {
+    qreal master = 1.0;
+    qreal music = 1.0;
+    qreal engine = 1.0;
+    qreal sfx = 1.0;
+    bool muted = false;
+};
+
 class AudioSynthesizer : public QObject {
     Q_OBJECT
 public:
@@ -66,6 +79,10 @@ public:
     // It logs that once, and tries again when audio devices are plugged in or removed.
     void initialize();
     bool isNull() const { return !m_generator; }
+    // Master / music / engine / effects volumes and mute, saved in QSettings ("audio/*") and restored at initialize().
+    const MixerSettings& volumes() const { return m_mixer; }
+    void setVolumes(const MixerSettings& m, bool save = true);
+    void toggleMute();
     void updateEngine(qreal rpm, bool throttle, bool braking, qreal speed);
     void playCrash();
     void setHorn(bool active);
@@ -73,6 +90,9 @@ public:
     void getVisualizer(qreal* levels, int count);
 
 private:
+    void loadVolumes();
+    void applyMixer();
+    MixerSettings m_mixer;
     void openOutput();
     void closeOutput();
     void onAudioOutputsChanged();
