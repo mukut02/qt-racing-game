@@ -111,6 +111,13 @@ void GameEngine::resetPlayer() {
         }
     }
     m_player.raceTime = 0.0;
+    m_player.slipAngle = 0;
+    m_player.driftScore = 0;
+    m_player.driftChain = 0;
+    m_player.driftIdleTimer = 0;
+    m_player.isDrifting = false;
+    m_player.slipstreamStrength = 0;
+    m_player.slipstreamActive = false;
     m_player.finishTime = 0.0;
     m_player.raceFinished = false;
     m_player.raceRewardClaimed = false;
@@ -546,18 +553,10 @@ qreal GameEngine::computeAcceleration(qreal slope, qreal dt) {
     } else if (m_player.isAccelerating) {
         qreal topRef = qMax(215.0, m_player.maxSpeed + 18.0);
         qreal powerFactor = qBound(0.38, 1.0 - (m_player.speed / topRef), 1.0);
-        m_player.slipstreamActive = false;
-        for (const NPCCar& npc : m_traffic) {
-            qreal dz = npc.worldZ - m_player.worldZ;
-            if (dz > 120.0 && dz < 950.0 && qAbs(npc.x - m_player.x) < 0.22 && m_player.speed > 75.0) {
-                m_player.slipstreamActive = true;
-                break;
-            }
-        }
         qreal engineBandBonus = (m_player.speed < 95.0)
                                     ? m_player.lowSpeedTorqueBonus
                                     : ((m_player.speed > 130.0) ? m_player.highSpeedBoostBonus : (m_player.lowSpeedTorqueBonus * 0.35));
-        accel = (m_player.accelRate + engineBandBonus) * powerFactor + (m_player.slipstreamActive ? tuning::kSlipstreamAccelKmhPerS : 0.0);
+        accel = (m_player.accelRate + engineBandBonus) * powerFactor + (m_player.slipstreamStrength * tuning::kSlipstreamAccelKmhPerS);
         m_player.boostBar = qMin(1.0, m_player.boostBar + 1.2 * dt);
     } else {
         m_player.boostBar = qMax(0.0, m_player.boostBar - 2.5 * dt);
@@ -729,8 +728,75 @@ void GameEngine::updateSuspensionAndG(const RoadSegment& currentSeg, qreal slope
     m_player.vibration = baseVib;
 }
 
+// Slipstream (plan D4): inside a cone behind a car ahead the draft builds with closeness and speed, ramps up and down
+// smoothly, and adds acceleration while the throttle is down.
+void GameEngine::updateSlipstream(qreal dt) {
+    qreal target = 0;
+    if (m_player.speed > tuning::kSlipstreamMinKmh && !m_player.isWrecked) {
+        const qreal speedFactor = qBound(0.0, (m_player.speed - tuning::kSlipstreamMinKmh) / 100.0, 1.0);
+        for (const NPCCar& npc : m_traffic) {
+            const qreal gap = npc.worldZ - m_player.worldZ;
+            if (gap < tuning::kSlipstreamMinGapUnits || gap > tuning::kSlipstreamConeUnits) continue;
+            if (qAbs(npc.x - m_player.x) > tuning::kSlipstreamHalfWidthLane) continue;
+            const qreal closeness = 1.0 - gap / tuning::kSlipstreamConeUnits;
+            target = qMax(target, closeness * (0.4 + 0.6 * speedFactor) * 1.5);
+        }
+        target = qMin(target, tuning::kSlipstreamMax);
+    }
+    const qreal rate = (target > m_player.slipstreamStrength) ? 1.0 / tuning::kSlipstreamRampUpS : 1.0 / tuning::kSlipstreamRampDownS;
+    const qreal step = rate * dt;
+    m_player.slipstreamStrength += qBound(-step, target - m_player.slipstreamStrength, step);
+    m_player.slipstreamActive = m_player.slipstreamStrength > 0.05;
+}
+
+// Drifting (plan D5): the handbrake cuts rear grip, so steering turns into a slip angle and the car slides
+// sideways. Counter-steering brings it back. Time spent sliding scores points that chain between drifts.
+void GameEngine::updateDrift(qreal dt) {
+    PlayerCar& p = m_player;
+    const bool hand = p.isHandbraking && p.speed > 40.0;
+    const qreal speedNorm = p.speed / 150.0;
+    // Handbrake: strong forcing and little recovery. Normal driving: gentle forcing, quick recovery.
+    qreal forcing = p.steerAngle * speedNorm * (hand ? 3.0 : 0.35);
+    qreal damping = hand ? 0.8 : 2.2;
+    if (p.steerAngle * p.slipAngle < 0) damping *= 2.5; // counter-steer: the car straightens up fast
+    p.slipAngle += forcing * dt;
+    p.slipAngle *= qExp(-damping * dt);
+    p.slipAngle = qBound(-0.9, p.slipAngle, 0.9);
+    if (p.speed < 10.0) p.slipAngle *= 0.9;
+
+    // A sliding car moves sideways and scrubs speed.
+    p.x += p.slipAngle * (p.speed / 125.0) * 1.6 * dt;
+    p.speed = qMax(0.0, p.speed - qAbs(p.slipAngle) * p.speed * 0.30 * dt);
+
+    const bool sliding = qAbs(p.slipAngle) > tuning::kDriftMinSlipRad && p.speed > tuning::kDriftMinKmh && !p.isOffroad && !p.isWrecked;
+    if (sliding) {
+        if (!p.isDrifting) { // a new drift: chain it if the last one was recent
+            p.isDrifting = true;
+            if (p.driftIdleTimer > 0 && p.driftIdleTimer < tuning::kDriftChainWindowS)
+                p.driftChain = qMin(int(tuning::kDriftMaxChain), p.driftChain + 1);
+            else if (p.driftScore <= 0)
+                p.driftChain = 0;
+        }
+        p.driftIdleTimer = 0;
+        const qreal degrees = qRadiansToDegrees(qAbs(p.slipAngle));
+        p.driftScore += degrees * (p.speed / 100.0) * (1.0 + 0.5 * p.driftChain) * dt;
+    } else {
+        p.isDrifting = false;
+        p.driftIdleTimer += dt;
+        if (p.driftScore > 0 && p.driftIdleTimer >= tuning::kDriftEndGapS) { // the drift is over: bank it
+            const int points = qRound(p.driftScore);
+            p.score += points;
+            notify({EngineEvent::DriftBanked, points, p.driftChain, 0});
+            p.driftScore = 0;
+        }
+        if (p.driftIdleTimer > tuning::kDriftChainWindowS) p.driftChain = 0;
+    }
+}
+
 void GameEngine::updatePlayerPhysics(qreal dt) {
     applySteering(dt);
+    updateSlipstream(dt);
+    updateDrift(dt);
 
     const RoadSegment& currentSeg = m_track.findSegment(m_player.worldZ);
     const RoadSegment& nextSeg = m_track.findSegment(m_player.worldZ + m_track.getInfo().segmentLength);
@@ -1442,7 +1508,10 @@ quint64 GameEngine::stateHash() const {
                     p.vibration, p.verticalOffset, p.verticalVelocity, p.comboTimer, p.distanceTraveled, p.raceTime, p.finishTime}) {
         h.add(v);
     }
-    for (int v : {p.gear, p.health, p.crashCount, p.score, p.nearMissCombo, p.currentPosition, int(p.raceFinished), int(p.isWrecked)}) {
+    h.add(p.slipAngle);
+    h.add(p.driftScore);
+    h.add(p.slipstreamStrength);
+    for (int v : {p.driftChain, p.gear, p.health, p.crashCount, p.score, p.nearMissCombo, p.currentPosition, int(p.raceFinished), int(p.isWrecked)}) {
         h.add(v);
     }
     for (const NPCCar& n : m_traffic) {

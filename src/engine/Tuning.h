@@ -22,6 +22,22 @@ constexpr double kTruckLengthUnits = 740.0;  // semi truck, about 12 m
 constexpr double kCarHalfWidthLane = 0.0825; // half the width of a car, in lane units (road runs -1..+1)
 constexpr double kTruckHalfWidthLane = 0.1025;
 
+// --- Slipstream (plan D4): a cone behind a car ahead ---
+constexpr double kSlipstreamConeUnits = 1860.0;   // gap under about 30 m (62 world units per metre)
+constexpr double kSlipstreamMinGapUnits = 60.0;   // closer than this is contact, not drafting
+constexpr double kSlipstreamHalfWidthLane = 0.35; // lateral window, in lane units
+constexpr double kSlipstreamMinKmh = 75.0;        // no drafting below this speed
+constexpr double kSlipstreamMax = 1.0;            // cap on the strength (multiplies kSlipstreamAccelKmhPerS)
+constexpr double kSlipstreamRampUpS = 0.8;        // seconds to reach full strength
+constexpr double kSlipstreamRampDownS = 1.2;      // seconds to fade out
+
+// --- Drifting (plan D5) ---
+constexpr double kDriftMinSlipRad = 0.12; // slip angle that counts as a drift
+constexpr double kDriftMinKmh = 60.0;
+constexpr double kDriftEndGapS = 0.7;      // a drift that stops this long is banked
+constexpr double kDriftChainWindowS = 2.0; // another drift within this time continues the chain
+constexpr double kDriftMaxChain = 4;       // chain multiplier is 1 + 0.5 * chain, up to 3x
+
 // --- Effects ---
 constexpr double kGravityParticles = 420.0; // downward acceleration of sparks and debris, world units per second squared
 

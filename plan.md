@@ -653,13 +653,13 @@ docs/
 
 ### D4 Slipstream balance and gauge
 **Depends on:** D3  **Size:** S
-- [ ] Use a cone check (z gap under about 30 m, |Δx| under 0.35 lane). Strength scales with closeness and speed, capped by `tuning.kSlipstreamMax`, with a ramp-up and ramp-down time.
-- [ ] Add a HUD slipstream gauge.
+- [x] Use a cone check (z gap under about 30 m, |Δx| under 0.35 lane). Strength scales with closeness and speed, capped by `tuning.kSlipstreamMax`, with a ramp-up and ramp-down time.
+- [x] Add a HUD slipstream gauge. *(Added to both HUD layouts; not checked by eye in a screenshot.)*
 
 ### D5 Handbrake and drifting
 **Depends on:** E6  **Size:** M
-- [ ] Handbrake cuts rear grip, which adds yaw and a slip angle. Counter-steer recovers.
-- [ ] Add a drift score: angle × speed × time, multiplied by chaining drifts. Feed it into **G7** effects and the Drift mode (**D6**).
+- [x] Handbrake cuts rear grip, which adds yaw and a slip angle. Counter-steer recovers.
+- [x] Add a drift score: angle × speed × time, multiplied by chaining drifts. Feed it into **G7** effects and the Drift mode (**D6**).
 
 ### D6 Race modes
 **Depends on:** E7, G6  **Files:** new `src/engine/RaceRules.{h,cpp}`  **Size:** L

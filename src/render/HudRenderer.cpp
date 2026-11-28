@@ -473,6 +473,12 @@ void RasterRenderer::renderInfotainmentScreen(QPainter& p, const GameEngine& eng
         bGrad.setColorAt(1.0, QColor(255, 40, 40));
         p.fillRect(tx, ty + 63, fillW, 8, bGrad);
 
+        // Slipstream gauge: fills while drafting behind a car ahead
+        p.setPen(QColor(150, 165, 185));
+        p.drawText(tx, ty + 82, "SLIPSTREAM");
+        p.fillRect(QRect(tx, ty + 85, sw - 24, 4), QColor(25, 30, 40));
+        p.fillRect(QRect(tx, ty + 85, qRound((sw - 24) * player.slipstreamStrength), 4), QColor(0, 240, 255));
+
         // Score & Distance
         p.setPen(QColor(0, 240, 255));
         QFont mf("Arial", 8, QFont::Bold);
@@ -1324,6 +1330,12 @@ void RasterRenderer::renderThirdPersonHUD(QPainter& p, const GameEngine& engine,
     bg.setColorAt(0.65, QColor(245, 190, 65));
     bg.setColorAt(1.0, QColor(255, 50, 55));
     p.fillRect(QRect(boostTrack.left(), boostTrack.top(), qRound(boostTrack.width() * player.boostBar), boostTrack.height()), bg);
+
+    // Slipstream gauge and live drift score
+    p.setPen(QColor(165, 180, 200));
+    p.drawText(rightX + 6, podRect.top() + 112, player.driftScore > 1.0 ? QString("DRIFT +%1  x%2").arg(qRound(player.driftScore)).arg(1.0 + 0.5 * player.driftChain, 0, 'f', 1) : QString("SLIPSTREAM"));
+    p.fillRect(QRect(boostTrack.left(), podRect.top() + 115, 128, 4), QColor(24, 28, 38));
+    p.fillRect(QRect(boostTrack.left(), podRect.top() + 115, qRound(128 * player.slipstreamStrength), 4), QColor(0, 240, 255));
 
     p.restore();
 }

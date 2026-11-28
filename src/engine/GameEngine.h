@@ -186,9 +186,15 @@ struct PlayerCar {
     int lastRaceCleanBonus = 0;
     qreal lastRaceCoinMult = 1.0;
     bool raceRewardClaimed = false;
-    bool adasEnabled = false;            // OFF by default so car drives straight unless ADAS ([2]/[G]) is enabled
-    bool arGuidesEnabled = true;         // Toggleable 3D AR Bumper Trajectory Rails & Passing Brackets ([F])
-    bool zBuffer3DMode = true;           // Toggleable Full-Depth 3D Z-Buffer & Polygon Shading Pipeline ([Z]/[L])
+    bool adasEnabled = false;     // OFF by default so car drives straight unless ADAS ([2]/[G]) is enabled
+    bool arGuidesEnabled = true;  // Toggleable 3D AR Bumper Trajectory Rails & Passing Brackets ([F])
+    bool zBuffer3DMode = true;    // Toggleable Full-Depth 3D Z-Buffer & Polygon Shading Pipeline ([Z]/[L])
+    qreal slipstreamStrength = 0; // 0..1 ramped draft strength (HUD gauge, acceleration bonus)
+    qreal slipAngle = 0;          // rad, signed: how far the car is sliding sideways (plan D5)
+    qreal driftScore = 0;         // points in the current, not yet banked, drift
+    int driftChain = 0;           // consecutive drifts linked within the chain window
+    qreal driftIdleTimer = 0;     // time since the car last counted as drifting
+    bool isDrifting = false;
     bool slipstreamActive = false;       // Active aerodynamic drafting lock behind lead car
     int pixelSize = 1;                   // Variable Retro Software Pixelation: 1px, 2px, 3px, 4px, 6px ([J] / [5]-[9])
     bool crtScanlines = false;           // Retro CRT Phosphor Scanline Toggle ([K])
@@ -238,6 +244,8 @@ public:
     void setEventListener(std::function<void(const EngineEvent&)> listener) { m_eventListener = std::move(listener); }
 
     // Whole-tick input. The per-button setters below are thin wrappers that edit the same frame.
+    // For tests: runs only the slipstream step (no other physics), so the cone geometry can be measured on its own.
+    void updateSlipstreamForTest() { updateSlipstream(kSimDt); }
     void setInput(const InputFrame& frame) { m_input = frame; }
     const InputFrame& input() const { return m_input; }
 
@@ -354,6 +362,8 @@ private:
     void updatePlayerPhysics(qreal dt);
     // Pieces of updatePlayerPhysics (E6)
     void applySteering(qreal dt);
+    void updateSlipstream(qreal dt);
+    void updateDrift(qreal dt);
     void applyCurveForce(const RoadSegment& currentSeg, qreal dt);
     void applyAssists(qreal dt);
     qreal updateRoadTelemetry(const RoadSegment& currentSeg, const RoadSegment& nextSeg);
