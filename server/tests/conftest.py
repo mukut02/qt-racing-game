@@ -39,7 +39,10 @@ async def server(temp_db):
         yield port
     finally:
         s.close()
-        await s.wait_closed()
+        try:   # a failing test can leave a client connected; never let that hang the whole run
+            await asyncio.wait_for(s.wait_closed(), 2)
+        except asyncio.TimeoutError:
+            pass
 
 
 async def http_request(port, method, path, payload=None):

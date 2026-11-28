@@ -381,9 +381,9 @@ docs/
 
 ### S9 Server-side telemetry sanity checks
 **Depends on:** E8 (needs car max speeds as data), M1  **Files:** server  **Size:** M
-- [ ] Keep the last state per peer. Reject or flag updates where `speed > carMax × 1.10`, `Δz > maxSpeed × Δt × 1.5`, or `|x|` is outside the road bounds.
-- [ ] Use a strike counter: drop packets from peers that cheat once, and kick them after N strikes, with a structured log entry (**S11**).
-- [ ] Tests that send synthetic impossible telemetry.
+- [x] *(Covers browser WebSocket rooms only. Desktop relay traffic is piped as raw TCP and is not inspected.)* Keep the last state per peer. Reject or flag updates where `speed > carMax × 1.10`, `Δz > maxSpeed × Δt × 1.5`, or `|x|` is outside the road bounds.
+- [x] Use a strike counter: drop packets from peers that cheat once, and kick them after N strikes, with a structured log entry (**S11**).
+- [x] Tests that send synthetic impossible telemetry.
 
 ### S10 Data durability
 **Depends on:** S0  **Files:** server, `render.yaml`, docs  **Size:** S (code) + 👤 decision

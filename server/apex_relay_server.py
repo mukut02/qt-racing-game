@@ -237,6 +237,51 @@ def cors_headers_for(headers: dict) -> dict:
     return {"Vary": "Origin"}
 
 
+# ----------------------------------------------------------------------------
+#  Telemetry sanity checks (plan S9). The game trusts each client for its own car, so the server only drops
+#  what is physically impossible: too fast for any car, a jump further than top speed allows, or off the road.
+# ----------------------------------------------------------------------------
+SPEED_TOLERANCE = 1.10          # allowed over the fastest car + engine
+DISTANCE_TOLERANCE = 1.5        # allowed over top speed * elapsed time (network jitter and bursts)
+ROAD_LIMIT_X = 1.35             # |x| beyond this is off the road (the clients clamp at 1.25)
+MAX_STRIKES = 5
+STRIKE_FORGIVE_SECONDS = 30.0   # a clean stretch this long clears the strikes
+
+
+def max_car_speed_kmh() -> float:
+    cars = max(c["maxSpeed"] for c in load_data("cars")["cars"])
+    engines = max(e["topSpeedBonus"] for e in load_data("engines")["engines"])
+    return cars + engines
+
+
+def max_world_units_per_second(speed_kmh: float) -> float:
+    return (speed_kmh / 3.6) * 62.0 + 240.0        # the same road-speed formula as the simulation (Tuning.h)
+
+
+def check_telemetry(member: dict, obj: dict):
+    """Returns None if the packet is plausible, else a short reason string. Updates the member's last-seen state."""
+    z, x, spd = obj.get("z"), obj.get("x"), obj.get("s")
+    if isinstance(z, bool) or not isinstance(z, (int, float)) or isinstance(x, bool) or not isinstance(x, (int, float)) \
+            or isinstance(spd, bool) or not isinstance(spd, (int, float)):
+        return "bad_types"
+    if z != z or x != x or spd != spd or abs(z) > 1e9:        # NaN or absurd
+        return "bad_values"
+    limit = max_car_speed_kmh() * SPEED_TOLERANCE
+    if spd < 0 or spd > limit:
+        return "speed"
+    if abs(x) > ROAD_LIMIT_X:
+        return "off_road"
+    now = CLOCK()
+    last = member.get("telem")
+    if last is not None:
+        dt = max(0.0, now - last["t"])
+        # Only forward jumps are checked: a restart legitimately sends the car back to the grid.
+        if z - last["z"] > max_world_units_per_second(limit) * dt * DISTANCE_TOLERANCE + 400.0:
+            return "teleport"
+    member["telem"] = {"z": z, "t": now}
+    return None
+
+
 def as_int(value, lo: int, hi: int, default):
     """Accepts only a real int (not bool, float or str) within [lo, hi]; anything else gives `default`."""
     if isinstance(value, bool) or not isinstance(value, int) or value < lo or value > hi:
@@ -1063,6 +1108,20 @@ async def handle_browser_websocket(reader: asyncio.StreamReader, writer: asyncio
                     room["members"][pid]["car"] = as_int(obj.get("car"), 0, 31, 0)
                 elif mtype == "WS_START_RACE" and pid == 0:
                     obj = {"type": "WS_COUNTDOWN", "duration": obj.get("duration", 3.5)}
+
+                if mtype == "WS_TELEM" and pid in room["members"]:
+                    member = room["members"][pid]
+                    reason = check_telemetry(member, obj)
+                    if reason:
+                        now = CLOCK()
+                        if now - member.get("last_strike", -1e9) > STRIKE_FORGIVE_SECONDS:
+                            member["strikes"] = 0
+                        member["strikes"] = member.get("strikes", 0) + 1
+                        member["last_strike"] = now
+                        log_event("cheat_flag", level=logging.WARNING, room=rid, peer=pid, reason=reason, strikes=member["strikes"])
+                        if member["strikes"] >= MAX_STRIKES:
+                            raise WsProtocolError(1008, "implausible telemetry")
+                        continue                                  # drop the packet
 
                 for k, v in list(room["members"].items()):
                     if mtype == "WS_TELEM" and k == pid:
