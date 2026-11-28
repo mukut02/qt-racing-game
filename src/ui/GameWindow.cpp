@@ -210,6 +210,7 @@ void GameWindow::onGameLoop() {
     }
 
     NetworkManager& net = NetworkManager::instance();
+    updateResults(dt);
     if (m_showTitle) {
         m_titleTime += dt;
         driveAttractMode();
@@ -317,6 +318,9 @@ void GameWindow::paintEvent(QPaintEvent* event) {
         renderTitleOverlay(painter);
     }
     renderStartLights(painter);
+    if (m_resultsOpen) {
+        renderResultsOverlay(painter);
+    }
     if (m_pauseOpen) {
         renderPauseOverlay(painter);
     }

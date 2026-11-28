@@ -218,6 +218,58 @@ private slots:
         QVERIFY(w.getEngine().isPaused());
     }
 
+    // ---------------- G6: results screen
+    static void forceFinish(GameWindow& w, int position) {
+        PlayerCar& p = w.getEngine().getPlayerMutable();
+        p.raceFinished = true;
+        p.currentPosition = position;
+        p.finishTime = 95.0;
+        p.lastRaceBaseCoins = 120;
+        p.lastRaceCoinsEarned = 150;
+        p.lastRaceCoinMult = 1.25;
+    }
+
+    void resultsScreenAppearsAfterTheFinishAndNextRaceRestartsWithLights() {
+        GameWindow w;
+        startRace(w);
+        QVERIFY(!w.isResultsOpen());
+        forceFinish(w, 2);
+        pump(600);
+        QVERIFY(!w.isResultsOpen()); // the finish gets a moment to breathe
+        pump(1500);
+        QVERIFY(w.isResultsOpen());
+        QVERIFY(w.grab().toImage().width() > 0); // renders without crashing
+        QTest::keyClick(&w, Qt::Key_Return);
+        pump(100);
+        QVERIFY(!w.isResultsOpen());
+        QVERIFY(!w.getEngine().getPlayer().raceFinished);
+        QVERIFY(w.getEngine().getPlayer().startActive); // the five lights run again
+    }
+
+    void resultsScreenGarageKeyOpensTheMenu() {
+        GameWindow w;
+        startRace(w);
+        forceFinish(w, 5);
+        pump(2200);
+        QVERIFY(w.isResultsOpen());
+        QTest::keyClick(&w, Qt::Key_G);
+        pump(100);
+        QVERIFY(!w.isResultsOpen());
+        QVERIFY(w.isMainMenuShown());
+    }
+
+    void podiumFinishPromotesOnNextRace() {
+        GameWindow w;
+        startRace(w);
+        w.getEngine().setDifficulty(DIFFICULTY_EASY);
+        forceFinish(w, 1);
+        pump(2200);
+        QVERIFY(w.isResultsOpen());
+        QTest::keyClick(&w, Qt::Key_Return);
+        pump(100);
+        QVERIFY(w.getEngine().getDifficulty() == DIFFICULTY_NORMAL);
+    }
+
     void twoEnterPressesThenGasMeansDriving() {
         GameWindow w;
         w.resize(1280, 720);

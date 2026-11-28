@@ -542,8 +542,8 @@ docs/
 - [x] **Start:** *(Done offline; online races keep the network countdown. Lamps are drawn in a panel at the top of the screen, not on the 3D gantry. The false-start penalty hook from D11 is wired.)* a 5-light sequence with a beep per light and a random 0.2–1.0 s hold before lights out (from `m_rng`). A false-start hook feeds **D11**.
 - [ ] **During the race:** sector and lap split pop-ups (green if faster, red if slower), a "Final lap" banner, a gap-ahead/behind readout, and a flash when you gain a position.
 - [ ] **Finish:** about 1.5 s of slow motion as you cross the line, then an orbit camera.
-- [ ] **Results screen:** position (big), race time, best lap, the penalties applied, then a **coin count-up animation** with a sound per tick and a line for each bonus (clean race, difficulty, multiplayer). Buttons: **Next race · Retry · Garage**. If the player can now afford an unlock, show "New car affordable!" with a jump to the garage.
-- [ ] Keep the level-up promotion (top 3 → next level), but present it as a "Promoted!" screen, not a hidden R-key behaviour.
+- [x] *(Done in `ResultsScreen.cpp`: position, race time, penalties, coin breakdown with a ticking count-up, Enter/R/G buttons, affordable-unlock hint. No best-lap line yet, because lap times are not tracked.)* **Results screen:** position (big), race time, best lap, the penalties applied, then a **coin count-up animation** with a sound per tick and a line for each bonus (clean race, difficulty, multiplayer). Buttons: **Next race · Retry · Garage**. If the player can now afford an unlock, show "New car affordable!" with a jump to the garage.
+- [x] *(The results screen announces "PROMOTED!" and Next race applies it. Covered by `tst_title_flow`.)* Keep the level-up promotion (top 3 → next level), but present it as a "Promoted!" screen, not a hidden R-key behaviour.
 
 ### G7 Game feel ("juice")
 **Depends on:** E7, G6  **Size:** M
