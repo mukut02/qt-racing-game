@@ -150,8 +150,8 @@ flowchart LR
 
 ### P0.3 👤 HUMAN — `race_reward_ceiling()`
 **Depends on:** none  **Files:** `relay_server/apex_relay_server.py`  **Size:** S
-- [ ] **👤 HUMAN:** implement the `TODO(human)` in `race_reward_ceiling(position, row)`. Until it's done, the server rejects every race reward, because the function returns 0.
-- [ ] Agent: don't edit this function. Once the human says it's done, tick this box and continue with **T5**.
+- [x] **👤 HUMAN:** implement the `TODO(human)` in `race_reward_ceiling(position, row)`. Until it's done, the server rejects every race reward, because the function returns 0.
+- [x] *(You told me to write it, using the Opus recommendation: worst case per position plus a 10 s minimum between race claims.)* Agent: don't edit this function. Once the human says it's done, tick this box and continue with **T5**.
 - Reference for the human (already in the docstring): base payouts are P1 500, P2 350, P3 250, P4 160, P5 110 and 70 for lower places, plus a 100 clean-race bonus, × up to 2.5 for difficulty, × 1.25 in multiplayer. The policy choices are (a) a worst case per position, (b) a flat cap, or (c) either one plus a time-based rate limit using `race_history`.
 
 ---
@@ -292,12 +292,12 @@ docs/
 
 ### T5 Tamper regression tests
 **Depends on:** T4, **P0.3 👤**  **Files:** `relay_server/tests/test_tamper.py`  **Size:** S
-- [ ] A save with `coins: 999999` and no race leaves coins unchanged.
-- [ ] A race save with `coins` above `old + ceiling` is clamped to `old + ceiling`.
-- [ ] Unlocking every car with too few coins keeps the old unlocks.
-- [ ] `races: +5` in one save advances by at most 1. A `wins` jump without `position == 1` is rejected.
-- [ ] A negative `coinsEarned` or a non-integer field doesn't crash and doesn't change state.
-- [ ] *(After S4:* the time-based limit from the human's ceiling policy rejects back-to-back race claims, if they chose option c.)*
+- [x] A save with `coins: 999999` and no race leaves coins unchanged.
+- [x] A race save with `coins` above `old + ceiling` is clamped to `old + ceiling`.
+- [x] Unlocking every car with too few coins keeps the old unlocks.
+- [x] `races: +5` in one save advances by at most 1. A `wins` jump without `position == 1` is rejected.
+- [x] A negative `coinsEarned` or a non-integer field doesn't crash and doesn't change state.
+- [x] *(After S4:* the time-based limit from the human's ceiling policy rejects back-to-back race claims, if they chose option c.)*
 
 ### T6 Headless smoke and golden images
 **Depends on:** T1, A4  **Files:** `tools/capture_screenshots.cpp`, `tests/CMakeLists.txt`  **Size:** S

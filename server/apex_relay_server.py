@@ -22,6 +22,7 @@ import hmac
 import json
 import logging
 import logging.handlers
+import math
 import os
 import random
 import re
@@ -353,8 +354,13 @@ def _migration_3_recovery_codes(conn):
     conn.execute("ALTER TABLE users ADD COLUMN recovery_hash TEXT NOT NULL DEFAULT ''")
 
 
+def _migration_4_race_history_index(conn):
+    """The reward rate limit looks up each player's newest race."""
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_race_history_user ON race_history (username, played_at)")
+
+
 # Ordered list: MIGRATIONS[i] upgrades the schema from version i to i + 1. Append only, never edit.
-MIGRATIONS = [_migration_1_base_schema, _migration_2_sessions, _migration_3_recovery_codes]
+MIGRATIONS = [_migration_1_base_schema, _migration_2_sessions, _migration_3_recovery_codes, _migration_4_race_history_index]
 _MIGRATED_PATHS = set()
 
 
@@ -822,21 +828,44 @@ def purchase_cost(old_mask: int, new_mask: int, prices) -> int:
                if (new_mask >> i) & 1 and not (old_mask >> i) & 1)
 
 
+# A finished race cannot be claimed again sooner than this. The fastest legitimate race is the web build's shortest
+# track at top speed (about 10 s); desktop races take at least 40 s. Raise it if the web tracks are lengthened (plan E9).
+MIN_RACE_SECONDS = 10
+
+
 def race_reward_ceiling(position: int, row) -> int:
-    """Most coins a single finished race may legitimately award.
+    """Most coins a single finished race may legitimately award (plan P0.3, policy (c) chosen by the owner).
 
-    The server never sees the race itself, so this is an upper bound used to
-    clamp what the client claims. Base payouts by finishing position are
-    [P1=500, P2=350, P3=250, P4=160, P5=110, else 70], plus a +100 clean-race
-    bonus, times the difficulty multiplier (up to 2.5) and the 1.25 multiplayer
-    bonus, as computed in web_game.html.
+    The server never sees the race, and the save does not say which difficulty or whether it was multiplayer, so the
+    ceiling assumes the worst case for the finishing position:
 
-    TODO(human): decide the policy. Options: (a) return the worst-case value
-    for `position` as described above; (b) use a single flat cap per race;
-    (c) also rate-limit using row["last_login_at"] / the race_history
-    timestamps so races can't be claimed faster than a real race could finish.
+        ceil((basePayout[position] + cleanRaceBonus) * max(difficultyMultipliers) * multiplayerMultiplier)
+
+    with every value read from data/economy.json (today: P1 1875, P2 1407, P3 1094, P4 813, P5 657, lower 532).
+    `ceil` keeps the bound at or above the web client's `Math.round`.
+
+    Rate limit: a claim that follows the player's previous finished race by less than MIN_RACE_SECONDS gets 0, so races
+    cannot be claimed faster than a real one could be driven. db_save_profile treats 0 as "no race happened".
     """
-    return 0  # Placeholder: rejects all race rewards until the policy is chosen.
+    eco = economy()
+    pays = eco["basePayouts"]
+    base = pays[position - 1] if 1 <= position <= len(pays) else eco["defaultPayout"]
+    ceiling = math.ceil((base + eco["cleanRaceBonus"]) * max(eco["difficultyMultipliers"]) * eco["multiplayerMultiplier"])
+
+    conn = get_db()
+    try:
+        last = conn.execute("SELECT played_at FROM race_history WHERE username = ? COLLATE NOCASE ORDER BY id DESC LIMIT 1",
+                            (row["username"],)).fetchone()
+    finally:
+        conn.close()
+    if last is not None:
+        try:
+            elapsed = (_now() - datetime.datetime.fromisoformat(last["played_at"])).total_seconds()
+        except ValueError:
+            elapsed = MIN_RACE_SECONDS
+        if elapsed < MIN_RACE_SECONDS:
+            return 0
+    return ceiling
 
 
 def db_save_profile(data: dict, token: str = None):
@@ -857,6 +886,8 @@ def db_save_profile(data: dict, token: str = None):
         has_race = isinstance(rr, dict)
         position = as_int(rr.get("position"), 1, 99, 99) if has_race else 0
         ceiling = race_reward_ceiling(position, row) if has_race else 0
+        if has_race and ceiling == 0:
+            has_race = False     # claimed too soon after the previous race: nothing about it is accepted (no coins, stats or history)
 
         req_oc = as_int(data.get("ownedCars"), 0, 0xFFFFFFFF, row["owned_cars"]) | 1
         req_oe = as_int(data.get("ownedEngines"), 0, 0xFFFFFFFF, row["owned_engines"]) | 1
@@ -898,7 +929,7 @@ def db_save_profile(data: dict, token: str = None):
         """, (coins, oc, oe, sc, se, wins, podiums, races, row["id"]))
 
         if has_race:
-            now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            now = _now().isoformat()      # the same clock the rate limit reads
             conn.execute("""
                 INSERT INTO race_history (username, position, coins_earned, car_id, engine_id, played_at)
                 VALUES (?, ?, ?, ?, ?, ?)
