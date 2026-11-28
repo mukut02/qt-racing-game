@@ -301,8 +301,8 @@ docs/
 
 ### T6 Headless smoke and golden images
 **Depends on:** T1, A4  **Files:** `tools/capture_screenshots.cpp`, `tests/CMakeLists.txt`  **Size:** S
-- [ ] Register `capture_screenshots` as a CTest test that writes into a temp dir and fails if any image is missing or a single solid colour.
-- [ ] Optional: compare against `docs/baseline/` with a per-pixel tolerance, to catch renderer refactor regressions in **E1** and **R2**.
+- [x] Register `capture_screenshots` as a CTest test that writes into a temp dir and fails if any image is missing or a single solid colour.
+- [ ] Optional *(blocked: the renderer still uses unseeded `QRandomGenerator::global()`, so two runs of the same build already differ; seed it first, see E3)*: compare against `docs/baseline/` with a per-pixel tolerance, to catch renderer refactor regressions in **E1** and **R2**.
 
 ---
 

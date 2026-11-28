@@ -18,3 +18,9 @@ apex_add_test(tst_fixed_timestep SOURCES tst_fixed_timestep.cpp)
 apex_add_test(tst_track SOURCES tst_track.cpp)
 apex_add_test(tst_standings SOURCES tst_standings.cpp)
 apex_add_test(tst_physics SOURCES tst_physics.cpp)
+
+# Headless smoke test: runs the screenshot tool and checks its output.
+apex_add_test(tst_screenshots SOURCES tst_screenshots.cpp)
+target_compile_definitions(tst_screenshots PRIVATE CAPTURE_EXE_PATH="$<TARGET_FILE:capture_screenshots>")
+add_dependencies(tst_screenshots capture_screenshots)
+set_tests_properties(tst_screenshots PROPERTIES TIMEOUT 180)
