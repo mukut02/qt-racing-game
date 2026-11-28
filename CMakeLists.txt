@@ -52,6 +52,8 @@ add_library(apex_sim STATIC
     src/engine/GameEngine.cpp
     src/engine/Track.h
     src/engine/Track.cpp
+    src/engine/RivalAI.h
+    src/engine/RivalAI.cpp
     src/profile/PlayerProfile.h
     src/profile/PlayerProfile.cpp
 )

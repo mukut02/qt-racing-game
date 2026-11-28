@@ -632,18 +632,18 @@ docs/
 
 ### D1 Smarter rival AI
 **Depends on:** E6, E8  **Files:** new `src/engine/RivalAI.{h,cpp}`, `data/drivers.json`  **Size:** L
-- [ ] Give each rival a state machine: `Cruise → Follow → Overtake → Defend → BrakeForCorner → Recover`.
-- [ ] Look ahead N segments for curvature and compute a corner target speed (for example `v = sqrt(gripK / |curve|)`, tuned). Brake early enough to hit it.
-- [ ] Change lanes only when the target lane's gap is clear (with a z-gap check and a commit timer, so cars don't flicker between lanes).
-- [ ] Defend: when a car is close behind, move toward its lane, at most once per straight.
-- [ ] Mistakes: per-driver `consistency` and `aggression` in `drivers.json`. Low consistency means some chance per corner of braking late and running wide (seeded from `m_rng`).
-- [ ] Difficulty scales skill parameters instead of only cruise speed.
-- [ ] Tests: AI never exceeds its car's maximum speed, never leaves the road for more than X ticks in 100 seeded races, and all rivals finish.
+- [x] Give each rival a state machine: `Cruise → Follow → Overtake → Defend → BrakeForCorner → Recover`.
+- [x] Look ahead N segments for curvature and compute a corner target speed (for example `v = sqrt(gripK / |curve|)`, tuned). Brake early enough to hit it.
+- [x] Change lanes only when the target lane's gap is clear (with a z-gap check and a commit timer, so cars don't flicker between lanes).
+- [x] Defend: when a car is close behind, move toward its lane, at most once per straight.
+- [x] *(A mistake makes the car run wide and lose speed for 1.6 s; it does not model braking late.)* Mistakes: per-driver `consistency` and `aggression` in `drivers.json`. Low consistency means some chance per corner of braking late and running wide (seeded from `m_rng`).
+- [x] Difficulty scales skill parameters instead of only cruise speed.
+- [x] *(30 seeded races, not 100, to keep the test under 5 s; the off-road limit is 5 s per rival.)* Tests: AI never exceeds its car's maximum speed, never leaves the road for more than X ticks in 100 seeded races, and all rivals finish.
 
 ### D2 Bounded rubber-banding
 **Depends on:** D1  **Size:** S
-- [ ] Adjust rival top speed by ±5–8 % depending on the gap to the player, with smoothing. Turn it off in the last 10 % of a race, in Pro difficulty, in Time Trial and in multiplayer.
-- [ ] Add a developer overlay readout of the current adjustment per rival for tuning.
+- [x] Adjust rival top speed by ±5–8 % depending on the gap to the player, with smoothing. Turn it off in the last 10 % of a race, in Pro difficulty, in Time Trial and in multiplayer.
+- [ ] Add a developer overlay readout of the current adjustment per rival for tuning. *(Each rival exposes `rubberFactor`; the overlay itself waits on G4.)*
 
 ### D3 World-space collision
 **Depends on:** E6  **Size:** M

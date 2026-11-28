@@ -834,6 +834,8 @@ NPCCar GameEngine::assignDriver(int i, const GridPlan& plan) {
     npc.speed = 0.0; // Starts stationary on the Starting Grid with the player!
     npc.maxSpeed = qBound(dd.minSpeed, drv.baseSpeed + plan.diffBoost, dd.maxSpeed);
     npc.accelRate = drv.baseAccel + plan.accelBoost;
+    npc.consistency = qBound(0.0, drv.consistency + dd.difficulties[qBound(0, int(m_difficulty), 2)].consistencyShift, 1.0);
+    npc.aggression = drv.aggression;
     npc.hasFinished = false;
     npc.finishTime = 0.0;
     return npc;
@@ -1020,20 +1022,56 @@ void GameEngine::findLeadCar(int rivalIndex, qreal& minLeadDist, qreal& leadSpee
     }
 }
 
-// Competitive motorsport pack pacing: rivals race aggressively at up to 172-198 km/h.
+// Rival speed control (plan D1/D2): carry speed through bends by braking early enough, follow slower cars, accelerate
+// on straights, and let rubber-banding nudge the top speed by a few percent. Drivers with low consistency sometimes
+// get a bend wrong: they run wide and lose speed (Recover).
 void GameEngine::updateRivalSpeed(NPCCar& npc, qreal minLeadDist, qreal leadSpeed, qreal dt) {
-    qreal relDist = npc.worldZ - m_player.worldZ;
-    qreal targetRaceSpeed = npc.maxSpeed;
-    if (relDist < -250.0 && !npc.hasFinished) {
-        // Trailing rivals slipstream and attempt to counter-attack at near top speed
-        targetRaceSpeed = qBound(165.0, m_player.speed * 0.98, npc.maxSpeed);
+    const DriverData& dd = driverData();
+    const qreal progress = qBound(0.0, npc.worldZ / qMax(1.0, m_player.finishLineZ), 1.0);
+    npc.rubberFactor = rivalai::rubberBandFactor(npc.worldZ - m_player.worldZ, progress, static_cast<int>(m_difficulty),
+                                                 !m_remoteCars.isEmpty(), npc.rubberFactor, dt);
+    const qreal topSpeed = qMin(npc.maxSpeed * npc.rubberFactor, dd.maxSpeed); // never above the global speed cap
+    const qreal skill = 0.9 + 0.2 * npc.consistency;
+    npc.cornerTarget = rivalai::cornerTargetSpeed(m_track, npc.worldZ, 14, topSpeed, skill);
+
+    const bool cornerAhead = npc.cornerTarget < topSpeed - 5.0;
+    if (cornerAhead && !npc.inCorner) {
+        npc.inCorner = true; // entering a bend: the driver may get it wrong
+        if (npc.aiState != RIVAL_RECOVER && m_rng.generateDouble() < (1.0 - npc.consistency) * 0.6) {
+            npc.aiState = RIVAL_RECOVER;
+            npc.aiTimer = 1.6;
+        }
+    } else if (!cornerAhead) {
+        npc.inCorner = false;
+        npc.defendedThisStraight = false;
     }
 
-    if (minLeadDist < 220.0 && npc.laneChangeTimer <= 1.2) {
+    qreal targetRaceSpeed = topSpeed;
+    qreal relDist = npc.worldZ - m_player.worldZ;
+    if (relDist < -250.0 && !npc.hasFinished) {
+        // Trailing rivals slipstream and attempt to counter-attack at near top speed
+        targetRaceSpeed = qBound(165.0, m_player.speed * 0.98, topSpeed);
+    }
+    if (npc.aiState == RIVAL_RECOVER) {
+        npc.aiTimer -= dt;
+        targetRaceSpeed = qMin(targetRaceSpeed, npc.cornerTarget * 0.88);
+        // Running wide: drift towards the nearer road edge until the car is back under control.
+        npc.x = qBound(-1.12, npc.x + ((npc.x >= 0) ? 0.25 : -0.25) * dt, 1.12);
+        if (npc.aiTimer <= 0) npc.aiState = RIVAL_CRUISE;
+    }
+
+    if (npc.speed > npc.cornerTarget + 4.0) {
+        // Brake early enough to hit the bend speed.
+        if (npc.aiState != RIVAL_RECOVER) npc.aiState = RIVAL_BRAKE_FOR_CORNER;
+        npc.isBraking = true;
+        npc.speed -= 55.0 * dt;
+    } else if (minLeadDist < 220.0 && npc.laneChangeTimer <= 1.2) {
+        if (npc.aiState != RIVAL_RECOVER) npc.aiState = RIVAL_FOLLOW;
         npc.isBraking = (npc.speed > leadSpeed + 8.0);
         qreal followSpd = qMax(140.0, leadSpeed - 3.0);
         npc.speed += (followSpd - npc.speed) * 3.5 * dt;
     } else {
+        if (npc.aiState == RIVAL_BRAKE_FOR_CORNER || npc.aiState == RIVAL_FOLLOW) npc.aiState = RIVAL_CRUISE;
         npc.isBraking = false;
         if (npc.speed < targetRaceSpeed) {
             npc.speed += npc.accelRate * dt;
@@ -1044,10 +1082,32 @@ void GameEngine::updateRivalSpeed(NPCCar& npc, qreal minLeadDist, qreal leadSpee
     }
 }
 
-// Overtaking AI across the four one-way racing lanes: move over when blocked and the neighbouring lane is clear.
+// Lane decisions: overtake when blocked and the next lane is clear (with a commit timer, so cars never flicker between
+// lanes), and defend once per straight by moving into the lane of a car closing in from behind.
 void GameEngine::updateRivalLane(int rivalIndex, NPCCar& npc, qreal minLeadDist, qreal dt) {
     npc.laneChangeTimer += dt;
-    if (minLeadDist < 320.0 && npc.laneChangeTimer > 1.2) {
+    if (npc.laneChangeTimer <= 1.2) return; // committed to the last move
+
+    // Defend: a faster car right behind, in my lane, and I am the aggressive type.
+    if (!npc.defendedThisStraight && !npc.inCorner && npc.aggression > 0.5) {
+        const qreal behind = npc.worldZ - m_player.worldZ; // positive: the player is behind me
+        if (behind > 60.0 && behind < 260.0 && qAbs(m_player.x - npc.x) < 0.6 && m_player.speed > npc.speed) {
+            int lane = 0;
+            for (int l = 1; l < 4; ++l) {
+                if (qAbs(kLaneCoords[l] - m_player.x) < qAbs(kLaneCoords[lane] - m_player.x)) lane = l;
+            }
+            if (lane != npc.assignedLane && qAbs(lane - npc.assignedLane) <= 1) {
+                npc.defendedThisStraight = true;
+                npc.laneChangeTimer = 0;
+                npc.assignedLane = lane;
+                npc.targetX = kLaneCoords[lane];
+                if (npc.aiState != RIVAL_RECOVER) npc.aiState = RIVAL_DEFEND;
+                return;
+            }
+        }
+    }
+
+    if (minLeadDist < 320.0) {
         npc.laneChangeTimer = 0;
         int curLane = qBound(0, npc.assignedLane, 3);
         int bestLane = curLane;
@@ -1066,6 +1126,7 @@ void GameEngine::updateRivalLane(int rivalIndex, NPCCar& npc, qreal minLeadDist,
                 break;
             }
         }
+        if (bestLane != curLane && npc.aiState != RIVAL_RECOVER) npc.aiState = RIVAL_OVERTAKE;
         npc.assignedLane = bestLane;
         npc.targetX = kLaneCoords[bestLane];
     }

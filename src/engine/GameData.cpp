@@ -89,12 +89,12 @@ struct Store {
         const QJsonObject d = readJson("drivers");
         for (const QJsonValue v : d["drivers"].toArray()) {
             const QJsonObject o = v.toObject();
-            drivers.drivers.append({o["name"].toString(), static_cast<VehicleType>(o["vehicle"].toInt()), o["lane"].toInt(), o["baseSpeed"].toDouble(), o["baseAccel"].toDouble()});
+            drivers.drivers.append({o["consistency"].toDouble(0.85), o["aggression"].toDouble(0.5), o["name"].toString(), static_cast<VehicleType>(o["vehicle"].toInt()), o["lane"].toInt(), o["baseSpeed"].toDouble(), o["baseAccel"].toDouble()});
         }
         const QJsonArray diffs = d["difficulties"].toArray();
         for (int i = 0; i < 3 && i < diffs.size(); ++i) {
             const QJsonObject o = diffs[i].toObject();
-            drivers.difficulties[i] = {o["rivalCount"].toInt(), o["speedBoost"].toDouble(), o["accelBoost"].toDouble()};
+            drivers.difficulties[i] = {o["consistencyShift"].toDouble(0.0), o["rivalCount"].toInt(), o["speedBoost"].toDouble(), o["accelBoost"].toDouble()};
             if (drivers.difficulties[i].rivalCount > drivers.drivers.size()) qFatal("GameData: drivers.json has fewer drivers than a difficulty needs");
         }
         drivers.trackDifficultySpeedStep = d["trackDifficultySpeedStep"].toDouble();

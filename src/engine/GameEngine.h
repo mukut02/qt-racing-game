@@ -4,6 +4,7 @@
 #include "Track.h"
 #include "InputFrame.h"
 #include "EngineEvents.h"
+#include "RivalAI.h"
 #include <functional>
 #include "GameData.h"
 #include "PlayerProfile.h"
@@ -60,6 +61,16 @@ struct NPCCar {
     qreal finishTime = 0.0;
     qreal accelRate = 48.0;
     bool isRemotePlayer = false;
+
+    // Rival driving state (plan D1/D2)
+    int aiState = 0;   // RivalState
+    qreal aiTimer = 0; // time left in a timed state (Recover)
+    bool defendedThisStraight = false;
+    qreal consistency = 0.85;   // 0..1: low means more mistakes
+    qreal aggression = 0.5;     // 0..1: willingness to defend and to dive for gaps
+    qreal rubberFactor = 1.0;   // current top-speed scale from rubber-banding (read by the developer overlay)
+    qreal cornerTarget = 999.0; // km/h the driver is aiming for through the next bend
+    bool inCorner = false;
 };
 
 enum InfotainmentMode {

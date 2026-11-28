@@ -20,7 +20,8 @@
         "required": [
           "rivalCount",
           "speedBoost",
-          "accelBoost"
+          "accelBoost",
+          "consistencyShift"
         ],
         "properties": {
           "rivalCount": {
@@ -33,6 +34,11 @@
           },
           "accelBoost": {
             "type": "number"
+          },
+          "consistencyShift": {
+            "type": "number",
+            "minimum": -0.5,
+            "maximum": 0.5
           }
         }
       }
@@ -59,7 +65,9 @@
           "vehicle",
           "lane",
           "baseSpeed",
-          "baseAccel"
+          "baseAccel",
+          "consistency",
+          "aggression"
         ],
         "properties": {
           "name": {
@@ -83,6 +91,16 @@
           "baseAccel": {
             "type": "number",
             "minimum": 0
+          },
+          "consistency": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "aggression": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
           }
         }
       }

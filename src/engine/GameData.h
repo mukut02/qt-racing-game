@@ -81,6 +81,8 @@ const TrackMeta& trackMeta(TrackTheme theme);
 
 // Rival roster and per-difficulty field tuning from data/drivers.json.
 struct DriverSpec {
+    qreal consistency = 0.85; // 0..1, low = more mistakes in corners
+    qreal aggression = 0.5;   // 0..1, willingness to defend and dive
     QString name;
     VehicleType vehicle = VEHICLE_SPORTS_RED;
     int lane = 0;
@@ -88,6 +90,7 @@ struct DriverSpec {
     qreal baseAccel = 0;
 };
 struct DifficultySpec {
+    qreal consistencyShift = 0; // added to every driver's consistency
     int rivalCount = 0;
     qreal speedBoost = 0;
     qreal accelBoost = 0;

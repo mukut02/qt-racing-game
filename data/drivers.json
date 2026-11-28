@@ -3,17 +3,20 @@
     {
       "rivalCount": 5,
       "speedBoost": -8.0,
-      "accelBoost": -3.0
+      "accelBoost": -3.0,
+      "consistencyShift": -0.15
     },
     {
       "rivalCount": 9,
       "speedBoost": 0.0,
-      "accelBoost": 0.0
+      "accelBoost": 0.0,
+      "consistencyShift": 0.0
     },
     {
       "rivalCount": 15,
       "speedBoost": 4.0,
-      "accelBoost": 5.0
+      "accelBoost": 5.0,
+      "consistencyShift": 0.08
     }
   ],
   "trackDifficultySpeedStep": 2.0,
@@ -25,105 +28,135 @@
       "vehicle": 0,
       "lane": 0,
       "baseSpeed": 198.0,
-      "baseAccel": 48.0
+      "baseAccel": 48.0,
+      "consistency": 0.95,
+      "aggression": 0.9
     },
     {
       "name": "NITRO RS",
       "vehicle": 1,
       "lane": 2,
       "baseSpeed": 196.0,
-      "baseAccel": 46.5
+      "baseAccel": 46.5,
+      "consistency": 0.93,
+      "aggression": 0.7
     },
     {
       "name": "COBRA V8",
       "vehicle": 3,
       "lane": 1,
       "baseSpeed": 194.0,
-      "baseAccel": 45.0
+      "baseAccel": 45.0,
+      "consistency": 0.9,
+      "aggression": 0.5
     },
     {
       "name": "TITAN GTR",
       "vehicle": 2,
       "lane": 3,
       "baseSpeed": 192.0,
-      "baseAccel": 44.0
+      "baseAccel": 44.0,
+      "consistency": 0.88,
+      "aggression": 0.8
     },
     {
       "name": "PHANTOM X",
       "vehicle": 0,
       "lane": 0,
       "baseSpeed": 190.0,
-      "baseAccel": 43.0
+      "baseAccel": 43.0,
+      "consistency": 0.86,
+      "aggression": 0.6
     },
     {
       "name": "FALCON R",
       "vehicle": 3,
       "lane": 3,
       "baseSpeed": 188.0,
-      "baseAccel": 42.0
+      "baseAccel": 42.0,
+      "consistency": 0.84,
+      "aggression": 0.4
     },
     {
       "name": "BLITZ EVO",
       "vehicle": 1,
       "lane": 1,
       "baseSpeed": 186.0,
-      "baseAccel": 41.0
+      "baseAccel": 41.0,
+      "consistency": 0.82,
+      "aggression": 0.7
     },
     {
       "name": "APEX FURY",
       "vehicle": 0,
       "lane": 2,
       "baseSpeed": 184.0,
-      "baseAccel": 40.0
+      "baseAccel": 40.0,
+      "consistency": 0.8,
+      "aggression": 0.9
     },
     {
       "name": "HYPERION Z",
       "vehicle": 2,
       "lane": 0,
       "baseSpeed": 182.0,
-      "baseAccel": 39.0
+      "baseAccel": 39.0,
+      "consistency": 0.78,
+      "aggression": 0.5
     },
     {
       "name": "SHADOW M8",
       "vehicle": 1,
       "lane": 3,
       "baseSpeed": 180.0,
-      "baseAccel": 38.0
+      "baseAccel": 38.0,
+      "consistency": 0.76,
+      "aggression": 0.6
     },
     {
       "name": "VALKYRIE S",
       "vehicle": 0,
       "lane": 1,
       "baseSpeed": 178.0,
-      "baseAccel": 37.0
+      "baseAccel": 37.0,
+      "consistency": 0.74,
+      "aggression": 0.8
     },
     {
       "name": "TEMPEST RS",
       "vehicle": 3,
       "lane": 2,
       "baseSpeed": 176.0,
-      "baseAccel": 36.0
+      "baseAccel": 36.0,
+      "consistency": 0.72,
+      "aggression": 0.3
     },
     {
       "name": "MONARCH V12",
       "vehicle": 2,
       "lane": 0,
       "baseSpeed": 175.0,
-      "baseAccel": 35.0
+      "baseAccel": 35.0,
+      "consistency": 0.7,
+      "aggression": 0.7
     },
     {
       "name": "SPECTRE GT",
       "vehicle": 1,
       "lane": 3,
       "baseSpeed": 174.0,
-      "baseAccel": 34.0
+      "baseAccel": 34.0,
+      "consistency": 0.68,
+      "aggression": 0.4
     },
     {
       "name": "KRAKEN R",
       "vehicle": 3,
       "lane": 1,
       "baseSpeed": 172.0,
-      "baseAccel": 33.0
+      "baseAccel": 33.0,
+      "consistency": 0.66,
+      "aggression": 0.6
     }
   ]
 }
