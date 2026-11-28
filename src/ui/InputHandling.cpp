@@ -1,0 +1,913 @@
+#include "GameWindow.h"
+#include <QPainter>
+#include <QPainterPath>
+#include <QMouseEvent>
+#include <QFont>
+#include <QRandomGenerator>
+#include <QInputDialog>
+#include <QtMath>
+
+void GameWindow::keyPressEvent(QKeyEvent* event) {
+    if (m_showMainMenu && (m_showAccountModal || !m_engine.getProfile().isLoggedIn)) {
+        int k = event->key();
+        if (k == Qt::Key_Tab || k == Qt::Key_Down || k == Qt::Key_Up) {
+            m_loginFocusField = (m_loginFocusField == 0) ? 1 : 0;
+            update();
+            return;
+        }
+        if (k == Qt::Key_Return || k == Qt::Key_Enter) {
+            submitAccountLoginOrRegister();
+            update();
+            return;
+        }
+        if (k == Qt::Key_Escape && m_engine.getProfile().isLoggedIn) {
+            m_showAccountModal = false;
+            update();
+            return;
+        }
+        if (k == Qt::Key_Backspace) {
+            if (m_loginFocusField == 0 && !m_loginUsername.isEmpty()) {
+                m_loginUsername.chop(1);
+            } else if (m_loginFocusField == 1 && !m_loginPassword.isEmpty()) {
+                m_loginPassword.chop(1);
+            }
+            update();
+            return;
+        }
+        QString txt = event->text();
+        if (!txt.isEmpty() && txt[0].isPrint() && k != Qt::Key_Tab && k != Qt::Key_Return && k != Qt::Key_Enter) {
+            if (m_loginFocusField == 0 && m_loginUsername.length() < 24) {
+                m_loginUsername += txt;
+            } else if (m_loginFocusField == 1 && m_loginPassword.length() < 32) {
+                m_loginPassword += txt;
+            }
+            update();
+            return;
+        }
+        return;
+    }
+
+    if (event->isAutoRepeat()) {
+        QWidget::keyPressEvent(event);
+        return;
+    }
+
+    switch (event->key()) {
+        case Qt::Key_W:
+        case Qt::Key_Up:
+            m_keyGas = true;
+            m_engine.setThrottle(true);
+            break;
+        case Qt::Key_S:
+        case Qt::Key_Down:
+            m_keyBrake = true;
+            m_engine.setBrake(true);
+            break;
+        case Qt::Key_A:
+        case Qt::Key_Left:
+            m_engine.setSteerLeft(true);
+            break;
+        case Qt::Key_D:
+        case Qt::Key_Right:
+            m_engine.setSteerRight(true);
+            break;
+        case Qt::Key_B:
+            m_engine.setLookBack(true);
+            break;
+        case Qt::Key_Q:
+            m_engine.setLookLeft(true);
+            break;
+        case Qt::Key_E:
+            m_engine.setLookRight(true);
+            break;
+        case Qt::Key_X:
+            m_engine.toggleWipers();
+            break;
+        case Qt::Key_Space:
+            m_engine.setHandbrake(true);
+            break;
+        case Qt::Key_H:
+            m_engine.setHorn(true);
+            break;
+        case Qt::Key_N:
+            m_engine.cycleTimeOfDay();
+            NetworkManager::instance().notifyTrackChange(
+                static_cast<int>(m_engine.getCurrentTheme()),
+                static_cast<int>(m_engine.getTimeOfDay()));
+            break;
+        case Qt::Key_1:
+            m_engine.toggleZBuffer3DMode();
+            update();
+            break;
+        case Qt::Key_2:
+            m_engine.toggleAdas();
+            update();
+            break;
+        case Qt::Key_3:
+            m_engine.toggleArGuides();
+            update();
+            break;
+        case Qt::Key_4:
+            m_engine.cyclePixelSize(1);
+            update();
+            break;
+        case Qt::Key_P:
+            m_engine.toggleMusicPlay();
+            break;
+        case Qt::Key_BracketRight:
+            m_engine.nextMusicTrack();
+            break;
+        case Qt::Key_BracketLeft:
+            m_engine.prevMusicTrack();
+            break;
+        case Qt::Key_I:
+            m_engine.nextWebPage();
+            break;
+        case Qt::Key_Tab:
+            m_engine.cycleInfotainmentMode();
+            break;
+        case Qt::Key_Return:
+        case Qt::Key_Enter:
+            if (m_showMainMenu && !m_isTransitioningToRace) {
+                startTransitionToRace(false);
+                update();
+            }
+            break;
+        case Qt::Key_M:
+        case Qt::Key_T:
+        case Qt::Key_Escape:
+            if (m_showMainMenu && !m_isTransitioningToRace) {
+                startTransitionToRace(false);
+            } else {
+                m_isTransitioningToRace = false;
+                m_showMainMenu = true;
+            }
+            update();
+            break;
+        case Qt::Key_O:
+            m_menuTab = 2;
+            m_showMultiplayerTab = true;
+            m_isTransitioningToRace = false;
+            m_showMainMenu = true;
+            update();
+            break;
+        case Qt::Key_F5:
+            NetworkManager::instance().sendQuickChat("Nice driving!");
+            break;
+        case Qt::Key_F6:
+            NetworkManager::instance().sendQuickChat("Eat my dust!");
+            break;
+        case Qt::Key_F7:
+            NetworkManager::instance().sendQuickChat("See you at the finish line!");
+            break;
+        case Qt::Key_C:
+        case Qt::Key_V:
+            m_engine.toggleCameraView();
+            update();
+            break;
+        case Qt::Key_G:
+            m_engine.toggleAdas();
+            update();
+            break;
+        case Qt::Key_F:
+            m_engine.toggleArGuides();
+            update();
+            break;
+        case Qt::Key_Z:
+        case Qt::Key_L:
+            m_engine.toggleZBuffer3DMode();
+            update();
+            break;
+        case Qt::Key_J:
+            m_engine.cyclePixelSize(1);
+            update();
+            break;
+        case Qt::Key_K:
+            m_engine.toggleCrtScanlines();
+            update();
+            break;
+        case Qt::Key_5:
+            m_engine.setPixelSizePreset(0);
+            update();
+            break;
+        case Qt::Key_6:
+            m_engine.setPixelSizePreset(1);
+            update();
+            break;
+        case Qt::Key_7:
+            m_engine.setPixelSizePreset(2);
+            update();
+            break;
+        case Qt::Key_8:
+            m_engine.setPixelSizePreset(3);
+            update();
+            break;
+        case Qt::Key_9:
+            m_engine.setPixelSizePreset(4);
+            update();
+            break;
+        case Qt::Key_Y:
+            m_engine.fieldRepair();
+            update();
+            break;
+        case Qt::Key_F1:
+            handleCarSelectionOrPurchase(0);
+            break;
+        case Qt::Key_F2:
+            handleCarSelectionOrPurchase(1);
+            break;
+        case Qt::Key_F3:
+            handleCarSelectionOrPurchase(2);
+            break;
+        case Qt::Key_F4:
+            handleCarSelectionOrPurchase(3);
+            break;
+        case Qt::Key_R:
+            m_engine.resetPlayer();
+            if (NetworkManager::instance().isConnected()) {
+                NetworkManager::instance().resetPeersToStartingGrid(m_engine);
+            }
+            break;
+        default:
+            QWidget::keyPressEvent(event);
+            break;
+    }
+}
+
+void GameWindow::keyReleaseEvent(QKeyEvent* event) {
+    if (event->isAutoRepeat()) {
+        QWidget::keyReleaseEvent(event);
+        return;
+    }
+
+    switch (event->key()) {
+        case Qt::Key_W:
+        case Qt::Key_Up:
+            m_keyGas = false;
+            m_engine.setThrottle(m_mouseGas);
+            break;
+        case Qt::Key_S:
+        case Qt::Key_Down:
+            m_keyBrake = false;
+            m_engine.setBrake(m_mouseBrake);
+            break;
+        case Qt::Key_A:
+        case Qt::Key_Left:
+            m_engine.setSteerLeft(false);
+            break;
+        case Qt::Key_D:
+        case Qt::Key_Right:
+            m_engine.setSteerRight(false);
+            break;
+        case Qt::Key_B:
+            m_engine.setLookBack(false);
+            break;
+        case Qt::Key_Q:
+            m_engine.setLookLeft(false);
+            break;
+        case Qt::Key_E:
+            m_engine.setLookRight(false);
+            break;
+        case Qt::Key_Space:
+            m_engine.setHandbrake(false);
+            break;
+        case Qt::Key_H:
+            m_engine.setHorn(false);
+            break;
+        default:
+            QWidget::keyReleaseEvent(event);
+            break;
+    }
+}
+
+void GameWindow::focusOutEvent(QFocusEvent* event) {
+    Q_UNUSED(event);
+    m_keyGas = false;
+    m_keyBrake = false;
+    m_mouseGas = false;
+    m_mouseBrake = false;
+    m_engine.setThrottle(false);
+    m_engine.setBrake(false);
+    m_engine.setSteerLeft(false);
+    m_engine.setSteerRight(false);
+    m_engine.setHandbrake(false);
+    m_engine.setLookBack(false);
+    m_engine.setLookLeft(false);
+    m_engine.setLookRight(false);
+    m_engine.setHorn(false);
+    QWidget::focusOutEvent(event);
+}
+
+void GameWindow::mousePressEvent(QMouseEvent* event) {
+    QPoint pos = event->pos();
+    m_mousePos = pos;
+
+    if (m_showMainMenu && !m_isTransitioningToRace) {
+        // If Account Login / Register Modal is active, handle its interactions exclusively
+        if (m_showAccountModal || !m_engine.getProfile().isLoggedIn) {
+            if (m_loginSignInTabRect.contains(pos)) {
+                m_loginRegisterMode = false;
+                m_loginStatusMsg.clear();
+                update();
+                return;
+            }
+            if (m_loginRegisterTabRect.contains(pos)) {
+                m_loginRegisterMode = true;
+                m_loginStatusMsg.clear();
+                update();
+                return;
+            }
+            if (m_loginUserBoxRect.contains(pos)) {
+                m_loginFocusField = 0;
+                bool ok = false;
+                QString text = QInputDialog::getText(
+                    this,
+                    m_loginRegisterMode ? "Create Account - Username" : "Sign In - Username",
+                    "Enter Driver Account Username:",
+                    QLineEdit::Normal,
+                    m_loginUsername,
+                    &ok);
+                if (ok) {
+                    m_loginUsername = text.trimmed();
+                    m_loginFocusField = 1;
+                }
+                update();
+                return;
+            }
+            if (m_loginPassBoxRect.contains(pos)) {
+                m_loginFocusField = 1;
+                bool ok = false;
+                QString text = QInputDialog::getText(
+                    this,
+                    m_loginRegisterMode ? "Create Account - Password" : "Sign In - Password",
+                    "Enter Account Password (min 4 chars):",
+                    m_showPasswordPlain ? QLineEdit::Normal : QLineEdit::Password,
+                    m_loginPassword,
+                    &ok);
+                if (ok) {
+                    m_loginPassword = text;
+                }
+                update();
+                return;
+            }
+            if (m_loginShowPassRect.contains(pos)) {
+                m_showPasswordPlain = !m_showPasswordPlain;
+                update();
+                return;
+            }
+            if (m_loginSubmitBtnRect.contains(pos)) {
+                m_loginRegisterMode = false;
+                submitAccountLoginOrRegister();
+                update();
+                return;
+            }
+            if (m_registerDirectBtnRect.contains(pos)) {
+                m_loginRegisterMode = true;
+                submitAccountLoginOrRegister();
+                update();
+                return;
+            }
+            if (m_engine.getProfile().isLoggedIn && m_loginCloseBtnRect.contains(pos)) {
+                m_showAccountModal = false;
+                update();
+                return;
+            }
+            for (const auto& chip : m_savedUserChips) {
+                if (chip.first.contains(pos)) {
+                    m_loginUsername = chip.second;
+                    m_loginPassword.clear();
+                    m_loginRegisterMode = false;
+                    m_loginFocusField = 1;
+                    m_loginStatusMsg = QString("Selected account '%1'. Enter password to sign in.").arg(chip.second);
+                    m_loginStatusIsError = false;
+                    update();
+                    return;
+                }
+            }
+            return;
+        }
+
+        // Top-Left Driver Account Badge click -> Open Switch Account / Logout Portal
+        if (m_accountBadgeRect.contains(pos)) {
+            m_showAccountModal = true;
+            m_loginPassword.clear();
+            m_loginStatusMsg = QString("Currently signed in as '%1'. Sign into another account or create a new one.")
+                                   .arg(m_engine.getProfile().username);
+            m_loginStatusIsError = false;
+            update();
+            return;
+        }
+
+        if (m_soloTabBtn.contains(pos)) {
+            m_menuTab = 0;
+            m_showMultiplayerTab = false;
+            update();
+            return;
+        }
+        if (m_garageTabBtn.contains(pos)) {
+            m_menuTab = 1;
+            m_showMultiplayerTab = false;
+            m_previewCarIdx = m_engine.getPlayer().selectedCar;
+            m_previewEngineIdx = m_engine.getPlayer().selectedEngine;
+            update();
+            return;
+        }
+        if (m_mpTabBtn.contains(pos)) {
+            m_menuTab = 2;
+            m_showMultiplayerTab = true;
+            update();
+            return;
+        }
+
+        // TAB 1: GARAGE (CARS & ENGINES UNLOCK / TUNING SHOP)
+        if (m_menuTab == 1) {
+            for (int i = 0; i < kCarCount; ++i) {
+                if (m_garageCarCards[i].contains(pos)) {
+                    int carIdx = kCarDisplayOrder[i];
+                    handleCarSelectionOrPurchase(carIdx);
+                    return;
+                }
+            }
+            for (int e = 0; e < kEngineCount; ++e) {
+                if (m_garageEngineCards[e].contains(pos)) {
+                    handleEngineSelectionOrPurchase(e);
+                    return;
+                }
+            }
+            if (m_resumeBtn.contains(pos)) {
+                startTransitionToRace(false);
+                update();
+                return;
+            }
+            if (m_repairBtn.contains(pos)) {
+                m_menuTab = 0;
+                m_showMultiplayerTab = false;
+                update();
+                return;
+            }
+            if (m_lightsBtn.contains(pos)) {
+                m_engine.cycleTimeOfDay();
+                NetworkManager::instance().notifyTrackChange(
+                    static_cast<int>(m_engine.getCurrentTheme()),
+                    static_cast<int>(m_engine.getTimeOfDay()));
+                update();
+                return;
+            }
+            return;
+        }
+
+        if (m_showMultiplayerTab || m_menuTab == 2) {
+            NetworkManager& net = NetworkManager::instance();
+
+            if (m_editNameBtn.contains(pos)) {
+                bool ok = false;
+                QString text = QInputDialog::getText(this, "Driver Callsign", "Enter your Driver Callsign:", QLineEdit::Normal, net.getLocalPlayerName(), &ok);
+                if (ok && !text.trimmed().isEmpty()) {
+                    net.setLocalPlayerName(text.trimmed());
+                    m_engine.getProfileMutable().driverName = text.trimmed();
+                    m_engine.getProfileMutable().save();
+                    update();
+                }
+                return;
+            }
+
+            if (m_relayServerBtn.contains(pos)) {
+                bool ok = false;
+                QString curRelay = net.getRelayServerEndpoint().isEmpty() ? "127.0.0.1:7779" : net.getRelayServerEndpoint();
+                QString text = QInputDialog::getText(
+                    this,
+                    "Cloud / Cross-LAN Relay Server",
+                    "Enter Relay Server host:port to connect across any two LANs (or leave blank for LAN-only):",
+                    QLineEdit::Normal,
+                    curRelay,
+                    &ok);
+                if (ok) {
+                    net.setRelayServerEndpoint(text.trimmed());
+                    m_engine.getProfileMutable().relayServer = net.getRelayServerEndpoint();
+                    m_engine.getProfileMutable().save();
+                    update();
+                }
+                return;
+            }
+
+            if (m_remoteHostBtn.contains(pos)) {
+                bool ok = false;
+                QString text = QInputDialog::getText(
+                    this,
+                    "Direct Remote Host IP / Domain",
+                    "Enter Remote Host IP:port or Tunnel (e.g. 203.0.113.5:7777 or AUTO):",
+                    QLineEdit::Normal,
+                    net.getRemoteHostEndpoint(),
+                    &ok);
+                if (ok) {
+                    net.setRemoteHostEndpoint(text.trimmed().isEmpty() ? "AUTO" : text.trimmed());
+                    update();
+                }
+                return;
+            }
+
+            // Multiplayer Lobby Supercar Selector (respects unlocked cars)
+            for (int c = 0; c < 4; ++c) {
+                if (m_mpCarButtons[c].contains(pos)) {
+                    handleCarSelectionOrPurchase(c);
+                    return;
+                }
+            }
+
+            // Multiplayer Lobby Circuit Selector (available pre-connection or to Host)
+            for (int t = 0; t < 4; ++t) {
+                if (m_mpTrackButtons[t].contains(pos)) {
+                    if (!net.isConnected() || net.isHost()) {
+                        selectTrack(static_cast<TrackTheme>(t));
+                        update();
+                    }
+                    return;
+                }
+            }
+
+            if (!net.isConnected()) {
+                if (m_hostRoomIdBox.contains(pos)) {
+                    bool ok = false;
+                    QString text = QInputDialog::getText(this, "Room ID", "Enter Room ID:", QLineEdit::Normal, m_hostRoomId, &ok);
+                    if (ok && !text.trimmed().isEmpty()) {
+                        m_hostRoomId = text.trimmed().toUpper();
+                        update();
+                    }
+                    return;
+                }
+                if (m_hostRandomIdBtn.contains(pos)) {
+                    static const QString prefixes[] = {"APEX", "TURBO", "VORTEX", "DRIFT", "NITRO", "CYBER", "HYPER", "MACH"};
+                    int pfx = QRandomGenerator::global()->generate() % 8;
+                    int num = QRandomGenerator::global()->bounded(100, 999);
+                    m_hostRoomId = QString("%1-%2").arg(prefixes[pfx]).arg(num);
+                    update();
+                    return;
+                }
+                if (m_hostPassBox.contains(pos)) {
+                    bool ok = false;
+                    QString text = QInputDialog::getText(this, "Room Password", "Enter Room Password (leave blank for open room):", QLineEdit::Normal, m_hostRoomPassword, &ok);
+                    if (ok) {
+                        m_hostRoomPassword = text.trimmed();
+                        update();
+                    }
+                    return;
+                }
+                if (m_createRoomBtn.contains(pos)) {
+                    m_lastAuthError.clear();
+                    net.notifyCarChange(m_engine.getPlayer().selectedCar);
+                    net.notifyTrackChange(
+                        static_cast<int>(m_engine.getCurrentTheme()),
+                        static_cast<int>(m_engine.getTimeOfDay()));
+                    net.startHostRoom(m_hostRoomId, m_hostRoomPassword, 7777, 7778);
+                    update();
+                    return;
+                }
+                for (const auto& chip : m_discoveredRoomChips) {
+                    if (chip.first.contains(pos)) {
+                        m_joinRoomId = chip.second;
+                        update();
+                        return;
+                    }
+                }
+                if (m_joinRoomIdBox.contains(pos)) {
+                    bool ok = false;
+                    QString text = QInputDialog::getText(this, "Room ID to Join", "Enter Room ID to join:", QLineEdit::Normal, m_joinRoomId, &ok);
+                    if (ok && !text.trimmed().isEmpty()) {
+                        m_joinRoomId = text.trimmed().toUpper();
+                        update();
+                    }
+                    return;
+                }
+                if (m_joinPassBox.contains(pos)) {
+                    bool ok = false;
+                    QString text = QInputDialog::getText(this, "Room Password", "Enter Room Password:", QLineEdit::Password, m_joinRoomPassword, &ok);
+                    if (ok) {
+                        m_joinRoomPassword = text.trimmed();
+                        update();
+                    }
+                    return;
+                }
+                if (m_enterRoomBtn.contains(pos)) {
+                    m_lastAuthError.clear();
+                    net.notifyCarChange(m_engine.getPlayer().selectedCar);
+                    net.joinRoom(m_joinRoomId, m_joinRoomPassword);
+                    update();
+                    return;
+                }
+            } else {
+                if (m_readyBtn.contains(pos)) {
+                    net.setReady(!net.isLocalReady());
+                    update();
+                    return;
+                }
+                if (m_startMpBtn.contains(pos)) {
+                    if (net.isHost()) {
+                        net.startRaceCountdown();
+                    }
+                    update();
+                    return;
+                }
+                if (m_disconnectBtn.contains(pos)) {
+                    net.disconnectSession();
+                    m_engine.clearAllRemotePlayers();
+                    update();
+                    return;
+                }
+            }
+            if (m_resumeBtn.contains(pos)) {
+                startTransitionToRace(false);
+                update();
+                return;
+            }
+            return;
+        }
+
+        // 1. Difficulty Buttons
+        for (int i = 0; i < 3; ++i) {
+            if (m_diffButtons[i].contains(pos)) {
+                m_engine.setDifficulty(static_cast<GameDifficulty>(i));
+                update();
+                return;
+            }
+        }
+
+        // 2. Time of Day Selection Buttons
+        for (int i = 0; i < 3; ++i) {
+            if (m_todButtons[i].contains(pos)) {
+                m_engine.setTimeOfDay(static_cast<TimeOfDay>(i));
+                NetworkManager::instance().notifyTrackChange(
+                    static_cast<int>(m_engine.getCurrentTheme()), i);
+                update();
+                return;
+            }
+        }
+
+        // 2b. Supercar Selection Buttons (4 Selectable Supercars + Garage Button)
+        for (int i = 0; i < 4; ++i) {
+            if (m_carButtons[i].contains(pos)) {
+                int carIdx = kCarDisplayOrder[i];
+                handleCarSelectionOrPurchase(carIdx);
+                return;
+            }
+        }
+        if (m_openGarageQuickBtn.contains(pos)) {
+            m_menuTab = 1;
+            m_showMultiplayerTab = false;
+            m_previewCarIdx = m_engine.getPlayer().selectedCar;
+            m_previewEngineIdx = m_engine.getPlayer().selectedEngine;
+            update();
+            return;
+        }
+
+        // 3. Track Cards — Select Track & Smooth Fade Transition into Race
+        for (int i = 0; i < 4; ++i) {
+            if (m_trackCards[i].contains(pos)) {
+                selectTrack(static_cast<TrackTheme>(i));
+                startTransitionToRace(false);
+                update();
+                return;
+            }
+        }
+
+        // 4. Quick Action Buttons
+        if (m_resumeBtn.contains(pos)) {
+            startTransitionToRace(false);
+            update();
+            return;
+        }
+        if (m_repairBtn.contains(pos)) {
+            startTransitionToRace(true);
+            update();
+            return;
+        }
+        if (m_lightsBtn.contains(pos)) {
+            m_engine.cycleTimeOfDay();
+            NetworkManager::instance().notifyTrackChange(
+                static_cast<int>(m_engine.getCurrentTheme()),
+                static_cast<int>(m_engine.getTimeOfDay()));
+            update();
+            return;
+        }
+        return;
+    }
+
+    int w = width();
+    int h = height();
+    const PlayerCar& player = m_engine.getPlayer();
+
+    // Finish Line Scoreboard Action Button Click
+    if (player.raceFinished) {
+        int bw = qMin(660, w - 40);
+        int bh = 408;
+        int bx = (w - bw) / 2;
+        int by = (h - bh) / 2 - 10;
+        QRect footRect(bx + 14, by + bh - 38, bw - 28, 26);
+        if (footRect.contains(pos)) {
+            m_engine.resetPlayer();
+            if (NetworkManager::instance().isConnected()) {
+                NetworkManager::instance().resetPeersToStartingGrid(m_engine);
+            }
+            update();
+            return;
+        }
+    }
+
+    // Touchscreen Dashboard Center Console Interaction (Web browser, Music player, GPS radar)
+    int pitchOffset = qRound(player.pitchG * 90.0);
+    int rollOffset = qRound(player.rollG * 60.0);
+    int vibX = (player.vibration > 0) ? (QRandomGenerator::global()->generate() % 5 - 2) : 0;
+    int vibY = (player.vibration > 0) ? (QRandomGenerator::global()->generate() % 5 - 2) : 0;
+    int dashX = rollOffset + vibX;
+    int dashY = pitchOffset + vibY;
+    qreal scaleX = w / 1280.0;
+    qreal scaleY = h / 720.0;
+    int sx = dashX + qRound(615 * scaleX);
+    int sy = dashY + qRound(505 * scaleY);
+    int sw = qRound(355 * scaleX);
+    int sh = qRound(175 * scaleY);
+    QRect screenRect(sx, sy, sw, sh);
+
+    // Top HUD Camera View Switch Button
+    QRect camSwitchBtn(292, 6, 148, 22);
+    if (camSwitchBtn.contains(pos)) {
+        m_engine.toggleCameraView();
+        update();
+        return;
+    }
+
+    // Top-Center Interactive Feature Pills: [1] 3D MESH, [2] ADAS, [3] AR GAP, [4] PIXEL
+    {
+        int btnW = 132, btnH = 22, btnGap = 8;
+        int totalW = 4 * btnW + 3 * btnGap;
+        int startX = (w / 2) - totalW / 2;
+        int btnY = 56;
+        for (int i = 0; i < 4; ++i) {
+            QRect r(startX + i * (btnW + btnGap), btnY, btnW, btnH);
+            if (r.contains(pos)) {
+                if (i == 0)
+                    m_engine.toggleZBuffer3DMode();
+                else if (i == 1)
+                    m_engine.toggleAdas();
+                else if (i == 2)
+                    m_engine.toggleArGuides();
+                else if (i == 3)
+                    m_engine.cyclePixelSize(1);
+                update();
+                return;
+            }
+        }
+    }
+
+    if (!m_engine.isThirdPersonView() && screenRect.contains(pos)) {
+        int contentY = sy + 24;
+
+        // 1. Top Mode Tabs: [WEB] [MUSIC] [GPS] [CAR]
+        if (pos.y() >= sy && pos.y() < contentY) {
+            int tabW = sw / 4;
+            int tabIdx = (pos.x() - sx) / tabW;
+            if (tabIdx >= 0 && tabIdx < 4) {
+                m_engine.setInfotainmentMode(static_cast<InfotainmentMode>(tabIdx));
+                update();
+                return;
+            }
+        }
+
+        const InfotainmentState& info = m_engine.getInfotainment();
+
+        // 2. Mode: WEB BROWSER
+        if (info.mode == INFO_MODE_WEB) {
+            QRect urlBar(sx + 4, contentY + 2, sw - 8, 19);
+            if (urlBar.contains(pos)) {
+                m_engine.nextWebPage();
+                update();
+                return;
+            }
+
+            int catY = contentY + 24;
+            int pillW = (sw - 18) / 4;
+            for (int c = 0; c < 4; ++c) {
+                int px = sx + 4 + c * (pillW + 3);
+                QRect pRect(px, catY, pillW, 16);
+                if (pRect.contains(pos)) {
+                    m_engine.setWebPage(c);
+                    update();
+                    return;
+                }
+            }
+
+            int pageY = catY + 19;
+            int pageH = sh - (pageY - sy) - 4;
+            QRect pageRect(sx + 4, pageY, sw - 8, pageH);
+            if (pageRect.contains(pos)) {
+                m_engine.nextWebPage();
+                update();
+                return;
+            }
+        }
+        // 3. Mode: MUSIC PLAYER
+        else if (info.mode == INFO_MODE_MUSIC) {
+            int scrubY = contentY + 84;
+            int btnW = 55;
+            int btnH = 18;
+            int btnY = scrubY + 18;
+            int btnStartX = (sw - (3 * btnW + 2 * 10)) / 2 + sx;
+
+            QRect prevBtn(btnStartX, btnY, btnW, btnH);
+            QRect playBtn(btnStartX + btnW + 10, btnY, btnW, btnH);
+            QRect nextBtn(btnStartX + 2 * (btnW + 10), btnY, btnW, btnH);
+            QRect artRect(sx + 10, contentY + 8, 52, 52);
+
+            if (prevBtn.contains(pos)) {
+                m_engine.prevMusicTrack();
+                update();
+                return;
+            }
+            if (playBtn.contains(pos) || artRect.contains(pos)) {
+                m_engine.toggleMusicPlay();
+                update();
+                return;
+            }
+            if (nextBtn.contains(pos)) {
+                m_engine.nextMusicTrack();
+                update();
+                return;
+            }
+
+            int scrubW = sw - 24;
+            QRect scrubHit(sx + 12, scrubY - 4, scrubW, 16);
+            if (scrubHit.contains(pos)) {
+                qreal frac = (qreal)(pos.x() - (sx + 12)) / scrubW;
+                m_engine.seekMusic(frac);
+                update();
+                return;
+            }
+        }
+        // 4. GPS / CAR mode
+        else {
+            m_engine.cycleInfotainmentMode();
+            update();
+            return;
+        }
+    }
+
+    // 5. Sport Racing Pedals & Mouse Throttle / Brake Select
+    m_brakePedalRect = QRect(w - 215, h - 110, 85, 82);
+    m_gasPedalRect = QRect(w - 115, h - 122, 75, 96);
+
+    if (m_gasPedalRect.contains(pos) || event->button() == Qt::LeftButton) {
+        m_mouseGas = true;
+        m_engine.setThrottle(true);
+        update();
+        return;
+    }
+    if (m_brakePedalRect.contains(pos) || event->button() == Qt::RightButton) {
+        m_mouseBrake = true;
+        m_engine.setBrake(true);
+        update();
+        return;
+    }
+
+    QWidget::mousePressEvent(event);
+}
+
+void GameWindow::mouseReleaseEvent(QMouseEvent* event) {
+    if (event->button() == Qt::LeftButton) {
+        m_mouseGas = false;
+        m_engine.setThrottle(m_keyGas);
+        update();
+    }
+    if (event->button() == Qt::RightButton) {
+        m_mouseBrake = false;
+        m_engine.setBrake(m_keyBrake);
+        update();
+    }
+    QWidget::mouseReleaseEvent(event);
+}
+
+void GameWindow::mouseMoveEvent(QMouseEvent* event) {
+    m_mousePos = event->pos();
+    if (!m_showMainMenu) {
+        int w = width();
+        int h = height();
+        m_brakePedalRect = QRect(w - 215, h - 110, 85, 82);
+        m_gasPedalRect = QRect(w - 115, h - 122, 75, 96);
+
+        if (event->buttons() & Qt::LeftButton) {
+            if (!m_mouseGas) {
+                m_mouseGas = true;
+                m_engine.setThrottle(true);
+                update();
+            }
+        }
+        if (event->buttons() & Qt::RightButton) {
+            if (!m_mouseBrake) {
+                m_mouseBrake = true;
+                m_engine.setBrake(true);
+                update();
+            }
+        }
+    } else {
+        update();
+    }
+    QWidget::mouseMoveEvent(event);
+}

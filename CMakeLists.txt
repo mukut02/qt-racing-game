@@ -47,10 +47,25 @@ add_library(apex_core STATIC
     src/engine/Track.cpp
     src/render/RasterAssets.h
     src/render/RasterAssets.cpp
+    src/render/AssetsCockpit.cpp
+    src/render/AssetsDials.cpp
+    src/render/AssetsBackdrops.cpp
+    src/render/AssetsScenery.cpp
+    src/render/AssetsVehicles.cpp
     src/render/RasterRenderer.h
     src/render/RasterRenderer.cpp
+    src/render/RoadRenderer.cpp
+    src/render/SceneryRenderer.cpp
+    src/render/CarRenderer.cpp
+    src/render/CockpitRenderer.cpp
+    src/render/HudRenderer.cpp
+    src/render/PostFx.cpp
     src/ui/GameWindow.h
     src/ui/GameWindow.cpp
+    src/ui/InputHandling.cpp
+    src/ui/AccountOverlay.cpp
+    src/ui/GarageTab.cpp
+    src/ui/MainMenu.cpp
     src/net/NetworkManager.h
     src/net/NetworkManager.cpp
     src/audio/AudioSynthesizer.h

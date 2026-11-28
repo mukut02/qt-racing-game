@@ -1,0 +1,1161 @@
+#include "RasterRenderer.h"
+#include "NetworkManager.h"
+#include <QtMath>
+#include <QPainterPath>
+#include <QPolygonF>
+#include <QRandomGenerator>
+
+struct RenderableSprite {
+    qreal camZ = 0;
+    qreal screenX = 0;
+    qreal screenY = 0;
+    qreal scale = 0;
+    QImage sprite;
+    int width = 0;
+    int height = 0;
+    qreal rotation = 0;
+    bool drawSkidSmoke = false;
+    qreal anchorYRatio = 1.0;
+    qreal clipY = 99999.0;
+    qreal opacity = 1.0;
+    bool isCar = false;
+    bool showRear = true;
+    bool isBraking = false;
+    QString racerTag;
+    int racerPos = 0;
+    int racerId = 0;
+    bool isRemotePlayer = false;
+};
+
+void RasterRenderer::renderSidewaysPOV(QPainter& p, const GameEngine& engine, int w, int h, bool lookLeft) {
+    const PlayerCar& player = engine.getRenderPlayer();
+    const QVector<NPCCar>& traffic = engine.getRenderTraffic();
+    int totalTrackLen = engine.getTrack().trackLength();
+
+    // 1. Panoramic Sky & Horizon Backdrop
+    const QImage& bg = RasterAssets::instance().getBackdrop(engine.getCurrentTheme(), engine.getTimeOfDay());
+    int bgW = bg.width();
+    int bgOffset = (int)(m_cameraHeading * 420.0 + (lookLeft ? -w * 0.55 : w * 0.55)) % bgW;
+    p.drawImage(QRect(-bgOffset, 0, bgW, h * 0.65), bg);
+    p.drawImage(QRect(-bgOffset + bgW, 0, bgW, h * 0.65), bg);
+    if (bgOffset > 0) p.drawImage(QRect(-bgOffset - bgW, 0, bgW, h * 0.65), bg);
+
+    // 2. Dynamic Sideways Moving Ground & Asphalt
+    int dir = lookLeft ? -1 : 1;
+    QLinearGradient aspGrad(0, 250, 0, h);
+    aspGrad.setColorAt(0.0, QColor(54, 58, 65));
+    aspGrad.setColorAt(0.35, QColor(42, 45, 52));
+    aspGrad.setColorAt(1.0, QColor(28, 30, 35));
+    p.fillRect(0, 250, w, h - 250, aspGrad);
+
+    // High-speed sideways motion lines & lane dashes
+    int scrollX = (int)(player.worldZ * 8.0 * dir) % 180;
+    for (int lx = -180 + scrollX; lx < w + 180; lx += 180) {
+        p.fillRect(lx, 385, 110, 6, QColor(240, 240, 245, 140));    // Lane dividing dash
+        p.fillRect(lx + 45, 425, 80, 4, QColor(240, 240, 245, 85)); // Asphalt speed line
+    }
+    // Solid highway edge line
+    p.fillRect(0, 320, w, 8, QColor(245, 245, 250, 190));
+
+    // Roadside Guardrail
+    QLinearGradient railGrad(0, 288, 0, 315);
+    railGrad.setColorAt(0.0, QColor(215, 220, 230));
+    railGrad.setColorAt(0.5, QColor(140, 145, 155));
+    railGrad.setColorAt(1.0, QColor(185, 190, 200));
+    p.fillRect(0, 288, w, 27, railGrad);
+    p.setPen(QColor(80, 85, 95));
+    p.drawLine(0, 288, w, 288);
+    p.drawLine(0, 315, w, 315);
+
+    // Repeating vertical posts
+    int postSpacing = 85;
+    int postScroll = (int)(player.worldZ * 4.2 * dir) % postSpacing;
+    for (int px = -postSpacing + postScroll; px < w + postSpacing; px += postSpacing) {
+        p.fillRect(px, 305, 8, 38, QColor(100, 105, 115));
+    }
+
+    // 1. Towering Elevated Highway Hoardings & Neon Billboards passing by
+    int hoardSpacing = 680;
+    int hoardScroll = (int)(player.worldZ * 2.6 * dir) % hoardSpacing;
+    for (int hx = -hoardSpacing + hoardScroll; hx < w + hoardSpacing; hx += hoardSpacing) {
+        int boardIndex = (int)((player.worldZ * 2.6 * dir - hx) / hoardSpacing);
+        SceneryType btype = (qAbs(boardIndex) % 2 == 0) ? SCENERY_HOARDING_NEON : SCENERY_BILLBOARD_1;
+        const QImage& bImg = RasterAssets::instance().getScenery(btype);
+        int bw = qRound(bImg.width() * 0.72);
+        int bh = qRound(bImg.height() * 0.72);
+        p.drawImage(QRect(hx, 320 - bh, bw, bh), bImg);
+    }
+
+    // 2. Roadside Scenery (Trees / Streetlights passing by sideways)
+    int scenSpacing = 440;
+    int scenScroll = (int)(player.worldZ * 3.4 * dir) % scenSpacing;
+    for (int sx = -scenSpacing + scenScroll; sx < w + scenSpacing; sx += scenSpacing) {
+        SceneryType stype = (engine.getCurrentTheme() == THEME_SUNSET_COAST) ? SCENERY_PALM_TREE : SCENERY_STREETLIGHT;
+        const QImage& treeImg = RasterAssets::instance().getScenery(stype);
+        p.drawImage(QRect(sx, 120, treeImg.width() * 0.9, treeImg.height() * 0.9), treeImg);
+    }
+
+    // 3. Roadside Utility / Telegraph Poles with Overhead Catenary Wires
+    int poleSpacing = 280;
+    int poleScroll = (int)(player.worldZ * 4.2 * dir) % poleSpacing;
+    int prevPoleX = -9999;
+    int prevPoleY = 0;
+    for (int px = -poleSpacing + poleScroll; px < w + poleSpacing; px += poleSpacing) {
+        const QImage& poleImg = RasterAssets::instance().getScenery(SCENERY_UTILITY_POLE);
+        int pw = qRound(poleImg.width() * 0.75);
+        int ph = qRound(poleImg.height() * 0.75);
+        int py = 325 - ph;
+        p.drawImage(QRect(px - pw / 2, py, pw, ph), poleImg);
+
+        // Sagging overhead power lines between adjacent utility poles
+        if (prevPoleX != -9999) {
+            p.setPen(QPen(QColor(22, 26, 32, 175), 1.8));
+            QPainterPath wirePath1;
+            wirePath1.moveTo(prevPoleX, prevPoleY + 45);
+            wirePath1.quadTo((prevPoleX + px) / 2, prevPoleY + 68, px, py + 45);
+            p.drawPath(wirePath1);
+
+            QPainterPath wirePath2;
+            wirePath2.moveTo(prevPoleX, prevPoleY + 85);
+            wirePath2.quadTo((prevPoleX + px) / 2, prevPoleY + 104, px, py + 85);
+            p.drawPath(wirePath2);
+        }
+        prevPoleX = px;
+        prevPoleY = py;
+    }
+
+    // 3. Adjacent NPC Cars Passing / Cruising Alongside
+    for (const NPCCar& npc : traffic) {
+        qreal relZ = npc.worldZ - player.worldZ;
+        if (relZ < -totalTrackLen / 2) relZ += totalTrackLen;
+        if (relZ > totalTrackLen / 2) relZ -= totalTrackLen;
+
+        qreal lateralDist = npc.x - player.x;
+        bool inTargetLane = lookLeft ? (lateralDist < -0.15) : (lateralDist > 0.15);
+
+        if (inTargetLane && qAbs(relZ) < 180) {
+            // Center of the panoramic window opening
+            int winCenterX = lookLeft ? qRound(w * 0.45) : qRound(w * 0.58);
+
+            // Longitudinal position: car ahead moves towards front A-pillar, car behind moves towards rear B-pillar
+            int carX = lookLeft ? qRound(winCenterX + relZ * 3.8) : qRound(winCenterX - relZ * 3.8);
+            int carY = qRound(355 + player.pitchG * 50.0);
+
+            // Distance scaling (adjacent lane vs two lanes over)
+            qreal distFactor = (qAbs(lateralDist) < 0.6) ? 1.05 : 0.82;
+            int carW = qRound(380 * distFactor);
+            int carH = qRound(160 * distFactor);
+
+            // Orientation logic:
+            // When looking left:
+            //   Same-direction cars travel forward -> facing right on screen (facingLeft = false)
+            //   Oncoming cars travel opposite -> facing left on screen (facingLeft = true)
+            // When looking right:
+            //   Same-direction cars travel forward -> facing left on screen (facingLeft = true)
+            //   Oncoming cars travel opposite -> facing right on screen (facingLeft = false)
+            bool spriteFacingLeft = lookLeft ? npc.isOncoming : !npc.isOncoming;
+            const QImage& sideSprite = RasterAssets::instance().getVehicleSide(npc.type, spriteFacingLeft);
+
+            // Soft contact drop shadow
+            p.setBrush(QColor(8, 10, 14, 190));
+            p.setPen(Qt::NoPen);
+            p.drawEllipse(carX - carW / 2 + 10, carY + carH / 2 - 14, carW - 20, 24);
+
+            // Render crisp, high-detail side profile of the NPC car
+            QRect carRect(carX - carW / 2, carY - carH / 2, carW, carH);
+            p.drawImage(carRect, sideSprite);
+
+            // Volumetric glowing brake light if braking!
+            if (npc.isBraking) {
+                int brakeX = spriteFacingLeft ? carX + carW / 2 - 15 : carX - carW / 2 + 15;
+                int brakeY = carY + 8;
+                QRadialGradient bGlow(brakeX, brakeY, 65);
+                bGlow.setColorAt(0.0, QColor(255, 30, 30, 200));
+                bGlow.setColorAt(0.4, QColor(255, 30, 30, 90));
+                bGlow.setColorAt(1.0, QColor(255, 30, 30, 0));
+                p.setBrush(bGlow);
+                p.drawEllipse(brakeX - 45, brakeY - 35, 90, 70);
+            }
+
+            // Flashing amber turn signal repeater if signaling
+            if ((npc.turnLeft || npc.turnRight) && npc.blinkerFlash) {
+                int blinkX = spriteFacingLeft ? carX - carW / 4 : carX + carW / 4;
+                int blinkY = carY + 6;
+                QRadialGradient tGlow(blinkX, blinkY, 40);
+                tGlow.setColorAt(0.0, QColor(255, 180, 20, 220));
+                tGlow.setColorAt(0.5, QColor(255, 180, 20, 90));
+                tGlow.setColorAt(1.0, QColor(255, 180, 20, 0));
+                p.setBrush(tGlow);
+                p.drawEllipse(blinkX - 25, blinkY - 20, 50, 40);
+            }
+        }
+    }
+
+    // 4. Interior Cockpit Frame Overlay (Frames the Window Naturally)
+    if (lookLeft) {
+        p.drawImage(QRect(0, 0, w, h), RasterAssets::instance().getLeftCockpitPOV());
+    } else {
+        p.drawImage(QRect(0, 0, w, h), RasterAssets::instance().getRightCockpitPOV());
+    }
+
+    // 5. Real-Time Exterior Side Mirror on Door Frame
+    const int mw = 145;
+    const int mh = 90;
+    int mx = lookLeft ? qRound(w * 0.65 + 8) : qRound(w * 0.28 + 8);
+    int my = 338;
+    {
+        QImage mirBuffer(mw, mh, QImage::Format_ARGB32_Premultiplied);
+        mirBuffer.fill(QColor(14, 18, 26));
+        QPainter mp(&mirBuffer);
+        mp.setRenderHint(QPainter::Antialiasing, true);
+        const QImage& bgImg = RasterAssets::instance().getBackdrop(engine.getCurrentTheme(), engine.getTimeOfDay());
+        mp.drawImage(QRect(0, 0, mw, mh * 0.6), bgImg);
+        qreal mirAngle = lookLeft ? -engine.getTrack().getInfo().roadWidth * 0.45 : engine.getTrack().getInfo().roadWidth * 0.45;
+        renderRoad(mp, engine, mw, mh, true, mirAngle);
+        renderSceneryAndCars(mp, engine, mw, mh, true, mirAngle);
+        mp.fillRect(0, 0, mw, mh, QColor(20, 50, 90, 40));
+        mp.end();
+
+        QPainterPath mirClip;
+        mirClip.addRoundedRect(mx, my, mw - 25, mh - 18, 8, 8);
+        p.save();
+        p.setClipPath(mirClip);
+        p.drawImage(mx, my, mirBuffer);
+        p.restore();
+    }
+
+    // 6. Tempered Automotive Glass Refraction Sheen
+    p.save();
+    QLinearGradient winSheen(200, 35, 550, 460);
+    winSheen.setColorAt(0.0, QColor(255, 255, 255, 0));
+    winSheen.setColorAt(0.45, QColor(240, 248, 255, 18));
+    winSheen.setColorAt(0.55, QColor(240, 248, 255, 26));
+    winSheen.setColorAt(0.70, QColor(255, 255, 255, 0));
+    p.setBrush(winSheen);
+    p.setPen(Qt::NoPen);
+    p.drawRect(lookLeft ? 60 : 240, 35, (int)(w * 0.65), 440);
+    p.restore();
+
+    // 7. Sleek Glancing HUD in Bottom Corner
+    int hudX = lookLeft ? w - 240 : 30;
+    int hudY = h - 120;
+    p.setBrush(QColor(12, 14, 18, 210));
+    p.setPen(QPen(QColor(0, 210, 255, 180), 1));
+    p.drawRoundedRect(hudX, hudY, 210, 85, 8, 8);
+
+    p.setFont(QFont("Arial", 9, QFont::Bold));
+    p.setPen(QColor(0, 220, 255));
+    p.drawText(hudX + 12, hudY + 22, lookLeft ? "SIDE POV: LEFT [Q]" : "SIDE POV: RIGHT [E]");
+
+    p.setFont(QFont("Arial", 20, QFont::Bold));
+    p.setPen(Qt::white);
+    p.drawText(hudX + 12, hudY + 54, QString::number(qRound(player.speed)));
+    p.setFont(QFont("Arial", 10, QFont::Bold));
+    p.setPen(QColor(180, 185, 195));
+    p.drawText(hudX + 75, hudY + 54, "KM/H");
+
+    p.setPen(QColor(255, 210, 30));
+    p.drawText(hudX + 130, hudY + 54, QString("GEAR %1").arg(player.gear));
+
+    // Mini RPM Bar
+    p.fillRect(hudX + 12, hudY + 66, 186, 6, QColor(25, 28, 35));
+    qreal rpmRatio = qBound(0.0, (player.rpm - 900.0) / 7100.0, 1.0);
+    p.fillRect(hudX + 12, hudY + 66, qRound(186 * rpmRatio), 6, QColor(0, 230, 255));
+}
+
+void RasterRenderer::renderDynamicGlassReflections(QPainter& p, const GameEngine& engine, int w, int h) {
+    const PlayerCar& player = engine.getRenderPlayer();
+
+    // 1. Dynamic Sun Glare Flare sweep on curves
+    if (engine.getTimeOfDay() != TIME_NIGHT) {
+        const QImage& glare = RasterAssets::instance().getSunGlare();
+        int glareX = qRound(w * 0.45 + player.sunGlareX);
+        int glareY = qRound(h * 0.18 + player.pitchG * 40.0);
+
+        p.save();
+        p.setOpacity(0.65);
+        p.drawImage(glareX - glare.width() / 2, glareY - glare.height() / 2, glare);
+        p.restore();
+    }
+
+    // 2. Translucent Ambient Scenery Reflection rolling down windshield
+    int scrollY = (int)player.glassReflectionOffset % 180;
+    QLinearGradient glassReflect(0, 120 + scrollY, 0, 320 + scrollY);
+    glassReflect.setColorAt(0.0, QColor(255, 255, 255, 0));
+    glassReflect.setColorAt(0.5, QColor(230, 240, 255, 18));
+    glassReflect.setColorAt(1.0, QColor(255, 255, 255, 0));
+
+    QPolygonF glassZone;
+    glassZone << QPointF(200, 130) << QPointF(w - 200, 130) << QPointF(w - 270, 460) << QPointF(270, 460);
+    p.setBrush(glassReflect);
+    p.setPen(Qt::NoPen);
+    p.drawPolygon(glassZone);
+}
+
+void RasterRenderer::renderAnimatedWipers(QPainter& p, const GameEngine& engine, int w, int h, int dashX, int dashY) {
+    Q_UNUSED(w);
+    Q_UNUSED(h);
+    const PlayerCar& player = engine.getRenderPlayer();
+    const QImage& wiper = RasterAssets::instance().getWiperBlade();
+
+    // Left Driver Wiper Arm
+    p.save();
+    p.translate(dashX + 380, dashY + 465);
+    p.rotate(-80.0 + player.wiperAngle);
+    p.drawImage(-wiper.width() / 2, -wiper.height() + 10, wiper);
+    p.restore();
+
+    // Right Passenger Wiper Arm
+    p.save();
+    p.translate(dashX + 740, dashY + 465);
+    p.rotate(-80.0 + player.wiperAngle);
+    p.drawImage(-wiper.width() / 2, -wiper.height() + 10, wiper);
+    p.restore();
+}
+
+void RasterRenderer::renderWindshieldHolographicHUD(QPainter& p, const GameEngine& engine, int w, int h, int dashX, int dashY) {
+    Q_UNUSED(w);
+    Q_UNUSED(h);
+    const PlayerCar& player = engine.getRenderPlayer();
+
+    // Professional Supercar / Fighter Jet Holographic HUD projected on windshield
+    int hudX = dashX + 375;
+    int hudY = dashY + 365;
+
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setOpacity(0.88);
+
+    // 1. Sleek Cyber HUD Framing Brackets [  ]
+    p.setPen(QPen(QColor(0, 240, 255, 120), 1.5));
+    p.drawLine(hudX - 85, hudY - 26, hudX - 95, hudY - 26);
+    p.drawLine(hudX - 95, hudY - 26, hudX - 95, hudY + 38);
+    p.drawLine(hudX - 95, hudY + 38, hudX - 85, hudY + 38);
+
+    p.drawLine(hudX + 85, hudY - 26, hudX + 95, hudY - 26);
+    p.drawLine(hudX + 95, hudY - 26, hudX + 95, hudY + 38);
+    p.drawLine(hudX + 95, hudY + 38, hudX + 85, hudY + 38);
+
+    // 2. Large Glowing Digital Speed Readout
+    QFont spdFont("Arial", 22, QFont::Bold);
+    p.setFont(spdFont);
+    p.setPen(QColor(0, 240, 255));
+    p.drawText(QRect(hudX - 90, hudY - 22, 110, 32), Qt::AlignRight | Qt::AlignVCenter, QString("%1").arg((int)player.speed));
+
+    QFont unitFont("Arial", 8, QFont::Bold);
+    p.setFont(unitFont);
+    p.setPen(QColor(0, 200, 230, 180));
+    p.drawText(QRect(hudX + 26, hudY - 8, 45, 16), Qt::AlignLeft, "KM/H");
+
+    // 3. Glowing Race Gear Badge
+    QString gearStr;
+    QColor gearCol = QColor(0, 240, 255);
+    if (player.gear == -1) {
+        gearStr = "R";
+        gearCol = QColor(255, 50, 50);
+    } else if (player.gear == 0) {
+        gearStr = "N";
+        gearCol = QColor(255, 200, 40);
+    } else {
+        gearStr = QString("D%1").arg(player.gear);
+    }
+
+    QRect gearBox(hudX + 24, hudY - 24, 32, 18);
+    p.setBrush(QColor(gearCol.red(), gearCol.green(), gearCol.blue(), 35));
+    p.setPen(QPen(gearCol, 1));
+    p.drawRoundedRect(gearBox, 3, 3);
+    QFont gf("Arial", 8, QFont::Bold);
+    p.setFont(gf);
+    p.setPen(gearCol);
+    p.drawText(gearBox, Qt::AlignCenter, gearStr);
+
+    // 4. Multi-Stage LED Shift Lights Tachometer (12 discrete glowing blocks)
+    qreal rpmRatio = qBound(0.0, (player.rpm - 800) / 7200.0, 1.0);
+    int totalLed = 12;
+    int ledW = 10;
+    int ledH = 4;
+    int ledGap = 2;
+    int startLedX = hudX - 70;
+    int ledY = hudY + 16;
+
+    int litLeds = qRound(rpmRatio * totalLed);
+    for (int i = 0; i < totalLed; ++i) {
+        QRect ledRect(startLedX + i * (ledW + ledGap), ledY, ledW, ledH);
+        if (i < litLeds) {
+            QColor ledCol = (i < 6) ? QColor(40, 230, 90) : ((i < 9) ? QColor(255, 210, 30) : QColor(255, 45, 45));
+            if (rpmRatio > 0.94 && (int)(m_rainAnimTime * 20) % 2 == 0) {
+                ledCol = QColor(255, 255, 255); // Flashing white shift warning!
+            }
+            p.fillRect(ledRect, ledCol);
+        } else {
+            p.fillRect(ledRect, QColor(0, 60, 80, 80));
+        }
+    }
+
+    // 5. Dynamic Turbo Boost indicator
+    p.setPen(QColor(0, 180, 220, 150));
+    QFont bf("Arial", 6, QFont::Bold);
+    p.setFont(bf);
+    p.drawText(startLedX, ledY + 14, QString("BOOST  %1 BAR").arg(QString::number(player.boostBar * 1.6, 'f', 1)));
+
+    p.restore();
+}
+
+void RasterRenderer::renderNightHeadlights(QPainter& p, const GameEngine& engine, int w, int h) {
+    Q_UNUSED(engine);
+    const QImage& beam = RasterAssets::instance().getHeadlightBeam();
+    QRect beamRect(w / 2 - 380, h / 2 + 10, 760, h / 2 - 10);
+    p.drawImage(beamRect, beam);
+}
+
+void RasterRenderer::renderRearviewMirror(QPainter& p, const GameEngine& engine, int w, int h, bool updateContent) {
+    const int mw = 320;
+    const int mh = 90;
+    int mx = (w - mw) / 2;
+    int my = 18;
+
+    // Windshield Header Mounting Stalk
+    p.fillRect(w / 2 - 12, 0, 24, 22, QColor(20, 22, 26));
+    p.fillRect(w / 2 - 7, 18, 14, 10, QColor(48, 52, 60)); // Ball joint pivot
+
+    if (m_rearMirrorBuffer.size() != QSize(mw, mh)) {
+        m_rearMirrorBuffer = QImage(mw, mh, QImage::Format_ARGB32_Premultiplied);
+        updateContent = true;
+    }
+
+    if (updateContent) {
+        m_rearMirrorBuffer.fill(QColor(12, 16, 24));
+
+        QPainter mp(&m_rearMirrorBuffer);
+        mp.setRenderHint(QPainter::Antialiasing, true);
+        mp.setRenderHint(QPainter::SmoothPixmapTransform, true);
+
+        // 1. Reflected Sky and Horizon Behind
+        const QImage& bg = RasterAssets::instance().getBackdrop(engine.getCurrentTheme(), engine.getTimeOfDay());
+        int bgW = bg.width();
+        int bgH = bg.height();
+        int bgOffset = (int)(-m_cameraHeading * 280.0 + bgW * 0.5) % bgW;
+        if (bgOffset < 0) bgOffset += bgW;
+        mp.drawImage(QRect(0, 0, mw, (int)(mh * 0.52)), bg, QRect(bgOffset, 0, bgW - bgOffset, bgH));
+        if (bgOffset > 0) {
+            int drawnW = (int)(((qreal)(bgW - bgOffset) / bgW) * mw);
+            mp.drawImage(QRect(drawnW, 0, mw - drawnW, (int)(mh * 0.52)), bg, QRect(0, 0, bgOffset, bgH));
+        }
+
+        // 2. Real-time Rear Road & Receding/Approaching Traffic
+        renderRoad(mp, engine, mw, mh, true, 0);
+        renderSceneryAndCars(mp, engine, mw, mh, true, 0);
+
+        // 3. Realistic Sports Car Interior Frame Reflections
+        // Rear headliner arch
+        mp.setPen(Qt::NoPen);
+        QPainterPath headliner;
+        headliner.moveTo(0, 0);
+        headliner.lineTo(mw, 0);
+        headliner.lineTo(mw, 10);
+        headliner.quadTo(mw / 2, 16, 0, 10);
+        headliner.closeSubpath();
+        mp.fillPath(headliner, QColor(16, 18, 22));
+
+        // Left & Right Rear C-pillars (framing the rear glass)
+        QPolygonF leftPillar;
+        leftPillar << QPointF(0, 0) << QPointF(24, 0) << QPointF(0, mh * 0.7);
+        mp.setBrush(QColor(18, 20, 25));
+        mp.drawPolygon(leftPillar);
+
+        QPolygonF rightPillar;
+        rightPillar << QPointF(mw, 0) << QPointF(mw - 24, 0) << QPointF(mw, mh * 0.7);
+        mp.drawPolygon(rightPillar);
+
+        // Twin Sports Bucket Seat Headrests silhouetted in bottom corners
+        mp.setBrush(QColor(22, 25, 30));
+        mp.setPen(QPen(QColor(36, 40, 48), 1));
+        mp.drawRoundedRect(QRectF(14, mh - 26, 46, 26), 8, 8);
+        mp.drawRoundedRect(QRectF(mw - 60, mh - 26, 46, 26), 8, 8);
+
+        // Rear window heating defroster lines (3 subtle horizontal grid wires)
+        mp.setPen(QColor(215, 95, 35, 30));
+        mp.drawLine(0, (int)(mh * 0.35), mw, (int)(mh * 0.35));
+        mp.drawLine(0, (int)(mh * 0.50), mw, (int)(mh * 0.50));
+        mp.drawLine(0, (int)(mh * 0.65), mw, (int)(mh * 0.65));
+
+        // 4. Electrochromic Auto-Dimming Glass Coating
+        TimeOfDay tod = engine.getTimeOfDay();
+        QColor dimCol = (tod == TIME_NIGHT) ? QColor(8, 42, 32, 75) : ((tod == TIME_SUNSET) ? QColor(38, 18, 48, 40) : QColor(14, 55, 110, 35));
+        mp.fillRect(0, 0, mw, mh, dimCol);
+
+        // 5. Diagonal High-Gloss Glass Sheen
+        QLinearGradient sheen(0, 0, mw, mh);
+        sheen.setColorAt(0.0, QColor(255, 255, 255, 65));
+        sheen.setColorAt(0.25, QColor(255, 255, 255, 20));
+        sheen.setColorAt(0.55, QColor(255, 255, 255, 0));
+        sheen.setColorAt(0.85, QColor(255, 255, 255, 15));
+        mp.fillRect(0, 0, mw, mh, sheen);
+        mp.end();
+    }
+
+    // Clip mirror to aerodynamic beveled shape
+    QPainterPath mirrorClip;
+    mirrorClip.addRoundedRect(mx + 6, my + 6, mw - 12, mh - 12, 14, 14);
+    p.save();
+    p.setClipPath(mirrorClip);
+    p.drawImage(mx, my, m_rearMirrorBuffer);
+    p.restore();
+
+    // Outer titanium/chrome bevel frame
+    p.setPen(QPen(QColor(85, 95, 112), 2));
+    p.setBrush(Qt::NoBrush);
+    p.drawRoundedRect(mx + 6, my + 6, mw - 12, mh - 12, 14, 14);
+    p.setPen(QPen(QColor(22, 25, 32), 3));
+    p.drawRoundedRect(mx + 4, my + 4, mw - 8, mh - 8, 16, 16);
+
+    // Auto-dimming sensor green LED dot on bottom chin
+    p.setBrush(QColor(0, 240, 120));
+    p.setPen(Qt::NoPen);
+    p.drawEllipse(mx + mw / 2 - 2, my + mh - 7, 4, 4);
+}
+
+void RasterRenderer::renderSideMirrors(QPainter& p, const GameEngine& engine, int w, int h, bool updateLeft, bool updateRight) {
+    const int mw = 160;
+    const int mh = 100;
+    qreal roadWidth = engine.getTrack().getInfo().roadWidth;
+    TimeOfDay tod = engine.getTimeOfDay();
+
+    // =========================================================
+    // 1. LEFT EXTERIOR SIDE MIRROR (Driver Side)
+    // =========================================================
+    int lx = 20;
+    int ly = 320;
+    {
+        // Aerodynamic exterior mirror casing mounting arm to door
+        QPolygonF mountArm;
+        mountArm << QPointF(lx + mw - 8, ly + mh * 0.45) << QPointF(lx + mw + 18, ly + mh * 0.38)
+                 << QPointF(lx + mw + 22, ly + mh * 0.65) << QPointF(lx + mw - 8, ly + mh * 0.60);
+        p.setBrush(QColor(20, 22, 26));
+        p.setPen(QPen(QColor(42, 46, 54), 1));
+        p.drawPolygon(mountArm);
+
+        // Exterior aerodynamic carbon mirror shell
+        QPainterPath shellPath;
+        shellPath.addRoundedRect(lx, ly, mw, mh, 16, 16);
+        p.setBrush(QColor(16, 18, 22));
+        p.setPen(QPen(QColor(36, 40, 48), 2));
+        p.drawPath(shellPath);
+
+        // Outer Amber LED turn repeater indicator strip
+        QColor indCol = (engine.getRenderPlayer().steerAngle < -0.15) ? QColor(255, 175, 20) : QColor(220, 160, 40, 110);
+        p.setBrush(indCol);
+        p.setPen(Qt::NoPen);
+        p.drawRoundedRect(QRectF(lx + 3, ly + mh * 0.35, 5, mh * 0.32), 2, 2);
+
+        // Mirror reflection buffer (reused member buffer, zero heap allocations)
+        if (m_leftMirrorBuffer.size() != QSize(mw, mh)) {
+            m_leftMirrorBuffer = QImage(mw, mh, QImage::Format_ARGB32_Premultiplied);
+            updateLeft = true;
+        }
+
+        if (updateLeft) {
+            m_leftMirrorBuffer.fill(QColor(12, 16, 24));
+
+            QPainter lmp(&m_leftMirrorBuffer);
+            lmp.setRenderHint(QPainter::Antialiasing, true);
+            lmp.setRenderHint(QPainter::SmoothPixmapTransform, true);
+
+            // Background sky reflected behind
+            const QImage& bg = RasterAssets::instance().getBackdrop(engine.getCurrentTheme(), tod);
+            int bgW = bg.width();
+            int bgH = bg.height();
+            int bgOffset = (int)(-m_cameraHeading * 260.0 + bgW * 0.45) % bgW;
+            if (bgOffset < 0) bgOffset += bgW;
+            lmp.drawImage(QRect(0, 0, mw, (int)(mh * 0.55)), bg, QRect(bgOffset, 0, bgW - bgOffset, bgH));
+
+            // Real-time Road and Receding Traffic in Left Lanes
+            renderRoad(lmp, engine, mw, mh, true, -roadWidth * 0.45);
+            renderSceneryAndCars(lmp, engine, mw, mh, true, -roadWidth * 0.45);
+
+            // REALISTIC CAR FLANK REFLECTION:
+            // The rightmost 20% reflects your own sports car's red door flank and rear fender!
+            QPolygonF carFlank;
+            carFlank << QPointF(mw * 0.82, 0) << QPointF(mw, 0) << QPointF(mw, mh) << QPointF(mw * 0.74, mh);
+            QLinearGradient flankGrad(mw * 0.74, 0, mw, 0);
+            flankGrad.setColorAt(0.0, QColor(74, 82, 94));
+            flankGrad.setColorAt(0.65, QColor(44, 50, 58));
+            flankGrad.setColorAt(1.0, QColor(24, 28, 34));
+
+            lmp.setBrush(flankGrad);
+            lmp.setPen(QColor(45, 10, 10));
+            lmp.drawPolygon(carFlank);
+            // Door handle & air intake strake
+            lmp.fillRect(QRectF(mw * 0.83, mh * 0.48, 16, 3), QColor(30, 10, 10));
+
+            // Aspherical wide-angle blind spot dividing line
+            lmp.setPen(QPen(QColor(220, 230, 255, 130), 1.5, Qt::DashLine));
+            lmp.drawLine(mw * 0.28, 6, mw * 0.28, mh - 6);
+
+            // Electrochromic anti-glare glass tint
+            QColor tintCol = (tod == TIME_NIGHT) ? QColor(8, 42, 32, 70) : QColor(14, 55, 110, 35);
+            lmp.fillRect(0, 0, mw, mh, tintCol);
+
+            // Glass sheen
+            QLinearGradient sheen(0, 0, mw, mh);
+            sheen.setColorAt(0.0, QColor(255, 255, 255, 50));
+            sheen.setColorAt(0.35, QColor(255, 255, 255, 15));
+            sheen.setColorAt(0.7, QColor(255, 255, 255, 0));
+            lmp.fillRect(0, 0, mw, mh, sheen);
+            lmp.end();
+        }
+
+        // Clip and draw mirror glass
+        QPainterPath leftClip;
+        leftClip.addRoundedRect(lx + 8, ly + 8, mw - 16, mh - 16, 12, 12);
+        p.save();
+        p.setClipPath(leftClip);
+        p.drawImage(lx, ly, m_leftMirrorBuffer);
+        p.restore();
+
+        // Glass bevel rim
+        p.setPen(QPen(QColor(75, 85, 100), 2));
+        p.setBrush(Qt::NoBrush);
+        p.drawRoundedRect(lx + 8, ly + 8, mw - 16, mh - 16, 12, 12);
+    }
+
+    // =========================================================
+    // 2. RIGHT EXTERIOR SIDE MIRROR (Passenger Side)
+    // =========================================================
+    int rx = w - mw - 20;
+    int ry = 320;
+    {
+        // Aerodynamic mounting arm to passenger door
+        QPolygonF mountArm;
+        mountArm << QPointF(rx + 8, ly + mh * 0.45) << QPointF(rx - 18, ly + mh * 0.38)
+                 << QPointF(rx - 22, ly + mh * 0.65) << QPointF(rx + 8, ly + mh * 0.60);
+        p.setBrush(QColor(20, 22, 26));
+        p.setPen(QPen(QColor(42, 46, 54), 1));
+        p.drawPolygon(mountArm);
+
+        // Exterior aerodynamic mirror shell
+        QPainterPath shellPath;
+        shellPath.addRoundedRect(rx, ry, mw, mh, 16, 16);
+        p.setBrush(QColor(16, 18, 22));
+        p.setPen(QPen(QColor(36, 40, 48), 2));
+        p.drawPath(shellPath);
+
+        // Outer Amber LED turn repeater indicator strip
+        QColor indCol = (engine.getRenderPlayer().steerAngle > 0.15) ? QColor(255, 175, 20) : QColor(220, 160, 40, 110);
+        p.setBrush(indCol);
+        p.setPen(Qt::NoPen);
+        p.drawRoundedRect(QRectF(rx + mw - 8, ry + mh * 0.35, 5, mh * 0.32), 2, 2);
+
+        // Mirror reflection buffer (reused member buffer, zero heap allocations)
+        if (m_rightMirrorBuffer.size() != QSize(mw, mh)) {
+            m_rightMirrorBuffer = QImage(mw, mh, QImage::Format_ARGB32_Premultiplied);
+            updateRight = true;
+        }
+
+        if (updateRight) {
+            QPainter rmp(&m_rightMirrorBuffer);
+            rmp.setRenderHint(QPainter::Antialiasing, true);
+            rmp.setRenderHint(QPainter::SmoothPixmapTransform, true);
+
+            // Background sky reflected behind
+            const QImage& bg = RasterAssets::instance().getBackdrop(engine.getCurrentTheme(), tod);
+            int bgW = bg.width();
+            int bgH = bg.height();
+            int bgOffset = (int)(-m_cameraHeading * 260.0 + bgW * 0.55) % bgW;
+            if (bgOffset < 0) bgOffset += bgW;
+            rmp.drawImage(QRect(0, 0, mw, (int)(mh * 0.55)), bg, QRect(bgOffset, 0, bgW - bgOffset, bgH));
+
+            // Real-time Road and Receding Traffic in Right Lanes
+            renderRoad(rmp, engine, mw, mh, true, roadWidth * 0.45);
+            renderSceneryAndCars(rmp, engine, mw, mh, true, roadWidth * 0.45);
+
+            // REALISTIC CAR FLANK REFLECTION:
+            // The leftmost 20% reflects your own sports car's right door flank and rear fender!
+            QPolygonF carFlank;
+            carFlank << QPointF(0, 0) << QPointF(mw * 0.18, 0) << QPointF(mw * 0.26, mh) << QPointF(0, mh);
+            QLinearGradient flankGrad(0, 0, mw * 0.26, 0);
+            flankGrad.setColorAt(0.0, QColor(24, 28, 34));
+            flankGrad.setColorAt(0.35, QColor(44, 50, 58));
+            flankGrad.setColorAt(1.0, QColor(74, 82, 94));
+
+            rmp.setBrush(flankGrad);
+            rmp.setPen(QColor(45, 10, 10));
+            rmp.drawPolygon(carFlank);
+            rmp.fillRect(QRectF(mw * 0.08, mh * 0.48, 16, 3), QColor(30, 10, 10));
+
+            // Aspherical wide-angle blind spot dividing line
+            rmp.setPen(QPen(QColor(220, 230, 255, 130), 1.5, Qt::DashLine));
+            rmp.drawLine(mw * 0.72, 6, mw * 0.72, mh - 6);
+
+            // Laser-Etched Safety Notice at bottom
+            QFont ef("Arial", 5, QFont::Bold);
+            rmp.setFont(ef);
+            rmp.setPen(QColor(220, 230, 245, 150));
+            rmp.drawText(QRect(24, mh - 12, mw - 48, 9), Qt::AlignCenter, "OBJECTS IN MIRROR ARE CLOSER THAN THEY APPEAR");
+
+            // Electrochromic anti-glare glass tint & sheen
+            QColor tintCol = (tod == TIME_NIGHT) ? QColor(8, 42, 32, 70) : QColor(14, 55, 110, 35);
+            rmp.fillRect(0, 0, mw, mh, tintCol);
+
+            QLinearGradient sheen(0, 0, mw, mh);
+            sheen.setColorAt(0.0, QColor(255, 255, 255, 50));
+            sheen.setColorAt(0.35, QColor(255, 255, 255, 15));
+            sheen.setColorAt(0.7, QColor(255, 255, 255, 0));
+            rmp.fillRect(0, 0, mw, mh, sheen);
+            rmp.end();
+        }
+
+        // Clip and draw mirror glass
+        QPainterPath rightClip;
+        rightClip.addRoundedRect(rx + 8, ry + 8, mw - 16, mh - 16, 12, 12);
+        p.save();
+        p.setClipPath(rightClip);
+        p.drawImage(rx, ry, m_rightMirrorBuffer);
+        p.restore();
+
+        // Glass bevel rim
+        p.setPen(QPen(QColor(75, 85, 100), 2));
+        p.setBrush(Qt::NoBrush);
+        p.drawRoundedRect(rx + 8, ry + 8, mw - 16, mh - 16, 12, 12);
+    }
+}
+
+void RasterRenderer::renderCockpit(QPainter& p, const GameEngine& engine, int w, int h) {
+    const PlayerCar& player = engine.getRenderPlayer();
+
+    int pitchOffset = qRound(player.pitchG * 90.0);
+    int rollOffset = qRound(player.rollG * 60.0);
+    int bumpLiftY = -qRound(player.verticalOffset * 0.85);
+    int vibX = (player.vibration > 0) ? (QRandomGenerator::global()->generate() % 5 - 2) : 0;
+    int vibY = (player.vibration > 0) ? (QRandomGenerator::global()->generate() % 5 - 2) : 0;
+
+    int dashX = rollOffset + vibX;
+    int dashY = pitchOffset + bumpLiftY + vibY;
+
+    const QImage& dash = RasterAssets::instance().getDashboard();
+    p.drawImage(QRect(dashX, dashY, w, h), dash);
+
+    renderDashboardInstruments(p, engine, dashX, dashY, w, h);
+
+    qreal scaleX = w / 1280.0;
+    qreal scaleY = h / 720.0;
+    int sx = dashX + qRound(615 * scaleX);
+    int sy = dashY + qRound(505 * scaleY);
+    int sw = qRound(355 * scaleX);
+    int sh = qRound(175 * scaleY);
+    QRect screenRect(sx, sy, sw, sh);
+    renderInfotainmentScreen(p, engine, screenRect);
+}
+
+void RasterRenderer::renderRearCockpitView(QPainter& p, const GameEngine& engine, int w, int h) {
+    const PlayerCar& player = engine.getRenderPlayer();
+    int vibY = (player.vibration > 0) ? (QRandomGenerator::global()->generate() % 4 - 2) : 0;
+    const QImage& rearDash = RasterAssets::instance().getRearCockpitView();
+    p.drawImage(QRect(0, vibY, w, h), rearDash);
+}
+
+void RasterRenderer::renderDashboardInstruments(QPainter& p, const GameEngine& engine, int dashX, int dashY, int w, int h) {
+    const PlayerCar& player = engine.getRenderPlayer();
+    const RasterAssets& assets = RasterAssets::instance();
+    bool isNight = (engine.getTimeOfDay() == TIME_NIGHT);
+
+    qreal scaleX = w / 1280.0;
+    qreal scaleY = h / 720.0;
+    qreal dialScale = qMin(scaleX, scaleY);
+
+    // 1. SPEEDOMETER (Left Dial)
+    int dialSize = qRound(180 * dialScale);
+    int speedX = dashX + qRound(175 * scaleX);
+    int speedY = dashY + qRound(465 * scaleY);
+    p.drawImage(QRect(speedX, speedY, dialSize, dialSize), assets.getGaugeDialSpeed(isNight));
+
+    // Active neon arc sweep along speedometer perimeter
+    {
+        qreal speedRatio = qBound(0.0, player.speed / 300.0, 1.0);
+        int spanAngle16 = qRound(-speedRatio * 270.0 * 16.0);
+        int startAngle16 = 225 * 16;
+        qreal pad = 11.0 * dialScale;
+        QRectF arcRect(speedX + pad, speedY + pad, dialSize - 2 * pad, dialSize - 2 * pad);
+        p.save();
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(QColor(0, 225, 255, 70), qMax(3.0, 6.0 * dialScale), Qt::SolidLine, Qt::RoundCap));
+        p.drawArc(arcRect, startAngle16, spanAngle16);
+        p.setPen(QPen(QColor(120, 245, 255, 210), qMax(1.5, 2.5 * dialScale), Qt::SolidLine, Qt::RoundCap));
+        p.drawArc(arcRect, startAngle16, spanAngle16);
+        p.restore();
+    }
+
+    qreal speedAngle = 135.0 + (qBound(0.0, player.speed, 300.0) / 300.0) * 270.0;
+    p.save();
+    p.translate(speedX + dialSize / 2.0, speedY + dialSize / 2.0);
+    p.rotate(speedAngle - 270.0);
+    const QImage& needle = assets.getNeedle();
+    int needleW = qRound(needle.width() * dialScale);
+    int needleH = qRound(needle.height() * dialScale);
+    p.drawImage(-needleW / 2, -needleH + qRound(16 * dialScale), needle);
+    p.restore();
+
+    QFont numFont("Arial", qMax(9, qRound(18 * dialScale)), QFont::Bold);
+    p.setFont(numFont);
+    p.setPen(isNight ? QColor(0, 240, 255) : QColor(255, 230, 80));
+    p.drawText(QRect(speedX, speedY + qRound(115 * dialScale), dialSize, qRound(30 * dialScale)), Qt::AlignCenter, QString::number((int)player.speed));
+
+    // 2. TACHOMETER (Right Dial)
+    int rpmX = dashX + qRound(375 * scaleX);
+    int rpmY = dashY + qRound(465 * scaleY);
+    p.drawImage(QRect(rpmX, rpmY, dialSize, dialSize), assets.getGaugeDialRpm(isNight));
+
+    // Active color-shifting LED arc sweep along tachometer perimeter
+    {
+        qreal rpmRatio = qBound(0.0, (player.rpm - 800.0) / 7200.0, 1.0);
+        int spanAngle16 = qRound(-rpmRatio * 270.0 * 16.0);
+        int startAngle16 = 225 * 16;
+        qreal pad = 11.0 * dialScale;
+        QRectF arcRect(rpmX + pad, rpmY + pad, dialSize - 2 * pad, dialSize - 2 * pad);
+        QColor rpmArcCol = (rpmRatio > 0.82) ? QColor(255, 50, 55)
+                                             : (rpmRatio > 0.60 ? QColor(255, 185, 30) : QColor(0, 230, 165));
+        p.save();
+        p.setBrush(Qt::NoBrush);
+        QColor glow = rpmArcCol;
+        glow.setAlpha(75);
+        p.setPen(QPen(glow, qMax(3.0, 6.0 * dialScale), Qt::SolidLine, Qt::RoundCap));
+        p.drawArc(arcRect, startAngle16, spanAngle16);
+        QColor core = rpmArcCol.lighter(130);
+        core.setAlpha(220);
+        p.setPen(QPen(core, qMax(1.5, 2.5 * dialScale), Qt::SolidLine, Qt::RoundCap));
+        p.drawArc(arcRect, startAngle16, spanAngle16);
+        p.restore();
+    }
+
+    qreal rpmAngle = 135.0 + (qBound(800.0, player.rpm, 8000.0) / 8000.0) * 270.0;
+    p.save();
+    p.translate(rpmX + dialSize / 2.0, rpmY + dialSize / 2.0);
+    p.rotate(rpmAngle - 270.0);
+    p.drawImage(-needleW / 2, -needleH + qRound(16 * dialScale), needle);
+    p.restore();
+
+    QString gearStr;
+    if (player.gear == -1)
+        gearStr = "R";
+    else if (player.gear == 0)
+        gearStr = "N";
+    else
+        gearStr = QString("D%1").arg(player.gear);
+
+    p.setFont(numFont);
+    p.setPen(isNight ? QColor(255, 160, 40) : QColor(0, 240, 255));
+    p.drawText(QRect(rpmX, rpmY + qRound(115 * dialScale), dialSize, qRound(30 * dialScale)), Qt::AlignCenter, gearStr);
+
+    // Convex sapphire glass lens glare over both dials
+    auto drawLensGlare = [&](int gx, int gy) {
+        QLinearGradient lens(gx, gy, gx + dialSize * 0.75, gy + dialSize * 0.75);
+        lens.setColorAt(0.0, QColor(255, 255, 255, 36));
+        lens.setColorAt(0.35, QColor(255, 255, 255, 10));
+        lens.setColorAt(0.55, QColor(255, 255, 255, 0));
+        p.setBrush(lens);
+        p.setPen(Qt::NoPen);
+        p.drawEllipse(QRectF(gx + 6 * dialScale, gy + 6 * dialScale, dialSize - 12 * dialScale, dialSize - 12 * dialScale));
+    };
+    drawLensGlare(speedX, speedY);
+    drawLensGlare(rpmX, rpmY);
+}
+
+void RasterRenderer::renderSteeringWheel(QPainter& p, const GameEngine& engine, int w, int h) {
+    const PlayerCar& player = engine.getRenderPlayer();
+    const QImage& wheel = RasterAssets::instance().getSteeringWheel();
+
+    qreal wheelKick = 0;
+    if (player.impactCameraShake > 0) {
+        wheelKick = (QRandomGenerator::global()->generateDouble() * 2.0 - 1.0) * player.impactCameraShake * 35.0;
+    }
+    qreal wheelCenterX = 285.0 + player.rollG * 40.0;
+    qreal wheelCenterY = h - 145.0 + player.pitchG * 60.0;
+    qreal wheelRot = player.steerAngle * 85.0 + wheelKick;
+
+    p.save();
+    p.translate(wheelCenterX, wheelCenterY);
+    p.rotate(wheelRot);
+    p.drawImage(-wheel.width() / 2, -wheel.height() / 2, wheel);
+
+    // 12 o'clock motorsport centering stripe (matches selected car color)
+    QColor stripeCol = (player.selectedCar == 1) ? QColor(255, 40, 50) : ((player.selectedCar == 2) ? QColor(245, 185, 45) : ((player.selectedCar == 3) ? QColor(45, 220, 110) : QColor(228, 182, 86)));
+    p.setBrush(stripeCol);
+    p.setPen(Qt::NoPen);
+    p.drawRoundedRect(QRectF(-6, -wheel.height() / 2 + 8, 12, 16), 2, 2);
+
+    // Center Hub Badge & Supercar Emblem
+    QRectF hubBadge(-26, -26, 52, 52);
+    p.setBrush(QColor(16, 20, 26, 235));
+    p.setPen(QPen(stripeCol, 1.8));
+    p.drawEllipse(hubBadge);
+
+    p.setFont(QFont("Arial", 7, QFont::Bold));
+    p.setPen(stripeCol);
+    QString crestText = (player.selectedCar == 1) ? "V12" : ((player.selectedCar == 2) ? "SPEC-R" : ((player.selectedCar == 3) ? "ENFORCE" : "GT-R"));
+    p.drawText(hubBadge, Qt::AlignCenter, crestText);
+
+    p.restore();
+}
+
+void RasterRenderer::renderWindshieldEffects(QPainter& p, const GameEngine& engine, int w, int h) {
+    const PlayerCar& player = engine.getRenderPlayer();
+
+    // High speed blur
+    if (player.speed > 200) {
+        qreal intensity = (player.speed - 200) / 100.0;
+        QRadialGradient vignette(w / 2.0, h / 2.0, w * 0.7);
+        vignette.setColorAt(0.0, QColor(0, 0, 0, 0));
+        vignette.setColorAt(0.7, QColor(0, 0, 0, 0));
+        vignette.setColorAt(1.0, QColor(255, 255, 255, (int)(40 * intensity)));
+        p.fillRect(0, 0, w, h, vignette);
+    }
+
+    // Red Damage Impact Vignette Flash — enhanced for clarity
+    if (player.damageFlashTimer > 0) {
+        qreal intensity = qMin(1.0, player.damageFlashTimer / 1.2);
+        // Initial white flash frame for violent impacts
+        if (player.damageFlashTimer > 1.0) {
+            int flashAlpha = qBound(0, (int)(220 * (player.damageFlashTimer - 1.0) / 0.2), 180);
+            p.fillRect(0, 0, w, h, QColor(255, 255, 255, flashAlpha));
+        }
+        QRadialGradient damVig(w / 2.0, h / 2.0, w * 0.60);
+        damVig.setColorAt(0.0, QColor(200, 0, 0, (int)(30 * intensity)));
+        damVig.setColorAt(0.40, QColor(220, 20, 20, (int)(90 * intensity)));
+        damVig.setColorAt(1.0, QColor(240, 25, 25, (int)(220 * intensity)));
+        p.fillRect(0, 0, w, h, damVig);
+    }
+
+    // Radiator Steam / Smoke Billows on Low Health (< 40%)
+    if (player.health < 40) {
+        p.save();
+        p.setRenderHint(QPainter::Antialiasing, true);
+        qreal steamPhase = m_rainAnimTime * 3.5;
+        for (int s = 0; s < 10; ++s) {
+            qreal sx = w * 0.42 + (s * 39) % (int)(w * 0.24) + qSin(steamPhase + s) * 16.0;
+            qreal sy = h * 0.64 - fmod(steamPhase * 75.0 + s * 35.0, h * 0.38);
+            int rad = 18 + (s % 3) * 9;
+            QRadialGradient sGrad(sx, sy, rad);
+            sGrad.setColorAt(0.0, QColor(245, 245, 255, 100));
+            sGrad.setColorAt(0.5, QColor(215, 225, 240, 40));
+            sGrad.setColorAt(1.0, QColor(190, 205, 220, 0));
+            p.setBrush(sGrad);
+            p.setPen(Qt::NoPen);
+            p.drawEllipse(QPointF(sx, sy), rad, rad);
+        }
+        p.restore();
+    }
+
+    // Windshield Crack on Collision
+    if (!player.thirdPersonView && (player.crashTimer > 0 || player.health < 50)) {
+        const QImage& crack = RasterAssets::instance().getWindshieldCrack();
+        qreal crackAlpha = (player.health < 50) ? 0.85 : qMin(1.0, player.crashTimer / 1.0);
+        p.setOpacity(crackAlpha);
+        p.drawImage(w / 2 - crack.width() / 2, h * 0.25, crack);
+        p.setOpacity(1.0);
+    }
+
+    // Dynamic Crash Sparks, Glass Shards & Smoke billows spraying across front windshield
+    const QVector<CrashSpark>& sparks = engine.getSparks();
+    for (const CrashSpark& spk : sparks) {
+        if (spk.life <= 0) continue;
+        qreal relZ = spk.worldZ - player.worldZ;
+        if (relZ < -150 || relZ > 1350) continue; // Close-range collision impact particles
+
+        qreal progress = 1.0 - (spk.life / spk.maxLife);
+        qreal screenX = (w * 0.5) + (spk.x - player.x) * (w * 0.65) + (spk.vx * progress * 600.0);
+        qreal screenY = (h * 0.58) - (spk.y * 1.5) - (spk.vy * progress * 1.6);
+
+        qreal alphaRatio = spk.life / spk.maxLife;
+        int alpha = qBound(0, (int)(alphaRatio * 255), 255);
+        qreal drawSize = spk.size * 2.4;
+
+        if (screenX >= -40 && screenX <= w + 40 && screenY >= -40 && screenY <= h) {
+            p.save();
+            p.setRenderHint(QPainter::Antialiasing, true);
+            if (spk.type == 0) {
+                // Radiant golden metal friction spark
+                QRadialGradient spkGrad(screenX, screenY, drawSize * 2.2);
+                spkGrad.setColorAt(0.0, QColor(255, 255, 230, alpha));
+                spkGrad.setColorAt(0.4, QColor(255, 200, 50, (int)(alpha * 0.85)));
+                spkGrad.setColorAt(1.0, QColor(255, 90, 10, 0));
+                p.setBrush(spkGrad);
+                p.setPen(Qt::NoPen);
+                p.drawEllipse(QPointF(screenX, screenY), drawSize * 2.2, drawSize * 2.2);
+            } else if (spk.type == 1) {
+                // Shattered glass shard
+                p.setPen(QPen(QColor(240, 250, 255, alpha), 1.5));
+                p.setBrush(QColor(210, 240, 255, (int)(alpha * 0.75)));
+                QPolygonF shard;
+                shard << QPointF(screenX - drawSize, screenY)
+                      << QPointF(screenX, screenY - drawSize * 1.4)
+                      << QPointF(screenX + drawSize * 0.8, screenY + drawSize * 0.6)
+                      << QPointF(screenX - drawSize * 0.4, screenY + drawSize * 0.8);
+                p.drawPolygon(shard);
+            } else {
+                // Expanding smoke / steam puff
+                QRadialGradient smkGrad(screenX, screenY, drawSize * 3.0);
+                smkGrad.setColorAt(0.0, QColor(220, 225, 235, (int)(alpha * 0.60)));
+                smkGrad.setColorAt(0.6, QColor(170, 175, 185, (int)(alpha * 0.30)));
+                smkGrad.setColorAt(1.0, QColor(140, 145, 155, 0));
+                p.setBrush(smkGrad);
+                p.setPen(Qt::NoPen);
+                p.drawEllipse(QPointF(screenX, screenY), drawSize * 3.0, drawSize * 2.4);
+            }
+            p.restore();
+        }
+    }
+
+    // Dynamic Raindrops streaming across the front glass
+    if (engine.getCurrentTheme() == THEME_NEON_METROPOLIS || engine.getTimeOfDay() == TIME_NIGHT) {
+        p.setPen(QColor(190, 225, 255, 140));
+        qreal speedStretch = qMax(1.0, player.speed / 40.0);
+        for (int i = 0; i < 45; ++i) {
+            int rx = (i * 97 + (int)(m_rainAnimTime * 800)) % (w - 240) + 120;
+            int ry = (i * 73 + (int)(m_rainAnimTime * 1400)) % (int)(h * 0.58) + 40;
+            p.drawLine(rx, ry, rx + qRound(speedStretch * 2), ry + qRound(speedStretch * 7));
+        }
+    }
+
+    // Total Wreck Center Screen Warning Banner
+    if (player.isWrecked) {
+        QRect wreckBox(w / 2 - 260, h * 0.32, 520, 84);
+        p.setBrush(QColor(180, 15, 15, 225));
+        p.setPen(QPen(QColor(255, 220, 50), 3));
+        p.drawRoundedRect(wreckBox, 10, 10);
+
+        QFont wf("Arial", 16, QFont::Bold);
+        p.setFont(wf);
+        p.setPen(Qt::white);
+        p.drawText(QRect(wreckBox.left(), wreckBox.top() + 10, wreckBox.width(), 32), Qt::AlignCenter, "TOTAL WRECK - VEHICLE DESTROYED");
+        QFont subWf("Arial", 12, QFont::Bold);
+        p.setFont(subWf);
+        p.setPen(QColor(255, 230, 80));
+        p.drawText(QRect(wreckBox.left(), wreckBox.top() + 45, wreckBox.width(), 26), Qt::AlignCenter, "PRESS [R] TO TOW & REPAIR");
+    }
+}
+
+void RasterRenderer::renderSportPedals(QPainter& p, const GameEngine& engine, int w, int h) {
+    const PlayerCar& player = engine.getRenderPlayer();
+    bool isGas = player.isAccelerating;
+    bool isBrake = player.isBraking;
+
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing, true);
+
+    // Dynamic Pedal Placement in Bottom-Right Cockpit Footwell
+    // Brake pedal: wider sports billet aluminum plate
+    // Gas pedal: longer curved racing accelerator plate
+    int brakeX = w - 215;
+    int brakeY = h - 110 + (isBrake ? 5 : 0); // Depresses when active
+    int brakeW = 85;
+    int brakeH = 82;
+
+    int gasX = w - 115;
+    int gasY = h - 122 + (isGas ? 6 : 0); // Depresses when active
+    int gasW = 75;
+    int gasH = 96;
+
+    // 1. BRAKE PEDAL ASSEMBLY
+    {
+        // Dark Footwell Recess / Mounting Bracket
+        p.fillRect(brakeX - 4, brakeY - 4, brakeW + 8, brakeH + 8, QColor(8, 10, 14, 180));
+
+        // Pedal Plate Gradient
+        QLinearGradient bpGrad(brakeX, brakeY, brakeX + brakeW, brakeY + brakeH);
+        if (isBrake) {
+            // Glowing Racing Red When Pressed
+            bpGrad.setColorAt(0.0, QColor(255, 70, 70));
+            bpGrad.setColorAt(0.5, QColor(210, 25, 25));
+            bpGrad.setColorAt(1.0, QColor(140, 12, 12));
+        } else {
+            // Brushed Billet Aluminum Sport Plate
+            bpGrad.setColorAt(0.0, QColor(200, 208, 220));
+            bpGrad.setColorAt(0.4, QColor(145, 155, 168));
+            bpGrad.setColorAt(1.0, QColor(95, 105, 118));
+        }
+        p.setBrush(bpGrad);
+        p.setPen(QPen(isBrake ? QColor(255, 120, 120) : QColor(230, 238, 250), isBrake ? 2.5 : 1.5));
+        p.drawRoundedRect(brakeX, brakeY, brakeW, brakeH, 8, 8);
+
+        // Anti-Slip Rubber Grips / Cross-Drilled Holes
+        p.setBrush(isBrake ? QColor(80, 10, 10) : QColor(25, 28, 35));
+        p.setPen(Qt::NoPen);
+        for (int r = 0; r < 3; ++r) {
+            for (int c = 0; c < 3; ++c) {
+                p.drawEllipse(brakeX + 18 + c * 24, brakeY + 14 + r * 18, 10, 10);
+            }
+        }
+
+        // Label: "BRAKE" & "[R-CLICK]"
+        QFont bf("Arial", 8, QFont::Bold);
+        p.setFont(bf);
+        p.setPen(isBrake ? Qt::white : QColor(22, 25, 30));
+        p.drawText(QRect(brakeX, brakeY + brakeH - 24, brakeW, 12), Qt::AlignCenter, "BRAKE");
+        QFont sf("Arial", 6, QFont::Normal);
+        p.setFont(sf);
+        p.setPen(isBrake ? QColor(255, 220, 220) : QColor(45, 52, 62));
+        p.drawText(QRect(brakeX, brakeY + brakeH - 12, brakeW, 10), Qt::AlignCenter, "[R-CLICK]");
+
+        // Dynamic Brake Caliper Glow Halo when Active
+        if (isBrake) {
+            QRadialGradient bglow(brakeX + brakeW / 2, brakeY + brakeH / 2, brakeW * 0.9);
+            bglow.setColorAt(0.0, QColor(255, 40, 40, 100));
+            bglow.setColorAt(0.6, QColor(255, 20, 20, 30));
+            bglow.setColorAt(1.0, QColor(255, 0, 0, 0));
+            p.setBrush(bglow);
+            p.drawEllipse(brakeX - 16, brakeY - 16, brakeW + 32, brakeH + 32);
+        }
+    }
+
+    // 2. ACCELERATOR (GAS) PEDAL ASSEMBLY
+    {
+        // Dark Footwell Recess
+        p.fillRect(gasX - 4, gasY - 4, gasW + 8, gasH + 8, QColor(8, 10, 14, 180));
+
+        // Pedal Plate Gradient
+        QLinearGradient gpGrad(gasX, gasY, gasX + gasW, gasY + gasH);
+        if (isGas) {
+            // Glowing Electric Neon Green / Cyan When Throttle Applied
+            gpGrad.setColorAt(0.0, QColor(60, 255, 140));
+            gpGrad.setColorAt(0.5, QColor(20, 210, 100));
+            gpGrad.setColorAt(1.0, QColor(10, 140, 65));
+        } else {
+            // Polished Aluminum Racing Pedal
+            gpGrad.setColorAt(0.0, QColor(210, 218, 230));
+            gpGrad.setColorAt(0.4, QColor(155, 165, 178));
+            gpGrad.setColorAt(1.0, QColor(105, 115, 128));
+        }
+        p.setBrush(gpGrad);
+        p.setPen(QPen(isGas ? QColor(140, 255, 190) : QColor(235, 242, 252), isGas ? 2.5 : 1.5));
+        p.drawRoundedRect(gasX, gasY, gasW, gasH, 8, 8);
+
+        // Vertical Anti-Slip Ribbed Rubber Inserts
+        p.setBrush(isGas ? QColor(10, 70, 35) : QColor(25, 28, 35));
+        p.setPen(Qt::NoPen);
+        for (int c = 0; c < 3; ++c) {
+            p.drawRoundedRect(gasX + 16 + c * 18, gasY + 12, 8, gasH - 42, 3, 3);
+        }
+
+        // Label: "GAS" & "[L-CLICK]"
+        QFont bf("Arial", 8, QFont::Bold);
+        p.setFont(bf);
+        p.setPen(isGas ? Qt::white : QColor(22, 25, 30));
+        p.drawText(QRect(gasX, gasY + gasH - 26, gasW, 13), Qt::AlignCenter, "GAS");
+        QFont sf("Arial", 6, QFont::Normal);
+        p.setFont(sf);
+        p.setPen(isGas ? QColor(220, 255, 230) : QColor(45, 52, 62));
+        p.drawText(QRect(gasX, gasY + gasH - 13, gasW, 11), Qt::AlignCenter, "[L-CLICK]");
+
+        // Dynamic Throttle Glow Halo when Active
+        if (isGas) {
+            QRadialGradient gglow(gasX + gasW / 2, gasY + gasH / 2, gasW * 0.9);
+            gglow.setColorAt(0.0, QColor(0, 255, 130, 95));
+            gglow.setColorAt(0.6, QColor(0, 220, 110, 30));
+            gglow.setColorAt(1.0, QColor(0, 200, 100, 0));
+            p.setBrush(gglow);
+            p.drawEllipse(gasX - 16, gasY - 16, gasW + 32, gasH + 32);
+        }
+    }
+
+    p.restore();
+}

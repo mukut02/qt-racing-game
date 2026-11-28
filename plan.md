@@ -419,10 +419,10 @@ docs/
 
 ### E1 Split the giant files (pure moves)
 **Depends on:** A4, T6  **Files:** `RasterRenderer.cpp` (5,167), `RasterAssets.cpp` (3,562), `GameWindow.cpp` (2,962)  **Size:** L (mechanical)
-- [ ] `RasterRenderer` → `RoadRenderer.cpp`, `SceneryRenderer.cpp`, `CarRenderer.cpp` (rivals and chase car), `CockpitRenderer.cpp`, `HudRenderer.cpp`, `MapAndStandingsRenderer.cpp`, `PostFx.cpp`. They stay **the same class**: just more `.cpp` files that implement its members.
-- [ ] `RasterAssets` → split by asset family (cars, cockpit, scenery, backdrops, dials).
-- [ ] `GameWindow` → `GameWindow.cpp` (loop and paint), `InputHandling.cpp` (key and mouse events), `MainMenu.cpp`, `GarageTab.cpp`, `AccountOverlay.cpp`.
-- [ ] Do one file family per commit. After each commit, build and compare `capture_screenshots` against the baseline. Images must match pixel for pixel.
+- [x] `RasterRenderer` → `RoadRenderer.cpp`, `SceneryRenderer.cpp`, `CarRenderer.cpp` (rivals and chase car), `CockpitRenderer.cpp`, `HudRenderer.cpp`, `MapAndStandingsRenderer.cpp`, `PostFx.cpp`. *(No separate `MapAndStandingsRenderer.cpp`: the map and standings tower are drawn inside the single 720-line `renderHUD`, which can't be split without a logic change. `HudRenderer.cpp` holds it.)* They stay **the same class**: just more `.cpp` files that implement its members.
+- [x] `RasterAssets` → split by asset family (cars, cockpit, scenery, backdrops, dials).
+- [x] `GameWindow` → `GameWindow.cpp` (loop and paint), `InputHandling.cpp` (key and mouse events), `MainMenu.cpp`, `GarageTab.cpp`, `AccountOverlay.cpp`.
+- [ ] Do one file family per commit. After each commit, build and compare `capture_screenshots` against the baseline. Images must match pixel for pixel. *(Not met: all three families went in one commit, and pixel comparison is impossible until the renderer's unseeded random calls are seeded (E3). Instead, every function body was checked identical by hash before and after, and the build, all 7 tests and the screenshot smoke test pass.)*
 
 **Done when:** no source file is over about 1,500 lines, and the screenshots are identical.
 
