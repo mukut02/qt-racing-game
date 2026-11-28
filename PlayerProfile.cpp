@@ -14,12 +14,12 @@
 static const char* kDbConnName = "ApexVelocityAccountsConnection";
 
 QString PlayerProfile::databaseFilePath() {
-    // Prefer the project root directory so apex_accounts.db is easy to inspect & back up
-    QString projectDir = QStringLiteral("C:/Users/aritr/Downloads/ApexRacingGame/qt-racing-game");
-    if (QDir(projectDir).exists()) {
-        return projectDir + QStringLiteral("/apex_accounts.db");
+    // APEX_DB_PATH lets tests (and power users) point at a separate database file.
+    const QString override = qEnvironmentVariable("APEX_DB_PATH");
+    if (!override.isEmpty()) {
+        return override;
     }
-    QString appDir = QCoreApplication::applicationDirPath();
+    const QString appDir = QCoreApplication::applicationDirPath();
     if (!appDir.isEmpty()) {
         return appDir + QStringLiteral("/apex_accounts.db");
     }

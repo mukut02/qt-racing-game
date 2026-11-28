@@ -31,10 +31,11 @@ set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
 # 6.4 is the oldest version verified to build (Ubuntu 24.04 distro Qt), see docs/baseline.md.
-find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets Multimedia Network Sql)
+find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets Multimedia Network Sql Test)
 
-set(PROJECT_SOURCES
-    main.cpp
+# Everything except main() is built once into a static library and shared by the game,
+# the screenshot tool and the tests.
+add_library(apex_core STATIC
     GameData.h
     PlayerProfile.h
     PlayerProfile.cpp
@@ -53,11 +54,8 @@ set(PROJECT_SOURCES
     NetworkManager.h
     NetworkManager.cpp
 )
-
-add_executable(ApexVelocity ${PROJECT_SOURCES})
-
-target_link_libraries(ApexVelocity PRIVATE
-    apex_warnings
+target_include_directories(apex_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(apex_core PUBLIC
     Qt6::Core
     Qt6::Gui
     Qt6::Widgets
@@ -65,78 +63,23 @@ target_link_libraries(ApexVelocity PRIVATE
     Qt6::Network
     Qt6::Sql
 )
+target_link_libraries(apex_core PRIVATE apex_warnings)
 
-add_executable(capture_screenshots
-    capture_screenshots.cpp
-    GameData.h
-    PlayerProfile.h
-    PlayerProfile.cpp
-    GameWindow.h
-    GameWindow.cpp
-    GameEngine.h
-    GameEngine.cpp
-    Track.h
-    Track.cpp
-    RasterAssets.h
-    RasterAssets.cpp
-    RasterRenderer.h
-    RasterRenderer.cpp
-    AudioSynthesizer.h
-    AudioSynthesizer.cpp
-    NetworkManager.h
-    NetworkManager.cpp
-)
+add_executable(ApexVelocity main.cpp)
+target_link_libraries(ApexVelocity PRIVATE apex_core apex_warnings)
 
-target_link_libraries(capture_screenshots PRIVATE
-    apex_warnings
-    Qt6::Core
-    Qt6::Gui
-    Qt6::Widgets
-    Qt6::Multimedia
-    Qt6::Network
-    Qt6::Sql
-)
+add_executable(capture_screenshots capture_screenshots.cpp)
+target_link_libraries(capture_screenshots PRIVATE apex_core apex_warnings)
 
-add_executable(network_auth_test
-    network_auth_test.cpp
-    GameData.h
-    PlayerProfile.h
-    PlayerProfile.cpp
-    NetworkManager.h
-    NetworkManager.cpp
-    GameEngine.h
-    GameEngine.cpp
-    Track.h
-    Track.cpp
-    RasterAssets.h
-    RasterAssets.cpp
-    AudioSynthesizer.h
-    AudioSynthesizer.cpp
-)
-
-target_link_libraries(network_auth_test PRIVATE
-    apex_warnings
-    Qt6::Core
-    Qt6::Gui
-    Qt6::Network
-    Qt6::Multimedia
-    Qt6::Sql
-)
-
-add_executable(apex_relay_server
-    apex_relay_server.cpp
-)
-
+# Legacy C++ relay (see docs/servers.md); superseded by relay_server/apex_relay_server.py.
+add_executable(apex_relay_server apex_relay_server.cpp)
 target_link_libraries(apex_relay_server PRIVATE
-    apex_warnings
     Qt6::Core
     Qt6::Network
     Qt6::Sql
+    apex_warnings
 )
 
-# --- Tests (run with: ctest --test-dir build) ---
+# --- Tests (run with: ctest --test-dir build --output-on-failure) ---
 enable_testing()
-add_test(NAME network_auth COMMAND network_auth_test)
-set_tests_properties(network_auth PROPERTIES
-    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
-    TIMEOUT 60)
+add_subdirectory(tests)

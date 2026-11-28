@@ -180,9 +180,9 @@ flowchart LR
 
 ### A3 Build shared code once as a static library
 **Depends on:** A2  **Files:** `CMakeLists.txt`  **Size:** M
-- [ ] Create `add_library(apex_core STATIC …)` with every source except `main.cpp`. Today, `ApexVelocity`, `capture_screenshots` and `network_auth_test` each compile the same ten files again.
-- [ ] Link the executables to `apex_core`. Make Qt modules `PUBLIC` on `apex_core` where the headers need them.
-- [ ] Check that a clean build is clearly faster and record both times in the progress log.
+- [x] Create `add_library(apex_core STATIC …)` with every source except `main.cpp`. Today, `ApexVelocity`, `capture_screenshots` and `network_auth_test` each compile the same ten files again.
+- [x] Link the executables to `apex_core`. Make Qt modules `PUBLIC` on `apex_core` where the headers need them.
+- [x] Check that a clean build is clearly faster and record both times in the progress log. *(23 s before, 15 s after, Release, 38 vs 27 build steps.)*
 
 **Done when:** each `.cpp` compiles once per configuration, and all targets build and run.
 
@@ -218,7 +218,7 @@ docs/
 
 ### A6 Decide what happens to `apex_relay_server.cpp`
 **Depends on:** P0.1  **Files:** `apex_relay_server.cpp`, `relay_server/apex_relay_server.py`  **Size:** S
-- [ ] List every message type and endpoint the C++ relay handles, and check that the Python server handles each one.
+- [x] List every message type and endpoint the C++ relay handles, and check that the Python server handles each one.
 - [ ] If the Python server covers everything: **👤 HUMAN** confirms, then remove the file and its CMake target.
 - [ ] If not, write `docs/servers.md` explaining why both exist and which deployment uses which.
 
@@ -261,15 +261,15 @@ docs/
 
 ### T1 Choose and set up the test framework
 **Depends on:** A2  **Files:** `CMakeLists.txt`, new `tests/CMakeLists.txt`  **Size:** S
-- [ ] Use **Qt Test** (`Qt6::Test`). It needs no new dependency and handles `QSignalSpy`, event loops and data-driven tests.
-- [ ] Add the helper `apex_add_test(name SOURCES …)`. It calls `add_executable`, links `apex_core` and `Qt6::Test`, and runs `add_test` with `ENVIRONMENT "QT_QPA_PLATFORM=offscreen;APEX_DB_PATH=<per-test temp path>"` and `TIMEOUT 60`.
-- [ ] Make the client DB path overridable. `PlayerProfile::databaseFilePath()` should use `APEX_DB_PATH` when it's set. Tests must never touch a real player's DB.
+- [x] Use **Qt Test** (`Qt6::Test`). It needs no new dependency and handles `QSignalSpy`, event loops and data-driven tests.
+- [x] Add the helper `apex_add_test(name SOURCES …)`. It calls `add_executable`, links `apex_core` and `Qt6::Test`, and runs `add_test` with `ENVIRONMENT "QT_QPA_PLATFORM=offscreen;APEX_DB_PATH=<per-test temp path>"` and `TIMEOUT 60`.
+- [x] Make the client DB path overridable. `PlayerProfile::databaseFilePath()` should use `APEX_DB_PATH` when it's set. Tests must never touch a real player's DB.
 
 ### T2 Convert `network_auth_test` to Qt Test
 **Depends on:** T1  **Files:** `network_auth_test.cpp` → `tests/tst_network_auth.cpp`  **Size:** S
-- [ ] Replace every `assert()` with `QVERIFY`/`QCOMPARE`. With `NDEBUG` those asserts are removed and the test passes silently.
-- [ ] Use `QTemporaryDir` for the DB, with one test function per scenario (`registerNew`, `loginOk`, `loginBadPassword`, `duplicateUser`, …).
-- [ ] Use `QSignalSpy`/`QTRY_VERIFY` with timeouts instead of ad-hoc `QTimer` loops.
+- [x] Replace every `assert()` with `QVERIFY`/`QCOMPARE`. With `NDEBUG` those asserts are removed and the test passes silently.
+- [x] Use `QTemporaryDir` for the DB, with one test function per scenario (`registerNew`, `loginOk`, `loginBadPassword`, `duplicateUser`, …).
+- [x] Use `QSignalSpy`/`QTRY_VERIFY` with timeouts instead of ad-hoc `QTimer` loops.
 
 **Done when:** the test fails if you deliberately break `loginAccount`, in Release builds too. Try it, then revert.
 
