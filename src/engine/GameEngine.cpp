@@ -1,4 +1,5 @@
 #include "GameEngine.h"
+#include "Tuning.h"
 #include <QtMath>
 #include <QRandomGenerator>
 #include <QDebug>
@@ -370,7 +371,7 @@ void GameEngine::update(qreal dt) {
         sp.worldZ += sp.vz * dt * 14.0;
         sp.x += sp.vx * dt;
         sp.y += sp.vy * dt;
-        sp.vy -= 420.0 * dt; // Gravity pulling downward to asphalt
+        sp.vy -= tuning::kGravityParticles * dt; // Gravity pulling downward to asphalt
         if (sp.type == 2) {
             sp.size += 24.0 * dt; // Smoke expands
         }
@@ -526,7 +527,7 @@ void GameEngine::updatePlayerPhysics(qreal dt) {
         qreal engineBandBonus = (m_player.speed < 95.0)
                                     ? m_player.lowSpeedTorqueBonus
                                     : ((m_player.speed > 130.0) ? m_player.highSpeedBoostBonus : (m_player.lowSpeedTorqueBonus * 0.35));
-        accel = (m_player.accelRate + engineBandBonus) * powerFactor + (m_player.slipstreamActive ? 22.0 : 0.0);
+        accel = (m_player.accelRate + engineBandBonus) * powerFactor + (m_player.slipstreamActive ? tuning::kSlipstreamAccelKmhPerS : 0.0);
         m_player.boostBar = qMin(1.0, m_player.boostBar + 1.2 * dt);
     } else {
         m_player.boostBar = qMax(0.0, m_player.boostBar - 2.5 * dt);
@@ -593,7 +594,7 @@ void GameEngine::updatePlayerPhysics(qreal dt) {
     qreal absSpd = qAbs(m_player.speed);
     qreal signSpd = (m_player.speed >= 0.0) ? 1.0 : -1.0;
     qreal worldSpeed = (absSpd > 0.2)
-                           ? signSpd * ((absSpd / 3.6) * 62.0 + 240.0 * qMin(1.0, absSpd / 22.0)) * dt
+                           ? signSpd * ((absSpd / 3.6) * tuning::kWorldUnitsPerMps + tuning::kLowSpeedFlowBoost * qMin(1.0, absSpd / tuning::kLowSpeedBlendKmh)) * dt
                            : 0.0;
     if ((m_player.isAccelerating || absSpd > 0.5 || m_player.worldZ > 15.0) && !m_player.raceFinished) {
         m_player.raceTime += dt;
@@ -1167,7 +1168,7 @@ void GameEngine::updateTraffic(qreal dt) {
             // Exact same road-speed formula as the player so relative speeds match 1:1!
             qreal absSpd = qAbs(npc.speed);
             qreal worldSpeed = (absSpd > 0.2)
-                                   ? ((absSpd / 3.6) * 62.0 + 240.0 * qMin(1.0, absSpd / 22.0)) * dt
+                                   ? ((absSpd / 3.6) * tuning::kWorldUnitsPerMps + tuning::kLowSpeedFlowBoost * qMin(1.0, absSpd / tuning::kLowSpeedBlendKmh)) * dt
                                    : 0.0;
             npc.worldZ += worldSpeed;
 
@@ -1208,7 +1209,7 @@ void GameEngine::updateTraffic(qreal dt) {
                 if (!npc.hasFinished) {
                     qreal remZ = qMax(40.0, m_player.finishLineZ - npc.worldZ);
                     qreal estSpd = qMax(165.0, npc.speed);
-                    qreal unitsPerSec = (estSpd / 3.6) * 62.0 + 240.0;
+                    qreal unitsPerSec = (estSpd / 3.6) * tuning::kWorldUnitsPerMps + tuning::kLowSpeedFlowBoost;
                     npc.finishTime = m_player.finishTime + (remZ / unitsPerSec) + (i * 0.18);
                     npc.hasFinished = true;
                 }
@@ -1408,7 +1409,7 @@ void GameEngine::updateTraffic(qreal dt) {
                 } else {
                     npc.isBraking = false;
                     if (npc.speed < npc.maxSpeed) {
-                        npc.speed += 22.0 * dt;
+                        npc.speed += tuning::kRivalRecoverAccelKmhPerS * dt;
                         if (npc.speed > npc.maxSpeed) npc.speed = npc.maxSpeed;
                     }
                 }

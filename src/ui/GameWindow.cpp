@@ -1,4 +1,5 @@
 #include "GameWindow.h"
+#include "Tuning.h"
 #include <QPainter>
 #include <QPainterPath>
 #include <QMouseEvent>
@@ -156,7 +157,7 @@ void GameWindow::onGameLoop() {
     }
 
     // UI animation and presentation use the real frame time. The simulation uses fixed steps (below).
-    const qreal dt = qBound(0.001, rawDt, 0.05);
+    const qreal dt = qBound(0.001, rawDt, tuning::kMaxFrameDt);
     m_lastDt = dt;
     m_menuAnimTime += dt;
 

@@ -428,9 +428,9 @@ docs/
 
 ### E2 Name the magic numbers
 **Depends on:** E1  **Files:** new `src/engine/Tuning.h`, `GameEngine.cpp`, `Track.cpp`  **Size:** M
-- [ ] Create `namespace tuning { constexpr double … }` with comments in **units**. Examples: `kWorldUnitsPerMps = 62.0`, `kLowSpeedFlowBoost = 240.0`, `kLowSpeedBlendKmh = 22.0` (from the speed formula), `kSlipstreamAccelKmhPerS = 22.0`, `kGravityParticles = 420.0`, `kMaxFrameDt = 0.05`.
-- [ ] Replace literals only. Behaviour must be identical: the screenshots match and the physics test from **T3** passes.
-- [ ] Mirror the names in `web_game.html` as a `const TUNING = {…}` block (parity rule).
+- [x] Create `namespace tuning { constexpr double … }` with comments in **units**. Examples: `kWorldUnitsPerMps = 62.0`, `kLowSpeedFlowBoost = 240.0`, `kLowSpeedBlendKmh = 22.0` (from the speed formula), `kSlipstreamAccelKmhPerS = 22.0`, `kGravityParticles = 420.0`, `kMaxFrameDt = 0.05`.
+- [x] Replace literals only. Behaviour must be identical: the screenshots match and the physics test from **T3** passes.
+- [x] Mirror the names in `web_game.html` as a `const TUNING = {…}` block (parity rule).
 
 ### E3 Injectable, seedable RNG
 **Depends on:** E1  **Files:** `GameEngine.{h,cpp}`, `Track.cpp`, any other `QRandomGenerator::global()` users  **Size:** M

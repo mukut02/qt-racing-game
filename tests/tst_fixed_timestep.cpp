@@ -98,6 +98,7 @@ private slots:
         });
         const QByteArray direct = run(N, [] { return FixedStepper::kSimDt; });
 
+        qInfo() << "SIM_DIGEST_1200_STEPS" << direct; // compare this line before/after behaviour-neutral refactors
         QCOMPARE(at30, direct);
         QCOMPARE(at60, direct);
         QCOMPARE(at144, direct);

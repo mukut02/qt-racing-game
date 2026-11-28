@@ -41,6 +41,7 @@ set(APEX_SRC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 add_library(apex_core STATIC
     src/engine/GameData.h
     src/engine/FixedStepper.h
+    src/engine/Tuning.h
     src/engine/GameEngine.h
     src/engine/GameEngine.cpp
     src/engine/Track.h
