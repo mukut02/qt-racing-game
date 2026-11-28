@@ -326,12 +326,12 @@ docs/
 
 ### S2 Password hashing with PBKDF2
 **Depends on:** S0  **Files:** `apex_relay_server.py`, `PlayerProfile.cpp`  **Size:** M
-- [ ] Server: `hashlib.pbkdf2_hmac("sha256", pw, salt, 600_000)` with a 16-byte salt from `secrets.token_bytes`. Store it as one string `pbkdf2_sha256$600000$<salt_b64>$<hash_b64>` so iterations can be raised later.
-- [ ] Compare with `hmac.compare_digest`.
-- [ ] **Lazy migration:** when a legacy SHA-256 row logs in successfully, rehash with PBKDF2 and update the row. No forced resets.
-- [ ] Client local DB: use `QPasswordDigestor::deriveKeyPbkdf2(QCryptographicHash::Sha256, …)` from Qt Network, in the same format, with the same lazy migration. Generate salts with `QRandomGenerator::system()`, not `global()`.
-- [ ] Tests: legacy login migrates the row, new login works, wrong password fails, and the stored format parses.
-- [ ] Note in `docs/security.md` that the server is the source of truth for online accounts, while the client DB is for offline play.
+- [x] Server: `hashlib.pbkdf2_hmac("sha256", pw, salt, 600_000)` with a 16-byte salt from `secrets.token_bytes`. Store it as one string `pbkdf2_sha256$600000$<salt_b64>$<hash_b64>` so iterations can be raised later.
+- [x] Compare with `hmac.compare_digest`.
+- [x] **Lazy migration:** when a legacy SHA-256 row logs in successfully, rehash with PBKDF2 and update the row. No forced resets.
+- [x] Client local DB: use `QPasswordDigestor::deriveKeyPbkdf2(QCryptographicHash::Sha256, …)` from Qt Network, in the same format, with the same lazy migration. Generate salts with `QRandomGenerator::system()`, not `global()`.
+- [x] Tests: legacy login migrates the row, new login works, wrong password fails, and the stored format parses.
+- [x] Note in `docs/security.md` that the server is the source of truth for online accounts, while the client DB is for offline play.
 
 ### S3 Session tokens instead of resending passwords
 **Depends on:** S2  **Files:** server, `PlayerProfile.cpp`, `NetworkManager.cpp`, `web_game.html`  **Size:** M

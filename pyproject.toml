@@ -1,0 +1,10 @@
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+extend-exclude = ["build*", ".venv"]
+
+[tool.ruff.lint]
+# Pyflakes, pycodestyle (errors and warnings) and import sorting. The server is a hand-written asyncio
+# program that deliberately swallows connection errors, so the stricter bug-bear/security sets stay off.
+select = ["E", "W", "F", "I"]
+ignore = ["E501"]   # long lines are tolerated; the formatter owns line length

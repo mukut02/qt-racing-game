@@ -7,7 +7,7 @@
 
 // =====================================================================
 //  APEX VELOCITY - User Account & SQLite Database Profile Manager
-//  Stores user accounts (username, salted SHA-256 password hash, coins,
+//  Stores user accounts (username, PBKDF2-HMAC-SHA256 password hash, coins,
 //  unlocked cars, unlocked engines, and race history) in a real SQLite
 //  relational database (apex_accounts.db).
 // =====================================================================
@@ -53,7 +53,13 @@ public:
 
 private:
     static void ensureDatabaseInitialized();
+    // Legacy salted single-round SHA-256 (rows created before PBKDF2). Only used to verify and upgrade.
     static QString hashPasswordWithSalt(const QString& salt, const QString& password);
+    // "pbkdf2_sha256$<iterations>$<salt_b64>$<hash_b64>", the same format the relay server uses.
+    static QString encodePbkdf2(const QString& password);
+    static bool verifyPassword(const QString& stored, const QString& legacySalt, const QString& password);
+    static bool needsUpgrade(const QString& stored);
+    static int pbkdf2Iterations();
 };
 
 #endif // PLAYERPROFILE_H

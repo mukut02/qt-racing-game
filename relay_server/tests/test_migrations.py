@@ -22,7 +22,8 @@ def test_legacy_database_without_version_table_is_upgraded_and_keeps_data(temp_d
     srv._migration_1_base_schema(conn)
     conn.execute("INSERT INTO users (username, password_salt, password_hash, coins, created_at, last_login_at)"
                  " VALUES ('old', 's', 'h', 1234, 'x', 'x')")
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
 
     c = srv.get_db()
     assert schema_row(c, "old")["coins"] == 1234

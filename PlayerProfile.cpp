@@ -4,6 +4,7 @@
 #include <QSqlQuery>
 #include <QSqlError>
 #include <QCryptographicHash>
+#include <QPasswordDigestor>
 #include <QRandomGenerator>
 #include <QDateTime>
 #include <QCoreApplication>
@@ -82,6 +83,59 @@ QString PlayerProfile::hashPasswordWithSalt(const QString& salt, const QString& 
     return QString::fromLatin1(QCryptographicHash::hash(payload, QCryptographicHash::Sha256).toHex());
 }
 
+namespace {
+constexpr int kPbkdf2DefaultIterations = 600000;
+const QLatin1String kPbkdf2Prefix("pbkdf2_sha256");
+
+bool constantTimeEquals(const QByteArray& a, const QByteArray& b) {
+    if (a.size() != b.size()) return false;
+    unsigned char diff = 0;
+    for (int i = 0; i < a.size(); ++i) {
+        diff |= static_cast<unsigned char>(a[i]) ^ static_cast<unsigned char>(b[i]);
+    }
+    return diff == 0;
+}
+} // namespace
+
+int PlayerProfile::pbkdf2Iterations() {
+    // APEX_PBKDF2_ITERATIONS exists only so the test suite is fast; production uses the default.
+    bool ok = false;
+    const int fromEnv = qEnvironmentVariable("APEX_PBKDF2_ITERATIONS").toInt(&ok);
+    return (ok && fromEnv > 0) ? fromEnv : kPbkdf2DefaultIterations;
+}
+
+QString PlayerProfile::encodePbkdf2(const QString& password) {
+    // Salts are security-sensitive: use the system RNG, never QRandomGenerator::global().
+    QByteArray salt(16, Qt::Uninitialized);
+    QRandomGenerator::system()->fillRange(reinterpret_cast<quint32*>(salt.data()), salt.size() / 4);
+    const int iterations = pbkdf2Iterations();
+    const QByteArray digest = QPasswordDigestor::deriveKeyPbkdf2(
+        QCryptographicHash::Sha256, password.toUtf8(), salt, iterations, 32);
+    return QStringLiteral("%1$%2$%3$%4").arg(kPbkdf2Prefix).arg(iterations)
+        .arg(QString::fromLatin1(salt.toBase64()), QString::fromLatin1(digest.toBase64()));
+}
+
+bool PlayerProfile::needsUpgrade(const QString& stored) {
+    const QStringList parts = stored.split(QLatin1Char('$'));
+    if (parts.size() != 4 || parts[0] != kPbkdf2Prefix) return true;
+    return parts[1].toInt() < pbkdf2Iterations();
+}
+
+bool PlayerProfile::verifyPassword(const QString& stored, const QString& legacySalt, const QString& password) {
+    const QStringList parts = stored.split(QLatin1Char('$'));
+    if (parts.size() == 4 && parts[0] == kPbkdf2Prefix) {
+        bool ok = false;
+        const int iterations = parts[1].toInt(&ok);
+        const QByteArray salt = QByteArray::fromBase64(parts[2].toLatin1());
+        const QByteArray expected = QByteArray::fromBase64(parts[3].toLatin1());
+        if (!ok || iterations <= 0 || salt.isEmpty() || expected.isEmpty()) return false;
+        const QByteArray actual = QPasswordDigestor::deriveKeyPbkdf2(
+            QCryptographicHash::Sha256, password.toUtf8(), salt, iterations, expected.size());
+        return constantTimeEquals(actual, expected);
+    }
+    return constantTimeEquals(hashPasswordWithSalt(legacySalt, password).toLatin1(), stored.toLatin1());
+}
+
 void PlayerProfile::resetToDefaults() {
     coins = kStartingCoins;
     ownedCars = 1u;
@@ -131,10 +185,9 @@ bool PlayerProfile::registerAccount(const QString& user, const QString& password
         }
     }
 
-    // Generate random 128-bit hex salt
-    QString salt = QString::number(QRandomGenerator::global()->generate64(), 16)
-                 + QString::number(QRandomGenerator::global()->generate64(), 16);
-    QString passHash = hashPasswordWithSalt(salt, password);
+    // The salt lives inside the encoded hash string; the legacy salt column stays empty.
+    const QString salt = QStringLiteral("");   // non-null empty: a null QString would bind as SQL NULL
+    const QString passHash = encodePbkdf2(password);
     QString nowIso = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
 
     resetToDefaults();
@@ -203,11 +256,19 @@ bool PlayerProfile::loginAccount(const QString& user, const QString& password, Q
     QString dbUser = q.value(0).toString();
     QString salt = q.value(1).toString();
     QString expectedHash = q.value(2).toString();
-    QString actualHash = hashPasswordWithSalt(salt, password);
 
-    if (actualHash != expectedHash) {
+    if (!verifyPassword(expectedHash, salt, password)) {
         outError = QString("Invalid password for account '%1'.").arg(dbUser);
         return false;
+    }
+
+    // Lazy migration: rehash legacy SHA-256 (or lower-iteration) rows now that we know the password.
+    if (needsUpgrade(expectedHash)) {
+        QSqlQuery upg(db);
+        upg.prepare(QStringLiteral("UPDATE users SET password_hash = :h, password_salt = '' WHERE username = :u COLLATE NOCASE"));
+        upg.bindValue(QStringLiteral(":h"), encodePbkdf2(password));
+        upg.bindValue(QStringLiteral(":u"), dbUser);
+        upg.exec();
     }
 
     isLoggedIn = true;

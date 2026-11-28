@@ -35,7 +35,8 @@ def test_affordable_purchase_is_accepted_and_priced():
     # Car 2 costs 1200: give the player the coins by direct DB update (setup only), then buy it.
     conn = srv.get_db()
     conn.execute("UPDATE users SET coins = 2000 WHERE username = ?", (name,))
-    conn.commit(); conn.close()
+    conn.commit()
+    conn.close()
     save(name, ownedCars=0b101, coins=2000)
     res = state(name)
     assert res["ownedCars"] == 0b101

@@ -16,6 +16,7 @@ import apex_relay_server as srv  # noqa: E402  (imported after sys.path tweak)
 def temp_db(tmp_path, monkeypatch):
     """Every test gets its own database file; the real one is never touched."""
     monkeypatch.setenv("APEX_DB_PATH", str(tmp_path / "test_accounts.db"))
+    monkeypatch.setenv("APEX_PBKDF2_ITERATIONS", "1000")   # fast; production default is 600,000
     yield tmp_path / "test_accounts.db"
 
 

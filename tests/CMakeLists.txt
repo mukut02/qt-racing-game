@@ -8,8 +8,9 @@ function(apex_add_test name)
     target_link_libraries(${name} PRIVATE apex_core Qt6::Test apex_warnings)
     add_test(NAME ${name} COMMAND ${name})
     set_tests_properties(${name} PROPERTIES
-        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;APEX_DB_PATH=${CMAKE_CURRENT_BINARY_DIR}/${name}.db"
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;APEX_DB_PATH=${CMAKE_CURRENT_BINARY_DIR}/${name}.db;APEX_PBKDF2_ITERATIONS=1000"
         TIMEOUT 60)
 endfunction()
 
 apex_add_test(tst_network_auth SOURCES tst_network_auth.cpp)
+apex_add_test(tst_profile SOURCES tst_profile.cpp)

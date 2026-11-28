@@ -1,6 +1,5 @@
-import pytest
-
 import apex_relay_server as srv
+import pytest
 from conftest import http_json
 
 

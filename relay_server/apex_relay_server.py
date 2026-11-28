@@ -17,6 +17,7 @@ import asyncio
 import base64
 import datetime
 import hashlib
+import hmac
 import json
 import os
 import random
@@ -121,9 +122,67 @@ def get_db():
     return conn
 
 
-def hash_password(salt: str, password: str) -> str:
+# ----------------------------------------------------------------------------
+#  Password hashing: PBKDF2-HMAC-SHA256, stored as one self-describing string
+#      pbkdf2_sha256$<iterations>$<salt_b64>$<hash_b64>
+#  so the iteration count can be raised later without a migration. Rows created before
+#  this change hold a legacy salted SHA-256 hex digest and are upgraded on the next
+#  successful login (see verify_password / upgrade_password_hash).
+# ----------------------------------------------------------------------------
+PBKDF2_PREFIX = "pbkdf2_sha256"
+PBKDF2_ITERATIONS = 600_000
+
+
+def pbkdf2_iterations() -> int:
+    """APEX_PBKDF2_ITERATIONS exists only so the test suite is fast; production uses the default."""
+    return int(os.environ.get("APEX_PBKDF2_ITERATIONS", PBKDF2_ITERATIONS))
+
+
+def hash_password_legacy(salt: str, password: str) -> str:
     payload = f"{salt}:APEX_AUTH_v1:{password}".encode("utf-8")
     return hashlib.sha256(payload).hexdigest()
+
+
+def hash_password(password: str, salt: bytes = None, iterations: int = None) -> str:
+    salt = secrets.token_bytes(16) if salt is None else salt
+    iterations = pbkdf2_iterations() if iterations is None else iterations
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iterations)
+    return "$".join((PBKDF2_PREFIX, str(iterations),
+                     base64.b64encode(salt).decode("ascii"), base64.b64encode(digest).decode("ascii")))
+
+
+def parse_password_hash(stored: str):
+    """Returns (iterations, salt, digest) for a PBKDF2 string, or None for anything else."""
+    parts = (stored or "").split("$")
+    if len(parts) != 4 or parts[0] != PBKDF2_PREFIX:
+        return None
+    try:
+        return int(parts[1]), base64.b64decode(parts[2], validate=True), base64.b64decode(parts[3], validate=True)
+    except (ValueError, base64.binascii.Error):
+        return None
+
+
+def verify_password(row, password: str) -> bool:
+    stored = row["password_hash"]
+    parsed = parse_password_hash(stored)
+    if parsed is not None:
+        iterations, salt, digest = parsed
+        candidate = hashlib.pbkdf2_hmac("sha256", (password or "").encode("utf-8"), salt, iterations)
+        return hmac.compare_digest(candidate, digest)
+    legacy = hash_password_legacy(row["password_salt"], password or "")
+    return hmac.compare_digest(legacy.encode("ascii"), (stored or "").encode("ascii", errors="ignore"))
+
+
+def needs_password_upgrade(stored: str) -> bool:
+    parsed = parse_password_hash(stored)
+    return parsed is None or parsed[0] < pbkdf2_iterations()
+
+
+def upgrade_password_hash(conn, row, password: str):
+    """Lazy migration: rehash a verified password with the current scheme. No forced resets."""
+    if needs_password_upgrade(row["password_hash"]):
+        conn.execute("UPDATE users SET password_hash = ?, password_salt = '' WHERE id = ?",
+                     (hash_password(password), row["id"]))
 
 
 def db_list_users():
@@ -148,16 +207,15 @@ def db_register_user(username: str, password: str):
         if existing:
             return {"ok": False, "error": f"Driver '{u}' is already registered. Click Sign In!"}
 
-        salt = secrets.token_hex(16)
-        phash = hash_password(salt, password)
+        phash = hash_password(password)
         now = datetime.datetime.now(datetime.timezone.utc).isoformat()
         conn.execute("""
             INSERT INTO users (
                 username, password_salt, password_hash, coins, owned_cars, owned_engines,
                 selected_car, selected_engine, races_completed, wins, podiums, total_earned,
                 relay_server, created_at, last_login_at
-            ) VALUES (?, ?, ?, 500, 1, 1, 0, 0, 0, 0, 0, 500, '', ?, ?)
-        """, (u, salt, phash, now, now))
+            ) VALUES (?, '', ?, 500, 1, 1, 0, 0, 0, 0, 0, 500, '', ?, ?)
+        """, (u, phash, now, now))
         conn.commit()
         return {
             "ok": True,
@@ -182,10 +240,10 @@ def db_login_user(username: str, password: str):
         row = conn.execute("SELECT * FROM users WHERE username = ? COLLATE NOCASE", (u,)).fetchone()
         if not row:
             return {"ok": False, "error": f"Driver '{u}' not found. Click REGISTER (+500 COINS) to create it!"}
-        actual = hash_password(row["password_salt"], password or "")
-        if actual != row["password_hash"]:
+        if not verify_password(row, password or ""):
             return {"ok": False, "error": f"Invalid passkey for driver '{row['username']}'."}
 
+        upgrade_password_hash(conn, row, password)
         now = datetime.datetime.now(datetime.timezone.utc).isoformat()
         conn.execute("UPDATE users SET last_login_at = ? WHERE id = ?", (now, row["id"]))
         conn.commit()
@@ -243,8 +301,9 @@ def db_save_profile(data: dict):
         row = conn.execute("SELECT * FROM users WHERE username = ? COLLATE NOCASE", (u,)).fetchone()
         if not row:
             return {"ok": False}
-        if hash_password(row["password_salt"], p) != row["password_hash"]:
+        if not verify_password(row, p):
             return {"ok": False, "error": "Unauthorized"}
+        upgrade_password_hash(conn, row, p)
 
         rr = data.get("raceRecord")
         has_race = isinstance(rr, dict)
@@ -611,7 +670,7 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
             payload = json.loads(body_bytes.decode("utf-8", errors="ignore"))
         except Exception:
             payload = {}
-        res = db_register_user(payload.get("username", ""), payload.get("password", ""))
+        res = await asyncio.to_thread(db_register_user, payload.get("username", ""), payload.get("password", ""))
         await send_http_response(writer, "200 OK", "application/json; charset=utf-8", json.dumps(res).encode("utf-8"))
         return "CLOSED"
 
@@ -620,7 +679,7 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
             payload = json.loads(body_bytes.decode("utf-8", errors="ignore"))
         except Exception:
             payload = {}
-        res = db_login_user(payload.get("username", ""), payload.get("password", ""))
+        res = await asyncio.to_thread(db_login_user, payload.get("username", ""), payload.get("password", ""))
         await send_http_response(writer, "200 OK", "application/json; charset=utf-8", json.dumps(res).encode("utf-8"))
         return "CLOSED"
 
@@ -629,7 +688,7 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
             payload = json.loads(body_bytes.decode("utf-8", errors="ignore"))
         except Exception:
             payload = {}
-        res = db_save_profile(payload)
+        res = await asyncio.to_thread(db_save_profile, payload)
         await send_http_response(writer, "200 OK", "application/json; charset=utf-8", json.dumps(res).encode("utf-8"))
         return "CLOSED"
 

@@ -27,7 +27,8 @@ async def test_host_then_join_receives_welcome_and_peer_joined(server):
     assert {r["name"] for r in welcome["roster"]} == {"Host", "Guest"}
     joined = await h.recv_type("WS_PEER_JOINED")
     assert joined["name"] == "Guest"
-    await h.close(); await j.close()
+    await h.close()
+    await j.close()
 
 
 async def test_wrong_password_is_rejected(server):
@@ -37,7 +38,8 @@ async def test_wrong_password_is_rejected(server):
     msg = await j.recv_type("WS_AUTH_FAILED")
     assert "Passkey" in msg["reason"]
     assert len(srv.WS_ROOMS["ROOM-1"]["members"]) == 1
-    await h.close(); await j.close()
+    await h.close()
+    await j.close()
 
 
 async def test_correct_password_is_accepted(server):
@@ -45,7 +47,8 @@ async def test_correct_password_is_accepted(server):
     j = await WsClient.connect(server)
     await j.send({"type": "WS_JOIN_ROOM", "roomId": "ROOM-1", "password": "letmein", "name": "Guest"})
     await j.recv_type("WS_WELCOME")
-    await h.close(); await j.close()
+    await h.close()
+    await j.close()
 
 
 async def test_unknown_room_is_rejected(server):
@@ -66,7 +69,8 @@ async def test_room_list_broadcast_after_host(server):
             break
     else:
         raise AssertionError("room never appeared in the lobby list")
-    await h.close(); await watcher.close()
+    await h.close()
+    await watcher.close()
 
 
 async def test_leave_removes_member_and_notifies_host(server):
@@ -78,7 +82,8 @@ async def test_leave_removes_member_and_notifies_host(server):
     left = await h.recv_type("WS_PEER_LEFT")
     assert left["name"] == "Guest"
     assert list(srv.WS_ROOMS["ROOM-1"]["members"]) == [0]
-    await h.close(); await j.close()
+    await h.close()
+    await j.close()
 
 
 async def test_room_is_cleaned_up_when_host_disconnects(server):
