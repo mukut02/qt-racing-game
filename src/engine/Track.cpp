@@ -75,7 +75,6 @@ void Track::addCurve(int num, qreal curve) {
 
 void Track::addHill(int num, qreal height) {
     qreal startY = m_currentY;
-    qreal endY = startY + height;
     for (int i = 0; i < num; ++i) {
         RoadSegment seg;
         seg.index = m_segments.size();

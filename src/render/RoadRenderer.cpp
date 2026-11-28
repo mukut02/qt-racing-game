@@ -102,7 +102,7 @@ void RasterRenderer::renderBackdrop(QPainter& p, const GameEngine& engine, int w
     }
 }
 
-void RasterRenderer::renderApproachingMountains(QPainter& p, const GameEngine& engine, int w, int h, qreal horizonY) {
+void RasterRenderer::renderApproachingMountains(QPainter& p, const GameEngine& engine, int w, int /*h*/, qreal horizonY) {
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
 
@@ -536,8 +536,6 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
         // Directional Sun/Moon Light Vector L = (lx, ly, lz) & Halfway Vector H = normalize(L + V)
         qreal sunAzimuth = (tod == TIME_SUNSET) ? -0.25 : 0.32;
         qreal lx = sunAzimuth - m_cameraHeading * 0.15;
-        qreal ly = (tod == TIME_SUNSET) ? 0.55 : ((tod == TIME_NIGHT) ? 0.72 : 0.82);
-        qreal lz = 0.52;
 
         // Vertex 1 & Vertex 2 Gouraud Lambertian (N.L) factors
         qreal nDotL1 = qBound(0.55, 1.0 + slope1 * 2.8 - s.roadBank * lx * 0.45, 1.42);

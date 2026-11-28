@@ -742,7 +742,7 @@ void GameEngine::updatePlayerPhysics(qreal dt) {
     updateSuspensionAndG(currentSeg, slope, worldSpeed, dt);
 }
 
-void GameEngine::updateGearAndRpm(qreal dt) {
+void GameEngine::updateGearAndRpm(qreal /*dt*/) {
     if (m_player.speed < 0) {
         m_player.gear = -1;
         m_player.rpm = 900 + qAbs(m_player.speed) * 90;

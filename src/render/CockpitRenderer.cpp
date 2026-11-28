@@ -409,7 +409,7 @@ void RasterRenderer::renderNightHeadlights(QPainter& p, const GameEngine& engine
     p.drawImage(beamRect, beam);
 }
 
-void RasterRenderer::renderRearviewMirror(QPainter& p, const GameEngine& engine, int w, int h, bool updateContent) {
+void RasterRenderer::renderRearviewMirror(QPainter& p, const GameEngine& engine, int w, int /*h*/, bool updateContent) {
     const int mw = 320;
     const int mh = 90;
     int mx = (w - mw) / 2;
@@ -516,7 +516,7 @@ void RasterRenderer::renderRearviewMirror(QPainter& p, const GameEngine& engine,
     p.drawEllipse(mx + mw / 2 - 2, my + mh - 7, 4, 4);
 }
 
-void RasterRenderer::renderSideMirrors(QPainter& p, const GameEngine& engine, int w, int h, bool updateLeft, bool updateRight) {
+void RasterRenderer::renderSideMirrors(QPainter& p, const GameEngine& engine, int w, int /*h*/, bool updateLeft, bool updateRight) {
     const int mw = 160;
     const int mh = 100;
     qreal roadWidth = engine.getTrack().getInfo().roadWidth;
@@ -861,7 +861,7 @@ void RasterRenderer::renderDashboardInstruments(QPainter& p, const GameEngine& e
     drawLensGlare(rpmX, rpmY);
 }
 
-void RasterRenderer::renderSteeringWheel(QPainter& p, const GameEngine& engine, int w, int h) {
+void RasterRenderer::renderSteeringWheel(QPainter& p, const GameEngine& engine, int /*w*/, int h) {
     const PlayerCar& player = engine.getRenderPlayer();
     const QImage& wheel = RasterAssets::instance().getSteeringWheel();
 

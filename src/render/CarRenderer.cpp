@@ -28,7 +28,7 @@ struct RenderableSprite {
     bool isRemotePlayer = false;
 };
 
-void RasterRenderer::renderSideWindowsAndAdjacentCars(QPainter& p, const GameEngine& engine, int w, int h) {
+void RasterRenderer::renderSideWindowsAndAdjacentCars(QPainter& p, const GameEngine& engine, int w, int /*h*/) {
     const PlayerCar& player = engine.getRenderPlayer();
 
     // Quarter window geometry for clipping
@@ -127,7 +127,6 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
     qreal yawShift = player.steerAngle * 14.0; // Subtle 3D cornering perspective shift
 
     const qreal W = 316.0;
-    const qreal H = 148.0;
 
     // 1. Asphalt Tire Skid Marks (only when tires are in firm contact with tarmac)
     if ((player.isHandbraking || (player.isBraking && player.speed > 110.0) || player.crashTimer > 1.5) && bumpUpwardPx < 4.5) {

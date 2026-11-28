@@ -44,8 +44,10 @@ jobs:
           key: build-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'tests/CMakeLists.txt') }}-${{ github.sha }}
           restore-keys: build-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'tests/CMakeLists.txt') }}-
 
+      # -Werror lives only here, never in the local build, so a newer compiler cannot block contributors.
+      # It is enabled on Linux (GCC, verified warning-free) until macOS and MSVC are checked as well.
       - name: Configure (Release)
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER_LAUNCHER=ccache ${{ runner.os == 'Linux' && '-DCMAKE_COMPILE_WARNING_AS_ERROR=ON' || '' }}
 
       - name: Build
         run: cmake --build build
@@ -102,7 +104,7 @@ jobs:
           key: asan
       - run: sudo apt-get update && sudo apt-get install -y libgl1-mesa-dev libxkbcommon-x11-0 libpulse-dev
       - name: Configure
-        run: cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DAPEX_SANITIZE=ON -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+        run: cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=Debug -DAPEX_SANITIZE=ON -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_COMPILE_WARNING_AS_ERROR=ON
       - name: Build
         run: cmake --build build-asan
       - name: Test

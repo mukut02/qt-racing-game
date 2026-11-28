@@ -875,8 +875,8 @@ docs/
 
 ### Q1 Zero warnings
 **Depends on:** A2  **Size:** M
-- [ ] Fix every `-Wall -Wextra` warning (the baseline count is in **P0.2**). Do it file by file, with no behaviour changes, and keep the determinism hashes equal once **E5** exists.
-- [ ] Then turn on `-Werror` in CI only, not locally, so new compilers don't block contributors.
+- [x] Fix every `-Wall -Wextra` warning (the baseline count is in **P0.2**). Do it file by file, with no behaviour changes, and keep the determinism hashes equal once **E5** exists.
+- [x] Then turn on `-Werror` in CI only, not locally, so new compilers don't block contributors.
 
 ### Q2 Sanitisers clean
 **Depends on:** A8, Q1  **Size:** S–M
