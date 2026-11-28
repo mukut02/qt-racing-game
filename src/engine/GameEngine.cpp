@@ -111,6 +111,10 @@ void GameEngine::resetPlayer() {
         }
     }
     m_player.raceTime = 0.0;
+    m_player.startActive = false;
+    m_player.raceGo = true;
+    m_player.startLights = 0;
+    m_player.jumpedStart = false;
     m_player.penaltySeconds = 0;
     m_player.trackLimitWarnings = 0;
     m_player.blameWarnings = 0;
@@ -386,6 +390,12 @@ void GameEngine::update(qreal dt) {
     m_prevPlayer = m_player;
     m_prevTraffic = m_traffic;
 
+    InputFrame heldInput = m_input;
+    if (m_player.startActive) {
+        updateStartSequence(dt);
+        if (m_player.startActive) m_input.buttons &= ~quint16(InputFrame::Throttle | InputFrame::Handbrake); // locked on the grid
+    }
+
     m_player.lookingBack = m_input.has(InputFrame::LookBack);
     m_player.lookingLeft = m_input.has(InputFrame::LookLeft);
     m_player.lookingRight = m_input.has(InputFrame::LookRight);
@@ -412,6 +422,7 @@ void GameEngine::update(qreal dt) {
     }
 
     updatePlayerPhysics(dt);
+    m_input = heldInput;
     updatePenalties(dt);
     updateDamageEffects(dt);
     updateGearAndRpm(dt);
@@ -875,6 +886,37 @@ void GameEngine::addPenalty(int reason, const QString& text) {
     notify({EngineEvent::Penalty, int(m_player.penaltySeconds), reason, 0});
     m_player.lastAnnouncement = text;
     m_player.announcementTimer = 3.0;
+}
+
+void GameEngine::beginStartSequence() {
+    resetPlayer();
+    PlayerCar& p = m_player;
+    p.startActive = true;
+    p.raceGo = false;
+    p.startLights = 0;
+    p.startTimer = 0;
+    p.jumpedStart = false;
+    p.startHold = tuning::kStartHoldMinS + m_rng.generateDouble() * (tuning::kStartHoldMaxS - tuning::kStartHoldMinS); // from the seeded RNG
+}
+
+// Runs the lights. Returns after changing state; update() strips the throttle while the sequence is active.
+void GameEngine::updateStartSequence(qreal dt) {
+    PlayerCar& p = m_player;
+    if (m_input.has(InputFrame::Throttle)) p.jumpedStart = true; // moving before the lights go out
+    p.startTimer += dt;
+    const int lit = qMin(tuning::kStartLights, int(p.startTimer / tuning::kStartLightIntervalS) + 1);
+    if (lit != p.startLights) {
+        p.startLights = lit;
+        notify({EngineEvent::StartLight, lit, 0, 0});
+    }
+    const qreal goTime = tuning::kStartLights * tuning::kStartLightIntervalS + p.startHold;
+    if (p.startTimer >= goTime) {
+        p.startActive = false;
+        p.raceGo = true;
+        p.startLights = 0;
+        notify({EngineEvent::GreenFlag, 0, 0, 0});
+        if (p.jumpedStart) registerFalseStart(); // +5 s (not in Rookie)
+    }
 }
 
 void GameEngine::registerFalseStart() {
@@ -1404,7 +1446,7 @@ void GameEngine::announceRaceProgress(int prevPlayerPos) {
 }
 
 void GameEngine::updateTraffic(qreal dt) {
-    const bool raceStarted = m_player.isAccelerating || m_player.speed > 0.5 || m_player.raceTime > 0.0 || m_player.worldZ > 15.0;
+    const bool raceStarted = m_player.raceGo && (m_player.isAccelerating || m_player.speed > 0.5 || m_player.raceTime > 0.0 || m_player.worldZ > 15.0);
 
     for (int i = 0; i < m_traffic.size(); ++i) {
         NPCCar& npc = m_traffic[i];

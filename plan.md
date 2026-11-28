@@ -539,7 +539,7 @@ docs/
 ### G6 Race flow and ceremony
 **Depends on:** E7 (events), G3  **Size:** L
 - [ ] **Pre-race:** a 2–3 s camera fly-by of the grid with the track name and conditions, skippable with Enter.
-- [ ] **Start:** a 5-light sequence with a beep per light and a random 0.2–1.0 s hold before lights out (from `m_rng`). A false-start hook feeds **D11**.
+- [x] **Start:** *(Done offline; online races keep the network countdown. Lamps are drawn in a panel at the top of the screen, not on the 3D gantry. The false-start penalty hook from D11 is wired.)* a 5-light sequence with a beep per light and a random 0.2–1.0 s hold before lights out (from `m_rng`). A false-start hook feeds **D11**.
 - [ ] **During the race:** sector and lap split pop-ups (green if faster, red if slower), a "Final lap" banner, a gap-ahead/behind readout, and a flash when you gain a position.
 - [ ] **Finish:** about 1.5 s of slow motion as you cross the line, then an orbit camera.
 - [ ] **Results screen:** position (big), race time, best lap, the penalties applied, then a **coin count-up animation** with a sound per tick and a line for each bonus (clean race, difficulty, multiplayer). Buttons: **Next race · Retry · Garage**. If the player can now afford an unlock, show "New car affordable!" with a jump to the garage.

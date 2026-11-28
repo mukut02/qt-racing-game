@@ -42,6 +42,11 @@ void AudioGenerator::setRivals(const RivalVoice* voices, int count) {
     }
 }
 
+void AudioGenerator::playBeep(qreal freq, qreal seconds) {
+    m_beepFreq = float(freq);
+    m_beepSeconds = float(seconds); // picked up by the audio thread on its next buffer
+}
+
 void AudioGenerator::triggerCrash() {
     m_crashTimer = 0.45; // 450ms crash sound
 }
@@ -162,6 +167,18 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
             m_kerbPhase += (2.0 * M_PI * 24.0) / sampleRate;
             if (m_kerbPhase > 2.0 * M_PI) m_kerbPhase -= 2.0 * M_PI;
             sfxBus += qSin(m_kerbPhase) * qSin(m_kerbPhase * 3.1) * 0.35;
+        }
+
+        // One-shot beep (start lights, countdown)
+        if (m_beepSeconds.load() > 0.0f) {
+            m_beepLeft = m_beepSeconds.exchange(0.0f);
+            m_beepPhase = 0;
+        }
+        if (m_beepLeft > 0) {
+            m_beepPhase += (2.0 * M_PI * m_beepFreq.load()) / sampleRate;
+            if (m_beepPhase > 2.0 * M_PI) m_beepPhase -= 2.0 * M_PI;
+            sfxBus += qSin(m_beepPhase) * 0.35 * qMin(1.0, m_beepLeft / 0.02);
+            m_beepLeft -= 1.0 / sampleRate;
         }
 
         // 4. Crash impact sound
@@ -420,6 +437,10 @@ void AudioSynthesizer::updateEngine(qreal rpm, bool throttle, bool braking, qrea
     if (m_generator) {
         m_generator->setEngineParameters(rpm, throttle, braking, speed);
     }
+}
+
+void AudioSynthesizer::playBeep(qreal freq, qreal seconds) {
+    if (m_generator) m_generator->playBeep(freq, seconds);
 }
 
 void AudioSynthesizer::playCrash() {

@@ -204,6 +204,13 @@ struct PlayerCar {
     int driftChain = 0;           // consecutive drifts linked within the chain window
     qreal driftIdleTimer = 0;     // time since the car last counted as drifting
     bool isDrifting = false;
+    // Race start (plan G6): five lights, then a random hold, then lights out. Cars cannot move until then.
+    bool startActive = false;
+    int startLights = 0;
+    qreal startTimer = 0;
+    qreal startHold = 0;
+    bool jumpedStart = false;
+    bool raceGo = true; // false while the lights are on
     // Penalties (plan D11). Off on the easiest difficulty (Rookie).
     qreal penaltySeconds = 0; // added to the finish time
     int trackLimitWarnings = 0;
@@ -261,6 +268,9 @@ public:
     // Whole-tick input. The per-button setters below are thin wrappers that edit the same frame.
     // Called by the race-start sequence (plan G6) when the player moves before the lights go out.
     void registerFalseStart();
+    // Resets the race and runs the start-lights sequence (offline races; online races use the network countdown).
+    void beginStartSequence();
+    void updateStartSequence(qreal dt);
     bool penaltiesEnabled() const { return m_difficulty != DIFFICULTY_EASY; }
 
     // For tests: runs only the slipstream step (no other physics), so the cone geometry can be measured on its own.

@@ -277,9 +277,11 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
             handleCarSelectionOrPurchase(3);
             break;
         case Qt::Key_R:
-            m_engine.resetPlayer();
             if (NetworkManager::instance().isConnected()) {
+                m_engine.resetPlayer();
                 NetworkManager::instance().resetPeersToStartingGrid(m_engine);
+            } else {
+                m_engine.beginStartSequence(); // offline restart runs the lights again
             }
             break;
         default:

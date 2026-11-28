@@ -52,6 +52,12 @@ constexpr int kWarningsPerPenalty = 3;       // warnings that turn into a time p
 constexpr double kPenaltySeconds = 5.0;      // added to the finish time
 constexpr double kBlameMinClosingKmh = 40.0; // hitting a car from behind faster than this is "at fault"
 
+// --- Race start sequence (plan G6) ---
+constexpr double kStartLightIntervalS = 0.8; // one more red light every 0.8 s
+constexpr int kStartLights = 5;
+constexpr double kStartHoldMinS = 0.2; // random hold after the last light, drawn from the engine RNG
+constexpr double kStartHoldMaxS = 1.0;
+
 // --- Effects ---
 constexpr double kGravityParticles = 420.0; // downward acceleration of sparks and debris, world units per second squared
 

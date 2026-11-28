@@ -38,8 +38,12 @@ void GameWindow::activatePauseItem(int index) {
             break;
         case 1: // Restart: the same as pressing R
             closePauseMenu();
-            m_engine.resetPlayer();
-            if (NetworkManager::instance().isConnected()) NetworkManager::instance().resetPeersToStartingGrid(m_engine);
+            if (NetworkManager::instance().isConnected()) {
+                m_engine.resetPlayer();
+                NetworkManager::instance().resetPeersToStartingGrid(m_engine);
+            } else {
+                m_engine.beginStartSequence();
+            }
             break;
         case 2:
             m_pausePage = 1;

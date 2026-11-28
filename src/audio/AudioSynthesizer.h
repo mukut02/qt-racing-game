@@ -37,6 +37,7 @@ public:
 
     void setEngineParameters(qreal rpm, bool throttle, bool braking, qreal speed);
     void triggerCrash();
+    void playBeep(qreal freq, qreal seconds);
     void setHorn(bool active);
     void setMusic(int track, bool playing, qreal volume);
     void getVisualizer(qreal* levels, int count);
@@ -71,6 +72,10 @@ private:
     qreal m_phaseHorn1 = 0;
     qreal m_phaseHorn2 = 0;
     qreal m_crashTimer = 0;
+    std::atomic<float> m_beepFreq{0};
+    std::atomic<float> m_beepSeconds{0};
+    qreal m_beepLeft = 0;
+    qreal m_beepPhase = 0;
     QRandomGenerator m_rng{QRandomGenerator::system()->generate()}; // noise for the audio thread only
 
     // Procedural Synth Music Engine
@@ -115,6 +120,7 @@ public:
     void setRivals(const RivalVoice* voices, int count);
     void updateEngine(qreal rpm, bool throttle, bool braking, qreal speed);
     void playCrash();
+    void playBeep(qreal freq, qreal seconds);
     void setHorn(bool active);
     void updateMusic(int track, bool playing, qreal volume);
     void getVisualizer(qreal* levels, int count);

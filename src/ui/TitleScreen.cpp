@@ -1,4 +1,5 @@
 #include "GameWindow.h"
+#include "Tuning.h"
 #include <QFont>
 #include <QLinearGradient>
 #include <QPainter>
@@ -65,5 +66,31 @@ void GameWindow::renderTitleOverlay(QPainter& p) {
     p.setFont(small);
     p.setPen(QColor(160, 180, 205));
     p.drawText(QRect(0, h - h / 8, w, h / 12), Qt::AlignCenter, "Guest play: no sign-in needed. You can create an account from the menu to save online.");
+    p.restore();
+}
+
+// The five start lights (plan G6): red lamps light one by one, then all go out on the green flag.
+void GameWindow::renderStartLights(QPainter& p) {
+    const PlayerCar& pl = m_engine.getPlayer();
+    if (!pl.startActive || m_showMainMenu || m_showTitle) return;
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing, true);
+    const int r = qMax(14, height() / 28);
+    const int total = tuning::kStartLights * (2 * r + 10) - 10;
+    const int x0 = (width() - total) / 2;
+    p.setBrush(QColor(10, 12, 18, 220));
+    p.setPen(QPen(QColor(80, 90, 110), 2));
+    p.drawRoundedRect(QRect(x0 - 16, height() / 6 - r - 12, total + 32, 2 * r + 24), 10, 10);
+    for (int i = 0; i < tuning::kStartLights; ++i) {
+        const bool on = i < pl.startLights;
+        p.setBrush(on ? QColor(255, 30, 30) : QColor(55, 18, 18));
+        p.setPen(QPen(on ? QColor(255, 140, 140) : QColor(90, 40, 40), 2));
+        p.drawEllipse(QPoint(x0 + r + i * (2 * r + 10), height() / 6), r, r);
+    }
+    if (pl.jumpedStart) {
+        p.setPen(QColor(255, 190, 60));
+        p.setFont(QFont("Arial", 13, QFont::Bold));
+        p.drawText(QRect(0, height() / 6 + r + 20, width(), 24), Qt::AlignCenter, "HOLD IT: moving before the lights go out is a false start");
+    }
     p.restore();
 }

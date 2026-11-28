@@ -101,6 +101,7 @@ private:
     bool m_showTitle = true;
     qreal m_titleTime = 0;
     void renderTitleOverlay(QPainter& p);
+    void renderStartLights(QPainter& p);
     void driveAttractMode();
     bool m_showMainMenu = true;
     bool m_isTransitioningToRace = false;

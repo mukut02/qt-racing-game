@@ -114,6 +114,11 @@ private slots:
     }
 
     // ---------------- G5: pause menu
+    // The five-lights start (plan G6) must finish before the car can move.
+    static void waitForGreen(GameWindow& w) {
+        for (int i = 0; i < 200 && w.getEngine().getPlayer().startActive; ++i) pump(50);
+    }
+
     static void startRace(GameWindow& w) {
         w.resize(1280, 720);
         w.show();
@@ -122,7 +127,8 @@ private slots:
         QTest::keyClick(&w, Qt::Key_Return);
         pump(100);
         QTest::keyClick(&w, Qt::Key_Return);
-        pump(1200);
+        pump(300);
+        waitForGreen(w);
         QTest::keyPress(&w, Qt::Key_W);
         pump(800);
     }
@@ -220,7 +226,8 @@ private slots:
         QTest::keyClick(&w, Qt::Key_Return); // 1: title -> menu
         pump(200);
         QTest::keyClick(&w, Qt::Key_Return); // 2: Quick Race
-        pump(1200);                          // the ignition transition finishes
+        pump(300);
+        waitForGreen(w); // the five start lights
         QTest::keyPress(&w, Qt::Key_W);
         pump(1500);
         QTest::keyRelease(&w, Qt::Key_W);

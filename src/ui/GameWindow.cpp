@@ -31,6 +31,13 @@ GameWindow::GameWindow(QWidget* parent)
     connect(&m_engine, &GameEngine::collisionOccurred, this, [this]() {
         m_audio.playCrash();
     });
+    // Start-lights beeps and other sounds that follow engine events (plan G6, E7 hook)
+    m_engine.setEventListener([this](const EngineEvent& ev) {
+        if (ev.type == EngineEvent::StartLight)
+            m_audio.playBeep(600.0 + 40.0 * ev.a, 0.12);
+        else if (ev.type == EngineEvent::GreenFlag)
+            m_audio.playBeep(1100.0, 0.45);
+    });
 
     // Initialize SQLite User Account Login state
     m_previewCarIdx = m_engine.getPlayer().selectedCar;
@@ -142,6 +149,9 @@ void GameWindow::startTransitionToRace(bool resetPlayerFirst) {
         if (NetworkManager::instance().isConnected()) {
             NetworkManager::instance().resetPeersToStartingGrid(m_engine);
         }
+    }
+    if (m_showMainMenu && !NetworkManager::instance().isConnected() && !m_showTitle) {
+        m_engine.beginStartSequence(); // offline: the five-lights start
     }
     if (m_showMainMenu) {
         m_isTransitioningToRace = true;
@@ -306,6 +316,7 @@ void GameWindow::paintEvent(QPaintEvent* event) {
     if (m_showTitle) {
         renderTitleOverlay(painter);
     }
+    renderStartLights(painter);
     if (m_pauseOpen) {
         renderPauseOverlay(painter);
     }
