@@ -1,5 +1,7 @@
 # 🏎️ Apex Velocity — First-Person & Third-Person Qt 6 Motorsport Racing Simulator
 
+[![CI](https://github.com/mukut02/qt-racing-game/actions/workflows/ci.yml/badge.svg)](https://github.com/mukut02/qt-racing-game/actions/workflows/ci.yml)
+
 An arcade and circuit motorsport racing simulator engineered from the ground up in **C++17 and Qt 6**, featuring a **100% pure software raster graphics pipeline** (`QPainter` / `QImage`, zero OpenGL/Vulkan, zero external 3D engines), switchable **First-Person Luxury GT Cockpit** and **Third-Person Supercar Chase** views, a **One-Way 4-Lane Motorsport Circuit** with **Level-Scaled Starting Grids (`6`, `10`, and `16` Participating Cars)**, **3D Start & Finish Line Archway Gantries**, a live **Side 2D Winding Circuit Track Map**, a **Live Race Standings Broadcast Tower**, and a **Finish-Time Final Standings Leaderboard**.
 
 ---

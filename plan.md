@@ -231,12 +231,12 @@ docs/
 
 ### A8 GitHub Actions CI
 **Depends on:** A2, A10, T1  **Files:** new `.github/workflows/ci.yml`  **Size:** M
-- [ ] Matrix of `ubuntu-24.04`, `macos-14` and `windows-2022`. Install Qt with `jurplel/install-qt-action` (modules: `qtmultimedia`) at the Qt version the team uses (6.11.x). If the action doesn't offer it, use `aqtinstall` directly.
-- [ ] Steps: configure with Ninja in Release, build, then `ctest --output-on-failure` with `QT_QPA_PLATFORM=offscreen`.
-- [ ] Add a Linux job that builds Debug with `-DAPEX_SANITIZE=ON` and runs ctest.
-- [ ] Add a Python job: set up Python 3.12, `pip install -r server/requirements-dev.txt`, `ruff check`, `pytest`.
-- [ ] Cache the Qt install and the build directory (ccache) to keep CI fast.
-- [ ] Add a CI status badge to the README.
+- [x] Matrix of `ubuntu-24.04`, `macos-14` and `windows-2022`. Install Qt with `jurplel/install-qt-action` (modules: `qtmultimedia`) at the Qt version the team uses (6.11.x). If the action doesn't offer it, use `aqtinstall` directly.
+- [x] Steps: configure with Ninja in Release, build, then `ctest --output-on-failure` with `QT_QPA_PLATFORM=offscreen`.
+- [x] Add a Linux job that builds Debug with `-DAPEX_SANITIZE=ON` and runs ctest.
+- [x] Add a Python job: set up Python 3.12, `pip install -r server/requirements-dev.txt`, `ruff check`, `pytest`.
+- [x] Cache the Qt install and the build directory (ccache) to keep CI fast.
+- [x] Add a CI status badge to the README.
 
 **Done when:** a push to a branch runs all jobs and they pass. (**👤 HUMAN** pushes; you don't.)
 
