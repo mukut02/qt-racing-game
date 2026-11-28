@@ -84,9 +84,12 @@ class WsClient:
         hdr = bytearray([0x81])
         if n < 126:
             hdr.append(0x80 | n)
-        else:
+        elif n < 65536:
             hdr.append(0x80 | 126)
             hdr.extend(struct.pack("!H", n))
+        else:
+            hdr.append(0x80 | 127)
+            hdr.extend(struct.pack("!Q", n))
         masked = bytes(b ^ mask[i & 3] for i, b in enumerate(payload))
         self.writer.write(bytes(hdr) + mask + masked)
         await self.writer.drain()

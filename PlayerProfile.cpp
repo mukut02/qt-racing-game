@@ -11,6 +11,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QDebug>
+#include <QRegularExpression>
 
 static const char* kDbConnName = "ApexVelocityAccountsConnection";
 
@@ -159,12 +160,14 @@ void PlayerProfile::load() {
 bool PlayerProfile::registerAccount(const QString& user, const QString& password, QString& outError) {
     ensureDatabaseInitialized();
     QString cleanUser = user.trimmed();
-    if (cleanUser.length() < 2) {
-        outError = QStringLiteral("Username must be at least 2 characters long.");
+    // Same rules as the relay server (plan S1): 3-20 letters, digits, '_' or '-'; password 8-128 characters.
+    static const QRegularExpression kUserRe(QStringLiteral("^[A-Za-z0-9_-]{3,20}$"));
+    if (!kUserRe.match(cleanUser).hasMatch()) {
+        outError = QStringLiteral("Username must be 3-20 characters: letters, numbers, _ or -.");
         return false;
     }
-    if (password.length() < 4) {
-        outError = QStringLiteral("Password must be at least 4 characters long.");
+    if (password.length() < 8 || password.length() > 128) {
+        outError = QStringLiteral("Password must be 8-128 characters long.");
         return false;
     }
 

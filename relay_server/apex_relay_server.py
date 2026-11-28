@@ -21,6 +21,7 @@ import hmac
 import json
 import os
 import random
+import re
 import secrets
 import sqlite3
 import struct
@@ -38,6 +39,32 @@ def db_path() -> str:
     return os.environ.get("APEX_DB_PATH", DEFAULT_DB_PATH)
 
 WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+
+# ----------------------------------------------------------------------------
+#  Input and size limits (plan S1). The clients mirror the account rules for friendly errors.
+# ----------------------------------------------------------------------------
+USERNAME_RE = re.compile(r"^[A-Za-z0-9_-]{3,20}$")
+PASSWORD_MIN, PASSWORD_MAX = 8, 128
+MAX_HEADER_BYTES = 8 * 1024        # request line + all headers
+MAX_BODY_BYTES = 16 * 1024
+HEADER_TIMEOUT = 10.0              # seconds to receive the headers
+BODY_TIMEOUT = 10.0                # seconds to receive the body
+MAX_WS_FRAME = 64 * 1024
+
+
+def as_int(value, lo: int, hi: int, default):
+    """Accepts only a real int (not bool, float or str) within [lo, hi]; anything else gives `default`."""
+    if isinstance(value, bool) or not isinstance(value, int) or value < lo or value > hi:
+        return default
+    return value
+
+
+def as_str(value, max_len: int, default: str = "") -> str:
+    """Accepts only a str; strips it and cuts it to `max_len` characters."""
+    if not isinstance(value, str):
+        return default
+    return value.strip()[:max_len]
+
 
 # ============================================================================
 #  1. SQLITE DATABASE (apex_accounts.db) FOR USER ACCOUNTS & COINS
@@ -276,11 +303,11 @@ def db_list_users():
 
 
 def db_register_user(username: str, password: str):
-    u = (username or "").strip()
-    if len(u) < 2:
-        return {"ok": False, "error": "Driver Callsign must be at least 2 characters."}
-    if len(password or "") < 4:
-        return {"ok": False, "error": "Security Passkey must be at least 4 characters."}
+    u = username.strip() if isinstance(username, str) else ""
+    if not USERNAME_RE.match(u):
+        return {"ok": False, "error": "Driver Callsign must be 3-20 characters: letters, numbers, _ or -."}
+    if not isinstance(password, str) or not (PASSWORD_MIN <= len(password) <= PASSWORD_MAX):
+        return {"ok": False, "error": f"Security Passkey must be {PASSWORD_MIN}-{PASSWORD_MAX} characters."}
 
     conn = get_db()
     try:
@@ -318,7 +345,8 @@ def db_register_user(username: str, password: str):
 
 
 def db_login_user(username: str, password: str):
-    u = (username or "").strip()
+    u = as_str(username, 64)
+    password = password if isinstance(password, str) and len(password) <= PASSWORD_MAX else ""
     conn = get_db()
     try:
         row = conn.execute("SELECT * FROM users WHERE username = ? COLLATE NOCASE", (u,)).fetchone()
@@ -394,11 +422,11 @@ def db_save_profile(data: dict, token: str = None):
 
         rr = data.get("raceRecord")
         has_race = isinstance(rr, dict)
-        position = int(rr.get("position", 99)) if has_race else 0
+        position = as_int(rr.get("position"), 1, 99, 99) if has_race else 0
         ceiling = race_reward_ceiling(position, row) if has_race else 0
 
-        req_oc = int(data.get("ownedCars", row["owned_cars"])) | 1
-        req_oe = int(data.get("ownedEngines", row["owned_engines"])) | 1
+        req_oc = as_int(data.get("ownedCars"), 0, 0xFFFFFFFF, row["owned_cars"]) | 1
+        req_oe = as_int(data.get("ownedEngines"), 0, 0xFFFFFFFF, row["owned_engines"]) | 1
         cost = (purchase_cost(row["owned_cars"], req_oc, CAR_PRICES)
                 + purchase_cost(row["owned_engines"], req_oe, ENGINE_PRICES))
 
@@ -411,10 +439,10 @@ def db_save_profile(data: dict, token: str = None):
         else:
             oc, oe = req_oc, req_oe
         max_coins = budget - cost
-        coins = max(0, min(int(data.get("coins", row["coins"])), max_coins))
+        coins = max(0, min(as_int(data.get("coins"), 0, 2_000_000_000, row["coins"]), max_coins))
 
-        sc = int(data.get("selectedCar", row["selected_car"]))
-        se = int(data.get("selectedEngine", row["selected_engine"]))
+        sc = as_int(data.get("selectedCar"), 0, 31, row["selected_car"])
+        se = as_int(data.get("selectedEngine"), 0, 31, row["selected_engine"])
         if not (oc >> sc) & 1:
             sc = row["selected_car"]
         if not (oe >> se) & 1:
@@ -422,9 +450,9 @@ def db_save_profile(data: dict, token: str = None):
 
         # Stats only advance when a race record accompanies the save, by at most one race.
         if has_race:
-            races = min(int(data.get("races", row["races_completed"])), row["races_completed"] + 1)
-            wins = min(int(data.get("wins", row["wins"])), row["wins"] + (1 if position == 1 else 0))
-            podiums = min(int(data.get("podiums", row["podiums"])), row["podiums"] + (1 if position <= 3 else 0))
+            races = min(as_int(data.get("races"), 0, 1_000_000, row["races_completed"]), row["races_completed"] + 1)
+            wins = min(as_int(data.get("wins"), 0, 1_000_000, row["wins"]), row["wins"] + (1 if position == 1 else 0))
+            podiums = min(as_int(data.get("podiums"), 0, 1_000_000, row["podiums"]), row["podiums"] + (1 if position <= 3 else 0))
         else:
             races, wins, podiums = row["races_completed"], row["wins"], row["podiums"]
 
@@ -441,8 +469,8 @@ def db_save_profile(data: dict, token: str = None):
             conn.execute("""
                 INSERT INTO race_history (username, position, coins_earned, car_id, engine_id, played_at)
                 VALUES (?, ?, ?, ?, ?, ?)
-            """, (row["username"], position, max(0, min(int(rr.get("coinsEarned", 0)), ceiling)),
-                  int(rr.get("carId", sc)), int(rr.get("engineId", se)), now))
+            """, (row["username"], position, max(0, min(as_int(rr.get("coinsEarned"), 0, 2_000_000_000, 0), ceiling)),
+                  as_int(rr.get("carId"), 0, 31, sc), as_int(rr.get("engineId"), 0, 31, se), now))
         conn.commit()
         return {"ok": True}
     finally:
@@ -481,16 +509,34 @@ async def ws_send_json(writer: asyncio.StreamWriter, obj: dict):
         pass
 
 
+class WsProtocolError(Exception):
+    """Raised for frames that must close the connection; `code` is the RFC 6455 close status."""
+
+    def __init__(self, code: int, reason: str):
+        super().__init__(reason)
+        self.code, self.reason = code, reason
+
+
+def ws_close_frame(code: int, reason: str = "") -> bytes:
+    payload = struct.pack("!H", code) + reason.encode("utf-8")[:120]
+    return bytes([0x88, len(payload)]) + payload
+
+
 async def ws_read_frame(reader: asyncio.StreamReader):
     hdr = await reader.readexactly(2)
     b1, b2 = hdr[0], hdr[1]
     opcode = b1 & 0x0F
     masked = (b2 & 0x80) != 0
     length = b2 & 0x7F
+    if not masked:
+        # RFC 6455 section 5.1: a server must close the connection on an unmasked client frame.
+        raise WsProtocolError(1002, "client frames must be masked")
     if length == 126:
         length = struct.unpack("!H", await reader.readexactly(2))[0]
     elif length == 127:
         length = struct.unpack("!Q", await reader.readexactly(8))[0]
+    if length > MAX_WS_FRAME:
+        raise WsProtocolError(1009, "frame too large")
     mask_key = await reader.readexactly(4) if masked else None
     data = bytearray(await reader.readexactly(length))
     if masked and mask_key:
@@ -576,14 +622,14 @@ async def handle_browser_websocket(reader: asyncio.StreamReader, writer: asyncio
             elif mtype == "WS_HOST_ROOM":
                 await cleanup_ws_client(writer)
                 WS_CLIENTS.add(writer)
-                rid = str(obj.get("roomId", "APEX-101")).strip().upper()
-                pwd = str(obj.get("password", "")).strip()
-                name = str(obj.get("name", "HostDriver")).strip()
-                car = int(obj.get("car", 0))
+                rid = as_str(obj.get("roomId"), 24, "APEX-101").upper() or "APEX-101"
+                pwd = as_str(obj.get("password"), 28)
+                name = as_str(obj.get("name"), 22, "HostDriver") or "HostDriver"
+                car = as_int(obj.get("car"), 0, 31, 0)
                 WS_ROOMS[rid] = {
                     "password": pwd,
-                    "theme": int(obj.get("theme", 0)),
-                    "tod": int(obj.get("tod", 1)),
+                    "theme": as_int(obj.get("theme"), 0, 31, 0),
+                    "tod": as_int(obj.get("tod"), 0, 31, 1),
                     "members": {
                         0: {"writer": writer, "name": name, "car": car, "ready": True}
                     }
@@ -593,10 +639,10 @@ async def handle_browser_websocket(reader: asyncio.StreamReader, writer: asyncio
                 await broadcast_ws_room_list()
 
             elif mtype == "WS_JOIN_ROOM":
-                rid = str(obj.get("roomId", "APEX-101")).strip().upper()
-                pwd = str(obj.get("password", "")).strip()
-                name = str(obj.get("name", "Driver")).strip()
-                car = int(obj.get("car", 0))
+                rid = as_str(obj.get("roomId"), 24, "APEX-101").upper() or "APEX-101"
+                pwd = as_str(obj.get("password"), 28)
+                name = as_str(obj.get("name"), 22, "Driver") or "Driver"
+                car = as_int(obj.get("car"), 0, 31, 0)
                 room = WS_ROOMS.get(rid)
                 if not room:
                     await ws_send_json(writer, {"type": "WS_AUTH_FAILED", "reason": f"Room '{rid}' does not exist"})
@@ -643,7 +689,7 @@ async def handle_browser_websocket(reader: asyncio.StreamReader, writer: asyncio
                 if mtype == "WS_READY" and pid in room["members"]:
                     room["members"][pid]["ready"] = bool(obj.get("ready", False))
                 elif mtype == "WS_CAR_SYNC" and pid in room["members"]:
-                    room["members"][pid]["car"] = int(obj.get("car", 0))
+                    room["members"][pid]["car"] = as_int(obj.get("car"), 0, 31, 0)
                 elif mtype == "WS_START_RACE" and pid == 0:
                     obj = {"type": "WS_COUNTDOWN", "duration": obj.get("duration", 3.5)}
 
@@ -651,6 +697,12 @@ async def handle_browser_websocket(reader: asyncio.StreamReader, writer: asyncio
                     if mtype == "WS_TELEM" and k == pid:
                         continue
                     await ws_send_json(v["writer"], obj)
+    except WsProtocolError as exc:
+        try:
+            writer.write(ws_close_frame(exc.code, exc.reason))
+            await writer.drain()
+        except Exception:
+            pass
     except Exception:
         pass
     finally:
@@ -717,17 +769,46 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
     path = parts[1].split("?")[0] if len(parts) > 1 else "/"
 
     headers = {}
-    while True:
-        hline = await reader.readline()
-        if not hline or hline in (b"\r\n", b"\n"):
-            break
-        decoded = hline.decode("utf-8", errors="ignore").strip()
-        if ":" in decoded:
-            k, v = decoded.split(":", 1)
-            headers[k.strip().lower()] = v.strip()
+    header_bytes = len(first_line)
+    try:
+        while True:
+            hline = await asyncio.wait_for(reader.readline(), HEADER_TIMEOUT)
+            header_bytes += len(hline)
+            if header_bytes > MAX_HEADER_BYTES:
+                await send_http_response(writer, "431 Request Header Fields Too Large", "text/plain; charset=utf-8", b"Headers too large")
+                return "CLOSED"
+            if not hline or hline in (b"\r\n", b"\n"):
+                break
+            decoded = hline.decode("utf-8", errors="ignore").strip()
+            if ":" in decoded:
+                k, v = decoded.split(":", 1)
+                headers[k.strip().lower()] = v.strip()
+    except asyncio.TimeoutError:
+        await send_http_response(writer, "408 Request Timeout", "text/plain; charset=utf-8", b"Timed out reading headers")
+        return "CLOSED"
+    except ValueError:   # a single line longer than the stream limit
+        await send_http_response(writer, "431 Request Header Fields Too Large", "text/plain; charset=utf-8", b"Headers too large")
+        return "CLOSED"
 
-    content_len = int(headers.get("content-length", "0") or "0")
-    body_bytes = await reader.readexactly(content_len) if content_len > 0 else b""
+    raw_len = headers.get("content-length")
+    if raw_len is None and method == "POST":
+        await send_http_response(writer, "411 Length Required", "text/plain; charset=utf-8", b"Content-Length required")
+        return "CLOSED"
+    try:
+        content_len = int(raw_len or "0")
+    except ValueError:
+        content_len = -1
+    if content_len < 0:
+        await send_http_response(writer, "400 Bad Request", "text/plain; charset=utf-8", b"Bad Content-Length")
+        return "CLOSED"
+    if content_len > MAX_BODY_BYTES:
+        await send_http_response(writer, "413 Payload Too Large", "text/plain; charset=utf-8", b"Body too large")
+        return "CLOSED"
+    try:
+        body_bytes = await asyncio.wait_for(reader.readexactly(content_len), BODY_TIMEOUT) if content_len > 0 else b""
+    except asyncio.TimeoutError:
+        await send_http_response(writer, "408 Request Timeout", "text/plain; charset=utf-8", b"Timed out reading body")
+        return "CLOSED"
 
     if headers.get("upgrade", "").lower() == "websocket":
         ws_key = headers.get("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ==")
@@ -757,6 +838,8 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
             payload = json.loads(body_bytes.decode("utf-8", errors="ignore"))
         except Exception:
             payload = {}
+        if not isinstance(payload, dict):
+            payload = {}
         res = await asyncio.to_thread(db_register_user, payload.get("username", ""), payload.get("password", ""))
         await send_http_response(writer, "200 OK", "application/json; charset=utf-8", json.dumps(res).encode("utf-8"))
         return "CLOSED"
@@ -765,6 +848,8 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
         try:
             payload = json.loads(body_bytes.decode("utf-8", errors="ignore"))
         except Exception:
+            payload = {}
+        if not isinstance(payload, dict):
             payload = {}
         res = await asyncio.to_thread(db_login_user, payload.get("username", ""), payload.get("password", ""))
         await send_http_response(writer, "200 OK", "application/json; charset=utf-8", json.dumps(res).encode("utf-8"))
@@ -775,6 +860,8 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
             payload = json.loads(body_bytes.decode("utf-8", errors="ignore"))
         except Exception:
             payload = {}
+        if not isinstance(payload, dict):
+            payload = {}
         res = await asyncio.to_thread(db_save_profile, payload, bearer_token(headers, payload))
         await send_http_response(writer, "200 OK", "application/json; charset=utf-8", json.dumps(res).encode("utf-8"))
         return "CLOSED"
@@ -783,6 +870,8 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
         try:
             payload = json.loads(body_bytes.decode("utf-8", errors="ignore"))
         except Exception:
+            payload = {}
+        if not isinstance(payload, dict):
             payload = {}
         tok = bearer_token(headers, payload)
         res = await asyncio.to_thread(db_logout, tok) if tok else {"ok": False, "error": "No token"}
@@ -837,7 +926,13 @@ async def handle_client(reader: asyncio.StreamReader, writer: asyncio.StreamWrit
     first_check_done = False
     try:
         while True:
-            raw_line = await reader.readline()
+            if first_check_done:
+                raw_line = await reader.readline()
+            else:
+                try:   # a client that connects and then says nothing must not hold the connection open
+                    raw_line = await asyncio.wait_for(reader.readline(), HEADER_TIMEOUT)
+                except asyncio.TimeoutError:
+                    break
             if not raw_line:
                 break
             trimmed = raw_line.strip()
@@ -847,6 +942,9 @@ async def handle_client(reader: asyncio.StreamReader, writer: asyncio.StreamWrit
             if not first_check_done:
                 first_check_done = True
                 if trimmed.startswith((b"GET ", b"HEAD ", b"POST ", b"OPTIONS ")):
+                    if len(raw_line) > MAX_HEADER_BYTES:
+                        await send_http_response(writer, "431 Request Header Fields Too Large", "text/plain; charset=utf-8", b"Request line too long")
+                        return
                     mode = await handle_http_or_ws_upgrade(trimmed, reader, writer)
                     if mode == "CLOSED":
                         return

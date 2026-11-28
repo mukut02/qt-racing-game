@@ -318,11 +318,11 @@ docs/
 
 ### S1 Input and size limits
 **Depends on:** T4  **Files:** `apex_relay_server.py`, `NetworkManager.cpp`, `web_game.html`  **Size:** S
-- [ ] Username `^[A-Za-z0-9_-]{3,20}$` and password 8–128 characters, enforced on the server and mirrored in both clients for friendly errors.
-- [ ] HTTP request line plus headers up to 8 KB, body up to 16 KB, `Content-Length` required for POST. Use `asyncio.wait_for` timeouts on reads so slow clients can't hold connections (10 s headers, 10 s body).
-- [ ] WebSocket frames up to 64 KB. Reject unmasked client frames (RFC 6455) and close with 1009 or 1002.
-- [ ] Clamp JSON field types: integers must be `int` within range, strings must be `str` within length.
-- [ ] Tests for each limit.
+- [x] Username `^[A-Za-z0-9_-]{3,20}$` and password 8–128 characters, enforced on the server and mirrored in both clients for friendly errors.
+- [x] HTTP request line plus headers up to 8 KB, body up to 16 KB, `Content-Length` required for POST. Use `asyncio.wait_for` timeouts on reads so slow clients can't hold connections (10 s headers, 10 s body).
+- [x] WebSocket frames up to 64 KB. Reject unmasked client frames (RFC 6455) and close with 1009 or 1002.
+- [x] Clamp JSON field types: integers must be `int` within range, strings must be `str` within length.
+- [x] Tests for each limit.
 
 ### S2 Password hashing with PBKDF2
 **Depends on:** S0  **Files:** `apex_relay_server.py`, `PlayerProfile.cpp`  **Size:** M

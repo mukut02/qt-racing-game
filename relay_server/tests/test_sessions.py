@@ -6,7 +6,7 @@ import apex_relay_server as srv
 from conftest import http_json, http_request
 
 
-def register(name="Racer1", pw="secret1"):
+def register(name="Racer1", pw="secret123"):
     res = srv.db_register_user(name, pw)
     assert res["ok"]
     return res
@@ -15,7 +15,7 @@ def register(name="Racer1", pw="secret1"):
 def test_register_and_login_return_a_token_and_expiry():
     reg = register()
     assert len(reg["token"]) >= 40 and reg["expiresAt"]
-    login = srv.db_login_user("Racer1", "secret1")
+    login = srv.db_login_user("Racer1", "secret123")
     assert login["token"] != reg["token"]
     assert login["expiresAt"]
 
@@ -46,12 +46,12 @@ def test_save_with_garbage_token_fails():
 
 
 def test_token_decides_the_account_not_the_username_field():
-    a = register("Alice1", "secret1")["token"]
-    register("Bobby1", "secret1")
+    a = register("Alice1", "secret123")["token"]
+    register("Bobby1", "secret123")
     srv.db_save_profile({"username": "Bobby1", "selectedCar": 0, "raceRecord": {"position": 1, "coinsEarned": 0},
                          "races": 1, "wins": 1}, a)
-    assert srv.db_login_user("Bobby1", "secret1")["races"] == 0       # Bob untouched
-    assert srv.db_login_user("Alice1", "secret1")["races"] == 1       # Alice (token owner) updated
+    assert srv.db_login_user("Bobby1", "secret123")["races"] == 0       # Bob untouched
+    assert srv.db_login_user("Alice1", "secret123")["races"] == 1       # Alice (token owner) updated
 
 
 def test_expired_token_fails(monkeypatch):
@@ -78,7 +78,7 @@ def test_save_after_logout_fails():
 
 def test_password_saves_rejected_by_default_and_allowed_behind_flag(monkeypatch):
     register()
-    body = {"username": "Racer1", "password": "secret1", "selectedCar": 0}
+    body = {"username": "Racer1", "password": "secret123", "selectedCar": 0}
     assert srv.db_save_profile(dict(body))["ok"] is False
     monkeypatch.setenv("LEGACY_PASSWORD_SAVE", "1")
     assert srv.db_save_profile(dict(body))["ok"] is True
@@ -92,7 +92,7 @@ def test_bearer_header_and_body_field_both_work():
 
 
 async def test_http_flow_with_bearer_token_and_logout(server):
-    status, reg = await http_json(server, "POST", "/api/register", {"username": "WebRacer", "password": "secret1"})
+    status, reg = await http_json(server, "POST", "/api/register", {"username": "WebRacer", "password": "secret123"})
     token = reg["token"]
 
     # Raw request so we can set the Authorization header.

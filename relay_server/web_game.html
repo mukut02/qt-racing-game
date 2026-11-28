@@ -1534,13 +1534,11 @@ async function submitLoginOrRegister(isRegister) {
   loginState.registerMode = isRegister;
   const u = loginState.username.trim();
   const p = loginState.password;
-  if (u.length < 2) {
-    loginState.statusMsg = "Driver Callsign must be at least 2 characters.";
-    loginState.isError = true;
-    return;
-  }
-  if (p.length < 4) {
-    loginState.statusMsg = "Security Passkey must be at least 4 characters.";
+  const userErr = validateCallsign(u);
+  const passErr = validatePasskey(p);
+  for (const f of DOM_FIELDS) if (f.id.startsWith('login-')) { f.touched = true; f.refreshError(); }
+  if (userErr || passErr) {
+    loginState.statusMsg = userErr || passErr;
     loginState.isError = true;
     return;
   }
@@ -2630,17 +2628,25 @@ const mpFormActive = () => menuState.showMenu && !menuState.isTransitioning && !
                            && menuState.tab === 2 && !mpState.connected;
 
 // Validation mirrors the server's current rules (plan S1 will tighten both sides together).
-const validateCallsign = v => (v.trim().length >= 2 ? "" : "Callsign must be at least 2 characters.");
-const validatePasskey = v => (v.length >= 4 ? "" : "Passkey must be at least 4 characters.");
+// The strict rules apply when registering; signing in only needs non-empty values so older accounts still work.
+const CALLSIGN_RE = /^[A-Za-z0-9_-]{3,20}$/;
+const validateCallsign = v => {
+  if (!loginState.registerMode) return v.trim().length >= 1 ? "" : "Enter your driver callsign.";
+  return CALLSIGN_RE.test(v.trim()) ? "" : "Callsign: 3-20 letters, numbers, _ or -.";
+};
+const validatePasskey = v => {
+  if (!loginState.registerMode) return v.length >= 1 ? "" : "Enter your passkey.";
+  return (v.length >= 8 && v.length <= 128) ? "" : "Passkey must be 8-128 characters.";
+};
 const validateRoomId = v => (v.trim().length >= 1 ? "" : "Room ID cannot be empty.");
 
 const DOM_FIELDS = [
   { id: 'login-user', label: 'Driver callsign', rect: () => uiRects.loginUserBox, show: loginModalActive,
-    padL: 40, padR: 6, size: 13, maxLength: 22, placeholder: 'Driver name', autocomplete: 'username',
+    padL: 40, padR: 6, size: 13, maxLength: 20, placeholder: 'Driver name', autocomplete: 'username',
     get: () => loginState.username, set: v => { loginState.username = v; }, validate: validateCallsign,
     onFocus: () => { loginState.focusField = 0; }, onEnter: () => submitLoginOrRegister(loginState.registerMode) },
   { id: 'login-pass', label: 'Security passkey', rect: () => uiRects.loginPassBox, show: loginModalActive,
-    padL: 40, padR: 6, size: 13, maxLength: 28, placeholder: 'Passkey', password: true,
+    padL: 40, padR: 6, size: 13, maxLength: 128, placeholder: 'Passkey', password: true,
     revealed: () => loginState.showPass,                       // the existing canvas VIEW KEY button toggles this
     autocomplete: () => (loginState.registerMode ? 'new-password' : 'current-password'),
     get: () => loginState.password, set: v => { loginState.password = v; }, validate: validatePasskey,

@@ -1,17 +1,17 @@
 import apex_relay_server as srv
 
 
-def make_user(name="Racer1", pw="secret1"):
+def make_user(name="Racer1", pw="secret123"):
     assert srv.db_register_user(name, pw)["ok"]
     return name, pw
 
 
 def state(name):
-    return srv.db_login_user(name, "secret1")
+    return srv.db_login_user(name, "secret123")
 
 
 def save(name, **fields):
-    token = srv.db_login_user(name, "secret1")["token"]
+    token = srv.db_login_user(name, "secret123")["token"]
     return srv.db_save_profile(dict(fields), token)
 
 
