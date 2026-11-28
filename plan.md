@@ -532,9 +532,9 @@ docs/
 
 ### G5 Pause menu
 **Depends on:** E4, G3  **Size:** S
-- [ ] Esc during a race pauses the simulation (no stepping) and dims the frame. Menu: **Resume · Restart · Controls · Settings · Quit to menu**.
-- [ ] Losing window focus pauses automatically (a `focusOutEvent` hook already exists).
-- [ ] Multiplayer: pause shows the menu but doesn't stop the simulation, and the screen says so.
+- [x] Esc during a race pauses the simulation (no stepping) and dims the frame. *(Settings holds the four audio sliders and mute for now; the rest arrives with G10. Controls is a text list; the visual layout is G9.)* Menu: **Resume · Restart · Controls · Settings · Quit to menu**.
+- [x] Losing window focus pauses automatically (a `focusOutEvent` hook already exists).
+- [x] Multiplayer: pause shows the menu but doesn't stop the simulation, and the screen says so. *(Implemented; not exercised in a test because it needs a live online session.)*
 
 ### G6 Race flow and ceremony
 **Depends on:** E7 (events), G3  **Size:** L

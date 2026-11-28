@@ -34,6 +34,7 @@ bool GameWindow::isDeveloperKey(int key) {
 }
 
 void GameWindow::keyPressEvent(QKeyEvent* event) {
+    if (m_pauseOpen && handlePauseKey(event)) return;
     if (event->key() == Qt::Key_F12 && m_devMode) { // developer overlay
         m_devOverlay = !m_devOverlay;
         update();
@@ -182,6 +183,10 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
         case Qt::Key_M:
         case Qt::Key_T:
         case Qt::Key_Escape:
+            if (event->key() == Qt::Key_Escape && !m_showMainMenu && !m_isTransitioningToRace) {
+                openPauseMenu(); // Esc during a race pauses; M / T still open the full menu
+                break;
+            }
             if (m_showMainMenu && !m_isTransitioningToRace) {
                 startTransitionToRace(false);
             } else {
@@ -331,6 +336,7 @@ void GameWindow::keyReleaseEvent(QKeyEvent* event) {
 
 void GameWindow::focusOutEvent(QFocusEvent* event) {
     Q_UNUSED(event);
+    if (!m_showMainMenu && !m_showTitle && !m_pauseOpen && !m_isTransitioningToRace) openPauseMenu(); // losing focus pauses
     m_keyGas = false;
     m_keyBrake = false;
     m_mouseGas = false;
@@ -348,6 +354,10 @@ void GameWindow::focusOutEvent(QFocusEvent* event) {
 }
 
 void GameWindow::mousePressEvent(QMouseEvent* event) {
+    if (m_pauseOpen) {
+        handlePauseMouse(event->pos());
+        return;
+    }
     if (m_showTitle) {
         QKeyEvent enter(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
         keyPressEvent(&enter);

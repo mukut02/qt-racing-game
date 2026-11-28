@@ -30,6 +30,7 @@ public:
     // Renders the title screen exactly as a first launch shows it (for the screenshot tool).
     bool isTitleShown() const { return m_showTitle; }
     void startBenchmark(double seconds, const QString& csvPath);
+    bool isPauseOpen() const { return m_pauseOpen; }
     bool isMainMenuShown() const { return m_showMainMenu; }
     GameEngine& getEngine() { return m_engine; }
 
@@ -81,6 +82,19 @@ private:
     double m_benchSeconds = 0, m_benchElapsed = 0;
     QString m_benchPath;
     void benchmarkTick(double frameSeconds);
+    // Pause menu (plan G5)
+    bool m_pauseOpen = false;
+    int m_pausePage = 0; // 0 menu, 1 controls, 2 settings
+    int m_pauseIndex = 0;
+    int m_settingsIndex = 0;
+    bool pauseStopsTheSimulation() const;
+    void openPauseMenu();
+    void closePauseMenu();
+    void activatePauseItem(int index);
+    bool handlePauseKey(QKeyEvent* e);
+    bool handlePauseMouse(const QPoint& pos);
+    QRect pauseItemRect(int i) const;
+    void renderPauseOverlay(QPainter& p);
     bool m_devMode = false;
     bool m_devOverlay = false;
     static bool isDeveloperKey(int key);

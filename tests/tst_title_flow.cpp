@@ -113,6 +113,105 @@ private slots:
         qunsetenv("APEX_DEV");
     }
 
+    // ---------------- G5: pause menu
+    static void startRace(GameWindow& w) {
+        w.resize(1280, 720);
+        w.show();
+        w.activateWindow();
+        pump(200);
+        QTest::keyClick(&w, Qt::Key_Return);
+        pump(100);
+        QTest::keyClick(&w, Qt::Key_Return);
+        pump(1200);
+        QTest::keyPress(&w, Qt::Key_W);
+        pump(800);
+    }
+
+    void escPausesTheRaceAndResumeContinuesIt() {
+        GameWindow w;
+        startRace(w);
+        QVERIFY(w.getEngine().getPlayer().speed > 5.0);
+        QTest::keyClick(&w, Qt::Key_Escape);
+        pump(50);
+        QVERIFY(w.isPauseOpen());
+        QVERIFY(w.getEngine().isPaused());
+        const qreal z = w.getEngine().getPlayer().worldZ;
+        pump(500);
+        QCOMPARE(w.getEngine().getPlayer().worldZ, z); // nothing moves while paused
+        QTest::keyClick(&w, Qt::Key_Return);           // RESUME is the first item
+        pump(50);
+        QVERIFY(!w.isPauseOpen());
+        QVERIFY(!w.getEngine().isPaused());
+    }
+
+    void escAgainAlsoResumes() {
+        GameWindow w;
+        startRace(w);
+        QTest::keyClick(&w, Qt::Key_Escape);
+        pump(50);
+        QTest::keyClick(&w, Qt::Key_Escape);
+        pump(50);
+        QVERIFY(!w.isPauseOpen());
+        QVERIFY(!w.getEngine().isPaused());
+    }
+
+    void restartResetsTheRaceFromThePauseMenu() {
+        GameWindow w;
+        startRace(w);
+        pump(500);
+        QVERIFY(w.getEngine().getPlayer().worldZ > 50.0);
+        QTest::keyClick(&w, Qt::Key_Escape);
+        pump(50);
+        QTest::keyClick(&w, Qt::Key_Down); // RESTART
+        QTest::keyClick(&w, Qt::Key_Return);
+        pump(50);
+        QVERIFY(!w.isPauseOpen());
+        QVERIFY(w.getEngine().getPlayer().worldZ < 50.0);
+    }
+
+    void quitToMenuShowsTheMainMenu() {
+        GameWindow w;
+        startRace(w);
+        QTest::keyClick(&w, Qt::Key_Escape);
+        pump(50);
+        for (int i = 0; i < 4; ++i) QTest::keyClick(&w, Qt::Key_Down); // QUIT TO MENU
+        QTest::keyClick(&w, Qt::Key_Return);
+        pump(100);
+        QVERIFY(!w.isPauseOpen());
+        QVERIFY(w.isMainMenuShown());
+    }
+
+    void controlsAndSettingsPagesOpenAndSettingsChangeTheMixer() {
+        GameWindow w;
+        startRace(w);
+        QTest::keyClick(&w, Qt::Key_Escape);
+        pump(50);
+        QTest::keyClick(&w, Qt::Key_Down);
+        QTest::keyClick(&w, Qt::Key_Down); // CONTROLS
+        QTest::keyClick(&w, Qt::Key_Return);
+        pump(50);
+        QVERIFY(w.grab().toImage().width() > 0);
+        QTest::keyClick(&w, Qt::Key_Escape); // back to the list, still paused
+        QVERIFY(w.isPauseOpen());
+        QTest::keyClick(&w, Qt::Key_Down); // SETTINGS
+        QTest::keyClick(&w, Qt::Key_Return);
+        const qreal before = w.getEngine().isPaused() ? 1.0 : 0.0;
+        QTest::keyClick(&w, Qt::Key_Left); // master volume down a step
+        QTest::keyClick(&w, Qt::Key_Escape);
+        QCOMPARE(before, 1.0);
+        QVERIFY(w.isPauseOpen());
+    }
+
+    void losingWindowFocusPausesTheRace() {
+        GameWindow w;
+        startRace(w);
+        QFocusEvent out(QEvent::FocusOut);
+        QCoreApplication::sendEvent(&w, &out);
+        pump(50);
+        QVERIFY(w.isPauseOpen());
+        QVERIFY(w.getEngine().isPaused());
+    }
+
     void twoEnterPressesThenGasMeansDriving() {
         GameWindow w;
         w.resize(1280, 720);

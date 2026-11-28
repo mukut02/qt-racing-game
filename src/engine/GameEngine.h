@@ -329,6 +329,7 @@ public:
     bool devHud() const { return m_devHud; }
     bool isPaused() const { return m_paused; }
     void togglePause() { m_paused = !m_paused; }
+    void setPaused(bool paused) { m_paused = paused; }
     void resetPlayer();
     QVector<RaceStandingEntry> getRaceStandings() const;
     void spawnCrashSparks(qreal z, qreal x, int count, bool isHeadOn, qreal severity);

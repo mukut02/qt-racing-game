@@ -306,6 +306,9 @@ void GameWindow::paintEvent(QPaintEvent* event) {
     if (m_showTitle) {
         renderTitleOverlay(painter);
     }
+    if (m_pauseOpen) {
+        renderPauseOverlay(painter);
+    }
 
     // Render Main Menu & Difficulty Overlay with smooth cubic fade opacity
     if (m_showMainMenu || m_menuOpacity > 0.005) {

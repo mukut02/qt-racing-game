@@ -88,6 +88,7 @@ add_library(apex_ui STATIC
     src/ui/GarageTab.cpp
     src/ui/MainMenu.cpp
     src/ui/TitleScreen.cpp
+    src/ui/PauseMenu.cpp
     src/ui/Benchmark.cpp
     src/render/FrameProfiler.h
     src/net/SnapshotBuffer.h
