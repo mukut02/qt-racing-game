@@ -16,6 +16,12 @@ constexpr double kLowSpeedBlendKmh = 22.0;   // km/h at which the low-speed boos
 constexpr double kSlipstreamAccelKmhPerS = 22.0;   // extra player acceleration, km/h per second, while drafting
 constexpr double kRivalRecoverAccelKmhPerS = 22.0; // rival acceleration back to its cruise speed, km/h per second
 
+// --- Collision footprints (world space, so contact never depends on the camera or pixel size) ---
+constexpr double kCarLengthUnits = 280.0;    // about 4.5 m at 62 world units per metre
+constexpr double kTruckLengthUnits = 740.0;  // semi truck, about 12 m
+constexpr double kCarHalfWidthLane = 0.0825; // half the width of a car, in lane units (road runs -1..+1)
+constexpr double kTruckHalfWidthLane = 0.1025;
+
 // --- Effects ---
 constexpr double kGravityParticles = 420.0; // downward acceleration of sparks and debris, world units per second squared
 

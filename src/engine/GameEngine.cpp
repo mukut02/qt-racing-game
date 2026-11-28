@@ -1236,35 +1236,13 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
         qreal lateralDist = qAbs(m_player.x - npc.x);
         qreal lateralOffset = m_player.x - npc.x; // Positive: player is to right of NPC
 
-        // Realistic Multi-Phase Physical Collision
-        // Exact Screen-Space Bumper-Touch Collision Detection:
-        // Project the NPC car's actual screen Y position (accounting for hill elevation & camera pitch)
-        // so a collision ONLY triggers when the two cars visibly touch on screen!
-        bool carsTouchingOnScreen = false;
-        qreal hitLateralWidth = (npc.type == VEHICLE_TRUCK_SEMI) ? 0.185 : 0.165;
-        if (relZ > 60.0 && relZ < 1400.0 && lateralDist < hitLateralWidth) {
-            int segLen = m_track.getInfo().segmentLength;
-            int baseIdx = (int)(m_player.worldZ / segLen);
-            qreal baseElev = m_track.getSegment(baseIdx).elevation;
-            qreal eyeHeight = baseElev + 950.0;
-
-            int npcSegIdx = (int)(npc.worldZ / segLen);
-            qreal npcFrac = qBound(0.0, (npc.worldZ - npcSegIdx * (qreal)segLen) / (qreal)segLen, 1.0);
-            qreal e1 = m_track.getSegment(npcSegIdx).elevation;
-            qreal e2 = m_track.getSegment(npcSegIdx + 1).elevation;
-            qreal npcElev = e1 + (e2 - e1) * npcFrac;
-
-            qreal speedFovBoost = 1.0 + (m_player.speed / 400.0) * 0.15;
-            qreal scale = (0.80 * speedFovBoost) / relZ;
-            qreal horizon720 = 720.0 * 0.42 + m_player.pitchG * 140.0;
-            qreal npcScreenY = horizon720 - (scale * (npcElev - eyeHeight) * 360.0);
-
-            // In 3rd-person view, the player car's front nose is at y = 560..645 (on 720p reference).
-            // In 1st-person view, the player car's front hood edge is at y = 500..570 (on 720p reference).
-            qreal minTouchY = m_player.thirdPersonView ? 558.0 : 502.0;
-            qreal maxTouchY = m_player.thirdPersonView ? 648.0 : 572.0;
-            carsTouchingOnScreen = (npcScreenY >= minTouchY && npcScreenY <= maxTouchY);
-        }
+        // World-space contact: the two car footprints (length along the road, width across the lanes) overlap.
+        // This depends only on positions, never on the camera, pixel size or screen resolution.
+        const bool isTruck = (npc.type == VEHICLE_TRUCK_SEMI);
+        const qreal halfLen = 0.5 * (tuning::kCarLengthUnits + (isTruck ? tuning::kTruckLengthUnits : tuning::kCarLengthUnits));
+        const qreal halfWidth = tuning::kCarHalfWidthLane + (isTruck ? tuning::kTruckHalfWidthLane : tuning::kCarHalfWidthLane);
+        const bool carsTouchingOnScreen = qAbs(relZ) < halfLen && lateralDist < halfWidth;
+        const qreal hitLateralWidth = halfWidth; // a near miss is "close, but outside the contact width"
 
         if (m_player.collisionCooldown <= 0 && carsTouchingOnScreen) {
             // Rebound the collided vehicle slightly forward from the exact bumper contact point so both cars remain clearly visible!
@@ -1352,7 +1330,7 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
                 m_player.announcementTimer = 2.2;
             }
             emit collisionOccurred();
-            notify({EngineEvent::Collision, 0, 0, 0});
+            notify({EngineEvent::Collision, 0, 0, qBound(0.0, deltaV / 200.0, 1.0)});
         }
 
         // Near Miss Check

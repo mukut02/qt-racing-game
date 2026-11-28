@@ -278,7 +278,7 @@ docs/
 - [x] `tst_track`: segment count > 0, `finishLineZ` inside the track, curve values within the expected range, and every theme generates. *(After E3:* the same seed gives an identical track.)*
 - [x] `tst_standings`: positions sort by progress, ties are stable, and the player's position matches the HUD's value.
 - [x] `tst_profile`: register, login, buying a car with enough coins, buying with too few coins (rejected), and the unlock mask persists across reloads.
-- [ ] `tst_collision` *(after D3)*: overlapping cars collide, separated cars don't, and the result doesn't depend on camera mode or pixel preset.
+- [x] `tst_collision` *(after D3)*: overlapping cars collide, separated cars don't, and the result doesn't depend on camera mode or pixel preset.
 - [x] `tst_physics` *(after E4)*: from a standstill with full throttle, speed after N ticks stays within a recorded band, and top speed never exceeds `maxSpeed`.
 
 ### T4 Python server tests
@@ -647,9 +647,9 @@ docs/
 
 ### D3 World-space collision
 **Depends on:** E6  **Size:** M
-- [ ] Replace the screen-space bumper check (which depends on screen Y, camera and pixel preset) with lane-x/world-z rectangles: car length and width in world units, from `cars.json`.
-- [ ] Response: separate the cars along the shortest axis, transfer speed by relative velocity, and emit a `Collision{severity}` event.
-- [ ] Add the `tst_collision` cases from **T3**.
+- [x] Replace the screen-space bumper check (which depends on screen Y, camera and pixel preset) with lane-x/world-z rectangles: car length and width in world units, from `cars.json`.
+- [ ] *(Partly done: the `Collision` event now carries a severity (closing speed / 200 km/h, 0 to 1). The response itself is still the old three-case reaction (head-on, rear-end, sideswipe) rather than separation along the shortest axis with momentum transfer.)* Response: separate the cars along the shortest axis, transfer speed by relative velocity, and emit a `Collision{severity}` event.
+- [x] Add the `tst_collision` cases from **T3**.
 
 ### D4 Slipstream balance and gauge
 **Depends on:** D3  **Size:** S
