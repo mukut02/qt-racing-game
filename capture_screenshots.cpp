@@ -7,12 +7,19 @@
 #include "RasterAssets.h"
 #include "RasterRenderer.h"
 
+// Screenshots go to $APEX_SCREENSHOT_DIR (default: current directory).
+static QString outPath(const QString& name) {
+    const QString dir = qEnvironmentVariable("APEX_SCREENSHOT_DIR", ".");
+    QDir().mkpath(dir);
+    return QDir(dir).filePath(name);
+}
+
 int main(int argc, char *argv[]) {
     // Note: Do not use "offscreen" platform on Windows MinGW as it lacks a font engine and produces glyph boxes
     QApplication app(argc, argv);
 
     if (argc > 1 && QString(argv[1]) == "--export-assets") {
-        QString outDir = "C:/Users/aritr/Downloads/ApexRacingGame/qt-racing-game/relay_server/assets";
+        QString outDir = qEnvironmentVariable("APEX_ASSET_DIR", "relay_server/assets");
         QDir().mkpath(outDir);
         RasterAssets& assets = RasterAssets::instance();
         assets.initialize();
@@ -155,7 +162,7 @@ int main(int argc, char *argv[]) {
     QPixmap pixPedals(1280, 720);
     pixPedals.fill(Qt::black);
     window.render(&pixPedals);
-    pixPedals.save("C:/Users/aritr/.gemini/antigravity/brain/168d448c-b04b-47bd-9aaa-9cc446db8ad1/side_mirrors_and_pedals_view.png");
+    pixPedals.save(outPath("side_mirrors_and_pedals_view.png"));
     qDebug() << "Saved side mirrors and pedals screenshot";
     p.thirdPersonView = true;
     p.worldZ = 0.0;
@@ -177,7 +184,7 @@ int main(int argc, char *argv[]) {
     QPixmap pixThird(1280, 720);
     pixThird.fill(Qt::black);
     window.render(&pixThird);
-    pixThird.save("C:/Users/aritr/.gemini/antigravity/brain/168d448c-b04b-47bd-9aaa-9cc446db8ad1/third_person_chase_view.png");
+    pixThird.save(outPath("third_person_chase_view.png"));
     p.thirdPersonView = false;
     p.isAccelerating = false;
 
@@ -199,7 +206,7 @@ int main(int argc, char *argv[]) {
     QPixmap pixWeb(1280, 720);
     pixWeb.fill(Qt::black);
     window.render(&pixWeb);
-    QString pathWeb = "C:/Users/aritr/.gemini/antigravity/brain/168d448c-b04b-47bd-9aaa-9cc446db8ad1/dashboard_web_browser_view.png";
+    QString pathWeb = outPath("dashboard_web_browser_view.png");
     pixWeb.save(pathWeb);
     qDebug() << "Saved web browser screenshot to" << pathWeb;
 
@@ -210,7 +217,7 @@ int main(int argc, char *argv[]) {
     QPixmap pixMusic(1280, 720);
     pixMusic.fill(Qt::black);
     window.render(&pixMusic);
-    QString pathMusic = "C:/Users/aritr/.gemini/antigravity/brain/168d448c-b04b-47bd-9aaa-9cc446db8ad1/dashboard_music_player_view.png";
+    QString pathMusic = outPath("dashboard_music_player_view.png");
     pixMusic.save(pathMusic);
     qDebug() << "Saved music player screenshot to" << pathMusic;
 
@@ -220,14 +227,14 @@ int main(int argc, char *argv[]) {
     QPixmap pixWx(1280, 720);
     pixWx.fill(Qt::black);
     window.render(&pixWx);
-    pixWx.save("C:/Users/aritr/.gemini/antigravity/brain/168d448c-b04b-47bd-9aaa-9cc446db8ad1/dashboard_weather_radar_view.png");
+    pixWx.save(outPath("dashboard_weather_radar_view.png"));
 
     // 1d. Capture Infotainment GPS Navigation Mode
     engine.setInfotainmentMode(INFO_MODE_RADAR);
     QPixmap pixGps(1280, 720);
     pixGps.fill(Qt::black);
     window.render(&pixGps);
-    pixGps.save("C:/Users/aritr/.gemini/antigravity/brain/168d448c-b04b-47bd-9aaa-9cc446db8ad1/dashboard_gps_nav_view.png");
+    pixGps.save(outPath("dashboard_gps_nav_view.png"));
 
     // Reset to web page 0 for subsequent driving scenes
     engine.setInfotainmentMode(INFO_MODE_WEB);
@@ -239,7 +246,7 @@ int main(int argc, char *argv[]) {
     QPixmap pixSide(1280, 720);
     pixSide.fill(Qt::black);
     window.render(&pixSide);
-    QString pathSide = "C:/Users/aritr/.gemini/antigravity/brain/168d448c-b04b-47bd-9aaa-9cc446db8ad1/sideways_poles_hoardings_view.png";
+    QString pathSide = outPath("sideways_poles_hoardings_view.png");
     pixSide.save(pathSide);
     qDebug() << "Saved sideways glance screenshot to" << pathSide;
 
@@ -250,7 +257,7 @@ int main(int argc, char *argv[]) {
     QPixmap pixHoard(1280, 720);
     pixHoard.fill(Qt::black);
     window.render(&pixHoard);
-    QString pathHoard = "C:/Users/aritr/.gemini/antigravity/brain/168d448c-b04b-47bd-9aaa-9cc446db8ad1/neon_hoarding_front_view.png";
+    QString pathHoard = outPath("neon_hoarding_front_view.png");
     pixHoard.save(pathHoard);
     qDebug() << "Saved neon hoarding screenshot to" << pathHoard;
 
@@ -259,7 +266,7 @@ int main(int argc, char *argv[]) {
     QPixmap pix2(1280, 720);
     pix2.fill(Qt::black);
     window.render(&pix2);
-    QString path2 = "C:/Users/aritr/.gemini/antigravity/brain/168d448c-b04b-47bd-9aaa-9cc446db8ad1/main_menu_difficulty_view.png";
+    QString path2 = outPath("main_menu_difficulty_view.png");
     pix2.save(path2);
     qDebug() << "Saved main menu screenshot to" << path2;
 
@@ -302,7 +309,7 @@ int main(int argc, char *argv[]) {
     QPixmap pixCrash(1280, 720);
     pixCrash.fill(Qt::black);
     window.render(&pixCrash);
-    QString pathCrash = "C:/Users/aritr/.gemini/antigravity/brain/168d448c-b04b-47bd-9aaa-9cc446db8ad1/realistic_crash_impact_view.png";
+    QString pathCrash = outPath("realistic_crash_impact_view.png");
     pixCrash.save(pathCrash);
     qDebug() << "Saved realistic crash screenshot to" << pathCrash;
 

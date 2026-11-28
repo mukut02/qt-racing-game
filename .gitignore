@@ -14,3 +14,14 @@ build/
 
 # Local User Account SQLite Database
 apex_accounts.db
+
+# Build directories (any name starting with build)
+build*/
+
+# SQLite databases
+*.db
+
+# Python caches
+__pycache__/
+.pytest_cache/
+.ruff_cache/

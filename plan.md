@@ -1,0 +1,982 @@
+# Apex Velocity Improvement Plan
+
+> **Audience:** an AI coding agent (Claude Sonnet) working in this repo, with a human reviewing.
+> **Goal:** turn Apex Velocity from a large tech demo into a game people want to play, while hardening the build, backend and code.
+> **How to read it:** the work is split into **Parts** (themes), each Part into **Chunks** (one branch and one PR each), and each Chunk into checkbox **Steps**. Work top to bottom unless the [Priority lane](#priority-lane) says otherwise.
+
+---
+
+## 0. Rules for the agent (read before every session)
+
+### 0.1 Operating loop for each chunk
+1. Pick the first chunk whose `Depends on` chunks are all ticked. Do not skip ahead.
+2. Read every file listed under `Files`. For files over 1,000 lines, read the functions you will touch.
+3. Run the [baseline verification](#04-verification-commands) and note the result. If it already fails, stop and report. Don't build on a red baseline.
+4. Create a branch named `plan/<chunk-id>-<short-slug>`, for example `plan/A1-portable-run-ps1`.
+5. Do the steps in order and tick each box (`- [ ]` becomes `- [x]`) in this file as you finish it.
+6. Run the full verification again and meet every `Done when` bullet.
+7. Add a row to the [Progress log](#progress-log) at the bottom of this file.
+8. Commit using the message format `<chunk-id>: <imperative summary>`. **Don't push and don't open a PR unless the human asks.**
+
+### 0.2 Stop and ask the human when…
+- A step is tagged **👤 HUMAN**. That work belongs to the human. Don't do it, and don't write code into a `TODO(human)` block.
+- A step is tagged **❓DECIDE**. Show the options with your recommendation, then wait.
+- Tests still fail after 3 honest fix attempts. Report what you tried.
+- A change could delete or corrupt player accounts, `apex_accounts.db`, or deployed data.
+- A step needs secrets, paid services, a deploy, or a change to the GitHub repo's settings.
+
+### 0.3 Hard rules
+- **Never** commit `build/`, `*.db`, `.DS_Store`, `.qtcreator/` or any secret.
+- **Never** change a `TODO(human)` block. There is one in `relay_server/apex_relay_server.py` (`race_reward_ceiling`).
+- **Keep moves separate from behaviour changes.** A commit that moves or renames files must not change logic, so reviewers can trust the diff.
+- **Parity rule:** until chunk **E8** (shared data files) lands, every change to a gameplay or economy constant must be made in all three places: `GameData.h`, `relay_server/apex_relay_server.py` and `relay_server/web_game.html`. Search for the constant in all three.
+- Keep each chunk under about 400 changed lines of logic. Split it if it grows. Pure moves can be larger.
+- Use `QRandomGenerator::system()` for anything security-related (salts, tokens), and the injected engine RNG (after **E3**) for anything gameplay-related.
+- Never use `assert()` as a test check, because it disappears under `NDEBUG`. Use `QVERIFY`/`QCOMPARE` or pytest `assert`.
+
+### 0.4 Verification commands
+Run all of these after each chunk unless the chunk says otherwise. Before **A4** the paths are the current flat layout; after **A4** they follow the new layout.
+
+```bash
+# C++ configure, build and test (Release)
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build
+ctest --test-dir build --output-on-failure
+
+# C++ Debug build (catches issues hidden by optimisation)
+cmake -S . -B build-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug
+cmake --build build-debug
+
+# Python server tests (after T4 exists)
+python -m pytest -q server/tests     # path before A4: relay_server/tests
+
+# Headless visual smoke (after T6 exists)
+QT_QPA_PLATFORM=offscreen ./build/capture_screenshots
+```
+
+### 0.5 Chunk template (for chunks you add)
+```
+### <ID> <Title>
+**Depends on:** …   **Files:** …   **Size:** S / M / L
+- [ ] step …
+**Done when:** observable, checkable outcomes
+```
+
+---
+
+## 1. Snapshot of the repo (as of 2026-11-28)
+
+| Area | Files | Notes |
+|---|---|---|
+| Entry and window | `main.cpp`, `GameWindow.{h,cpp}` (2,962 lines) | `mousePressEvent` is about 570 lines of manual hit-testing. The account modal opens at launch for anyone not signed in (`m_showAccountModal = !isLoggedIn`, `GameWindow.cpp:35`). |
+| Simulation | `GameEngine.{h,cpp}` (1,563), `Track.{h,cpp}`, `GameData.h` | `update(dt)` takes a variable dt, clamped to 0.05. `updateTraffic` is 391 lines. There are 55 calls to `QRandomGenerator::global()`: 23 in `GameEngine.cpp`, 13 in `RasterRenderer.cpp`, 5 in `RasterAssets.cpp`, 4 each in `GameWindow.cpp` and `AudioSynthesizer.cpp`, 2 each in `PlayerProfile.cpp` and `NetworkManager.cpp`. |
+| Rendering | `RasterRenderer.cpp` (5,167), `RasterAssets.cpp` (3,562) | Pure QPainter/QImage software rendering with procedural assets. |
+| Audio | `AudioSynthesizer.{h,cpp}` | Procedural synthesis. No fallback when there is no audio device. |
+| Network client | `NetworkManager.{h,cpp}` (1,487) | Raw `QTcpSocket`/`QUdpSocket`. LAN beacon on UDP 7779. Parses `wss://` but the TLS path is unverified. |
+| Accounts (client) | `PlayerProfile.{h,cpp}` | Local SQLite, salted single-round SHA-256 via `QCryptographicHash`. |
+| Server | `relay_server/apex_relay_server.py` (771) | asyncio with a hand-rolled HTTP and WebSocket parser, SQLite at `APEX_DB_PATH`. |
+| Web client | `relay_server/web_game.html` (about 115 KB), `relay_server/assets/*.png` | Duplicates the physics and economy. Uses `prompt()` for login and rooms. |
+| Legacy | `apex_relay_server.cpp` | Probably superseded by the Python server (see **A6**). |
+| Tests | `network_auth_test.cpp` (in CTest, uses `assert`), `main_test.cpp`, `audio_test.cpp` (trivial) | |
+| Tools | `capture_screenshots.cpp` | Recompiles every game source file again. |
+| Deploy | `Dockerfile`, `render.yaml`, `railway.json` | The container runs as root. The SQLite file is lost on every Render redeploy. |
+| Scripts | `run.sh` (portable), `run.ps1` (hardcodes `C:\Qt\6.11.1\mingw_64`) | |
+
+**Why it feels like code, not a game (diagnosis that drives Part 5):**
+- The first thing a player sees is a **login form**, not a title screen or a race.
+- There are about **65 hotkeys**, including developer toggles (Z-buffer mode, pixel-size presets, CRT scanlines, F5–F7, infotainment pages) mixed in with driving controls.
+- The README is a feature wall that names C++ functions (`renderThirdPersonPlayerCar`) and constants. It speaks to developers, not players.
+- There is no pause menu, no settings screen, no onboarding and no clear "race, reward, upgrade, race again" loop.
+- Feedback is mostly text banners. There is little layered game feel (sound, camera, haptics, slow-motion moments).
+
+---
+
+## Priority lane
+
+These are the human's top five. Do them first, in this order, even though they sit in different Parts. Each one still respects its `Depends on`.
+
+| # | Goal | Chunks |
+|---|---|---|
+| 1 | Finish the reward ceiling, then test that tampered saves are rejected | **P0.3 👤** → **T1** → **T4** → **T5** |
+| 2 | Portable Windows script, Linux build docs, CI | **A1** → **A2** → **A10** → **A8** (A8 also needs T1 from lane 1) |
+| 3 | Replace `prompt()` login in the web build | **G11** |
+| 4 | Fixed physics timestep | **E4** (needs only T1 from lane 1) |
+| 5 | Stronger password hashing and session tokens | **S0** → **S2** → **S3** |
+
+After the lane, continue with Part 0 and go top to bottom, skipping chunks that are already ticked.
+
+---
+
+## Dependency overview
+
+```mermaid
+flowchart LR
+  P0[Part 0 Baseline] --> A[Part 1 Build & CI]
+  A --> T[Part 2 Test harness]
+  T --> S[Part 3 Security & backend]
+  T --> E[Part 4 Engine architecture]
+  E --> G[Part 5 Make it a game]
+  E --> D[Part 6 Gameplay depth]
+  S --> M[Part 7 Multiplayer]
+  E --> M
+  E --> R[Part 8 Graphics & perf]
+  G --> AU[Part 9 Audio]
+  D --> J[Part 11 Docs & release]
+  G --> J
+  Q[Part 10 Code quality] -.-|runs alongside| E
+```
+
+---
+
+# Part 0 — Baseline and safety net
+
+### P0.1 Confirm the pending repo cleanup
+**Depends on:** none  **Files:** git index  **Size:** S
+- [x] Run `git status`. The human already removed 303 `build/` files, `.DS_Store` and `.qtcreator/*` from tracking, and those deletions are **staged but not committed**. `CMakeLists.txt` has an unstaged CTest change.
+- [ ] **👤 HUMAN:** ask the human to commit these changes, or to approve you committing them as `P0.1: untrack build artefacts and add CTest entry`.
+- [x] Check that `.gitignore` covers `build*/`, `*.db`, `.DS_Store`, `.qtcreator/`, `__pycache__/`, `.pytest_cache/` and `*.user`. Add any that are missing.
+
+**Done when:** `git status` is clean apart from `plan.md`, and `git ls-files | grep -c '^build/'` prints `0`.
+
+### P0.2 Record a baseline
+**Depends on:** P0.1  **Files:** new `docs/baseline.md`  **Size:** S
+- [x] Build Release and Debug, and record the compiler warning count with `cmake --build build 2>&1 | grep -c warning`.
+- [x] Run `ctest` and record the result.
+- [x] Run `capture_screenshots` offscreen and save the images under `docs/baseline/`. This is the visual reference for later refactors.
+- [x] Record the time from launch to first frame (add a temporary `qDebug` timestamp or use `QElapsedTimer`, then remove it).
+- [x] Record the minimum Qt version that builds. Try the distro Qt, for example Ubuntu 24.04's Qt 6.4. If it fails, note which API needs a newer version.
+
+**Done when:** `docs/baseline.md` records warnings, test status, start-up time and the minimum Qt version.
+
+### P0.3 👤 HUMAN — `race_reward_ceiling()`
+**Depends on:** none  **Files:** `relay_server/apex_relay_server.py`  **Size:** S
+- [ ] **👤 HUMAN:** implement the `TODO(human)` in `race_reward_ceiling(position, row)`. Until it's done, the server rejects every race reward, because the function returns 0.
+- [ ] Agent: don't edit this function. Once the human says it's done, tick this box and continue with **T5**.
+- Reference for the human (already in the docstring): base payouts are P1 500, P2 350, P3 250, P4 160, P5 110 and 70 for lower places, plus a 100 clean-race bonus, × up to 2.5 for difficulty, × 1.25 in multiplayer. The policy choices are (a) a worst case per position, (b) a flat cap, or (c) either one plus a time-based rate limit using `race_history`.
+
+---
+
+# Part 1 — Build and repo hygiene
+
+### A1 Make `run.ps1` portable
+**Depends on:** P0.1  **Files:** `run.ps1`, `run.sh` (as reference)  **Size:** S
+- [ ] Accept the parameters `-QtPrefix`, `-BuildDir` (default `build`) and `-Config` (default `Release`). Also read the `QT_PREFIX` environment variable.
+- [ ] Look for Qt in this order: the parameter or env var, then `qtpaths`/`qmake` on `PATH` (use `qtpaths --query QT_INSTALL_PREFIX`), then the newest `C:\Qt\6.*\mingw_64` or `msvc*_64` folder found by glob.
+- [ ] Find CMake and Ninja on `PATH` first, then fall back to `C:\Qt\Tools\CMake_64\bin` and `C:\Qt\Tools\Ninja`. For MinGW, take the compiler from the matching `C:\Qt\Tools\mingw*_64` instead of hardcoding `mingw1310_64`.
+- [ ] Fail with a clear message that says how to set `-QtPrefix` if Qt is not found.
+- [ ] Rebuild when sources are newer than the exe. At minimum, always run `cmake --build`, which is incremental and cheap.
+
+**Done when:** the script has no hardcoded version path, and `pwsh -NoProfile -Command "./run.ps1 -?"` (or a read-through) shows the parameters. CI (**A8**) runs a Windows build that uses the same logic.
+
+### A2 Build types and compiler flags
+**Depends on:** P0.1  **Files:** `CMakeLists.txt`  **Size:** S
+- [ ] Default `CMAKE_BUILD_TYPE` to `Release` when it's empty and the generator is single-config.
+- [ ] Remove `-ffast-math` and `/fp:fast` completely. They break NaN and Inf checks and make results differ across compilers, which **E5** (determinism) needs to avoid. Keep `-O2` (or `-O3`) for Release through CMake's defaults instead of hardcoded flags.
+- [ ] Add an interface target `apex_warnings` with `-Wall -Wextra -Wpedantic` (`/W4` on MSVC) and link it to every target. Don't use `-Werror` yet (see **Q1**).
+- [ ] Add `option(APEX_SANITIZE "Enable ASan+UBSan" OFF)`, which adds `-fsanitize=address,undefined -fno-omit-frame-pointer` to compile and link.
+- [ ] Set the minimum version found in **P0.2** with `find_package(Qt6 <min> REQUIRED ...)`.
+
+**Done when:** a Debug build has no `-O3`, a Release build has no fast-math, and `-DAPEX_SANITIZE=ON` builds on Linux.
+
+### A3 Build shared code once as a static library
+**Depends on:** A2  **Files:** `CMakeLists.txt`  **Size:** M
+- [ ] Create `add_library(apex_core STATIC …)` with every source except `main.cpp`. Today, `ApexVelocity`, `capture_screenshots` and `network_auth_test` each compile the same ten files again.
+- [ ] Link the executables to `apex_core`. Make Qt modules `PUBLIC` on `apex_core` where the headers need them.
+- [ ] Check that a clean build is clearly faster and record both times in the progress log.
+
+**Done when:** each `.cpp` compiles once per configuration, and all targets build and run.
+
+### A4 Folder layout
+**Depends on:** A3, A6  **Files:** everything (moves only)  **Size:** L (mechanical)
+Target layout:
+```
+src/engine/   GameEngine, Track, GameData
+src/render/   RasterRenderer, RasterAssets
+src/ui/       GameWindow (split further in E1)
+src/net/      NetworkManager
+src/audio/    AudioSynthesizer
+src/profile/  PlayerProfile
+src/main.cpp
+tools/        capture_screenshots.cpp
+tests/        (from T1)
+server/       apex_relay_server.py, requirements*.txt, tests/
+web/          index.html (was web_game.html), assets/
+data/         (from E8)
+docs/
+```
+- [ ] Do only `git mv` moves in one commit. Then make a second commit that fixes `#include` paths, `CMakeLists.txt` (use `target_include_directories`), the `Dockerfile` `COPY` lines, `render.yaml` and `railway.json`.
+- [ ] Make the server find the web files through `APEX_WEB_ROOT`, defaulting to `../web` relative to the script. Update the `Dockerfile` to copy `web/` and set `APEX_WEB_ROOT`.
+- [ ] Rebuild and run `docker build .` locally if Docker is available. Otherwise write in the progress log that it wasn't verified.
+
+**Done when:** the repo root holds only top-level config and docs, everything builds, and the server still serves the web game at `/`.
+
+### A5 Tests folder and removing the trivial smoke programs
+**Depends on:** A4, T1  **Files:** `main_test.cpp`, `audio_test.cpp`, `network_auth_test.cpp`  **Size:** S
+- [ ] Delete `main_test.cpp`, which does nothing useful.
+- [ ] Keep `audio_test.cpp` only until **AU1**, which replaces it with a real no-device test.
+- [ ] Move `network_auth_test.cpp` into `tests/` (it gets converted in **T2**).
+
+### A6 Decide what happens to `apex_relay_server.cpp`
+**Depends on:** P0.1  **Files:** `apex_relay_server.cpp`, `relay_server/apex_relay_server.py`  **Size:** S
+- [ ] List every message type and endpoint the C++ relay handles, and check that the Python server handles each one.
+- [ ] If the Python server covers everything: **👤 HUMAN** confirms, then remove the file and its CMake target.
+- [ ] If not, write `docs/servers.md` explaining why both exist and which deployment uses which.
+
+### A7 Formatting and lint config
+**Depends on:** A4  **Files:** new `.clang-format`, `.clang-tidy`, `.editorconfig`, `.git-blame-ignore-revs`  **Size:** S
+- [ ] Add a `.clang-format` close to the current style (4-space indent, attached braces). Detect the style from the code, don't impose a new one.
+- [ ] Add a `.clang-tidy` with `bugprone-*,performance-*,modernize-use-override,modernize-use-nullptr,readability-braces-around-statements` and turn off noisy checks.
+- [ ] Reformat everything in **one dedicated commit** and add its hash to `.git-blame-ignore-revs`.
+- [ ] Add `ruff` config for the Python server in `pyproject.toml`.
+
+### A8 GitHub Actions CI
+**Depends on:** A2, A10, T1  **Files:** new `.github/workflows/ci.yml`  **Size:** M
+- [ ] Matrix of `ubuntu-24.04`, `macos-14` and `windows-2022`. Install Qt with `jurplel/install-qt-action` (modules: `qtmultimedia`) at the Qt version the team uses (6.11.x). If the action doesn't offer it, use `aqtinstall` directly.
+- [ ] Steps: configure with Ninja in Release, build, then `ctest --output-on-failure` with `QT_QPA_PLATFORM=offscreen`.
+- [ ] Add a Linux job that builds Debug with `-DAPEX_SANITIZE=ON` and runs ctest.
+- [ ] Add a Python job: set up Python 3.12, `pip install -r server/requirements-dev.txt`, `ruff check`, `pytest`.
+- [ ] Cache the Qt install and the build directory (ccache) to keep CI fast.
+- [ ] Add a CI status badge to the README.
+
+**Done when:** a push to a branch runs all jobs and they pass. (**👤 HUMAN** pushes; you don't.)
+
+### A9 👤 HUMAN — License
+- [ ] **❓DECIDE / 👤 HUMAN:** choose a license (MIT, Apache-2.0, GPL-3.0…). Note that Qt is used under the LGPL, so dynamic linking is fine, and deployment tools must ship Qt as shared libraries.
+- [ ] Agent adds `LICENSE`, plus `THIRD_PARTY_NOTICES.md` listing Qt (LGPLv3) and any later dependencies.
+
+### A10 README build section
+**Depends on:** A1, A2  **Files:** `README.md`  **Size:** S
+- [ ] **Linux (Ubuntu/Debian):** `sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-multimedia-dev libqt6sql6-sqlite libgl1-mesa-dev`.
+- [ ] **Fedora:** `sudo dnf install cmake ninja-build gcc-c++ qt6-qtbase-devel qt6-qtmultimedia-devel`. **Arch:** `sudo pacman -S cmake ninja qt6-base qt6-multimedia`.
+- [ ] **macOS:** `brew install qt cmake ninja`, then `cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH="$(brew --prefix qt)"`.
+- [ ] **Windows:** the Qt Online Installer with MinGW 64-bit and Qt Multimedia, then `./run.ps1 -QtPrefix C:\Qt\6.x.y\mingw_64`.
+- [ ] Give the build, run and test commands for each OS, and state the minimum Qt version from **P0.2**.
+- [ ] Verify the Linux commands on this machine and say so in the log.
+
+### A11 Install and packaging → moved to **J6**
+
+---
+
+# Part 2 — Test harness (needed before refactoring)
+
+### T1 Choose and set up the test framework
+**Depends on:** A2  **Files:** `CMakeLists.txt`, new `tests/CMakeLists.txt`  **Size:** S
+- [ ] Use **Qt Test** (`Qt6::Test`). It needs no new dependency and handles `QSignalSpy`, event loops and data-driven tests.
+- [ ] Add the helper `apex_add_test(name SOURCES …)`. It calls `add_executable`, links `apex_core` and `Qt6::Test`, and runs `add_test` with `ENVIRONMENT "QT_QPA_PLATFORM=offscreen;APEX_DB_PATH=<per-test temp path>"` and `TIMEOUT 60`.
+- [ ] Make the client DB path overridable. `PlayerProfile::databaseFilePath()` should use `APEX_DB_PATH` when it's set. Tests must never touch a real player's DB.
+
+### T2 Convert `network_auth_test` to Qt Test
+**Depends on:** T1  **Files:** `network_auth_test.cpp` → `tests/tst_network_auth.cpp`  **Size:** S
+- [ ] Replace every `assert()` with `QVERIFY`/`QCOMPARE`. With `NDEBUG` those asserts are removed and the test passes silently.
+- [ ] Use `QTemporaryDir` for the DB, with one test function per scenario (`registerNew`, `loginOk`, `loginBadPassword`, `duplicateUser`, …).
+- [ ] Use `QSignalSpy`/`QTRY_VERIFY` with timeouts instead of ad-hoc `QTimer` loops.
+
+**Done when:** the test fails if you deliberately break `loginAccount`, in Release builds too. Try it, then revert.
+
+### T3 C++ unit tests for the core logic
+**Depends on:** T1 (some sub-steps depend on E3 and D3, as marked)  **Files:** new `tests/tst_*.cpp`  **Size:** M
+- [ ] `tst_track`: segment count > 0, `finishLineZ` inside the track, curve values within the expected range, and every theme generates. *(After E3:* the same seed gives an identical track.)*
+- [ ] `tst_standings`: positions sort by progress, ties are stable, and the player's position matches the HUD's value.
+- [ ] `tst_profile`: register, login, buying a car with enough coins, buying with too few coins (rejected), and the unlock mask persists across reloads.
+- [ ] `tst_collision` *(after D3)*: overlapping cars collide, separated cars don't, and the result doesn't depend on camera mode or pixel preset.
+- [ ] `tst_physics` *(after E4)*: from a standstill with full throttle, speed after N ticks stays within a recorded band, and top speed never exceeds `maxSpeed`.
+
+### T4 Python server tests
+**Depends on:** P0.1  **Files:** `relay_server/apex_relay_server.py`, new `relay_server/tests/`, `requirements-dev.txt`  **Size:** M
+- [ ] `requirements-dev.txt`: `pytest`, `pytest-asyncio`, `ruff`.
+- [ ] Make the server importable without side effects. `DB_PATH` is read at import time, so either read it lazily inside `get_db()`, or set `APEX_DB_PATH` in `conftest.py` **before** importing. Prefer lazy reading.
+- [ ] Add a fixture that starts the server on an ephemeral port (`asyncio.start_server(..., port=0)`) with a temporary DB.
+- [ ] `test_accounts.py`: register, duplicate register, login OK, wrong password, unknown user.
+- [ ] `test_save_clamp.py`: purchase cost accounting, selecting an unowned car reverts the choice, and stats rise by at most one race per save.
+- [ ] `test_ws_rooms.py`: host, join, wrong password, leave, room list broadcast, and cleanup on disconnect.
+
+### T5 Tamper regression tests
+**Depends on:** T4, **P0.3 👤**  **Files:** `relay_server/tests/test_tamper.py`  **Size:** S
+- [ ] A save with `coins: 999999` and no race leaves coins unchanged.
+- [ ] A race save with `coins` above `old + ceiling` is clamped to `old + ceiling`.
+- [ ] Unlocking every car with too few coins keeps the old unlocks.
+- [ ] `races: +5` in one save advances by at most 1. A `wins` jump without `position == 1` is rejected.
+- [ ] A negative `coinsEarned` or a non-integer field doesn't crash and doesn't change state.
+- [ ] *(After S4:* the time-based limit from the human's ceiling policy rejects back-to-back race claims, if they chose option c.)*
+
+### T6 Headless smoke and golden images
+**Depends on:** T1, A4  **Files:** `tools/capture_screenshots.cpp`, `tests/CMakeLists.txt`  **Size:** S
+- [ ] Register `capture_screenshots` as a CTest test that writes into a temp dir and fails if any image is missing or a single solid colour.
+- [ ] Optional: compare against `docs/baseline/` with a per-pixel tolerance, to catch renderer refactor regressions in **E1** and **R2**.
+
+---
+
+# Part 3 — Security and backend
+
+> All server changes need pytest coverage in the same chunk. Client changes must keep the desktop and web clients working against the new server, so update both in the same chunk or keep the old field accepted for one release.
+
+### S0 Schema versioning and migrations
+**Depends on:** T4  **Files:** `apex_relay_server.py`  **Size:** S
+- [ ] Add a `schema_version` table and an ordered list of migration functions that run at startup inside a transaction.
+- [ ] Record the current schema as migration 1, a no-op for existing DBs.
+- [ ] Test: a fresh DB and a v1 DB both reach the latest version.
+
+### S1 Input and size limits
+**Depends on:** T4  **Files:** `apex_relay_server.py`, `NetworkManager.cpp`, `web_game.html`  **Size:** S
+- [ ] Username `^[A-Za-z0-9_-]{3,20}$` and password 8–128 characters, enforced on the server and mirrored in both clients for friendly errors.
+- [ ] HTTP request line plus headers up to 8 KB, body up to 16 KB, `Content-Length` required for POST. Use `asyncio.wait_for` timeouts on reads so slow clients can't hold connections (10 s headers, 10 s body).
+- [ ] WebSocket frames up to 64 KB. Reject unmasked client frames (RFC 6455) and close with 1009 or 1002.
+- [ ] Clamp JSON field types: integers must be `int` within range, strings must be `str` within length.
+- [ ] Tests for each limit.
+
+### S2 Password hashing with PBKDF2
+**Depends on:** S0  **Files:** `apex_relay_server.py`, `PlayerProfile.cpp`  **Size:** M
+- [ ] Server: `hashlib.pbkdf2_hmac("sha256", pw, salt, 600_000)` with a 16-byte salt from `secrets.token_bytes`. Store it as one string `pbkdf2_sha256$600000$<salt_b64>$<hash_b64>` so iterations can be raised later.
+- [ ] Compare with `hmac.compare_digest`.
+- [ ] **Lazy migration:** when a legacy SHA-256 row logs in successfully, rehash with PBKDF2 and update the row. No forced resets.
+- [ ] Client local DB: use `QPasswordDigestor::deriveKeyPbkdf2(QCryptographicHash::Sha256, …)` from Qt Network, in the same format, with the same lazy migration. Generate salts with `QRandomGenerator::system()`, not `global()`.
+- [ ] Tests: legacy login migrates the row, new login works, wrong password fails, and the stored format parses.
+- [ ] Note in `docs/security.md` that the server is the source of truth for online accounts, while the client DB is for offline play.
+
+### S3 Session tokens instead of resending passwords
+**Depends on:** S2  **Files:** server, `PlayerProfile.cpp`, `NetworkManager.cpp`, `web_game.html`  **Size:** M
+- [ ] Migration: add a `sessions` table (`token_hash`, `username`, `created_at`, `expires_at`, `last_seen_at`).
+- [ ] Login and register return `{token, expiresAt}`. The token is `secrets.token_urlsafe(32)`, and only its SHA-256 is stored.
+- [ ] `save_profile` and other authenticated calls take `Authorization: Bearer <token>` (or a `token` field on the raw TCP path) and **no longer take the password**.
+- [ ] Add a `POST /api/logout` that revokes the token. Tokens expire after 30 days, refreshed on use.
+- [ ] Desktop: keep the token in memory, optionally persisted in `QSettings`. Never persist the password.
+- [ ] Web: keep the token in `sessionStorage` (or `localStorage` with a "remember me" option). Remove the password from every save call.
+- [ ] Backwards compatibility: accept password-based saves for one release behind a `LEGACY_PASSWORD_SAVE=1` flag, then remove them.
+- [ ] Tests: a save without a token fails, a save with an expired token fails, a save after logout fails, and a valid token works.
+
+### S4 Rate limiting and lockout
+**Depends on:** S1  **Files:** server  **Size:** S
+- [ ] Token bucket per IP and per username for `/api/login` and `/api/register`, 10 requests per minute by default.
+- [ ] After 5 consecutive failures for one username, apply exponential backoff (2ⁿ seconds, up to 15 minutes). Respond with `429` and `Retry-After`.
+- [ ] Only trust `X-Forwarded-For` when `TRUST_PROXY=1` (Render sets it), and then only its first entry.
+- [ ] Memory bound: evict idle entries after 1 hour.
+- [ ] Tests using an injected fake clock.
+
+### S5 CORS and Origin checks
+**Depends on:** S1  **Files:** server  **Size:** S
+- [ ] Read the allowlist from env `APEX_ALLOWED_ORIGINS` (comma-separated). It defaults to the server's own origin.
+- [ ] HTTP: answer `OPTIONS` preflight requests and send `Access-Control-Allow-Origin` only for allowlisted origins.
+- [ ] WebSocket upgrade: reject a browser `Origin` that isn't on the allowlist. Allow a missing `Origin` (desktop clients aren't browsers).
+- [ ] Tests for an allowed origin, a disallowed origin and a missing origin.
+
+### S6 TLS end to end
+**Depends on:** S3  **Files:** `NetworkManager.{h,cpp}`, `CMakeLists.txt`  **Size:** M
+- [ ] **❓DECIDE:** switch the desktop HTTP API to `QNetworkAccessManager` (built-in TLS, redirects, timeouts) and the realtime link to `QWebSocket` (adds the `Qt6::WebSockets` module). The alternative is to keep raw sockets and wrap them in `QSslSocket`. Recommendation: QNAM plus QWebSocket, because it deletes a lot of hand-written parsing.
+- [ ] Make `https://` and `wss://` the default online endpoint. Show a warning in the UI if the user configures `http://` or `ws://`, and allow it only for `localhost` and LAN.
+- [ ] Never disable certificate verification. No `ignoreSslErrors()`.
+- [ ] Document that Render terminates TLS, so the Python server itself stays plain HTTP behind the proxy.
+
+### S7 Account management
+**Depends on:** S3  **Files:** server, both clients  **Size:** M
+- [ ] `POST /api/account/delete` requires a token and the current password. Delete or anonymise `race_history`, and return the result.
+- [ ] `POST /api/account/password` changes the password (token plus old password) and revokes the other sessions.
+- [ ] **❓DECIDE** a recovery method. There is no email in the data model. The recommendation is **recovery codes**: show 1 code once at registration, store only its PBKDF2 hash, and let it set a new password. The alternative is to add an email and a mail provider, which costs money and needs a GDPR review.
+- [ ] Add UI entries in the Profile screen (**G3**).
+
+### S8 LAN and room password challenge
+**Depends on:** S2  **Files:** `NetworkManager.cpp`, server WebSocket rooms, `web_game.html`  **Size:** M
+- [ ] LAN host and join: the host sends `{nonce}`, and the joiner replies with `HMAC-SHA256(key = PBKDF2(password, roomId, 50k), nonce)`. The host verifies with a constant-time comparison. The plaintext password never leaves the machine.
+- [ ] Server WebSocket rooms: store only a hash of the room password in `WS_ROOMS`, and don't echo it in any broadcast or in `/status`.
+- [ ] Bump the protocol version (see **M2**), so old clients get a clear "update required" message.
+
+### S9 Server-side telemetry sanity checks
+**Depends on:** E8 (needs car max speeds as data), M1  **Files:** server  **Size:** M
+- [ ] Keep the last state per peer. Reject or flag updates where `speed > carMax × 1.10`, `Δz > maxSpeed × Δt × 1.5`, or `|x|` is outside the road bounds.
+- [ ] Use a strike counter: drop packets from peers that cheat once, and kick them after N strikes, with a structured log entry (**S11**).
+- [ ] Tests that send synthetic impossible telemetry.
+
+### S10 Data durability
+**Depends on:** S0  **Files:** server, `render.yaml`, docs  **Size:** S (code) + 👤 decision
+- [ ] On connect, set `PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;`.
+- [ ] Add a periodic backup task using `sqlite3.Connection.backup()` to `${APEX_BACKUP_DIR}`, keeping the last 7.
+- [ ] **👤 HUMAN / ❓DECIDE:** the free Render disk is wiped on redeploy, so accounts are lost today. The options are (a) a Render persistent disk (paid) mounted at `/data` with `APEX_DB_PATH=/data/apex_accounts.db`, (b) managed Postgres (the code would need an abstraction layer), or (c) accept the risk for now and say so in the README.
+- [ ] Until that's decided, add a prominent note in the deploy docs.
+
+### S11 Structured logging
+**Depends on:** T4  **Files:** server  **Size:** S
+- [ ] Use the `logging` module with a JSON formatter for events (`login_ok`, `login_fail`, `register`, `save`, `room_create`, `cheat_flag`, …), written to stdout because Render captures it.
+- [ ] Optional `RotatingFileHandler` when `APEX_LOG_FILE` is set.
+- [ ] **Never** log passwords, tokens or full request bodies. Add a test that captures logs and asserts no secret appears.
+
+### S12 Separate `/health` and lock down `/status`
+**Depends on:** S1  **Files:** server, `render.yaml`  **Size:** S
+- [ ] `/health` returns `200 ok` and checks that the DB can open, with no details.
+- [ ] `/status` returns only aggregate counts (rooms, players). No room names, members or passwords. Optionally require an admin token from env.
+- [ ] Set `healthCheckPath: /health` in `render.yaml`.
+
+### S13 Harden the container
+**Depends on:** A4  **Files:** `Dockerfile`  **Size:** S
+- [ ] Create a non-root user (`useradd -r -u 10001 apex`) and add `USER apex`. Make sure the DB and backup directories are writable by it.
+- [ ] Set `ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1`.
+- [ ] Add a `HEALTHCHECK` that calls `/health`.
+- [ ] Copy only what's needed, and add a `.dockerignore` (build/, .git/, *.db, tests).
+
+---
+
+# Part 4 — Engine architecture
+
+> Order matters here. First split files (no logic change), then name constants, then make randomness and time deterministic, then build a determinism test, and only then refactor logic under that test's protection.
+
+### E1 Split the giant files (pure moves)
+**Depends on:** A4, T6  **Files:** `RasterRenderer.cpp` (5,167), `RasterAssets.cpp` (3,562), `GameWindow.cpp` (2,962)  **Size:** L (mechanical)
+- [ ] `RasterRenderer` → `RoadRenderer.cpp`, `SceneryRenderer.cpp`, `CarRenderer.cpp` (rivals and chase car), `CockpitRenderer.cpp`, `HudRenderer.cpp`, `MapAndStandingsRenderer.cpp`, `PostFx.cpp`. They stay **the same class**: just more `.cpp` files that implement its members.
+- [ ] `RasterAssets` → split by asset family (cars, cockpit, scenery, backdrops, dials).
+- [ ] `GameWindow` → `GameWindow.cpp` (loop and paint), `InputHandling.cpp` (key and mouse events), `MainMenu.cpp`, `GarageTab.cpp`, `AccountOverlay.cpp`.
+- [ ] Do one file family per commit. After each commit, build and compare `capture_screenshots` against the baseline. Images must match pixel for pixel.
+
+**Done when:** no source file is over about 1,500 lines, and the screenshots are identical.
+
+### E2 Name the magic numbers
+**Depends on:** E1  **Files:** new `src/engine/Tuning.h`, `GameEngine.cpp`, `Track.cpp`  **Size:** M
+- [ ] Create `namespace tuning { constexpr double … }` with comments in **units**. Examples: `kWorldUnitsPerMps = 62.0`, `kLowSpeedFlowBoost = 240.0`, `kLowSpeedBlendKmh = 22.0` (from the speed formula), `kSlipstreamAccelKmhPerS = 22.0`, `kGravityParticles = 420.0`, `kMaxFrameDt = 0.05`.
+- [ ] Replace literals only. Behaviour must be identical: the screenshots match and the physics test from **T3** passes.
+- [ ] Mirror the names in `web_game.html` as a `const TUNING = {…}` block (parity rule).
+
+### E3 Injectable, seedable RNG
+**Depends on:** E1  **Files:** `GameEngine.{h,cpp}`, `Track.cpp`, any other `QRandomGenerator::global()` users  **Size:** M
+- [ ] `GameEngine` owns a `QRandomGenerator m_rng`, with `void setSeed(quint32)` and `quint32 seed() const`. Pass it by reference into `Track` generation.
+- [ ] Sort the 55 `QRandomGenerator::global()` calls into three groups. Per-frame randomness in `RasterRenderer.cpp` also makes the screenshot tests flaky, so seed it too:
+  - **Simulation** (traffic, AI, track): use `m_rng`.
+  - **Cosmetic only** (particles, UI shimmer): may use a separate `m_fxRng`, so visual effects don't change the simulation's random sequence.
+  - **Security** (salts in `PlayerProfile`): use `QRandomGenerator::system()`.
+- [ ] Choose the race seed at race start and log it. Multiplayer hosts share it (**M5**).
+- [ ] Test: the same seed gives the same track and the same rival spawn list.
+
+### E4 Fixed physics timestep with render interpolation
+**Depends on:** T1 (E2 helps but isn't required, so this can run early in the priority lane)  **Files:** `GameWindow.cpp` (`onGameLoop`), `GameEngine.{h,cpp}`, renderer read sites  **Size:** M
+- [ ] Measure real elapsed time in `onGameLoop` with `QElapsedTimer`, then accumulate it and step `engine.update(kSimDt)` with `kSimDt = 1.0/120.0`. Cap the steps per frame at 8 so the game can't fall into a spiral of death.
+- [ ] Remove the variable-dt clamp `if (dt > 0.05)` from `GameEngine::update`, because the step size is now always fixed.
+- [ ] Keep a `prev` and `curr` copy of the state the renderer uses (player `z`, `x`, speed, camera shake, rival `z`/`x`). After stepping, set `alpha = accumulator / kSimDt` and have the renderer interpolate. Keep the interpolated values in a small `RenderState` struct.
+- [ ] Pause becomes "don't step the simulation" (used by **G5**).
+- [ ] Remove the old dt smoothing in the loop.
+- [ ] Test: simulate 10 s of identical inputs with frame times of 1/30, 1/60, 1/144 and jittered values. The final simulation state must be **bit-identical**.
+
+**Done when:** the test passes and the game feels the same as before at 60 fps (**👤 HUMAN** play-tests for 2 minutes).
+
+### E5 Determinism harness
+**Depends on:** E3, E4  **Files:** new `src/engine/InputFrame.h`, `tests/tst_determinism.cpp`  **Size:** M
+- [ ] Add a per-tick `struct InputFrame { quint16 buttons; qint8 steer; … }` that the engine reads, instead of the separate `setThrottle`/`setBrake`/… calls. Keep those setters as thin wrappers.
+- [ ] Add `quint64 GameEngine::stateHash() const`, a hash of the simulation fields only.
+- [ ] Test: run 3,600 ticks with a recorded input sequence twice and compare the hash every 60 ticks. Run it on Release and Debug, and in CI on all three OSes, comparing hashes across OSes as an artifact. Cross-platform equality is the goal but it's optional, so log a warning rather than fail at first.
+- [ ] This harness is the base for replays (**D7**) and lockstep netcode.
+
+### E6 Break up the giant functions
+**Depends on:** E5  **Files:** `GameEngine.cpp`, `GameWindow`/`InputHandling.cpp`  **Size:** L
+- [ ] Split `updateTraffic` (391 lines) into `updateRivalSpeeds`, `updateRivalLanes`, `resolveRivalSpacing`, `updateStandings`, `updateSlipstream`, and so on.
+- [ ] `updatePlayerPhysics` (283) → `applySteering`, `applyCurveForce`, `applyAssists`, `computeAcceleration`, `integrateMotion`, `updateSuspensionAndG`.
+- [ ] `spawnTraffic` (198) → `buildGrid`, `assignDrivers`, `placeOnGrid`.
+- [ ] Defer `mousePressEvent` (about 570 lines) to **G3**, which replaces it with a UI widget system.
+- [ ] After every extraction, `tst_determinism` must still match **the same recorded hashes**.
+
+### E7 Separate simulation from rendering
+**Depends on:** E6  **Files:** `CMakeLists.txt`, `GameEngine.h`, engine sources  **Size:** M
+- [ ] Split `apex_core` into `apex_sim` (links only `Qt6::Core`) and `apex_render`/`apex_ui` (link Gui, Widgets and Multimedia).
+- [ ] `GameEngine.h` must not include `<QPainter>`, `<QImage>`, `<QWidget>` or audio headers. Move presentation-only state (wiper angle, particles, camera shake, announcements) into a `Presentation` struct owned by the UI layer, or update it from simulation events.
+- [ ] The engine emits events (`Collision`, `Overtake`, `NearMiss`, `LapComplete`, `Finish`) through a plain callback or queue, not through Qt signals that need the GUI. Audio and UI subscribe to them, which is also the hook for game feel in **G7**.
+- [ ] Add a headless test that runs a full race with an AI-driven player and checks that a finish is reached.
+
+### E8 Data-driven cars, engines, tracks and economy
+**Depends on:** E7  **Files:** new `data/*.json`, `GameData.h`, `Track.cpp`, server, `web_game.html`  **Size:** L
+- [ ] Create `data/cars.json`, `data/engines.json`, `data/tracks.json` (themes, sectors, lengths), `data/economy.json` (prices, payouts, bonuses, multipliers) and `data/drivers.json` (rival names and skill parameters).
+- [ ] Add a JSON schema file per data file in `data/schema/`, with a test that validates them (Python `jsonschema` in CI).
+- [ ] C++: embed through `qt_add_resources` and load at startup into the existing structs. `GameData.h` keeps the struct definitions, not the values.
+- [ ] Server: load `economy.json` for `CAR_PRICES`, `ENGINE_PRICES` and the payout table, so the human's `race_reward_ceiling` can read the same numbers. **👤 HUMAN** approves touching code near their function. Only the constant source changes.
+- [ ] Web: serve `/data/*.json` and `fetch` it at load instead of using inline constants.
+- [ ] Remove the "must match … in GameData.h and web_game.html" comments, and retire the parity rule in section 0.3.
+
+### E9 Web physics parity
+**Depends on:** E8, E5  **Files:** `web/`, `tests/`  **Size:** M (optional)
+- [ ] Move the web physics into `web/js/physics.js` as an ES module with no DOM access.
+- [ ] Add a golden trace: the C++ test writes speed and z per tick for a fixed input script to `tests/golden/physics_trace.csv`, and a Node test (`node --test`) runs the JS physics on the same inputs and compares within a tolerance.
+- [ ] Add it to CI. Node is already on the GitHub runners.
+
+---
+
+# Part 5 — Make it feel like a game
+
+> This Part addresses "it looks like code, not a game." The aim: within 10 seconds of launching, the player is driving; every action gets satisfying feedback; and there's a clear reason to play one more race.
+
+### G1 Player-journey audit
+**Depends on:** T6  **Files:** new `docs/ux-audit.md`  **Size:** S
+- [ ] Capture every screen (launch, login, main menu tabs, garage, track select, grid, race in each camera, finish, results, multiplayer lobby, web equivalents).
+- [ ] For each screen, write what the player sees first, what they must do, which hotkeys they need to know, and what's confusing or developer-facing.
+- [ ] Count the inputs from launch to driving (today: login first). The target is **2 or fewer** (Enter for Quick Race, plus the start lights).
+- [ ] List every hotkey in `keyPressEvent`, classed as **Driving**, **Camera**, **Menu** or **Developer**.
+- [ ] **👤 HUMAN** reviews the audit before G2–G9 begin. It may reorder them.
+
+### G2 The first 60 seconds
+**Depends on:** G1, E4  **Files:** `GameWindow` / `MainMenu`, `AccountOverlay`  **Size:** M
+- [ ] Launch onto a **title screen**: logo, "Press Enter / A", and an attract mode with AI cars racing behind a blurred overlay. Reuse the existing engine with an AI player.
+- [ ] Make **guest play** the default. Stop opening the account modal at launch for signed-out players (`GameWindow.cpp:35`). Coins and unlocks are stored locally for guests, and an account is offered as "Sign in to save online and race others".
+- [ ] One press of Enter on the title leads to a menu with **Quick Race** focused. A second press starts a race on the last-used car and track, or Rookie defaults.
+- [ ] When guests later sign in, merge the local progress once (the server clamps it as usual).
+
+**Done when:** a fresh install reaches driving in 2 key presses with no login.
+
+### G3 Main menu rebuild with keyboard and gamepad focus
+**Depends on:** G2, E1  **Files:** new `src/ui/Widgets.{h,cpp}`, `MainMenu.cpp`, `GarageTab.cpp`, `InputHandling.cpp`  **Size:** L
+- [ ] Build a small retained-mode UI kit drawn with QPainter: `UiButton`, `UiList`, `UiSlider`, `UiToggle`, `UiTextField`, and a `UiScreen` stack (push and pop). Each widget has a rect, a focus state and an `onActivate` callback, and draws in the game's style.
+- [ ] Navigation: arrows or WASD move focus, Enter or Space activates, Esc goes back. Mouse hover sets focus and click activates. Add a gamepad mapping later (**G13**).
+- [ ] Menu tree: **Play** (Quick Race · Career/Championship · Time Trial · Multiplayer) · **Garage** · **Settings** · **Profile** (sign in/out, stats, account actions from S7) · **Quit**.
+- [ ] Replace the 570-line hit-testing in `mousePressEvent` with widget dispatch. Delete the old code paths once each screen is migrated, one screen per commit.
+- [ ] Add focus sounds and activation sounds through the event hook (stubbed until **AU4**).
+
+### G4 Put developer toggles away
+**Depends on:** G3  **Files:** `InputHandling.cpp`, new `DebugOverlay`  **Size:** S
+- [ ] Driving hotkeys: steer, throttle, brake, handbrake, camera (C), look back, horn, pause (Esc). Optional: look left and right.
+- [ ] Move the Z-buffer mode, pixel-size presets (`[`/`]`), CRT scanlines, F5–F7, infotainment pages and ADAS/AR toggles to **Settings → Graphics / Assists**, or to a **developer overlay** that appears only with `--dev` or `APEX_DEV=1` (F12 toggles it).
+- [ ] Keep the assists that help players (ADAS, AR racing line) in Settings → Assists, with plain-language names ("Steering assist", "Racing line").
+- [ ] Update the controls documentation (**G17**).
+
+### G5 Pause menu
+**Depends on:** E4, G3  **Size:** S
+- [ ] Esc during a race pauses the simulation (no stepping) and dims the frame. Menu: **Resume · Restart · Controls · Settings · Quit to menu**.
+- [ ] Losing window focus pauses automatically (a `focusOutEvent` hook already exists).
+- [ ] Multiplayer: pause shows the menu but doesn't stop the simulation, and the screen says so.
+
+### G6 Race flow and ceremony
+**Depends on:** E7 (events), G3  **Size:** L
+- [ ] **Pre-race:** a 2–3 s camera fly-by of the grid with the track name and conditions, skippable with Enter.
+- [ ] **Start:** a 5-light sequence with a beep per light and a random 0.2–1.0 s hold before lights out (from `m_rng`). A false-start hook feeds **D11**.
+- [ ] **During the race:** sector and lap split pop-ups (green if faster, red if slower), a "Final lap" banner, a gap-ahead/behind readout, and a flash when you gain a position.
+- [ ] **Finish:** about 1.5 s of slow motion as you cross the line, then an orbit camera.
+- [ ] **Results screen:** position (big), race time, best lap, the penalties applied, then a **coin count-up animation** with a sound per tick and a line for each bonus (clean race, difficulty, multiplayer). Buttons: **Next race · Retry · Garage**. If the player can now afford an unlock, show "New car affordable!" with a jump to the garage.
+- [ ] Keep the level-up promotion (top 3 → next level), but present it as a "Promoted!" screen, not a hidden R-key behaviour.
+
+### G7 Game feel ("juice")
+**Depends on:** E7, G6  **Size:** M
+- [ ] Audit the existing effects (camera shake, combo timer, announcements, sparks, smoke) and write each one's trigger and strength into `docs/game-feel.md`.
+- [ ] Layer every important event with at least **three channels**: visual, audio and camera (or haptics). Examples:
+  - Heavy collision: a 40–60 ms hit-stop, a camera shake with falloff, sparks, a crunch sound, gamepad rumble.
+  - Near miss: a whoosh panned to the side, a small "+50 CLOSE CALL" pop, a brief FOV pulse.
+  - Overtake: "+1 POSITION" with the new position number, a rising chime.
+  - Drift: tyre smoke, a squeal tied to slip angle, a drift score meter.
+  - High speed: speed lines, a subtle FOV increase, wind noise rising.
+- [ ] Consolidate the text banners. At most **one** centre banner at a time, with priority ordering; minor events become small side pop-ups.
+- [ ] Put all strengths in `data/feel.json` so they can be tuned without recompiling.
+- [ ] Respect the reduced-motion and reduced-flashing settings (**G15**).
+
+### G8 Declutter the HUD
+**Depends on:** G1, E1  **Size:** M
+- [ ] Information order: **position**, **lap or progress**, **speed and gear**, **gap ahead/behind**, then everything else.
+- [ ] Make the broadcast panels (standings tower, track map) toggleable with one key and off by default in cockpit view.
+- [ ] Give each camera its own minimal layout, and make sure no HUD element covers the road ahead.
+- [ ] Check readability at 1280×720 and 1920×1080.
+
+### G9 Onboarding
+**Depends on:** G2, G6  **Size:** S
+- [ ] On the first race, show contextual prompts ("Hold W / ↑ to accelerate", "Brake before corners: S / ↓", "Press C to change camera") that disappear once the player does the action.
+- [ ] Add a **Controls** page in the pause menu with a visual keyboard and gamepad layout.
+- [ ] Make the first race Rookie on the easiest track, and store `onboardingDone` in `QSettings`.
+
+### G10 Settings screen
+**Depends on:** G3  **Size:** M
+- [ ] **Controls:** rebind any action ("press a key…"), detect conflicts, reset to defaults, persisted in `QSettings`.
+- [ ] **Audio:** master, music, engine and effects sliders (the mixer comes in **AU2**; the UI can come first).
+- [ ] **Graphics:** window mode, resolution and render scale, pixel preset, CRT, post-effects, draw distance (**R9**).
+- [ ] **Gameplay:** units (km/h or mph), assists, difficulty default, HUD scale.
+- [ ] **Accessibility:** see **G15**.
+- [ ] Language: a placeholder until **G16**.
+
+### G11 Web: replace `prompt()` with on-canvas fields
+**Depends on:** none (priority lane)  **Files:** `relay_server/web_game.html`  **Size:** M
+- [ ] There are 6 `prompt()` calls (callsign, passkey, host room ID, host passkey, join room ID, join passkey). Replace them all.
+- [ ] **Approach:** put a real DOM `<input>` absolutely positioned over the canvas field rect, styled to match, and show it when the field is focused. Don't reimplement text editing on the canvas. A real input gives mobile keyboards, IME, paste, password managers and screen readers for free.
+- [ ] Use `type="password"` for passkeys, with a show/hide toggle button. Set `autocomplete="username"` and `autocomplete="current-password"`/`"new-password"` on the right fields.
+- [ ] Enter submits, Esc cancels, and Tab moves between fields. Validate inline with error text under the field (the length rules from **S1**).
+- [ ] Recompute the field positions on resize and DPR change.
+- [ ] Verify in the built-in browser that login, register, host and join work with no `prompt()` left (`grep -c "prompt(" web_game.html` → 0).
+
+### G12 Loading, transition and error states
+**Depends on:** G3  **Size:** S
+- [ ] A spinner with a label for every network call ("Signing in…", "Joining room…"). A timeout after 10 s gives a **Retry** button and a plain-language reason (no server, wrong password, version mismatch, offline).
+- [ ] A persistent online/offline badge in the menu.
+- [ ] Replace the multiplayer banners with modal or inline messages tied to the action that failed.
+
+### G13 Gamepad and wheel support
+**Depends on:** G3, E5  **Size:** M
+- [ ] **❓DECIDE:** Qt 6 has no gamepad module. The recommendation is **SDL3** (or SDL2) GameController only (`SDL_INIT_GAMEPAD`), polled each tick and mapped into `InputFrame`. Wheels appear as joysticks, with axis mapping in Settings.
+- [ ] Use analog steering and pedals (the `InputFrame.steer` axis from **E5**), with a configurable deadzone and curve.
+- [ ] Rumble on collisions and kerbs through the **G7** events. Force feedback for wheels is a stretch goal.
+- [ ] Web: the Gamepad API with the same mapping.
+
+### G14 Touch controls and mobile layout (web)
+**Depends on:** G11  **Size:** M
+- [ ] Show on-screen pedals (right) and steering zones or a virtual wheel (left), visible only on touch devices (`pointer: coarse`).
+- [ ] Add the `viewport` meta and prevent pinch-zoom while driving. On portrait screens show "Rotate your device".
+- [ ] Make menu touch targets at least 44×44 CSS px.
+
+### G15 Accessibility
+**Depends on:** G10  **Size:** M
+- [ ] HUD scale from 75 to 150 %, and a high-contrast HUD theme.
+- [ ] **Colour-blind safe palette** for position badges and AR guide colours. Pair colour with shape or label (for example ▲ faster or ▼ slower, and the number on every badge). Check that green, cyan, amber and red stay distinguishable under deuteranopia and protanopia simulation.
+- [ ] **Reduced flashing:** turn off the strobe and explosion flashes and cap flashes at under 3 per second (WCAG 2.3.1). **Reduced motion:** turn off camera shake and FOV pulses.
+- [ ] Subtitles or icons for audio-only cues (horn, warnings).
+
+### G16 Localisation
+**Depends on:** G3, G10  **Size:** M
+- [ ] Wrap user-facing C++ strings in `tr()` / `QT_TR_NOOP`. Set up `qt_add_translations` in CMake with `i18n/apex_en.ts` as the source.
+- [ ] Web: `web/i18n/en.json`, with a `t("key")` helper.
+- [ ] Don't build strings by concatenation. Use `%1` placeholders.
+- [ ] Add one sample language to prove the pipeline works (**👤 HUMAN** chooses).
+
+### G17 Consistent keybindings and documentation
+**Depends on:** G4, G10  **Size:** S
+- [ ] Put the default bindings in `data/keybindings.json` and use it in both clients.
+- [ ] Add `docs/controls.md` with one table of action, desktop key, web key and gamepad. List every intended difference and the reason for it.
+
+---
+
+# Part 6 — Gameplay depth
+
+### D1 Smarter rival AI
+**Depends on:** E6, E8  **Files:** new `src/engine/RivalAI.{h,cpp}`, `data/drivers.json`  **Size:** L
+- [ ] Give each rival a state machine: `Cruise → Follow → Overtake → Defend → BrakeForCorner → Recover`.
+- [ ] Look ahead N segments for curvature and compute a corner target speed (for example `v = sqrt(gripK / |curve|)`, tuned). Brake early enough to hit it.
+- [ ] Change lanes only when the target lane's gap is clear (with a z-gap check and a commit timer, so cars don't flicker between lanes).
+- [ ] Defend: when a car is close behind, move toward its lane, at most once per straight.
+- [ ] Mistakes: per-driver `consistency` and `aggression` in `drivers.json`. Low consistency means some chance per corner of braking late and running wide (seeded from `m_rng`).
+- [ ] Difficulty scales skill parameters instead of only cruise speed.
+- [ ] Tests: AI never exceeds its car's maximum speed, never leaves the road for more than X ticks in 100 seeded races, and all rivals finish.
+
+### D2 Bounded rubber-banding
+**Depends on:** D1  **Size:** S
+- [ ] Adjust rival top speed by ±5–8 % depending on the gap to the player, with smoothing. Turn it off in the last 10 % of a race, in Pro difficulty, in Time Trial and in multiplayer.
+- [ ] Add a developer overlay readout of the current adjustment per rival for tuning.
+
+### D3 World-space collision
+**Depends on:** E6  **Size:** M
+- [ ] Replace the screen-space bumper check (which depends on screen Y, camera and pixel preset) with lane-x/world-z rectangles: car length and width in world units, from `cars.json`.
+- [ ] Response: separate the cars along the shortest axis, transfer speed by relative velocity, and emit a `Collision{severity}` event.
+- [ ] Add the `tst_collision` cases from **T3**.
+
+### D4 Slipstream balance and gauge
+**Depends on:** D3  **Size:** S
+- [ ] Use a cone check (z gap under about 30 m, |Δx| under 0.35 lane). Strength scales with closeness and speed, capped by `tuning.kSlipstreamMax`, with a ramp-up and ramp-down time.
+- [ ] Add a HUD slipstream gauge.
+
+### D5 Handbrake and drifting
+**Depends on:** E6  **Size:** M
+- [ ] Handbrake cuts rear grip, which adds yaw and a slip angle. Counter-steer recovers.
+- [ ] Add a drift score: angle × speed × time, multiplied by chaining drifts. Feed it into **G7** effects and the Drift mode (**D6**).
+
+### D6 Race modes
+**Depends on:** E7, G6  **Files:** new `src/engine/RaceRules.{h,cpp}`  **Size:** L
+- [ ] Add a `RaceRules` interface: `onStart`, `onTick`, `onEvent`, `isFinished`, `scoreFor(driver)`, `resultsTable()`.
+- [ ] Modes:
+  - **Classic** (today's mode).
+  - **Time Trial** (no rivals, ghost from **D7**).
+  - **Elimination** (last place out every N seconds).
+  - **Drift** (score-based).
+  - **Endurance** (uses **D8**).
+  - **Championship**: 4 tracks with points 25-18-15-12-10-8-6-4-2-1, saved between races.
+- [ ] Mode select in Play, rewards per mode in `economy.json`, and the server ceiling updated per mode (**👤 HUMAN** for the ceiling policy).
+
+### D7 Ghosts, replays and best laps
+**Depends on:** E5, D6  **Size:** L
+- [ ] Record the `InputFrame` stream plus seed and car setup (a few KB per race). A replay re-simulates from that record.
+- [ ] A ghost car in Time Trial is the best run's replay, drawn semi-transparent and without collision.
+- [ ] A replay viewer with play, pause, 0.25–4× speed, and a choice of TV camera (fixed camera points along the track) or chase camera.
+- [ ] Save the best lap per track and car locally and, when signed in, on the server (`best_laps` table, validated with the **S9** checks).
+
+### D8 Tyres, fuel and pit stops
+**Depends on:** D6  **Size:** L
+- [ ] Tyre wear grows with slip and hard braking, and grip follows a wear curve. Add a temperature model later.
+- [ ] Fuel burns with throttle and adds weight.
+- [ ] A pit-lane entry segment with a speed limit, and a pit stop sequence (choose tyres and fuel, with a timer).
+- [ ] Enable it only in Endurance at first. Show tyre and fuel on the HUD.
+
+### D9 Weather and time of day
+**Depends on:** E8, R2  **Size:** M
+- [ ] Rain lowers grip (about 0.8×) and adds spray particles behind cars, droplets on the cockpit glass and active wipers (the wiper code exists).
+- [ ] Fog shortens draw distance and increases fog density. Night needs headlight cones and lit scenery.
+- [ ] Use the multiplayer room `tod` field. Let the host choose weather too.
+- [ ] Cache the sky and backdrop per theme and time of day (**R2**).
+
+### D10 Damage model
+**Depends on:** D3  **Size:** M
+- [ ] Track damage per part (front, rear, left, right, engine, steering), driven by collision direction and severity.
+- [ ] Effects: steering pull, lower top speed, less acceleration, aero loss. Visuals: smoke and sparks.
+- [ ] `fieldRepair()` and pit stops restore parts. Add a damage diagram on the HUD.
+
+### D11 Penalties
+**Depends on:** D3, G6  **Size:** M
+- [ ] Track limits: all wheels off for more than 1 s gives a warning. 3 warnings give +5 s.
+- [ ] False start: +5 s.
+- [ ] Collision blame heuristic: the car that hits another from behind at a big speed difference gets a warning, then +5 s.
+- [ ] Show penalties on the HUD and in the results. Turn them off in Rookie.
+
+### D12 Qualifying and rolling start
+**Depends on:** D6, D7  **Size:** M
+- [ ] Single-lap qualifying sets the grid. AI gets simulated qualifying times from skill plus noise.
+- [ ] Rolling start: a pace-car lap, then green.
+- [ ] Choose standing, rolling or qualifying in race setup.
+
+### D13 Car progression
+**Depends on:** E8, G3  **Size:** L
+- [ ] Upgrade tracks per car (tyres, brakes, aero, engine), 3 levels each, with stats in `cars.json`.
+- [ ] Liveries as palette swaps of the procedural car art (`RasterAssets`), some unlockable.
+- [ ] A garage preview: a turntable view of the car with stat bars (speed, acceleration, handling, braking) and the difference after an upgrade.
+- [ ] Server: store upgrades and liveries, and validate purchases exactly like the current unlock masks. Add a tamper test.
+
+### D14 Economy balance pass
+**Depends on:** E8, D6, D13  **Files:** new `tools/economy_sim.py`  **Size:** M
+- [ ] Write a script that simulates a typical player (finishing distribution per difficulty) and prints the races needed to afford each item.
+- [ ] Targets to confirm with the human: first unlock after about 3 races, everything after about 25–30 hours. Today, prices reach 8,000 coins against payouts of 70–1,875.
+- [ ] **👤 HUMAN** signs off the new numbers. Then update `economy.json` only, and check that the server ceiling still bounds the new payouts (with T5 tests).
+
+### D15 Daily challenges and achievements
+**Depends on:** D6, S3  **Size:** M
+- [ ] Daily challenge: seed equals a hash of the UTC date, which picks the track, mode, conditions and target, the same for everyone. Rewards are capped server-side once per day per account.
+- [ ] Achievements: definitions in `data/achievements.json`, progress on the server where it can be validated (races, wins) and on the client for cosmetic ones.
+- [ ] Unlock toast through the **G7** event system.
+
+---
+
+# Part 7 — Multiplayer
+
+### M1 Document the three paths and the wire protocol
+**Depends on:** A4  **Files:** new `docs/multiplayer.md`, `docs/protocol.md`  **Size:** S
+- [ ] Explain **LAN host** (UDP beacon on 7779, direct TCP/UDP), **relay server** (desktop over TCP or WebSocket via Render) and **web WebSocket** (browser).
+- [ ] For every message type: direction, fields, rate, and who validates it.
+- [ ] In the UI, give clear labels in Multiplayer: "Online (internet)" or "Local network (LAN)", with a one-line explanation each.
+
+### M2 Protocol versioning
+**Depends on:** M1  **Size:** S
+- [ ] Add `"v": <int>` to the hello and join messages. The server and host reject mismatches with a `version_mismatch` error that the client shows as "Update required".
+
+### M3 Remote-car interpolation
+**Depends on:** M1, E4  **Size:** M
+- [ ] Senders stamp each update with their simulation tick. Receivers buffer about 100 ms and interpolate between snapshots, extrapolating at most 250 ms when packets are late.
+- [ ] Your own car stays locally simulated (client authority, checked by **S9**).
+- [ ] Add a debug overlay with ping, jitter, buffer depth and packet loss.
+- [ ] Test with simulated latency and loss (a test relay that delays and drops packets).
+
+### M4 Reconnects and clean disconnects
+**Depends on:** M2, S3  **Size:** M
+- [ ] A 15 s reconnect grace using the session token. The car is ghosted while disconnected.
+- [ ] Host leaves mid-race: on the relay or web path the server keeps the room alive. On LAN, show "Host left — race ended" and record results up to that point.
+
+### M5 Server-authoritative start and finish
+**Depends on:** M2, E3, S9  **Size:** M
+- [ ] The server picks the seed and the start time (server clock plus countdown) and broadcasts both. Clients align with a ping-measured clock offset.
+- [ ] The finish order is decided by the server from validated progress reports. Rewards for multiplayer races are computed from the server's result, not the client's claim.
+
+### M6 Lobby features
+**Depends on:** M2, G3  **Size:** M
+- [ ] Ready checks: the race starts when everyone is ready or the host forces it after a timer.
+- [ ] Host can kick, and ban by account for the room's lifetime.
+- [ ] Lobby chat with 200 characters max, rate limiting and HTML escaping on the web.
+- [ ] Spectator slots.
+
+### M7 Public room list
+**Depends on:** M6  **Size:** S
+- [ ] `GET /api/rooms` lists name, players/max, track, a protected 🔒 flag (the field already exists) and region. Show ping per room in the client.
+- [ ] Never include passwords or member identities beyond counts.
+
+### M8 Ratings and leaderboard
+**Depends on:** M5, S3  **Size:** M
+- [ ] Use Glicko-2 (or Elo) per account for multiplayer races only, updated by the server from authoritative results.
+- [ ] Paginated `GET /api/leaderboard?mode=&track=`, plus best laps from **D7**. Add a leaderboard screen in the Profile area.
+
+### M9 Cross-play parity
+**Depends on:** M2, E9  **Size:** S
+- [ ] Write a parity checklist: car IDs, track IDs, message fields, units.
+- [ ] Add an integration test: a scripted desktop client and a scripted WebSocket client join the same room and exchange telemetry.
+
+### M10 Load test the relay
+**Depends on:** M3  **Files:** new `tools/loadtest.py`  **Size:** S
+- [ ] Use asyncio clients: 50 rooms × 8 players at 30 Hz telemetry for 5 minutes. Record CPU, memory, p50/p95/p99 relay latency and dropped messages.
+- [ ] Write the results to `docs/loadtest.md`, set targets (for example p95 under 50 ms on the Render instance size) and fix hotspots.
+
+---
+
+# Part 8 — Graphics and performance
+
+### R1 Frame-time profiler overlay
+**Depends on:** E1, G4  **Size:** S
+- [ ] Add scoped timers (`QElapsedTimer`) for sim, road, scenery, cars, HUD, post-effects and blit. Show them in the developer overlay as a rolling 120-frame graph plus averages and 1 % lows.
+- [ ] Add a `--benchmark` flag that runs a fixed replay (**D7**, or a scripted input before that) and writes a CSV summary.
+
+### R2 Cache static layers
+**Depends on:** R1  **Size:** M
+- [ ] Cache the sky and backdrop per theme, time of day and resolution. Cache HUD frames, dial faces and gradients as `QImage`s.
+- [ ] Invalidate caches on resize, theme or time-of-day change, and HUD scale change.
+- [ ] Measure before and after with R1, and record the numbers in the log.
+
+### R3 Asset generation cache
+**Depends on:** R1  **Size:** S
+- [ ] On first run, generate the procedural assets and write PNGs to `QStandardPaths::CacheLocation/assets-<version-hash>/`. Later runs load them. Regenerate when the hash changes.
+- [ ] Or reuse the PNG export already used for `relay_server/assets/`. Unify the code paths so the web and desktop builds share assets.
+- [ ] Record start-up time against the **P0.2** baseline.
+
+### R4 Integer scaling and letterboxing
+**Depends on:** R1  **Size:** S
+- [ ] Render at the internal resolution, upscale by the largest integer factor that fits, and letterbox the rest. Offer "stretch (smooth)" as an option instead of `Qt::FastTransformation`.
+
+### R5 HiDPI in the desktop build
+**Depends on:** R4  **Size:** S
+- [ ] Use `devicePixelRatioF()` in sizing, render the HUD at native DPR for crisp text, and keep the 3D view at its pixel-art internal resolution.
+
+### R6 Resizable window, full screen and resolution
+**Depends on:** R4, G10  **Size:** S
+- [ ] Window modes: windowed (resizable), borderless full screen, full screen (F11 toggles). The internal render resolution or scale is a setting.
+
+### R7 Multi-threaded road rendering
+**Depends on:** R1, E7  **Size:** M
+- [ ] Split road and scenery rasterisation into horizontal bands rendered in parallel (`QThreadPool` / `QtConcurrent::blockingMap`). Each band writes only its own rows, so no locks are needed.
+- [ ] Only merge it if R1 shows a clear gain on 4 or more cores, with no visual difference (screenshot test).
+
+### R8 GPU present and post-effects
+**Depends on:** R4  **Size:** L
+- [ ] Upload the CPU frame as a texture each frame with `QOpenGLWidget` or `QRhiWidget`. Do the scaling, vignette, fog and colour grading in a fragment shader.
+- [ ] Keep the CPU path as a fallback, chosen automatically if the GPU isn't available. A settings toggle chooses between them.
+
+### R9 Performance settings page
+**Depends on:** R2, G10  **Size:** S
+- [ ] Settings for draw distance, scenery density, particles, post-effects, render scale and a VSync/frame cap, plus presets (Low, Medium, High).
+
+### R10 Colour-blind palette → done in **G15**
+
+---
+
+# Part 9 — Audio
+
+### AU1 Start without an audio device
+**Depends on:** T1  **Files:** `AudioSynthesizer.{h,cpp}`, replaces `audio_test.cpp`  **Size:** S
+- [ ] If `QMediaDevices::defaultAudioOutput()` is null or opening the sink fails, switch to a null backend. All calls become no-ops, the game runs silently, and it logs once.
+- [ ] Handle device changes (headphones unplugged) through `QMediaDevices::audioOutputsChanged`.
+- [ ] Add `tests/tst_audio_null.cpp`, which forces the null backend and runs a short race headless.
+
+### AU2 Mixer and volume
+**Depends on:** AU1, G10  **Size:** S
+- [ ] Buses for master, music, engine and SFX, each with its own gain, persisted in `QSettings` and wired to the Settings sliders.
+- [ ] A mute toggle on a free key (check `keyPressEvent`, because `M` is taken by the menu), also in the pause menu.
+
+### AU3 Engine sound from RPM and load
+**Depends on:** AU2, E8  **Size:** M
+- [ ] Add synth parameters per engine in `engines.json`: cylinders, firing-order harmonics, idle and redline RPM, intake/exhaust mix.
+- [ ] Drive pitch from RPM and timbre or volume from throttle load. Add off-throttle crackle at high RPM, plus a distinct limiter and shift sound.
+
+### AU4 SFX and positional audio
+**Depends on:** AU2, E7  **Size:** M
+- [ ] Tyre squeal from slip, wind from speed, collisions by severity, gear shifts, kerb rumble, UI focus and activate sounds, countdown beeps and the results coin ticks.
+- [ ] Rivals: pan and volume from their x/z relative to the camera, plus a simple Doppler pitch shift.
+- [ ] Subscribe everything through the engine event hook from **E7**.
+
+### AU5 Music
+**Depends on:** AU2  **Size:** S
+- [ ] **❓DECIDE:** procedural music from the synth, or CC0 or licensed tracks (check the license and add it to `THIRD_PARTY_NOTICES.md`).
+- [ ] Separate menu and race music, with ducking under announcements.
+
+---
+
+# Part 10 — Code quality
+
+### Q1 Zero warnings
+**Depends on:** A2  **Size:** M
+- [ ] Fix every `-Wall -Wextra` warning (the baseline count is in **P0.2**). Do it file by file, with no behaviour changes, and keep the determinism hashes equal once **E5** exists.
+- [ ] Then turn on `-Werror` in CI only, not locally, so new compilers don't block contributors.
+
+### Q2 Sanitisers clean
+**Depends on:** A8, Q1  **Size:** S–M
+- [ ] Make the ASan/UBSan CI job pass. Fix leaks, out-of-bounds pixel writes (likely in the raster code) and signed overflow.
+
+### Q3 clang-tidy pass
+**Depends on:** A7, Q1  **Size:** M
+- [ ] Run clang-tidy and fix its findings one check family per commit.
+
+### Q4 Comment cleanup
+**Depends on:** E6  **Size:** S
+- [ ] Replace marketing-style comments ("Ultra-Premium Bespoke …") with short comments that explain **why** the code does something non-obvious. Delete comments that only restate the code.
+
+### Q5 Contributor docs
+**Depends on:** A4, A7  **Size:** S
+- [ ] `CONTRIBUTING.md`: setup, build, test, code style, branch and commit conventions, how to add a car or track (after **E8**), PR checklist.
+- [ ] Merge the useful parts of `CONTRIBUTOR_INTEGRATION_GUIDE.md` into it, or move it to `docs/` and update links.
+
+---
+
+# Part 11 — Docs and release
+
+### J1 Trim the README
+**Depends on:** G2, A10  **Size:** S
+- [ ] Structure: a one-paragraph player pitch, a GIF, "Play in browser" link, download links, quick start per OS (from A10), the basic controls table, links to docs.
+- [ ] Move the feature wall to `docs/features.md` and rewrite it in player language, not function names.
+
+### J2 Screenshots and GIF
+**Depends on:** T6, G6  **Files:** new `tools/make_gif.sh`  **Size:** S
+- [ ] Generate stills with `capture_screenshots`, and a 10–15 s GIF or WebM from a replay (**D7**) using `ffmpeg`. Keep each file under 5 MB.
+
+### J3 Architecture docs
+**Depends on:** E7  **Size:** S
+- [ ] `docs/architecture.md`: a mermaid diagram of sim, presentation, render, UI, net, server and web. Include the tick loop, the event flow, data files, and how `web/` maps onto the C++ modules.
+
+### J4 Changelog and releases
+**Depends on:** A8  **Size:** S
+- [ ] Add `CHANGELOG.md` (Keep a Changelog format) and SemVer tags `vX.Y.Z`.
+- [ ] Add `.github/workflows/release.yml`: on a tag, build the packages from **J6** and attach them to a GitHub Release. **👤 HUMAN** creates the tags.
+
+### J5 Deploy docs
+**Depends on:** S10, S12, S13  **Size:** S
+- [ ] `docs/deploy.md`: Render (primary) and Railway, every env var (`PORT`, `APEX_DB_PATH`, `APEX_BACKUP_DIR`, `APEX_ALLOWED_ORIGINS`, `TRUST_PROXY`, `APEX_WEB_ROOT`, `APEX_LOG_FILE`), the persistent-disk caveat, health checks, and a rollback procedure.
+- [ ] **❓DECIDE:** keep both deploy configs or drop one.
+
+### J6 Install and packaging (from the build section)
+**Depends on:** A4, J4  **Size:** M
+- [ ] Add CMake `install(TARGETS …)` plus a `qt_generate_deploy_app_script` deploy step.
+- [ ] Linux: an AppImage via `linuxdeploy` with the Qt plugin. macOS: `.app` and `.dmg` via `macdeployqt` (signing and notarising is **👤 HUMAN** and needs an Apple account). Windows: `windeployqt` plus a zip, and a CPack NSIS or Inno Setup installer.
+- [ ] Check each package on a clean VM or CI runner with no Qt installed.
+
+---
+
+## Coverage map (original list → chunks)
+
+| Original item | Chunk(s) |
+|---|---|
+| 0 reward ceiling (yours) | P0.3 👤, T5 |
+| 1.1 run.ps1 · 1.2 README build · 1.3 build type · 1.4 tests folder · 1.5 src/web layout | A1 · A10 · A2 · A5/T1 · A4 |
+| 1.6 CI · 1.7 clang-format/tidy · 1.8 C++ relay · 1.9 license · 1.10 packaging | A8 · A7/Q3 · A6 · A9 · J6 |
+| 2.1 PBKDF2 · 2.2 tokens · 2.3 rate limit · 2.4 input limits · 2.5 CORS | S2 · S3 · S4 · S1 · S5 |
+| 2.6 TLS · 2.7 recovery/delete · 2.8 room password · 2.9 telemetry · 2.10 WAL/backups | S6 · S7 · S8 · S9 · S10 |
+| 2.11 logging · 2.12 /health · 2.13 non-root | S11 · S12 · S13 |
+| 3.1 AI · 3.2 rubber-band · 3.3 tyres/fuel/pits · 3.4 weather · 3.5 damage | D1 · D2 · D8 · D9 · D10 |
+| 3.6 penalties · 3.7 quali/rolling · 3.8 modes · 3.9 ghost/replay · 3.10 drift | D11 · D12 · D6 · D7 · D5 |
+| 3.11 slipstream · 3.12 world collision · 3.13 progression · 3.14 economy · 3.15 dailies | D4 · D3 · D13 · D14 · D15 |
+| 4.1 fixed step · 4.2 headless · 4.3 shared spec · 4.4 data files · 4.5 constants · 4.6 RNG · 4.7 determinism | E4 · E7 · E8/E9 · E8 · E2 · E3 · E5 |
+| 5.1 split renderer · 5.2 cache layers · 5.3 asset cache · 5.4 GPU · 5.5 MT road | E1 · R2 · R3 · R8 · R7 |
+| 5.6 profiler · 5.7 integer scale · 5.8 HiDPI · 5.9 window · 5.10 colour-blind | R1/R9 · R4 · R5 · R6 · G15 |
+| 6.1 mixer · 6.2 engine sound · 6.3 SFX · 6.4 no device | AU2 · AU3 · AU4 · AU1 |
+| 7.1 prompt() · 7.2 mask passkey · 7.3 settings · 7.4 gamepad · 7.5 touch · 7.6 tutorial | G11 · G11 · G10 · G13 · G14 · G9 |
+| 7.7 pause · 7.8 loading/errors · 7.9 keybind parity · 7.10 l10n · 7.11 a11y | G5 · G12 · G17 · G16 · G15 |
+| 8.1 three paths · 8.2 interpolation · 8.3 reconnect · 8.4 authoritative · 8.5 lobby | M1 · M3 · M4 · M5 · M6 |
+| 8.6 room list · 8.7 ratings · 8.8 cross-play · 8.9 load test | M7 · M8 · M9 · M10 |
+| 9.1 unit tests · 9.2 pytest · 9.3 tamper · 9.4 assert→macros · 9.5 framework | T3 · T4 · T5 · T2 · T1 |
+| 9.6 warnings/sanitisers · 9.7 giant functions · 9.8 comments · 9.9 CONTRIBUTING | Q1/Q2 · E6/G3 · Q4 · Q5 |
+| 10.1 README · 10.2 screenshots · 10.3 architecture · 10.4 changelog · 10.5 deploy docs | J1 · J2 · J3 · J4 · J5 |
+| **New:** title screen, guest play, race ceremony, game feel, HUD, dev toggles | G1–G4, G6–G8 |
+
+---
+
+## Open decisions (❓DECIDE / 👤 HUMAN)
+
+| ID | Decision | Agent's default recommendation |
+|---|---|---|
+| P0.3 | Reward ceiling policy | Human-owned. Not touched by the agent. |
+| A6 | Delete `apex_relay_server.cpp`? | Delete if the Python server covers every message. |
+| A9 | License | MIT, or GPL-3.0 if copyleft is wanted |
+| S6 | Desktop networking stack | QNetworkAccessManager + QWebSocket |
+| S7 | Password recovery | One-time recovery codes (no email) |
+| S10 | Persistent storage | Render persistent disk now, Postgres later if needed |
+| G13 | Gamepad library | SDL3 GameController |
+| AU5 | Music source | Procedural first, licensed later |
+| D14 | Economy numbers | Draft with `economy_sim.py`; the human signs off |
+| J5 | Keep Render and Railway? | Keep Render as primary, Railway documented as an alternative |
+
+---
+
+## Progress log
+
+| Date | Chunk | Branch | Result | Notes (timings, unverified items, follow-ups) |
+|---|---|---|---|---|
+| 2026-11-28 | (pre-plan) | main | done | Untracked 303 build files, removed stale nested copy, portable `run.sh`, CTest for `network_auth_test`, server-side clamps in `db_save_profile`. |
