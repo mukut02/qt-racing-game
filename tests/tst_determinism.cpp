@@ -102,6 +102,41 @@ private slots:
         QCOMPARE(a.stateHash(), b.stateHash());
     }
 
+    // A whole race: flat out with light weaving until the player crosses the finish line. This covers the
+    // finish, reward and standings code that a 30 s run never reaches.
+    void fullRaceToTheFinishLineIsDeterministic() {
+        auto race = [](quint32 seed, quint64* hashAtFinish, int* positionAtFinish, int* ticks) {
+            GameEngine e;
+            e.setSeed(seed);
+            e.setDifficulty(DIFFICULTY_EASY);   // shortest race
+            e.resetPlayer();
+            for (int t = 0; t < 200000; ++t) {
+                InputFrame f;
+                f.set(InputFrame::Throttle, true);
+                f.set(InputFrame::SteerLeft, (t / 240) % 4 == 1);
+                f.set(InputFrame::SteerRight, (t / 240) % 4 == 3);
+                e.setInput(f);
+                e.update(GameEngine::kSimDt);
+                if (e.getPlayer().raceFinished) {
+                    *hashAtFinish = e.stateHash();
+                    *positionAtFinish = e.getPlayer().currentPosition;
+                    *ticks = t;
+                    return true;
+                }
+            }
+            return false;
+        };
+        quint64 h1 = 0, h2 = 0;
+        int pos1 = 0, pos2 = 0, t1 = 0, t2 = 0;
+        QVERIFY(race(77, &h1, &pos1, &t1));
+        QVERIFY(race(77, &h2, &pos2, &t2));
+        QCOMPARE(h1, h2);
+        QCOMPARE(pos1, pos2);
+        QCOMPARE(t1, t2);
+        QVERIFY(pos1 >= 1 && pos1 <= 6);
+        qInfo() << "FULL_RACE_FINISH ticks" << t1 << "position" << pos1 << "hash" << QString::number(h1, 16);
+    }
+
     void analogSteeringMovesTheCar() {
         GameEngine e;
         e.setSeed(9);

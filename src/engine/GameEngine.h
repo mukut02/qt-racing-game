@@ -337,6 +337,17 @@ private:
     void updatePlayerPhysics(qreal dt);
     void updateGearAndRpm(qreal dt);
     void updateTraffic(qreal dt);
+    // Pieces of updateTraffic (E6)
+    void updateRemoteRival(NPCCar& npc);
+    void updateRivalCrash(NPCCar& npc, qreal dt);
+    void findLeadCar(int rivalIndex, qreal& minLeadDist, qreal& leadSpeed) const;
+    void updateRivalSpeed(NPCCar& npc, qreal minLeadDist, qreal leadSpeed, qreal dt);
+    void updateRivalLane(int rivalIndex, NPCCar& npc, qreal minLeadDist, qreal dt);
+    void advanceRival(NPCCar& npc, qreal dt);
+    bool checkPlayerFinish();
+    void updateStandings();
+    void awardRaceReward();
+    void announceRaceProgress(int prevPlayerPos);
     void checkCollisionsAndNearMisses(qreal dt);
     void spawnTraffic();
 
