@@ -580,12 +580,12 @@ docs/
 
 ### G11 Web: replace `prompt()` with on-canvas fields
 **Depends on:** none (priority lane)  **Files:** `relay_server/web_game.html`  **Size:** M
-- [ ] There are 6 `prompt()` calls (callsign, passkey, host room ID, host passkey, join room ID, join passkey). Replace them all.
-- [ ] **Approach:** put a real DOM `<input>` absolutely positioned over the canvas field rect, styled to match, and show it when the field is focused. Don't reimplement text editing on the canvas. A real input gives mobile keyboards, IME, paste, password managers and screen readers for free.
-- [ ] Use `type="password"` for passkeys, with a show/hide toggle button. Set `autocomplete="username"` and `autocomplete="current-password"`/`"new-password"` on the right fields.
-- [ ] Enter submits, Esc cancels, and Tab moves between fields. Validate inline with error text under the field (the length rules from **S1**).
-- [ ] Recompute the field positions on resize and DPR change.
-- [ ] Verify in the built-in browser that login, register, host and join work with no `prompt()` left (`grep -c "prompt(" web_game.html` → 0).
+- [x] There are 6 `prompt()` calls (callsign, passkey, host room ID, host passkey, join room ID, join passkey). Replace them all.
+- [x] **Approach:** put a real DOM `<input>` absolutely positioned over the canvas field rect, styled to match, and show it when the field is focused. Don't reimplement text editing on the canvas. A real input gives mobile keyboards, IME, paste, password managers and screen readers for free.
+- [x] Use `type="password"` for passkeys, with a show/hide toggle button. Set `autocomplete="username"` and `autocomplete="current-password"`/`"new-password"` on the right fields.
+- [x] Enter submits, Esc cancels, and Tab moves between fields. Validate inline with error text under the field (the length rules from **S1**).
+- [x] Recompute the field positions on resize and DPR change.
+- [x] Verify in the built-in browser that login, register, host and join work with no `prompt()` left (`grep -c "prompt(" web_game.html` → 0).
 
 ### G12 Loading, transition and error states
 **Depends on:** G3  **Size:** S

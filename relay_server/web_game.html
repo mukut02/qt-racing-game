@@ -8,6 +8,21 @@
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #04070e; font-family: 'Segoe UI', Arial, sans-serif; color: #fff; }
   #gameCanvas { display: block; width: 100vw; height: 100vh; cursor: pointer; }
+
+  /* Real <input> elements laid over the canvas text fields: gives IME, paste, mobile keyboards,
+     password managers and screen readers for free (plan G11). */
+  .apex-field { position: fixed; display: none; z-index: 10; border: 0; outline: 0; border-radius: 4px;
+                background: #0d1420; color: #fff; font-family: Arial, sans-serif; font-weight: bold;
+                padding: 0 8px; user-select: text; -webkit-user-select: text; }
+  .apex-field.pw { color: #ffe15a; }
+  .apex-field.upper { text-transform: uppercase; }
+  .apex-field::placeholder { color: #5f7691; opacity: 1; }
+  .apex-field:focus { box-shadow: 0 0 0 2px #00ebff; }
+  .apex-field.invalid { box-shadow: 0 0 0 2px #ff5a6e; }
+  .apex-err { position: fixed; display: none; z-index: 11; pointer-events: none; color: #ff7a8a; background: #0c1522;
+              font-family: Arial, sans-serif; font-weight: bold; padding: 0 6px; border-radius: 3px; white-space: nowrap; }
+  .apex-eye { position: fixed; display: none; z-index: 12; border: 0; border-radius: 4px; cursor: pointer;
+              background: #141e2e; color: #cde1f8; font-family: Arial, sans-serif; font-weight: bold; }
 </style>
 </head>
 <body>
@@ -2368,15 +2383,11 @@ canvas.addEventListener('mousedown', (e) => {
       if (hitRect(uiRects.loginSignInTab)) { loginState.registerMode = false; loginState.statusMsg = ""; return; }
       if (hitRect(uiRects.loginRegTab)) { loginState.registerMode = true; loginState.statusMsg = ""; return; }
       if (hitRect(uiRects.loginUserBox)) {
-        loginState.focusField = 0;
-        const v = prompt("Enter Driver Callsign:", loginState.username);
-        if (v !== null) { loginState.username = v.trim(); loginState.focusField = 1; }
+        focusDomField('login-user');
         return;
       }
       if (hitRect(uiRects.loginPassBox)) {
-        loginState.focusField = 1;
-        const v = prompt("Enter Security Passkey (min 4 chars):", loginState.password);
-        if (v !== null) loginState.password = v;
+        focusDomField('login-pass');
         return;
       }
       if (hitRect(uiRects.loginShowPass)) { loginState.showPass = !loginState.showPass; return; }
@@ -2424,8 +2435,7 @@ canvas.addEventListener('mousedown', (e) => {
     if (menuState.tab === 2) {
       if (!mpState.connected) {
         if (hitRect(uiRects.mpHostRoomBox)) {
-          const v = prompt("Enter Room ID to Host:", mpState.roomId);
-          if (v && v.trim()) mpState.roomId = v.trim().toUpperCase();
+          focusDomField('host-room');
           return;
         }
         if (hitRect(uiRects.mpHostRandBtn)) {
@@ -2434,8 +2444,7 @@ canvas.addEventListener('mousedown', (e) => {
           return;
         }
         if (hitRect(uiRects.mpHostPassBox)) {
-          const v = prompt("Enter Room Passkey (leave blank for open lobby):", mpState.password);
-          if (v !== null) mpState.password = v.trim();
+          focusDomField('host-pass');
           return;
         }
         if (hitRect(uiRects.mpCreateBtn)) {
@@ -2451,13 +2460,11 @@ canvas.addEventListener('mousedown', (e) => {
           return;
         }
         if (hitRect(uiRects.mpJoinRoomBox)) {
-          const v = prompt("Enter Room ID to Join:", mpState.joinRoomId);
-          if (v && v.trim()) mpState.joinRoomId = v.trim().toUpperCase();
+          focusDomField('join-room');
           return;
         }
         if (hitRect(uiRects.mpJoinPassBox)) {
-          const v = prompt("Enter Room Passkey:", mpState.joinPassword);
-          if (v !== null) mpState.joinPassword = v.trim();
+          focusDomField('join-pass');
           return;
         }
         for (const ch of uiRects.mpRoomChips) {
@@ -2562,14 +2569,10 @@ window.addEventListener('keydown', (e) => {
       loginState.showModal = false;
       return;
     }
-    if (e.key === 'Backspace') {
-      if (loginState.focusField === 0) loginState.username = loginState.username.slice(0, -1);
-      else loginState.password = loginState.password.slice(0, -1);
-      return;
-    }
-    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
-      if (loginState.focusField === 0 && loginState.username.length < 22) loginState.username += e.key;
-      else if (loginState.focusField === 1 && loginState.password.length < 28) loginState.password += e.key;
+    // Typing is handled by the real <input> elements (see DOM_FIELDS). If none has focus yet, give the
+    // active one focus so the keystroke lands in it.
+    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      focusDomField(loginState.focusField === 1 ? 'login-pass' : 'login-user');
     }
     return;
   }
@@ -2615,6 +2618,153 @@ window.addEventListener('keyup', (e) => {
 resetRace();
 fetchSavedUsers();
 let lastTime = performance.now();
+
+
+// ============================================================================
+//  DOM TEXT FIELDS OVER THE CANVAS (replaces the old browser dialog boxes)
+//  Each canvas "text box" gets a real <input> positioned over it. Positions are recomputed every frame
+//  from the same view transform the canvas uses, so resize and devicePixelRatio changes just work.
+// ============================================================================
+const loginModalActive = () => menuState.showMenu && !menuState.isTransitioning && (loginState.showModal || !profile.isLoggedIn);
+const mpFormActive = () => menuState.showMenu && !menuState.isTransitioning && !loginModalActive()
+                           && menuState.tab === 2 && !mpState.connected;
+
+// Validation mirrors the server's current rules (plan S1 will tighten both sides together).
+const validateCallsign = v => (v.trim().length >= 2 ? "" : "Callsign must be at least 2 characters.");
+const validatePasskey = v => (v.length >= 4 ? "" : "Passkey must be at least 4 characters.");
+const validateRoomId = v => (v.trim().length >= 1 ? "" : "Room ID cannot be empty.");
+
+const DOM_FIELDS = [
+  { id: 'login-user', label: 'Driver callsign', rect: () => uiRects.loginUserBox, show: loginModalActive,
+    padL: 40, padR: 6, size: 13, maxLength: 22, placeholder: 'Driver name', autocomplete: 'username',
+    get: () => loginState.username, set: v => { loginState.username = v; }, validate: validateCallsign,
+    onFocus: () => { loginState.focusField = 0; }, onEnter: () => submitLoginOrRegister(loginState.registerMode) },
+  { id: 'login-pass', label: 'Security passkey', rect: () => uiRects.loginPassBox, show: loginModalActive,
+    padL: 40, padR: 6, size: 13, maxLength: 28, placeholder: 'Passkey', password: true,
+    revealed: () => loginState.showPass,                       // the existing canvas VIEW KEY button toggles this
+    autocomplete: () => (loginState.registerMode ? 'new-password' : 'current-password'),
+    get: () => loginState.password, set: v => { loginState.password = v; }, validate: validatePasskey,
+    onFocus: () => { loginState.focusField = 1; }, onEnter: () => submitLoginOrRegister(loginState.registerMode) },
+  { id: 'host-room', label: 'Room ID to host', rect: () => uiRects.mpHostRoomBox, show: mpFormActive,
+    padL: 8, padR: 4, size: 13, maxLength: 24, placeholder: 'Room ID', upper: true, autocomplete: 'off',
+    get: () => mpState.roomId, set: v => { mpState.roomId = v.toUpperCase(); }, validate: validateRoomId },
+  { id: 'host-pass', label: 'Room passkey (leave blank for an open lobby)', rect: () => uiRects.mpHostPassBox, show: mpFormActive,
+    padL: 8, padR: 40, size: 12, maxLength: 28, placeholder: 'Passkey (blank = open lobby)', password: true, eye: true, autocomplete: 'off',
+    get: () => mpState.password, set: v => { mpState.password = v.trim(); } },
+  { id: 'join-room', label: 'Room ID to join', rect: () => uiRects.mpJoinRoomBox, show: mpFormActive,
+    padL: 8, padR: 4, size: 13, maxLength: 24, placeholder: 'Room ID', upper: true, autocomplete: 'off',
+    get: () => mpState.joinRoomId, set: v => { mpState.joinRoomId = v.toUpperCase(); }, validate: validateRoomId },
+  { id: 'join-pass', label: 'Room passkey', rect: () => uiRects.mpJoinPassBox, show: mpFormActive,
+    padL: 8, padR: 40, size: 12, maxLength: 28, placeholder: 'Passkey (if the room has one)', password: true, eye: true, autocomplete: 'off',
+    get: () => mpState.joinPassword, set: v => { mpState.joinPassword = v.trim(); } },
+];
+
+(function buildDomFields() {
+  const isValue = x => (typeof x === 'function' ? x() : x);
+  for (const f of DOM_FIELDS) {
+    f.touched = false; f.shown = false; f.revealLocal = false; f.layoutKey = "";
+    const el = document.createElement('input');
+    el.className = 'apex-field' + (f.password ? ' pw' : '') + (f.upper ? ' upper' : '');
+    el.id = 'apex-' + f.id;
+    el.type = f.password ? 'password' : 'text';
+    el.maxLength = f.maxLength;
+    el.placeholder = f.placeholder;
+    el.spellcheck = false;
+    el.autocapitalize = 'off';
+    el.setAttribute('aria-label', f.label);
+    el.setAttribute('autocomplete', isValue(f.autocomplete));
+    f.el = el;
+
+    const err = document.createElement('div');
+    err.className = 'apex-err';
+    err.setAttribute('role', 'alert');
+    f.err = err;
+
+    if (f.eye) {
+      const eye = document.createElement('button');
+      eye.type = 'button'; eye.className = 'apex-eye'; eye.tabIndex = -1; eye.textContent = 'SHOW';
+      eye.setAttribute('aria-label', 'Show or hide ' + f.label);
+      eye.addEventListener('click', () => { f.revealLocal = !f.revealLocal; el.focus(); });
+      f.eyeBtn = eye;
+      document.body.appendChild(eye);
+    }
+
+    const refreshError = () => {
+      const msg = (f.touched && f.validate) ? f.validate(el.value) : "";
+      err.textContent = msg;
+      el.classList.toggle('invalid', !!msg);
+      el.setAttribute('aria-invalid', msg ? 'true' : 'false');
+    };
+    f.refreshError = refreshError;
+    el.addEventListener('input', () => { f.set(el.value); refreshError(); });
+    el.addEventListener('focus', () => { if (f.onFocus) f.onFocus(); });
+    el.addEventListener('blur', () => { f.touched = true; el.value = f.get(); refreshError(); });
+    // Keystrokes in a field must never reach the game's hotkeys (WASD, C, R, M...).
+    for (const type of ['keydown', 'keyup', 'keypress']) el.addEventListener(type, e => e.stopPropagation());
+    el.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        f.touched = true; refreshError();
+        if (f.onEnter) f.onEnter(); else el.blur();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        el.blur();
+        if (loginModalActive() && profile.isLoggedIn) loginState.showModal = false;
+      }
+    });
+    document.body.appendChild(el);
+    document.body.appendChild(err);
+  }
+})();
+
+function focusDomField(id) {
+  const f = DOM_FIELDS.find(x => x.id === id);
+  if (f && f.shown) f.el.focus();
+}
+
+function syncDomFields() {
+  for (const f of DOM_FIELDS) {
+    const r = f.rect();
+    const visible = !!(r && f.show());
+    if (!visible) {
+      if (f.shown) {
+        if (document.activeElement === f.el) f.el.blur();
+        f.el.style.display = f.err.style.display = 'none';
+        if (f.eyeBtn) f.eyeBtn.style.display = 'none';
+        f.shown = false;
+      }
+      continue;
+    }
+    const x = viewOffX + (r.x + f.padL) * viewScale;
+    const y = viewOffY + (r.y + 3) * viewScale;
+    const w = (r.w - f.padL - f.padR) * viewScale;
+    const h = (r.h - 6) * viewScale;
+    const reveal = f.revealed ? f.revealed() : f.revealLocal;
+    const key = [x, y, w, h, reveal].map(v => (typeof v === 'number' ? v.toFixed(1) : v)).join('|');
+    if (!f.shown || key !== f.layoutKey) {
+      f.layoutKey = key;
+      const st = f.el.style;
+      st.display = 'block'; st.left = x + 'px'; st.top = y + 'px'; st.width = w + 'px'; st.height = h + 'px';
+      st.fontSize = (f.size * viewScale) + 'px'; st.lineHeight = h + 'px';
+      if (f.password) f.el.type = reveal ? 'text' : 'password';
+      const es = f.err.style;
+      es.display = 'block'; es.left = x + 'px'; es.top = (viewOffY + (r.y + r.h - 2) * viewScale) + 'px';
+      es.fontSize = Math.max(9, 10 * viewScale) + 'px'; es.lineHeight = Math.max(11, 12 * viewScale) + 'px';
+      if (f.eyeBtn) {
+        const b = f.eyeBtn.style;
+        b.display = 'block'; b.left = (viewOffX + (r.x + r.w - 36) * viewScale) + 'px';
+        b.top = (viewOffY + (r.y + 4) * viewScale) + 'px'; b.width = (32 * viewScale) + 'px'; b.height = ((r.h - 8) * viewScale) + 'px';
+        b.fontSize = Math.max(8, 9 * viewScale) + 'px';
+      }
+      f.shown = true;
+    }
+    if (f.eyeBtn) f.eyeBtn.textContent = reveal ? 'HIDE' : 'SHOW';
+    if (document.activeElement !== f.el && f.el.value !== f.get()) f.el.value = f.get();
+    const ac = typeof f.autocomplete === 'function' ? f.autocomplete() : f.autocomplete;
+    if (f.el.getAttribute('autocomplete') !== ac) f.el.setAttribute('autocomplete', ac);
+    f.refreshError();
+  }
+}
 
 function gameLoop(now) {
   const dt = Math.min(0.05, Math.max(0.004, (now - lastTime) / 1000));
@@ -2670,6 +2820,7 @@ function gameLoop(now) {
   }
   ctx.restore();
 
+  syncDomFields();
   requestAnimationFrame(gameLoop);
 }
 requestAnimationFrame(gameLoop);
