@@ -803,201 +803,95 @@ void GameEngine::spawnCrashSparks(qreal z, qreal x, int count, bool isHeadOn, qr
     }
 }
 
-void GameEngine::spawnTraffic() {
+namespace {
+struct RacerTemplate {
+    const char* name;
+    VehicleType type;
+    int lane;
+    qreal baseSpd;
+    qreal baseAccel;
+};
+
+// The rival roster in finishing-strength order (fastest first). Hard-coded until the data files land (E8).
+constexpr RacerTemplate kRoster[15] = {
+    {"VORTEX GT", VEHICLE_SPORTS_RED, 0, 198.0, 48.0},
+    {"NITRO RS", VEHICLE_SEDAN_SILVER, 2, 196.0, 46.5},
+    {"COBRA V8", VEHICLE_COMPACT_BLUE, 1, 194.0, 45.0},
+    {"TITAN GTR", VEHICLE_SUV_BLACK, 3, 192.0, 44.0},
+    {"PHANTOM X", VEHICLE_SPORTS_RED, 0, 190.0, 43.0},
+    {"FALCON R", VEHICLE_COMPACT_BLUE, 3, 188.0, 42.0},
+    {"BLITZ EVO", VEHICLE_SEDAN_SILVER, 1, 186.0, 41.0},
+    {"APEX FURY", VEHICLE_SPORTS_RED, 2, 184.0, 40.0},
+    {"HYPERION Z", VEHICLE_SUV_BLACK, 0, 182.0, 39.0},
+    {"SHADOW M8", VEHICLE_SEDAN_SILVER, 3, 180.0, 38.0},
+    {"VALKYRIE S", VEHICLE_SPORTS_RED, 1, 178.0, 37.0},
+    {"TEMPEST RS", VEHICLE_COMPACT_BLUE, 2, 176.0, 36.0},
+    {"MONARCH V12", VEHICLE_SUV_BLACK, 0, 175.0, 35.0},
+    {"SPECTRE GT", VEHICLE_SEDAN_SILVER, 3, 174.0, 34.0},
+    {"KRAKEN R", VEHICLE_COMPACT_BLUE, 1, 172.0, 33.0}};
+} // namespace
+
+// How many rivals race, where the player starts in the pack, and how much faster or slower the field is.
+GameEngine::GridPlan GameEngine::buildGrid() const {
+    GridPlan plan;
+    plan.rivalCount = (m_difficulty == DIFFICULTY_EASY) ? 5 : ((m_difficulty == DIFFICULTY_PRO) ? 15 : 9);
+    plan.aheadCount = (plan.rivalCount + 1) / 2; // Player starts in the middle of the pack!
+    qreal trackDiffBonus = (m_track.getInfo().difficulty - 2) * 2.0;
+    plan.diffBoost = ((m_difficulty == DIFFICULTY_EASY) ? -8.0 : ((m_difficulty == DIFFICULTY_PRO) ? 4.0 : 0.0)) + trackDiffBonus;
+    plan.accelBoost = (m_difficulty == DIFFICULTY_EASY) ? -3.0 : ((m_difficulty == DIFFICULTY_PRO) ? 5.0 : 0.0);
+    return plan;
+}
+
+// Creates rival number `i` from the roster: name, car, lane and speed limits.
+NPCCar GameEngine::assignDriver(int i, const GridPlan& plan) {
     const qreal laneCoords[4] = {-0.75, -0.25, 0.25, 0.75};
+    NPCCar npc;
+    npc.id = m_nextNpcId++;
+    npc.racerName = QString::fromLatin1(kRoster[i].name);
+    npc.type = kRoster[i].type;
+    npc.assignedLane = kRoster[i].lane;
+    npc.isOncoming = false; // 100% One-Way Motorsport Race Track
+    npc.x = laneCoords[kRoster[i].lane];
+    npc.targetX = npc.x;
+    npc.speed = 0.0; // Starts stationary on the Starting Grid with the player!
+    npc.maxSpeed = qBound(168.0, kRoster[i].baseSpd + plan.diffBoost, 200.0);
+    npc.accelRate = kRoster[i].baseAccel + plan.accelBoost;
+    npc.hasFinished = false;
+    npc.finishTime = 0.0;
+    return npc;
+}
+
+// Puts rival `i` on its starting-grid slot in staggered rows ahead of or behind the player.
+void GameEngine::placeOnGrid(NPCCar& npc, int i, const GridPlan& plan) const {
+    qreal startZ = 0.0;
+    if (i < plan.aheadCount) {
+        // Staggered rows ahead of the player (furthest is P1 at ~3400)
+        int stepsAhead = plan.aheadCount - i;
+        startZ = 1120.0 + stepsAhead * 290.0;
+        npc.currentPosition = i + 1;
+    } else {
+        // Staggered rows behind the player
+        int stepsBehind = (i - plan.aheadCount) + 1;
+        startZ = -140.0 - stepsBehind * 210.0;
+        npc.currentPosition = i + 2;
+    }
+    npc.worldZ = m_player.worldZ + startZ;
+}
+
+void GameEngine::spawnTraffic() {
     m_traffic.clear();
     m_sparks.clear();
     m_player.impactCameraShake = 0;
     m_player.lateralRecoil = 0;
 
-    int rivalCount = (m_difficulty == DIFFICULTY_EASY) ? 5 : ((m_difficulty == DIFFICULTY_PRO) ? 15 : 9);
-    int aheadCount = (rivalCount + 1) / 2; // Player starts in the middle of the pack!
-    qreal trackDiffBonus = (m_track.getInfo().difficulty - 2) * 2.0;
-    qreal diffBoost = ((m_difficulty == DIFFICULTY_EASY) ? -8.0 : ((m_difficulty == DIFFICULTY_PRO) ? 4.0 : 0.0)) + trackDiffBonus;
-    qreal accelBoost = (m_difficulty == DIFFICULTY_EASY) ? -3.0 : ((m_difficulty == DIFFICULTY_PRO) ? 5.0 : 0.0);
-
-    struct RacerTemplate {
-        const char* name;
-        VehicleType type;
-        int lane;
-        qreal baseSpd;
-        qreal baseAccel;
-    } roster[15] = {
-        {"VORTEX GT", VEHICLE_SPORTS_RED, 0, 198.0, 48.0},
-        {"NITRO RS", VEHICLE_SEDAN_SILVER, 2, 196.0, 46.5},
-        {"COBRA V8", VEHICLE_COMPACT_BLUE, 1, 194.0, 45.0},
-        {"TITAN GTR", VEHICLE_SUV_BLACK, 3, 192.0, 44.0},
-        {"PHANTOM X", VEHICLE_SPORTS_RED, 0, 190.0, 43.0},
-        {"FALCON R", VEHICLE_COMPACT_BLUE, 3, 188.0, 42.0},
-        {"BLITZ EVO", VEHICLE_SEDAN_SILVER, 1, 186.0, 41.0},
-        {"APEX FURY", VEHICLE_SPORTS_RED, 2, 184.0, 40.0},
-        {"HYPERION Z", VEHICLE_SUV_BLACK, 0, 182.0, 39.0},
-        {"SHADOW M8", VEHICLE_SEDAN_SILVER, 3, 180.0, 38.0},
-        {"VALKYRIE S", VEHICLE_SPORTS_RED, 1, 178.0, 37.0},
-        {"TEMPEST RS", VEHICLE_COMPACT_BLUE, 2, 176.0, 36.0},
-        {"MONARCH V12", VEHICLE_SUV_BLACK, 0, 175.0, 35.0},
-        {"SPECTRE GT", VEHICLE_SEDAN_SILVER, 3, 174.0, 34.0},
-        {"KRAKEN R", VEHICLE_COMPACT_BLUE, 1, 172.0, 33.0}};
-
-    for (int i = 0; i < rivalCount; ++i) {
-        NPCCar npc;
-        npc.id = m_nextNpcId++;
-        npc.racerName = QString::fromLatin1(roster[i].name);
-        npc.type = roster[i].type;
-        npc.assignedLane = roster[i].lane;
-        npc.isOncoming = false; // 100% One-Way Motorsport Race Track
-        npc.x = laneCoords[roster[i].lane];
-        npc.targetX = npc.x;
-
-        qreal startZ = 0.0;
-        if (i < aheadCount) {
-            // Staggered rows ahead of the player (furthest is P1 at ~3400)
-            int stepsAhead = aheadCount - i;
-            startZ = 1120.0 + stepsAhead * 290.0;
-            npc.currentPosition = i + 1;
-        } else {
-            // Staggered rows behind the player
-            int stepsBehind = (i - aheadCount) + 1;
-            startZ = -140.0 - stepsBehind * 210.0;
-            npc.currentPosition = i + 2;
-        }
-
-        npc.worldZ = m_player.worldZ + startZ;
-        npc.speed = 0.0; // Starts stationary on the Starting Grid with the player!
-        npc.maxSpeed = qBound(168.0, roster[i].baseSpd + diffBoost, 200.0);
-        npc.accelRate = roster[i].baseAccel + accelBoost;
-        npc.hasFinished = false;
-        npc.finishTime = 0.0;
+    const GridPlan plan = buildGrid();
+    for (int i = 0; i < plan.rivalCount; ++i) {
+        NPCCar npc = assignDriver(i, plan);
+        placeOnGrid(npc, i, plan);
         m_traffic.append(npc);
     }
     m_player.totalRacers = m_traffic.size() + 1;
-    m_player.currentPosition = aheadCount + 1;
-    if (true) return;
-    m_player.lateralRecoil = 0;
-
-    int totalTrafficCount = (m_difficulty == DIFFICULTY_EASY) ? 18 : ((m_difficulty == DIFFICULTY_PRO) ? 28 : 24);
-    qreal speedDelta = (m_difficulty == DIFFICULTY_EASY) ? -16.0 : ((m_difficulty == DIFFICULTY_PRO) ? 24.0 : 0.0);
-    int totalTrackLen = m_track.trackLength();
-
-    // 1. Surrounding Rear Traffic (Populates mirrors right from frame 1!)
-    // 5 vehicles situated behind the player (-140 to -700 units)
-    for (int r = 0; r < 5; ++r) {
-        NPCCar npc;
-        npc.id = m_nextNpcId++;
-
-        if (r == 0) {
-            // Oncoming car in Lane 0 receding into the rear distance
-            npc.assignedLane = 0;
-            npc.isOncoming = true;
-            npc.x = laneCoords[0];
-            npc.targetX = npc.x;
-            npc.type = VEHICLE_SEDAN_SILVER;
-            npc.speed = 120.0 + speedDelta;
-            npc.worldZ = m_player.worldZ - 240.0;
-        } else {
-            // Same-direction cars trailing or approaching in Lanes 1, 2, 3
-            npc.assignedLane = 1 + ((r - 1) % 3);
-            npc.isOncoming = false;
-            npc.x = laneCoords[npc.assignedLane];
-            npc.targetX = npc.x;
-
-            if (npc.assignedLane == 1) {
-                npc.type = VEHICLE_SPORTS_RED;
-                npc.speed = 155.0 + speedDelta; // Fast car overtaking from behind
-            } else if (npc.assignedLane == 3) {
-                npc.type = VEHICLE_TRUCK_SEMI;
-                npc.speed = 88.0 + speedDelta;
-            } else {
-                npc.type = VEHICLE_SUV_BLACK;
-                npc.speed = 118.0 + speedDelta;
-            }
-            npc.worldZ = m_player.worldZ - (140.0 + r * 125.0);
-        }
-
-        if (npc.worldZ < 0) npc.worldZ += totalTrackLen;
-        npc.maxSpeed = npc.speed;
-        m_traffic.append(npc);
-    }
-
-    // 2. Adjacent Traffic (Cruising alongside player for instant immersion)
-    {
-        NPCCar adj1;
-        adj1.id = m_nextNpcId++;
-        adj1.assignedLane = 2;
-        adj1.isOncoming = false;
-        adj1.x = laneCoords[2];
-        adj1.targetX = adj1.x;
-        adj1.type = VEHICLE_SEDAN_SILVER;
-        adj1.speed = 112.0 + speedDelta;
-        adj1.maxSpeed = adj1.speed;
-        adj1.worldZ = m_player.worldZ - 30.0;
-        adj1.isSideLanePacer = false;
-        if (adj1.worldZ < 0) adj1.worldZ += totalTrackLen;
-        m_traffic.append(adj1);
-
-        NPCCar adj2;
-        adj2.id = m_nextNpcId++;
-        adj2.assignedLane = 3;
-        adj2.isOncoming = false;
-        adj2.x = laneCoords[3];
-        adj2.targetX = adj2.x;
-        adj2.type = VEHICLE_COMPACT_BLUE;
-        adj2.speed = 98.0 + speedDelta;
-        adj2.maxSpeed = adj2.speed;
-        adj2.worldZ = m_player.worldZ + 45.0;
-        if (adj2.worldZ >= totalTrackLen) adj2.worldZ -= totalTrackLen;
-        m_traffic.append(adj2);
-    }
-
-    // 3. Forward Traffic Corridor (+350 to +18,000 units)
-    // Distributed across highway horizon with realistic spacing so cars appear far in distance
-    int remainingCount = totalTrafficCount - m_traffic.size();
-    qreal curZ = m_player.worldZ + 1250.0;
-
-    for (int i = 0; i < remainingCount; ++i) {
-        NPCCar npc;
-        npc.id = m_nextNpcId++;
-
-        // Every 3rd vehicle is an oncoming rush car in Lane 0
-        if (i % 3 == 0) {
-            npc.assignedLane = 0;
-            npc.isOncoming = true;
-            npc.x = laneCoords[0];
-            npc.targetX = npc.x;
-            npc.type = (i % 2 == 0) ? VEHICLE_SPORTS_RED : VEHICLE_SEDAN_SILVER;
-            npc.speed = 115.0 + speedDelta + (m_rng.generate() % 30);
-            curZ += 450.0 + (m_rng.generate() % 350);
-        } else {
-            // Forward lane with anti-block guarantee: pick a lane that avoids 3-wide blocks
-            int lane = 1 + (i % 3);
-            npc.assignedLane = lane;
-            npc.isOncoming = false;
-            npc.x = laneCoords[lane];
-            npc.targetX = npc.x;
-
-            if (lane == 1) {
-                npc.type = (i % 2 == 0) ? VEHICLE_SPORTS_RED : VEHICLE_SEDAN_SILVER;
-                npc.speed = 148.0 + speedDelta + (m_rng.generate() % 25);
-            } else if (lane == 3) {
-                npc.type = (i % 2 == 0) ? VEHICLE_TRUCK_SEMI : VEHICLE_COMPACT_BLUE;
-                npc.speed = 88.0 + speedDelta + (m_rng.generate() % 18);
-            } else {
-                npc.type = (i % 2 == 0) ? VEHICLE_SUV_BLACK : VEHICLE_SEDAN_SILVER;
-                npc.speed = 118.0 + speedDelta + (m_rng.generate() % 22);
-            }
-
-            // Varied distance spreading across the full forward road
-            if (i % 2 == 0) {
-                curZ += 320.0 + (m_rng.generate() % 180);
-            } else {
-                curZ += 680.0 + (m_rng.generate() % 350);
-            }
-        }
-
-        npc.worldZ = fmod(curZ, totalTrackLen);
-        npc.maxSpeed = npc.speed;
-        m_traffic.append(npc);
-    }
+    m_player.currentPosition = plan.aheadCount + 1;
 }
 
 QVector<RaceStandingEntry> GameEngine::getRaceStandings() const {

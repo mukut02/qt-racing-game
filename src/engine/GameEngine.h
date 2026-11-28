@@ -358,6 +358,16 @@ private:
     void announceRaceProgress(int prevPlayerPos);
     void checkCollisionsAndNearMisses(qreal dt);
     void spawnTraffic();
+    // Pieces of spawnTraffic (E6)
+    struct GridPlan {
+        int rivalCount = 0;
+        int aheadCount = 0;
+        qreal diffBoost = 0;
+        qreal accelBoost = 0;
+    };
+    GridPlan buildGrid() const;
+    NPCCar assignDriver(int i, const GridPlan& plan);
+    void placeOnGrid(NPCCar& npc, int i, const GridPlan& plan) const;
 
     void seedGenerators();
 

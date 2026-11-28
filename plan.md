@@ -462,11 +462,11 @@ docs/
 
 ### E6 Break up the giant functions
 **Depends on:** E5  **Files:** `GameEngine.cpp`, `GameWindow`/`InputHandling.cpp`  **Size:** L
-- [ ] Split `updateTraffic` (391 lines) into `updateRivalSpeeds`, `updateRivalLanes`, `resolveRivalSpacing`, `updateStandings`, `updateSlipstream`, and so on.
-- [ ] `updatePlayerPhysics` (283) → `applySteering`, `applyCurveForce`, `applyAssists`, `computeAcceleration`, `integrateMotion`, `updateSuspensionAndG`.
-- [ ] `spawnTraffic` (198) → `buildGrid`, `assignDrivers`, `placeOnGrid`.
-- [ ] Defer `mousePressEvent` (about 570 lines) to **G3**, which replaces it with a UI widget system.
-- [ ] After every extraction, `tst_determinism` must still match **the same recorded hashes**.
+- [x] Split `updateTraffic` (391 lines) into `updateRivalSpeeds`, `updateRivalLanes`, `resolveRivalSpacing`, `updateStandings`, `updateSlipstream`, and so on. *(Done as `updateRemoteRival`, `updateRivalCrash`, `findLeadCar` (spacing), `updateRivalSpeed`, `updateRivalLane`, `advanceRival`, `checkPlayerFinish`, `updateStandings`, `awardRaceReward`, `announceRaceProgress`. There is no slipstream code in `updateTraffic`: the player's slipstream flag is computed inside `computeAcceleration`. About 200 lines of unreachable code after `if (true) return;` were deleted first.)*
+- [x] `updatePlayerPhysics` (283) → `applySteering`, `applyCurveForce`, `applyAssists`, `computeAcceleration`, `integrateMotion`, `updateSuspensionAndG`.
+- [x] `spawnTraffic` (198) → `buildGrid`, `assignDrivers`, `placeOnGrid`.
+- [x] Defer `mousePressEvent` (about 570 lines) to **G3**, which replaces it with a UI widget system. *(Deferred, as written. It is blocked on the G1 review.)*
+- [x] After every extraction, `tst_determinism` must still match **the same recorded hashes**. *(All 60 per-second hashes, and a full-race hash that covers the finish and reward path, were identical after each extraction.)*
 
 ### E7 Separate simulation from rendering
 **Depends on:** E6  **Files:** `CMakeLists.txt`, `GameEngine.h`, engine sources  **Size:** M
