@@ -28,3 +28,4 @@ target_compile_definitions(tst_screenshots PRIVATE CAPTURE_EXE_PATH="$<TARGET_FI
 add_dependencies(tst_screenshots capture_screenshots)
 set_tests_properties(tst_screenshots PROPERTIES TIMEOUT 180)
 apex_add_test(tst_determinism SOURCES tst_determinism.cpp)
+apex_add_test(tst_audio_null SOURCES tst_audio_null.cpp)

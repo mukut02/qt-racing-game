@@ -844,9 +844,9 @@ docs/
 
 ### AU1 Start without an audio device
 **Depends on:** T1  **Files:** `AudioSynthesizer.{h,cpp}`, replaces `audio_test.cpp`  **Size:** S
-- [ ] If `QMediaDevices::defaultAudioOutput()` is null or opening the sink fails, switch to a null backend. All calls become no-ops, the game runs silently, and it logs once.
-- [ ] Handle device changes (headphones unplugged) through `QMediaDevices::audioOutputsChanged`.
-- [ ] Add `tests/tst_audio_null.cpp`, which forces the null backend and runs a short race headless.
+- [x] If `QMediaDevices::defaultAudioOutput()` is null or opening the sink fails, switch to a null backend. All calls become no-ops, the game runs silently, and it logs once.
+- [x] Handle device changes (headphones unplugged) through `QMediaDevices::audioOutputsChanged`.
+- [x] Add `tests/tst_audio_null.cpp`, which forces the null backend and runs a short race headless.
 
 ### AU2 Mixer and volume
 **Depends on:** AU1, G10  **Size:** S

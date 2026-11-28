@@ -5,6 +5,7 @@
 #include <QIODevice>
 #include <QAudioFormat>
 #include <QAudioSink>
+#include <QMediaDevices>
 #include <QByteArray>
 #include <QRandomGenerator>
 
@@ -60,7 +61,11 @@ public:
     explicit AudioSynthesizer(QObject* parent = nullptr);
     ~AudioSynthesizer();
 
+    // Opens the default output device. With no device (or APEX_AUDIO=null, or a sink that fails to open) the
+    // synthesizer switches to a silent null backend: every call below becomes a no-op and the game runs on.
+    // It logs that once, and tries again when audio devices are plugged in or removed.
     void initialize();
+    bool isNull() const { return !m_generator; }
     void updateEngine(qreal rpm, bool throttle, bool braking, qreal speed);
     void playCrash();
     void setHorn(bool active);
@@ -68,9 +73,16 @@ public:
     void getVisualizer(qreal* levels, int count);
 
 private:
+    void openOutput();
+    void closeOutput();
+    void onAudioOutputsChanged();
+
     QAudioSink* m_audioSink = nullptr;
     AudioGenerator* m_generator = nullptr;
+    QMediaDevices* m_devices = nullptr;
+    QByteArray m_openDeviceId;
     bool m_initialized = false;
+    bool m_loggedNull = false;
 };
 
 #endif // AUDIOSYNTHESIZER_H

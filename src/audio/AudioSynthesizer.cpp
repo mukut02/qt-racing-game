@@ -1,4 +1,5 @@
 #include "AudioSynthesizer.h"
+#include <QDebug>
 #include <QMediaDevices>
 #include <QtMath>
 #include <QRandomGenerator>
@@ -186,35 +187,87 @@ AudioSynthesizer::AudioSynthesizer(QObject* parent)
 }
 
 AudioSynthesizer::~AudioSynthesizer() {
+    closeOutput();
+}
+
+void AudioSynthesizer::closeOutput() {
     if (m_audioSink) {
         m_audioSink->stop();
         delete m_audioSink;
+        m_audioSink = nullptr;
     }
     if (m_generator) {
         m_generator->stop();
         delete m_generator;
+        m_generator = nullptr;
     }
+    m_openDeviceId.clear();
 }
 
 void AudioSynthesizer::initialize() {
     if (m_initialized) return;
+    m_initialized = true;
+    if (!m_devices) {
+        m_devices = new QMediaDevices(this);
+        connect(m_devices, &QMediaDevices::audioOutputsChanged, this, &AudioSynthesizer::onAudioOutputsChanged);
+    }
+    openOutput();
+}
+
+// Tries to open the default output. Any failure leaves the null backend (m_generator == nullptr) in place.
+void AudioSynthesizer::openOutput() {
+    closeOutput();
+
+    auto goSilent = [this](const char* why) {
+        if (!m_loggedNull) {
+            m_loggedNull = true;
+            qInfo() << "[AUDIO] running silently:" << why;
+        }
+    };
+
+    if (qEnvironmentVariable("APEX_AUDIO") == QLatin1String("null")) {
+        goSilent("APEX_AUDIO=null");
+        return;
+    }
 
     QAudioFormat format;
     format.setSampleRate(44100);
     format.setChannelCount(2);
     format.setSampleFormat(QAudioFormat::Int16);
 
-    QAudioDevice defaultDevice = QMediaDevices::defaultAudioOutput();
-    if (defaultDevice.isNull()) {
+    const QAudioDevice device = QMediaDevices::defaultAudioOutput();
+    if (device.isNull()) {
+        goSilent("no audio output device");
+        return;
+    }
+    if (!device.isFormatSupported(format)) {
+        goSilent("the output device does not support 44.1 kHz stereo 16-bit");
         return;
     }
 
-    m_audioSink = new QAudioSink(defaultDevice, format, this);
-    m_generator = new AudioGenerator(this);
-    m_generator->start();
-    m_audioSink->start(m_generator);
+    auto* sink = new QAudioSink(device, format, this);
+    auto* generator = new AudioGenerator(this);
+    generator->start();
+    sink->start(generator);
+    if (sink->error() != QAudio::NoError || sink->state() == QAudio::StoppedState) {
+        delete sink;
+        delete generator;
+        goSilent("the audio sink failed to open");
+        return;
+    }
 
-    m_initialized = true;
+    m_audioSink = sink;
+    m_generator = generator;
+    m_openDeviceId = device.id();
+    m_loggedNull = false; // a later failure should be reported again
+}
+
+// Headphones unplugged or a device added: reopen if we have no sound, or if the default device changed.
+void AudioSynthesizer::onAudioOutputsChanged() {
+    const QAudioDevice device = QMediaDevices::defaultAudioOutput();
+    if (!m_generator || device.id() != m_openDeviceId) {
+        openOutput();
+    }
 }
 
 void AudioSynthesizer::updateEngine(qreal rpm, bool throttle, bool braking, qreal speed) {
@@ -244,5 +297,7 @@ void AudioSynthesizer::updateMusic(int track, bool playing, qreal volume) {
 void AudioSynthesizer::getVisualizer(qreal* levels, int count) {
     if (m_generator) {
         m_generator->getVisualizer(levels, count);
+    } else {
+        for (int i = 0; i < count; ++i) levels[i] = 0.0; // silent backend: flat visualizer, never uninitialised data
     }
 }
