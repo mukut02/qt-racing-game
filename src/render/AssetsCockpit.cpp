@@ -1,4 +1,5 @@
 #include "RasterAssets.h"
+#include "FxRandom.h"
 #include <QPainter>
 #include <QPainterPath>
 #include <QLinearGradient>
@@ -256,7 +257,7 @@ void RasterAssets::generateCockpitAssets() {
         for (int x = 0; x < W; ++x) {
             QRgb pixel = scanLine[x];
             if (qAlpha(pixel) > 200) {
-                int noise = (QRandomGenerator::global()->generate() % 9) - 4;
+                int noise = (assetRng().generate() % 9) - 4;
                 int r = qBound(0, qRed(pixel) + noise, 255);
                 int g = qBound(0, qGreen(pixel) + noise, 255);
                 int b = qBound(0, qBlue(pixel) + noise, 255);

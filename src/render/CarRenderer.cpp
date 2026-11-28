@@ -1,4 +1,5 @@
 #include "RasterRenderer.h"
+#include "FxRandom.h"
 #include "NetworkManager.h"
 #include <QtMath>
 #include <QPainterPath>
@@ -116,8 +117,8 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
     p.setRenderHint(QPainter::Antialiasing, true);
 
     // Dynamic chase-camera suspension, cornering sway & body roll
-    int vibX = (player.vibration > 0) ? (QRandomGenerator::global()->generate() % 3 - 1) : 0;
-    int vibY = (player.vibration > 0) ? (QRandomGenerator::global()->generate() % 3 - 1) : 0;
+    int vibX = (player.vibration > 0) ? (fxRng().generate() % 3 - 1) : 0;
+    int vibY = (player.vibration > 0) ? (fxRng().generate() % 3 - 1) : 0;
     qreal bumpUpwardPx = qBound(-4.5, player.verticalOffset, 14.0); // Subtle upward bump/crest hop
     qreal groundContactY = h - 34.0 + player.pitchG * 20.0;
     qreal carCenterX = w * 0.5 + player.steerAngle * 52.0 - player.rollG * 28.0 + vibX;
@@ -258,7 +259,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
                 p.setPen(Qt::NoPen);
                 p.drawEllipse(triTips[t], 6.0, 5.5);
                 if (spitFlames) {
-                    qreal flicker = 0.75 + (QRandomGenerator::global()->generateDouble() * 0.55);
+                    qreal flicker = 0.75 + (fxRng().generateDouble() * 0.55);
                     QRadialGradient flameGrad(triTips[t].x(), triTips[t].y() + 6, 22.0 * flicker);
                     flameGrad.setColorAt(0.0, QColor(255, 255, 255, 245));
                     flameGrad.setColorAt(0.35, QColor(0, 230, 255, 220));
@@ -287,7 +288,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
                 p.setPen(Qt::NoPen);
                 p.drawEllipse(blastTips[b], 8.0, 6.5);
                 if (spitFlames) {
-                    qreal flicker = 0.8 + (QRandomGenerator::global()->generateDouble() * 0.5);
+                    qreal flicker = 0.8 + (fxRng().generateDouble() * 0.5);
                     QRadialGradient flameGrad(blastTips[b].x() - 4, blastTips[b].y() + 8, 24.0 * flicker);
                     flameGrad.setColorAt(0.0, QColor(255, 240, 180, 240));
                     flameGrad.setColorAt(0.40, QColor(255, 120, 20, 210));
@@ -316,7 +317,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
                 p.setPen(Qt::NoPen);
                 p.drawRoundedRect(rectEx[r].adjusted(3, 2, -3, -2), 1, 1);
                 if (spitFlames) {
-                    qreal flicker = 0.8 + (QRandomGenerator::global()->generateDouble() * 0.5);
+                    qreal flicker = 0.8 + (fxRng().generateDouble() * 0.5);
                     QRadialGradient flameGrad(rectEx[r].center().x(), rectEx[r].center().y() + 8, 22.0 * flicker);
                     flameGrad.setColorAt(0.0, QColor(255, 220, 150, 240));
                     flameGrad.setColorAt(0.50, QColor(255, 80, 20, 180));
@@ -352,7 +353,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
                 p.setPen(Qt::NoPen);
                 p.drawEllipse(ep, 5.2, 4.5);
                 if (spitFlames) {
-                    qreal flicker = 0.75 + (QRandomGenerator::global()->generateDouble() * 0.55);
+                    qreal flicker = 0.75 + (fxRng().generateDouble() * 0.55);
                     QRadialGradient flameGrad(ep.x(), ep.y() + 6, 18.0 * flicker);
                     flameGrad.setColorAt(0.0, QColor(220, 245, 255, 240));
                     flameGrad.setColorAt(0.35, QColor(60, 165, 255, 200));
@@ -963,7 +964,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
         p.setPen(Qt::NoPen);
         for (int side = -1; side <= 1; side += 2) {
             for (int puff = 0; puff < 3; ++puff) {
-                qreal px = side * (W * 0.38 + puff * 12.0) + (QRandomGenerator::global()->generate() % 9 - 4);
+                qreal px = side * (W * 0.38 + puff * 12.0) + (fxRng().generate() % 9 - 4);
                 qreal py = -10.0 + puff * 6.0;
                 qreal rad = 22.0 + puff * 9.0;
                 QRadialGradient sg(px, py, rad);

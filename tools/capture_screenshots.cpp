@@ -3,6 +3,7 @@
 #include <QPainter>
 #include <QDir>
 #include <QDebug>
+#include "FxRandom.h"
 #include "GameWindow.h"
 #include "RasterAssets.h"
 #include "RasterRenderer.h"
@@ -17,6 +18,7 @@ static QString outPath(const QString& name) {
 int main(int argc, char* argv[]) {
     // Note: Do not use "offscreen" platform on Windows MinGW as it lacks a font engine and produces glyph boxes
     QApplication app(argc, argv);
+    seedFxRng(20260101); // cosmetic randomness repeats, so the images are reproducible
 
     if (argc > 1 && QString(argv[1]) == "--export-assets") {
         QString outDir = qEnvironmentVariable("APEX_ASSET_DIR", "web/assets");
@@ -326,6 +328,7 @@ int main(int argc, char* argv[]) {
     p.announcementTimer = 2.0;
 
     // Spawn crash sparks at close-range collision zone (flies across windshield) and on road
+    engine.setSeed(20260101); // pins the effects generator used for the spark spray
     engine.spawnCrashSparks(5040.0, 0.18, 55, false, 1.5);
 
     // Position the collided NPC right in front (relZ = 900), fishtailing with hazard lights & skid smoke

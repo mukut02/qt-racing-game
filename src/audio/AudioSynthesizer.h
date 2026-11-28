@@ -6,6 +6,7 @@
 #include <QAudioFormat>
 #include <QAudioSink>
 #include <QByteArray>
+#include <QRandomGenerator>
 
 class AudioGenerator : public QIODevice {
     Q_OBJECT
@@ -40,6 +41,7 @@ private:
     qreal m_phaseHorn1 = 0;
     qreal m_phaseHorn2 = 0;
     qreal m_crashTimer = 0;
+    QRandomGenerator m_rng{QRandomGenerator::system()->generate()}; // noise for the audio thread only
 
     // Procedural Synth Music Engine
     int m_musicTrack = 0;

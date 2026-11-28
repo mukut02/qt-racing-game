@@ -81,11 +81,11 @@ void NetworkManager::getGridSlotPosition(int peerId, qreal& outX, qreal& outZ) {
 
 NetworkManager::NetworkManager() {
     m_uptime.start();
-    m_instanceId = QRandomGenerator::global()->generate64();
+    m_instanceId = QRandomGenerator::system()->generate64();
 
     // Default racer callsign
     QStringList names = {"VeloRacer", "ApexDrifter", "TurboNomad", "CyberGhost", "PhantomPilot", "NitroWolf"};
-    m_localName = names[QRandomGenerator::global()->generate() % names.size()] + QString::number(QRandomGenerator::global()->generate() % 90 + 10);
+    m_localName = names[QRandomGenerator::system()->generate() % names.size()] + QString::number(QRandomGenerator::system()->generate() % 90 + 10);
 
     m_beaconTimer = new QTimer(this);
     connect(m_beaconTimer, &QTimer::timeout, this, &NetworkManager::onBeaconTimer);

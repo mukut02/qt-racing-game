@@ -1,4 +1,5 @@
 #include "RasterRenderer.h"
+#include "FxRandom.h"
 #include "NetworkManager.h"
 #include <QtMath>
 #include <QPainterPath>
@@ -726,8 +727,8 @@ void RasterRenderer::renderCockpit(QPainter& p, const GameEngine& engine, int w,
     int pitchOffset = qRound(player.pitchG * 90.0);
     int rollOffset = qRound(player.rollG * 60.0);
     int bumpLiftY = -qRound(player.verticalOffset * 0.85);
-    int vibX = (player.vibration > 0) ? (QRandomGenerator::global()->generate() % 5 - 2) : 0;
-    int vibY = (player.vibration > 0) ? (QRandomGenerator::global()->generate() % 5 - 2) : 0;
+    int vibX = (player.vibration > 0) ? (fxRng().generate() % 5 - 2) : 0;
+    int vibY = (player.vibration > 0) ? (fxRng().generate() % 5 - 2) : 0;
 
     int dashX = rollOffset + vibX;
     int dashY = pitchOffset + bumpLiftY + vibY;
@@ -749,7 +750,7 @@ void RasterRenderer::renderCockpit(QPainter& p, const GameEngine& engine, int w,
 
 void RasterRenderer::renderRearCockpitView(QPainter& p, const GameEngine& engine, int w, int h) {
     const PlayerCar& player = engine.getRenderPlayer();
-    int vibY = (player.vibration > 0) ? (QRandomGenerator::global()->generate() % 4 - 2) : 0;
+    int vibY = (player.vibration > 0) ? (fxRng().generate() % 4 - 2) : 0;
     const QImage& rearDash = RasterAssets::instance().getRearCockpitView();
     p.drawImage(QRect(0, vibY, w, h), rearDash);
 }
@@ -866,7 +867,7 @@ void RasterRenderer::renderSteeringWheel(QPainter& p, const GameEngine& engine, 
 
     qreal wheelKick = 0;
     if (player.impactCameraShake > 0) {
-        wheelKick = (QRandomGenerator::global()->generateDouble() * 2.0 - 1.0) * player.impactCameraShake * 35.0;
+        wheelKick = (fxRng().generateDouble() * 2.0 - 1.0) * player.impactCameraShake * 35.0;
     }
     qreal wheelCenterX = 285.0 + player.rollG * 40.0;
     qreal wheelCenterY = h - 145.0 + player.pitchG * 60.0;

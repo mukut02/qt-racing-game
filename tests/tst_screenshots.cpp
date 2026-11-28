@@ -1,3 +1,4 @@
+#include <QDir>
 #include <QImage>
 #include <QProcess>
 #include <QProcessEnvironment>
@@ -27,9 +28,15 @@ private slots:
         QVERIFY2(p.exitCode() == 0, qPrintable(QString::fromLocal8Bit(p.readAll())));
 
         const QStringList expected = {
-            "dashboard_gps_nav_view.png",         "dashboard_music_player_view.png", "dashboard_weather_radar_view.png",
-            "dashboard_web_browser_view.png",     "main_menu_difficulty_view.png",   "neon_hoarding_front_view.png",
-            "realistic_crash_impact_view.png",    "side_mirrors_and_pedals_view.png", "sideways_poles_hoardings_view.png",
+            "dashboard_gps_nav_view.png",
+            "dashboard_music_player_view.png",
+            "dashboard_weather_radar_view.png",
+            "dashboard_web_browser_view.png",
+            "main_menu_difficulty_view.png",
+            "neon_hoarding_front_view.png",
+            "realistic_crash_impact_view.png",
+            "side_mirrors_and_pedals_view.png",
+            "sideways_poles_hoardings_view.png",
             "third_person_chase_view.png",
         };
         for (const QString& name : expected) {
@@ -44,6 +51,28 @@ private slots:
                 for (int x = 0; x < img.width() && colours.size() < 16; x += 7) colours.insert(img.pixel(x, y));
             }
             QVERIFY2(colours.size() >= 8, qPrintable(name + " looks blank (only " + QString::number(colours.size()) + " sampled colours)"));
+
+            // Optional golden-image check, opt in with APEX_GOLDEN_DIR=docs/baseline. Off by default because text
+            // rendering differs between operating systems, so the same pixels are only expected on the same platform.
+            const QString goldenDir = qEnvironmentVariable("APEX_GOLDEN_DIR");
+            if (!goldenDir.isEmpty()) {
+                const QImage golden(QDir(goldenDir).filePath(name));
+                QVERIFY2(!golden.isNull(), qPrintable("no golden image for " + name));
+                QCOMPARE(golden.size(), img.size());
+                const QImage a = golden.convertToFormat(QImage::Format_RGB32);
+                const QImage b = img.convertToFormat(QImage::Format_RGB32);
+                qint64 differing = 0;
+                for (int y = 0; y < a.height(); ++y) {
+                    const QRgb* pa = reinterpret_cast<const QRgb*>(a.constScanLine(y));
+                    const QRgb* pb = reinterpret_cast<const QRgb*>(b.constScanLine(y));
+                    for (int x = 0; x < a.width(); ++x) {
+                        const int d = qMax(qAbs(qRed(pa[x]) - qRed(pb[x])), qMax(qAbs(qGreen(pa[x]) - qGreen(pb[x])), qAbs(qBlue(pa[x]) - qBlue(pb[x]))));
+                        if (d > 6) ++differing; // per-channel tolerance of 6/255
+                    }
+                }
+                const double fraction = double(differing) / (double(a.width()) * a.height());
+                QVERIFY2(fraction <= 0.002, qPrintable(QString("%1 differs from the golden image in %2% of pixels").arg(name).arg(fraction * 100.0, 0, 'f', 2)));
+            }
         }
     }
 };

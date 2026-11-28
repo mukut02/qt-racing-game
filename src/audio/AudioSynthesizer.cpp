@@ -77,12 +77,12 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
         qreal sampleEngine = qSin(m_phaseEngine) * 0.6 + qSin(m_phaseEngine * 2.0) * 0.3 + qSin(m_phaseEngine * 3.0) * 0.15;
 
         // Subtle exhaust rumble
-        qreal noise = ((QRandomGenerator::global()->generate() % 1000) / 1000.0 - 0.5) * 0.08;
+        qreal noise = ((m_rng.generate() % 1000) / 1000.0 - 0.5) * 0.08;
         qreal totalSample = (sampleEngine + noise) * engineVol;
 
         // 2. Tire screech sound on heavy braking at speed
         if (m_braking && m_speed > 40) {
-            qreal screechNoise = ((QRandomGenerator::global()->generate() % 1000) / 1000.0 - 0.5) * 0.25;
+            qreal screechNoise = ((m_rng.generate() % 1000) / 1000.0 - 0.5) * 0.25;
             totalSample += screechNoise;
         }
 
@@ -97,7 +97,7 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
 
         // 4. Crash impact sound
         if (m_crashTimer > 0) {
-            qreal crashNoise = ((QRandomGenerator::global()->generate() % 1000) / 1000.0 - 0.5) * (m_crashTimer / 0.45) * 0.6;
+            qreal crashNoise = ((m_rng.generate() % 1000) / 1000.0 - 0.5) * (m_crashTimer / 0.45) * 0.6;
             totalSample += crashNoise;
             m_crashTimer -= (1.0 / sampleRate);
         }
@@ -141,7 +141,7 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
             }
 
             // Crisp 16th-note hi-hat tick
-            qreal hihat = ((QRandomGenerator::global()->generate() % 1000) / 1000.0 - 0.5) * qMax(0.0, 1.0 - stepProgress * 5.0) * 0.12;
+            qreal hihat = ((m_rng.generate() % 1000) / 1000.0 - 0.5) * qMax(0.0, 1.0 - stepProgress * 5.0) * 0.12;
             curHihatEnergy += qAbs(hihat);
 
             qreal musicSample = (bassSample + leadSample + kickSample + hihat) * m_musicVolume;

@@ -302,7 +302,7 @@ docs/
 ### T6 Headless smoke and golden images
 **Depends on:** T1, A4  **Files:** `tools/capture_screenshots.cpp`, `tests/CMakeLists.txt`  **Size:** S
 - [x] Register `capture_screenshots` as a CTest test that writes into a temp dir and fails if any image is missing or a single solid colour.
-- [ ] Optional *(blocked: the renderer still uses unseeded `QRandomGenerator::global()`, so two runs of the same build already differ; seed it first, see E3)*: compare against `docs/baseline/` with a per-pixel tolerance, to catch renderer refactor regressions in **E1** and **R2**.
+- [x] Optional: compare against `docs/baseline/` with a per-pixel tolerance, to catch renderer refactor regressions in **E1** and **R2**.
 
 ---
 
@@ -435,7 +435,7 @@ docs/
 ### E3 Injectable, seedable RNG
 **Depends on:** E1  **Files:** `GameEngine.{h,cpp}`, `Track.cpp`, any other `QRandomGenerator::global()` users  **Size:** M
 - [x] `GameEngine` owns a `QRandomGenerator m_rng`, with `void setSeed(quint32)` and `quint32 seed() const`. Pass it by reference into `Track` generation. *(Track generation uses no randomness, so there was nothing to pass. Done early, as part of E4, because its determinism test needs it.)*
-- [ ] Sort the 55 `QRandomGenerator::global()` calls into three groups. *(Partly done: the 23 in `GameEngine.cpp` are now `m_rng`/`m_fxRng`. The other 32 (renderer, assets, window, audio, profile, network) remain.)* Per-frame randomness in `RasterRenderer.cpp` also makes the screenshot tests flaky, so seed it too:
+- [x] Sort the 55 `QRandomGenerator::global()` calls into three groups. *(Done: simulation uses `m_rng`; cosmetic uses `fxRng()` or `m_fxRng`; asset generation uses a fixed-seed `assetRng()`; audio has its own per-instance generator because its callback runs off the GUI thread; identifiers use `QRandomGenerator::system()`. Only the legacy C++ relay in `tools/` still calls `global()`. See `src/engine/FxRandom.h`.)* Per-frame randomness in `RasterRenderer.cpp` also makes the screenshot tests flaky, so seed it too:
   - **Simulation** (traffic, AI, track): use `m_rng`.
   - **Cosmetic only** (particles, UI shimmer): may use a separate `m_fxRng`, so visual effects don't change the simulation's random sequence.
   - **Security** (salts in `PlayerProfile`): use `QRandomGenerator::system()`.

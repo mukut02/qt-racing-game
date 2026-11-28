@@ -1,4 +1,5 @@
 #include "GameWindow.h"
+#include "FxRandom.h"
 #include <QPainter>
 #include <QPainterPath>
 #include <QMouseEvent>
@@ -537,8 +538,8 @@ void GameWindow::mousePressEvent(QMouseEvent* event) {
                 }
                 if (m_hostRandomIdBtn.contains(pos)) {
                     static const QString prefixes[] = {"APEX", "TURBO", "VORTEX", "DRIFT", "NITRO", "CYBER", "HYPER", "MACH"};
-                    int pfx = QRandomGenerator::global()->generate() % 8;
-                    int num = QRandomGenerator::global()->bounded(100, 999);
+                    int pfx = fxRng().generate() % 8;
+                    int num = fxRng().bounded(100, 999);
                     m_hostRoomId = QString("%1-%2").arg(prefixes[pfx]).arg(num);
                     update();
                     return;
@@ -715,8 +716,8 @@ void GameWindow::mousePressEvent(QMouseEvent* event) {
     // Touchscreen Dashboard Center Console Interaction (Web browser, Music player, GPS radar)
     int pitchOffset = qRound(player.pitchG * 90.0);
     int rollOffset = qRound(player.rollG * 60.0);
-    int vibX = (player.vibration > 0) ? (QRandomGenerator::global()->generate() % 5 - 2) : 0;
-    int vibY = (player.vibration > 0) ? (QRandomGenerator::global()->generate() % 5 - 2) : 0;
+    int vibX = (player.vibration > 0) ? (fxRng().generate() % 5 - 2) : 0;
+    int vibY = (player.vibration > 0) ? (fxRng().generate() % 5 - 2) : 0;
     int dashX = rollOffset + vibX;
     int dashY = pitchOffset + vibY;
     qreal scaleX = w / 1280.0;

@@ -1,4 +1,5 @@
 #include "RasterAssets.h"
+#include "FxRandom.h"
 #include <QPainter>
 #include <QPainterPath>
 #include <QLinearGradient>
@@ -100,7 +101,7 @@ void RasterAssets::generateTextures() {
     for (int y = 0; y < S; ++y) {
         QRgb* line = (QRgb*)m_asphaltTex.scanLine(y);
         for (int x = 0; x < S; ++x) {
-            int n = (QRandomGenerator::global()->generate() % 24) - 12;
+            int n = (assetRng().generate() % 24) - 12;
             int r = qBound(0, 42 + n, 255);
             int g = qBound(0, 44 + n, 255);
             int b = qBound(0, 48 + n, 255);
@@ -114,7 +115,7 @@ void RasterAssets::generateTextures() {
         for (int y = 0; y < S; ++y) {
             QRgb* line = (QRgb*)t.scanLine(y);
             for (int x = 0; x < S; ++x) {
-                int n = (QRandomGenerator::global()->generate() % (noiseAmp * 2 + 1)) - noiseAmp;
+                int n = (assetRng().generate() % (noiseAmp * 2 + 1)) - noiseAmp;
                 int r = qBound(0, baseCol.red() + n, 255);
                 int g = qBound(0, baseCol.green() + n, 255);
                 int b = qBound(0, baseCol.blue() + n, 255);
@@ -148,8 +149,8 @@ void RasterAssets::generateCrackTexture() {
         qreal rad = qDegreesToRadians((qreal)a);
         QPointF cur = impact;
         for (int step = 0; step < 5; ++step) {
-            rad += qDegreesToRadians((qreal)((QRandomGenerator::global()->generate() % 20) - 10));
-            qreal len = 25.0 + (QRandomGenerator::global()->generate() % 35);
+            rad += qDegreesToRadians((qreal)((assetRng().generate() % 20) - 10));
+            qreal len = 25.0 + (assetRng().generate() % 35);
             QPointF next = cur + QPointF(len * qCos(rad), len * qSin(rad));
             p.drawLine(cur, next);
             cur = next;

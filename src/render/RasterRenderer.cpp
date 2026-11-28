@@ -1,4 +1,5 @@
 #include "RasterRenderer.h"
+#include "FxRandom.h"
 #include "NetworkManager.h"
 #include <QtMath>
 #include <QPainterPath>
@@ -64,8 +65,8 @@ void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int scr
         qreal shakeWorldY = 0;
         if (player.impactCameraShake > 0) {
             qreal sMag = player.impactCameraShake * 28.0;
-            shakeWorldX = (QRandomGenerator::global()->generateDouble() * 2.0 - 1.0) * sMag;
-            shakeWorldY = (QRandomGenerator::global()->generateDouble() * 2.0 - 1.0) * sMag;
+            shakeWorldX = (fxRng().generateDouble() * 2.0 - 1.0) * sMag;
+            shakeWorldY = (fxRng().generateDouble() * 2.0 - 1.0) * sMag;
         }
         painter.translate(screenWidth / 2.0, screenHeight / 2.0);
         painter.rotate(player.roadBanking * 57.2958);

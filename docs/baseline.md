@@ -23,3 +23,7 @@ APEX_SCREENSHOT_DIR=docs/baseline QT_QPA_PLATFORM=offscreen ./build/capture_scre
 - `capture_screenshots` used to write to hardcoded Windows paths (`C:/Users/...`), so on any other machine the saves failed silently. It now writes to `$APEX_SCREENSHOT_DIR` (default: current directory), and `--export-assets` writes to `$APEX_ASSET_DIR` (default `relay_server/assets`).
 - The offscreen platform has no real font engine on some systems, so the text in these images may differ from a desktop run. Compare like with like (offscreen against offscreen).
 - Start-up time was measured with a temporary `QElapsedTimer` in `main.cpp`, which was removed afterwards.
+
+## Update (E3)
+- The screenshot tool now seeds cosmetic randomness, so two runs of the same build give identical pixels (checked on all 10 images). `docs/baseline/` was regenerated from the code at that point: it reflects the fixed-timestep, seeded-RNG engine rather than the original build.
+- To compare against it: `APEX_GOLDEN_DIR=$PWD/docs/baseline ctest --test-dir build -R screenshots --output-on-failure` (per-channel tolerance 6/255, at most 0.2% of pixels may differ). It is opt-in because text rendering differs between operating systems.
