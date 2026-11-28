@@ -148,7 +148,7 @@ const DIFFICULTIES = [
 const profile = {
   isLoggedIn: false,
   username: "",
-  password: "",
+  token: "",          // session token from /api/login or /api/register; the password is never kept
   coins: 500,
   ownedCars: 1,
   ownedEngines: 1,
@@ -177,12 +177,11 @@ async function fetchSavedUsers() {
 async function syncProfileToServer(raceRecord = null) {
   if (!profile.isLoggedIn) return;
   try {
-    await fetch('/api/save_profile', {
+    const res = await fetch('/api/save_profile', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + profile.token },
       body: JSON.stringify({
         username: profile.username,
-        password: profile.password,
         coins: profile.coins,
         ownedCars: profile.ownedCars,
         ownedEngines: profile.ownedEngines,
@@ -194,6 +193,26 @@ async function syncProfileToServer(raceRecord = null) {
         raceRecord
       })
     });
+    const data = await res.json();
+    if (!data.ok && data.error === "Unauthorized") {
+      menuState.bannerText = "SESSION EXPIRED  •  SIGN IN AGAIN TO KEEP SAVING PROGRESS";
+      menuState.bannerError = true;
+      menuState.bannerTimer = 6.0;
+      profile.token = "";
+      try { sessionStorage.removeItem('apexToken'); } catch (e) {}
+    }
+  } catch (e) {}
+}
+
+// Revokes the session token on the server. Called by the sign-out entry once the Profile screen exists.
+async function signOutOnServer() {
+  const tok = profile.token;
+  profile.token = "";
+  profile.isLoggedIn = false;
+  try { sessionStorage.removeItem('apexToken'); } catch (e) {}
+  if (!tok) return;
+  try {
+    await fetch('/api/logout', { method: 'POST', headers: { 'Authorization': 'Bearer ' + tok } });
   } catch (e) {}
 }
 
@@ -1526,7 +1545,8 @@ async function submitLoginOrRegister(isRegister) {
     }
     profile.isLoggedIn = true;
     profile.username = data.username;
-    profile.password = p;
+    profile.token = data.token || "";
+    try { sessionStorage.setItem('apexToken', profile.token); } catch (e) {}
     profile.coins = data.coins ?? 500;
     profile.ownedCars = data.ownedCars || 1;
     profile.ownedEngines = data.ownedEngines || 1;

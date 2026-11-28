@@ -77,8 +77,22 @@ def _migration_1_base_schema(conn):
     """)
 
 
+def _migration_2_sessions(conn):
+    """Session tokens: only the SHA-256 of a token is stored, so a leaked database cannot be replayed."""
+    conn.execute("""
+        CREATE TABLE sessions (
+            token_hash TEXT PRIMARY KEY,
+            username TEXT NOT NULL COLLATE NOCASE,
+            created_at TEXT NOT NULL,
+            expires_at TEXT NOT NULL,
+            last_seen_at TEXT NOT NULL
+        );
+    """)
+    conn.execute("CREATE INDEX idx_sessions_username ON sessions (username)")
+
+
 # Ordered list: MIGRATIONS[i] upgrades the schema from version i to i + 1. Append only, never edit.
-MIGRATIONS = [_migration_1_base_schema]
+MIGRATIONS = [_migration_1_base_schema, _migration_2_sessions]
 _MIGRATED_PATHS = set()
 
 
@@ -185,6 +199,73 @@ def upgrade_password_hash(conn, row, password: str):
                      (hash_password(password), row["id"]))
 
 
+# ----------------------------------------------------------------------------
+#  Session tokens (replace re-sending the password with every save)
+# ----------------------------------------------------------------------------
+SESSION_TTL = datetime.timedelta(days=30)
+
+
+def _now() -> datetime.datetime:
+    """Indirection so tests can move the clock."""
+    return datetime.datetime.now(datetime.timezone.utc)
+
+
+def hash_token(token: str) -> str:
+    return hashlib.sha256((token or "").encode("utf-8")).hexdigest()
+
+
+def create_session(conn, username: str):
+    """Issues a new token for `username`. Returns (token, expires_at_iso). The caller commits."""
+    token = secrets.token_urlsafe(32)
+    now = _now()
+    expires = now + SESSION_TTL
+    conn.execute(
+        "INSERT INTO sessions (token_hash, username, created_at, expires_at, last_seen_at) VALUES (?, ?, ?, ?, ?)",
+        (hash_token(token), username, now.isoformat(), expires.isoformat(), now.isoformat()))
+    return token, expires.isoformat()
+
+
+def authenticate_token(conn, token: str):
+    """Returns the user row for a valid, unexpired token (and refreshes it), else None."""
+    if not token or not isinstance(token, str):
+        return None
+    sess = conn.execute("SELECT * FROM sessions WHERE token_hash = ?", (hash_token(token),)).fetchone()
+    if not sess:
+        return None
+    now = _now()
+    if datetime.datetime.fromisoformat(sess["expires_at"]) <= now:
+        conn.execute("DELETE FROM sessions WHERE token_hash = ?", (sess["token_hash"],))
+        conn.commit()
+        return None
+    conn.execute("UPDATE sessions SET last_seen_at = ?, expires_at = ? WHERE token_hash = ?",
+                 (now.isoformat(), (now + SESSION_TTL).isoformat(), sess["token_hash"]))
+    return conn.execute("SELECT * FROM users WHERE username = ? COLLATE NOCASE", (sess["username"],)).fetchone()
+
+
+def db_logout(token: str) -> dict:
+    conn = get_db()
+    try:
+        conn.execute("DELETE FROM sessions WHERE token_hash = ?", (hash_token(token),))
+        conn.commit()
+        return {"ok": True}
+    finally:
+        conn.close()
+
+
+def bearer_token(headers: dict, payload: dict):
+    """Token from `Authorization: Bearer <token>`, falling back to a `token` field in the JSON body."""
+    auth = headers.get("authorization", "")
+    if auth.lower().startswith("bearer "):
+        return auth[7:].strip()
+    tok = payload.get("token") if isinstance(payload, dict) else None
+    return tok if isinstance(tok, str) else None
+
+
+def legacy_password_saves_enabled() -> bool:
+    """One-release compatibility flag: LEGACY_PASSWORD_SAVE=1 lets old clients save with a password."""
+    return os.environ.get("LEGACY_PASSWORD_SAVE") == "1"
+
+
 def db_list_users():
     conn = get_db()
     try:
@@ -216,9 +297,12 @@ def db_register_user(username: str, password: str):
                 relay_server, created_at, last_login_at
             ) VALUES (?, '', ?, 500, 1, 1, 0, 0, 0, 0, 0, 500, '', ?, ?)
         """, (u, phash, now, now))
+        token, expires_at = create_session(conn, u)
         conn.commit()
         return {
             "ok": True,
+            "token": token,
+            "expiresAt": expires_at,
             "username": u,
             "coins": 500,
             "ownedCars": 1,
@@ -246,9 +330,12 @@ def db_login_user(username: str, password: str):
         upgrade_password_hash(conn, row, password)
         now = datetime.datetime.now(datetime.timezone.utc).isoformat()
         conn.execute("UPDATE users SET last_login_at = ? WHERE id = ?", (now, row["id"]))
+        token, expires_at = create_session(conn, row["username"])
         conn.commit()
         return {
             "ok": True,
+            "token": token,
+            "expiresAt": expires_at,
             "username": row["username"],
             "coins": row["coins"],
             "ownedCars": row["owned_cars"] | 1,
@@ -291,19 +378,19 @@ def race_reward_ceiling(position: int, row) -> int:
     return 0  # Placeholder: rejects all race rewards until the policy is chosen.
 
 
-def db_save_profile(data: dict):
-    u = (data.get("username") or "").strip()
-    p = data.get("password") or ""
-    if not u:
-        return {"ok": False}
+def db_save_profile(data: dict, token: str = None):
+    """Authenticated by a session token. Password-based saves only work behind LEGACY_PASSWORD_SAVE=1."""
     conn = get_db()
     try:
-        row = conn.execute("SELECT * FROM users WHERE username = ? COLLATE NOCASE", (u,)).fetchone()
-        if not row:
-            return {"ok": False}
-        if not verify_password(row, p):
+        row = authenticate_token(conn, token)
+        if row is None and legacy_password_saves_enabled() and data.get("password"):
+            u = (data.get("username") or "").strip()
+            cand = conn.execute("SELECT * FROM users WHERE username = ? COLLATE NOCASE", (u,)).fetchone() if u else None
+            if cand and verify_password(cand, data.get("password") or ""):
+                upgrade_password_hash(conn, cand, data["password"])
+                row = cand
+        if row is None:
             return {"ok": False, "error": "Unauthorized"}
-        upgrade_password_hash(conn, row, p)
 
         rr = data.get("raceRecord")
         has_race = isinstance(rr, dict)
@@ -688,7 +775,17 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
             payload = json.loads(body_bytes.decode("utf-8", errors="ignore"))
         except Exception:
             payload = {}
-        res = await asyncio.to_thread(db_save_profile, payload)
+        res = await asyncio.to_thread(db_save_profile, payload, bearer_token(headers, payload))
+        await send_http_response(writer, "200 OK", "application/json; charset=utf-8", json.dumps(res).encode("utf-8"))
+        return "CLOSED"
+
+    if path == "/api/logout" and method == "POST":
+        try:
+            payload = json.loads(body_bytes.decode("utf-8", errors="ignore"))
+        except Exception:
+            payload = {}
+        tok = bearer_token(headers, payload)
+        res = await asyncio.to_thread(db_logout, tok) if tok else {"ok": False, "error": "No token"}
         await send_http_response(writer, "200 OK", "application/json; charset=utf-8", json.dumps(res).encode("utf-8"))
         return "CLOSED"
 

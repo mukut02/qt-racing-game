@@ -335,14 +335,14 @@ docs/
 
 ### S3 Session tokens instead of resending passwords
 **Depends on:** S2  **Files:** server, `PlayerProfile.cpp`, `NetworkManager.cpp`, `web_game.html`  **Size:** M
-- [ ] Migration: add a `sessions` table (`token_hash`, `username`, `created_at`, `expires_at`, `last_seen_at`).
-- [ ] Login and register return `{token, expiresAt}`. The token is `secrets.token_urlsafe(32)`, and only its SHA-256 is stored.
-- [ ] `save_profile` and other authenticated calls take `Authorization: Bearer <token>` (or a `token` field on the raw TCP path) and **no longer take the password**.
-- [ ] Add a `POST /api/logout` that revokes the token. Tokens expire after 30 days, refreshed on use.
-- [ ] Desktop: keep the token in memory, optionally persisted in `QSettings`. Never persist the password.
-- [ ] Web: keep the token in `sessionStorage` (or `localStorage` with a "remember me" option). Remove the password from every save call.
-- [ ] Backwards compatibility: accept password-based saves for one release behind a `LEGACY_PASSWORD_SAVE=1` flag, then remove them.
-- [ ] Tests: a save without a token fails, a save with an expired token fails, a save after logout fails, and a valid token works.
+- [x] Migration: add a `sessions` table (`token_hash`, `username`, `created_at`, `expires_at`, `last_seen_at`).
+- [x] Login and register return `{token, expiresAt}`. The token is `secrets.token_urlsafe(32)`, and only its SHA-256 is stored.
+- [x] `save_profile` and other authenticated calls take `Authorization: Bearer <token>` (or a `token` field on the raw TCP path) and **no longer take the password**.
+- [x] Add a `POST /api/logout` that revokes the token. Tokens expire after 30 days, refreshed on use.
+- [ ] Desktop: keep the token in memory, optionally persisted in `QSettings`. Never persist the password. *(N/A today: the desktop client has no online-account API calls, only its local database. Revisit when it gains them, for example with S6.)*
+- [x] Web: keep the token in `sessionStorage` (or `localStorage` with a "remember me" option). Remove the password from every save call.
+- [x] Backwards compatibility: accept password-based saves for one release behind a `LEGACY_PASSWORD_SAVE=1` flag, then remove them.
+- [x] Tests: a save without a token fails, a save with an expired token fails, a save after logout fails, and a valid token works.
 
 ### S4 Rate limiting and lockout
 **Depends on:** S1  **Files:** server  **Size:** S

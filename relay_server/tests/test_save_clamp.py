@@ -11,14 +11,13 @@ def state(name):
 
 
 def save(name, **fields):
-    data = {"username": name, "password": "secret1"}
-    data.update(fields)
-    return srv.db_save_profile(data)
+    token = srv.db_login_user(name, "secret1")["token"]
+    return srv.db_save_profile(dict(fields), token)
 
 
-def test_wrong_password_is_unauthorized():
+def test_save_without_token_is_unauthorized():
     name, _ = make_user()
-    res = srv.db_save_profile({"username": name, "password": "bad", "coins": 999})
+    res = srv.db_save_profile({"username": name, "coins": 999})
     assert res.get("ok") is not True
     assert state(name)["coins"] == 500
 

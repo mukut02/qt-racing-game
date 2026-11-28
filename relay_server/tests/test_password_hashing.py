@@ -80,7 +80,8 @@ def test_low_iteration_hash_is_upgraded_when_policy_rises(monkeypatch):
     assert srv.parse_password_hash(_row("Racer1")["password_hash"])[0] == 2000
 
 
-def test_save_profile_with_legacy_password_also_migrates():
+def test_save_profile_with_legacy_password_also_migrates(monkeypatch):
+    monkeypatch.setenv("LEGACY_PASSWORD_SAVE", "1")
     _insert_legacy_user("OldTimer", "hunter22")
     res = srv.db_save_profile({"username": "OldTimer", "password": "hunter22", "coins": 10})
     assert res["ok"]
