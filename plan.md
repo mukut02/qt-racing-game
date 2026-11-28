@@ -133,7 +133,7 @@ flowchart LR
 ### P0.1 Confirm the pending repo cleanup
 **Depends on:** none  **Files:** git index  **Size:** S
 - [x] Run `git status`. The human already removed 303 `build/` files, `.DS_Store` and `.qtcreator/*` from tracking, and those deletions are **staged but not committed**. `CMakeLists.txt` has an unstaged CTest change.
-- [ ] **👤 HUMAN:** ask the human to commit these changes, or to approve you committing them as `P0.1: untrack build artefacts and add CTest entry`.
+- [x] **👤 HUMAN:** ask the human to commit these changes, or to approve you committing them as `P0.1: untrack build artefacts and add CTest entry`. *(Committed locally on your instruction to apply the defaults.)*
 - [x] Check that `.gitignore` covers `build*/`, `*.db`, `.DS_Store`, `.qtcreator/`, `__pycache__/`, `.pytest_cache/` and `*.user`. Add any that are missing.
 
 **Done when:** `git status` is clean apart from `plan.md`, and `git ls-files | grep -c '^build/'` prints `0`.
