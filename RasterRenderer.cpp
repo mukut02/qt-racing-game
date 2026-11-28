@@ -35,7 +35,7 @@ void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int scr
     painter.setRenderHint(QPainter::Antialiasing, false);
     painter.setRenderHint(QPainter::SmoothPixmapTransform, false);
 
-    const PlayerCar& player = engine.getPlayer();
+    const PlayerCar& player = engine.getRenderPlayer();
 
     // Smooth camera heading offset for backdrop parallax
     const RoadSegment& currentSeg = engine.getTrack().findSegment(player.worldZ);
@@ -165,7 +165,7 @@ void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int scr
 void RasterRenderer::renderBackdrop(QPainter& p, const GameEngine& engine, int w, int h) {
     const TrackTheme theme = engine.getCurrentTheme();
     const TimeOfDay tod = engine.getTimeOfDay();
-    const PlayerCar& player = engine.getPlayer();
+    const PlayerCar& player = engine.getRenderPlayer();
 
     qreal horizonY = (h * 0.42);
     qreal pitchOffset = player.pitchG * 140.0;
@@ -243,7 +243,7 @@ void RasterRenderer::renderApproachingMountains(QPainter& p, const GameEngine& e
 
     const TrackTheme theme = engine.getCurrentTheme();
     const TimeOfDay tod = engine.getTimeOfDay();
-    const PlayerCar& player = engine.getPlayer();
+    const PlayerCar& player = engine.getRenderPlayer();
     qreal worldZ = player.worldZ;
     qreal speed = player.speed;
 
@@ -521,7 +521,7 @@ void RasterRenderer::renderApproachingMountains(QPainter& p, const GameEngine& e
 
 void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, int h, bool isMirror, qreal mirrorOffsetAngle) {
     const Track& track = engine.getTrack();
-    const PlayerCar& player = engine.getPlayer();
+    const PlayerCar& player = engine.getRenderPlayer();
     int segLen = track.getInfo().segmentLength;
     qreal roadWidth = track.getInfo().roadWidth;
     int laneCount = 4;
@@ -628,7 +628,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
     // Pre-calculate nearest traffic lateral distance once per frame (hoisted out of road segment loop)
     qreal arMinLat = 9.9;
     if (!isMirror && player.arGuidesEnabled) {
-        for (const NPCCar& npc : engine.getTraffic()) {
+        for (const NPCCar& npc : engine.getRenderTraffic()) {
             qreal dz = npc.worldZ - player.worldZ;
             if (dz > 80.0 && dz < 1650.0) {
                 arMinLat = qMin(arMinLat, qAbs(npc.x - player.x));
@@ -1214,7 +1214,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
 void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine, int w, int h, bool isMirror, qreal mirrorOffsetAngle) {
     Q_UNUSED(mirrorOffsetAngle);
     const Track& track = engine.getTrack();
-    const PlayerCar& player = engine.getPlayer();
+    const PlayerCar& player = engine.getRenderPlayer();
     int segLen = track.getInfo().segmentLength;
 
     // Use road segments already projected along curves and hills by renderRoad!
@@ -1300,7 +1300,7 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
     }
 
     // 2. Traffic Vehicles positioned strictly on the curved road surface
-    const QVector<NPCCar>& traffic = engine.getTraffic();
+    const QVector<NPCCar>& traffic = engine.getRenderTraffic();
     int totalTrackLen = track.trackLength();
     qreal camZ = player.worldZ;
 
@@ -1731,7 +1731,7 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
 }
 
 void RasterRenderer::renderSideWindowsAndAdjacentCars(QPainter& p, const GameEngine& engine, int w, int h) {
-    const PlayerCar& player = engine.getPlayer();
+    const PlayerCar& player = engine.getRenderPlayer();
 
     // Quarter window geometry for clipping
     QPolygon leftWin;
@@ -1770,7 +1770,7 @@ void RasterRenderer::renderSideWindowsAndAdjacentCars(QPainter& p, const GameEng
     p.restore();
 
     // Vehicles actively pulling alongside or passing right outside driver & passenger side glass
-    const QVector<NPCCar>& traffic = engine.getTraffic();
+    const QVector<NPCCar>& traffic = engine.getRenderTraffic();
     int totalTrackLen = engine.getTrack().trackLength();
 
     for (const NPCCar& npc : traffic) {
@@ -1813,8 +1813,8 @@ void RasterRenderer::renderSideWindowsAndAdjacentCars(QPainter& p, const GameEng
 }
 
 void RasterRenderer::renderSidewaysPOV(QPainter& p, const GameEngine& engine, int w, int h, bool lookLeft) {
-    const PlayerCar& player = engine.getPlayer();
-    const QVector<NPCCar>& traffic = engine.getTraffic();
+    const PlayerCar& player = engine.getRenderPlayer();
+    const QVector<NPCCar>& traffic = engine.getRenderTraffic();
     int totalTrackLen = engine.getTrack().trackLength();
 
     // 1. Panoramic Sky & Horizon Backdrop
@@ -2049,7 +2049,7 @@ void RasterRenderer::renderSidewaysPOV(QPainter& p, const GameEngine& engine, in
 }
 
 void RasterRenderer::renderDynamicGlassReflections(QPainter& p, const GameEngine& engine, int w, int h) {
-    const PlayerCar& player = engine.getPlayer();
+    const PlayerCar& player = engine.getRenderPlayer();
 
     // 1. Dynamic Sun Glare Flare sweep on curves
     if (engine.getTimeOfDay() != TIME_NIGHT) {
@@ -2080,7 +2080,7 @@ void RasterRenderer::renderDynamicGlassReflections(QPainter& p, const GameEngine
 void RasterRenderer::renderAnimatedWipers(QPainter& p, const GameEngine& engine, int w, int h, int dashX, int dashY) {
     Q_UNUSED(w);
     Q_UNUSED(h);
-    const PlayerCar& player = engine.getPlayer();
+    const PlayerCar& player = engine.getRenderPlayer();
     const QImage& wiper = RasterAssets::instance().getWiperBlade();
 
     // Left Driver Wiper Arm
@@ -2101,7 +2101,7 @@ void RasterRenderer::renderAnimatedWipers(QPainter& p, const GameEngine& engine,
 void RasterRenderer::renderWindshieldHolographicHUD(QPainter& p, const GameEngine& engine, int w, int h, int dashX, int dashY) {
     Q_UNUSED(w);
     Q_UNUSED(h);
-    const PlayerCar& player = engine.getPlayer();
+    const PlayerCar& player = engine.getRenderPlayer();
 
     // Professional Supercar / Fighter Jet Holographic HUD projected on windshield
     int hudX = dashX + 375;
@@ -2322,7 +2322,7 @@ void RasterRenderer::renderSideMirrors(QPainter& p, const GameEngine& engine, in
         p.drawPath(shellPath);
 
         // Outer Amber LED turn repeater indicator strip
-        QColor indCol = (engine.getPlayer().steerAngle < -0.15) ? QColor(255, 175, 20) : QColor(220, 160, 40, 110);
+        QColor indCol = (engine.getRenderPlayer().steerAngle < -0.15) ? QColor(255, 175, 20) : QColor(220, 160, 40, 110);
         p.setBrush(indCol);
         p.setPen(Qt::NoPen);
         p.drawRoundedRect(QRectF(lx + 3, ly + mh * 0.35, 5, mh * 0.32), 2, 2);
@@ -2421,7 +2421,7 @@ void RasterRenderer::renderSideMirrors(QPainter& p, const GameEngine& engine, in
         p.drawPath(shellPath);
 
         // Outer Amber LED turn repeater indicator strip
-        QColor indCol = (engine.getPlayer().steerAngle > 0.15) ? QColor(255, 175, 20) : QColor(220, 160, 40, 110);
+        QColor indCol = (engine.getRenderPlayer().steerAngle > 0.15) ? QColor(255, 175, 20) : QColor(220, 160, 40, 110);
         p.setBrush(indCol);
         p.setPen(Qt::NoPen);
         p.drawRoundedRect(QRectF(rx + mw - 8, ry + mh * 0.35, 5, mh * 0.32), 2, 2);
@@ -2502,7 +2502,7 @@ void RasterRenderer::renderSideMirrors(QPainter& p, const GameEngine& engine, in
 }
 
 void RasterRenderer::renderCockpit(QPainter& p, const GameEngine& engine, int w, int h) {
-    const PlayerCar& player = engine.getPlayer();
+    const PlayerCar& player = engine.getRenderPlayer();
 
     int pitchOffset = qRound(player.pitchG * 90.0);
     int rollOffset = qRound(player.rollG * 60.0);
@@ -2529,14 +2529,14 @@ void RasterRenderer::renderCockpit(QPainter& p, const GameEngine& engine, int w,
 }
 
 void RasterRenderer::renderRearCockpitView(QPainter& p, const GameEngine& engine, int w, int h) {
-    const PlayerCar& player = engine.getPlayer();
+    const PlayerCar& player = engine.getRenderPlayer();
     int vibY = (player.vibration > 0) ? (QRandomGenerator::global()->generate() % 4 - 2) : 0;
     const QImage& rearDash = RasterAssets::instance().getRearCockpitView();
     p.drawImage(QRect(0, vibY, w, h), rearDash);
 }
 
 void RasterRenderer::renderDashboardInstruments(QPainter& p, const GameEngine& engine, int dashX, int dashY, int w, int h) {
-    const PlayerCar& player = engine.getPlayer();
+    const PlayerCar& player = engine.getRenderPlayer();
     const RasterAssets& assets = RasterAssets::instance();
     bool isNight = (engine.getTimeOfDay() == TIME_NIGHT);
 
@@ -2646,7 +2646,7 @@ void RasterRenderer::renderInfotainmentScreen(QPainter& p, const GameEngine& eng
     p.fillRect(screenRect, QColor(8, 12, 18));
 
     const InfotainmentState& info = engine.getInfotainment();
-    const PlayerCar& player = engine.getPlayer();
+    const PlayerCar& player = engine.getRenderPlayer();
 
     int sx = screenRect.left();
     int sy = screenRect.top();
@@ -3027,7 +3027,7 @@ void RasterRenderer::renderInfotainmentScreen(QPainter& p, const GameEngine& eng
         p.setPen(Qt::NoPen);
         p.drawEllipse(QPointF(rx + player.x * 24.0, radarRect.bottom() - 15), 5, 5);
 
-        for (const NPCCar& npc : engine.getTraffic()) {
+        for (const NPCCar& npc : engine.getRenderTraffic()) {
             qreal relZ = npc.worldZ - player.worldZ;
             if (relZ > 0 && relZ < 2400) {
                 qreal dotY = (radarRect.bottom() - 15) - (relZ / 2400.0) * (radarRect.height() - 30);
@@ -3115,7 +3115,7 @@ void RasterRenderer::renderInfotainmentScreen(QPainter& p, const GameEngine& eng
 }
 
 void RasterRenderer::renderSteeringWheel(QPainter& p, const GameEngine& engine, int w, int h) {
-    const PlayerCar& player = engine.getPlayer();
+    const PlayerCar& player = engine.getRenderPlayer();
     const QImage& wheel = RasterAssets::instance().getSteeringWheel();
 
     qreal wheelKick = 0;
@@ -3156,7 +3156,7 @@ void RasterRenderer::renderSteeringWheel(QPainter& p, const GameEngine& engine, 
 }
 
 void RasterRenderer::renderWindshieldEffects(QPainter& p, const GameEngine& engine, int w, int h) {
-    const PlayerCar& player = engine.getPlayer();
+    const PlayerCar& player = engine.getRenderPlayer();
 
     // High speed blur
     if (player.speed > 200) {
@@ -3293,7 +3293,7 @@ void RasterRenderer::renderWindshieldEffects(QPainter& p, const GameEngine& engi
 }
 
 void RasterRenderer::renderSportPedals(QPainter& p, const GameEngine& engine, int w, int h) {
-    const PlayerCar& player = engine.getPlayer();
+    const PlayerCar& player = engine.getRenderPlayer();
     bool isGas = player.isAccelerating;
     bool isBrake = player.isBraking;
 
@@ -3420,7 +3420,7 @@ void RasterRenderer::renderSportPedals(QPainter& p, const GameEngine& engine, in
 
 void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int h) {
     Q_UNUSED(h);
-    const PlayerCar& player = engine.getPlayer();
+    const PlayerCar& player = engine.getRenderPlayer();
 
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
@@ -3920,7 +3920,7 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         p.drawText(QRectF(finPt.x() - 22, finPt.y() - 14, 44, 11), Qt::AlignCenter, "FIN");
 
         // Plot Rival Race Cars on the 2D Track Map
-        for (const NPCCar& npc : engine.getTraffic()) {
+        for (const NPCCar& npc : engine.getRenderTraffic()) {
             QPointF nPt = posOnCircuit(npc.worldZ);
             if (npc.isRemotePlayer) {
                 p.setBrush(QColor(0, 240, 255));
@@ -4136,7 +4136,7 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
 // Drawn in the world layer (under the cockpit) so they read as wind / motion blur.
 // ---------------------------------------------------------------------------
 void RasterRenderer::renderSpeedStreaks(QPainter& p, const GameEngine& engine, int w, int h) {
-    const PlayerCar& player = engine.getPlayer();
+    const PlayerCar& player = engine.getRenderPlayer();
     if (player.speed < 140.0) return;
 
     qreal intensity = qBound(0.0, (player.speed - 140.0) / 140.0, 1.0);
@@ -4226,7 +4226,7 @@ void RasterRenderer::renderPostFX(QPainter& p, const GameEngine& engine, int w, 
 }
 
 void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& engine, int w, int h) {
-    const PlayerCar& player = engine.getPlayer();
+    const PlayerCar& player = engine.getRenderPlayer();
 
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
@@ -5089,7 +5089,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
 
 void RasterRenderer::renderThirdPersonHUD(QPainter& p, const GameEngine& engine, int w, int h) {
     Q_UNUSED(w);
-    const PlayerCar& player = engine.getPlayer();
+    const PlayerCar& player = engine.getRenderPlayer();
 
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);

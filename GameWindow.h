@@ -4,6 +4,7 @@
 #include <QWidget>
 #include <QTimer>
 #include <QElapsedTimer>
+#include "FixedStepper.h"
 #include <QKeyEvent>
 #include <QVector>
 #include <QPoint>
@@ -58,7 +59,7 @@ private:
     QTimer m_loopTimer;
     QElapsedTimer m_frameTimer;
     qreal m_lastDt = 0.016;
-    qreal m_smoothDt = 0.016;
+    FixedStepper m_stepper;   // turns real frame time into fixed 1/120 s simulation steps
     qreal m_menuAnimTime = 0.0;
 
     bool m_keyGas = false;

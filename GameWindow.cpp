@@ -144,9 +144,10 @@ void GameWindow::startTransitionToRace(bool resetPlayerFirst) {
 }
 
 void GameWindow::onGameLoop() {
-    qint64 elapsedMs = m_frameTimer.restart();
-    qreal rawDt = elapsedMs / 1000.0;
-    if (rawDt > 0.05) rawDt = 0.05;
+    // Real elapsed time, measured precisely. Only the cap guards against huge stalls (window drag, breakpoint).
+    const qint64 elapsedNs = m_frameTimer.nsecsElapsed();
+    m_frameTimer.restart();
+    qreal rawDt = qMin(elapsedNs / 1.0e9, 0.25);
 
     if (m_authErrorTimer > 0) {
         m_authErrorTimer -= rawDt;
@@ -155,10 +156,8 @@ void GameWindow::onGameLoop() {
         m_garageBannerTimer -= rawDt;
     }
 
-    // High-framerate responsive delta filter
-    if (m_smoothDt <= 0.001) m_smoothDt = 0.0166;
-    m_smoothDt = m_smoothDt * 0.35 + qBound(0.004, rawDt, 0.040) * 0.65;
-    qreal dt = m_smoothDt;
+    // UI animation and presentation use the real frame time. The simulation uses fixed steps (below).
+    const qreal dt = qBound(0.001, rawDt, 0.05);
     m_lastDt = dt;
     m_menuAnimTime += dt;
 
@@ -201,9 +200,15 @@ void GameWindow::onGameLoop() {
     }
 
     if (activeGameplay) {
-        if (!countdownLocked) {
-            m_engine.update(dt);
+        if (m_engine.isPaused()) {
+            m_stepper.reset();              // paused: no stepping and no banked time
+        } else if (!countdownLocked) {
+            const int steps = m_stepper.advance(rawDt);
+            for (int i = 0; i < steps; ++i) {
+                m_engine.update(GameEngine::kSimDt);
+            }
         }
+        m_engine.updateRenderState(m_stepper.alpha());
 
         const PlayerCar& p = m_engine.getPlayer();
         m_audio.updateEngine(p.rpm, p.isAccelerating, p.isBraking, p.speed);

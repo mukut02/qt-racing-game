@@ -5,6 +5,7 @@
 #include "GameData.h"
 #include "PlayerProfile.h"
 #include <QObject>
+#include <QRandomGenerator>
 #include <QVector>
 #include <QString>
 
@@ -248,6 +249,21 @@ public:
     void toggleCrtScanlines();
     void fieldRepair();
 
+    // Fixed-step simulation. update() must always be called with kSimDt; the window accumulates real
+    // time and steps the engine (see FixedStepper.h).
+    static constexpr qreal kSimDt = 1.0 / 120.0;
+
+    // Deterministic randomness. setSeed() pins the seed that the next resetPlayer() will use, so the same
+    // seed gives the same traffic grid. Without it, every race picks a fresh seed (logged at race start).
+    void setSeed(quint32 seed);
+    quint32 seed() const { return m_seed; }
+
+    // Render interpolation: after stepping, the window passes alpha = (leftover time / kSimDt). Renderers read
+    // getRenderPlayer()/getRenderTraffic(), which blend the previous and current simulation states.
+    void updateRenderState(qreal alpha);
+    const PlayerCar& getRenderPlayer() const { return m_renderAlpha < 0 ? m_player : m_renderPlayer; }
+    const QVector<NPCCar>& getRenderTraffic() const { return m_renderAlpha < 0 ? m_traffic : m_renderTraffic; }
+
     // Getters
     const Track& getTrack() const { return m_track; }
     const PlayerCar& getPlayer() const { return m_player; }
@@ -315,6 +331,22 @@ private:
     void updateTraffic(qreal dt);
     void checkCollisionsAndNearMisses(qreal dt);
     void spawnTraffic();
+
+    void seedGenerators();
+
+    // Simulation randomness (traffic, AI, damage). Cosmetic effects use m_fxRng so visuals never
+    // change the simulation's random sequence.
+    QRandomGenerator m_rng;
+    QRandomGenerator m_fxRng;
+    quint32 m_seed = 0;
+    bool m_seedPending = false;
+
+    // Previous/interpolated copies for fixed-step rendering. m_renderAlpha < 0 means "use the live state".
+    PlayerCar m_prevPlayer;
+    QVector<NPCCar> m_prevTraffic;
+    PlayerCar m_renderPlayer;
+    QVector<NPCCar> m_renderTraffic;
+    qreal m_renderAlpha = -1.0;
 
     Track m_track;
     PlayerCar m_player;

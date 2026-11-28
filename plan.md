@@ -434,22 +434,22 @@ docs/
 
 ### E3 Injectable, seedable RNG
 **Depends on:** E1  **Files:** `GameEngine.{h,cpp}`, `Track.cpp`, any other `QRandomGenerator::global()` users  **Size:** M
-- [ ] `GameEngine` owns a `QRandomGenerator m_rng`, with `void setSeed(quint32)` and `quint32 seed() const`. Pass it by reference into `Track` generation.
-- [ ] Sort the 55 `QRandomGenerator::global()` calls into three groups. Per-frame randomness in `RasterRenderer.cpp` also makes the screenshot tests flaky, so seed it too:
+- [x] `GameEngine` owns a `QRandomGenerator m_rng`, with `void setSeed(quint32)` and `quint32 seed() const`. Pass it by reference into `Track` generation. *(Track generation uses no randomness, so there was nothing to pass. Done early, as part of E4, because its determinism test needs it.)*
+- [ ] Sort the 55 `QRandomGenerator::global()` calls into three groups. *(Partly done: the 23 in `GameEngine.cpp` are now `m_rng`/`m_fxRng`. The other 32 (renderer, assets, window, audio, profile, network) remain.)* Per-frame randomness in `RasterRenderer.cpp` also makes the screenshot tests flaky, so seed it too:
   - **Simulation** (traffic, AI, track): use `m_rng`.
   - **Cosmetic only** (particles, UI shimmer): may use a separate `m_fxRng`, so visual effects don't change the simulation's random sequence.
   - **Security** (salts in `PlayerProfile`): use `QRandomGenerator::system()`.
-- [ ] Choose the race seed at race start and log it. Multiplayer hosts share it (**M5**).
+- [x] Choose the race seed at race start and log it. Multiplayer hosts share it (**M5**). *(`resetPlayer()` picks and logs a seed; `setSeed()` pins one. Sharing it is M5.)*
 - [ ] Test: the same seed gives the same track and the same rival spawn list.
 
 ### E4 Fixed physics timestep with render interpolation
 **Depends on:** T1 (E2 helps but isn't required, so this can run early in the priority lane)  **Files:** `GameWindow.cpp` (`onGameLoop`), `GameEngine.{h,cpp}`, renderer read sites  **Size:** M
-- [ ] Measure real elapsed time in `onGameLoop` with `QElapsedTimer`, then accumulate it and step `engine.update(kSimDt)` with `kSimDt = 1.0/120.0`. Cap the steps per frame at 8 so the game can't fall into a spiral of death.
-- [ ] Remove the variable-dt clamp `if (dt > 0.05)` from `GameEngine::update`, because the step size is now always fixed.
-- [ ] Keep a `prev` and `curr` copy of the state the renderer uses (player `z`, `x`, speed, camera shake, rival `z`/`x`). After stepping, set `alpha = accumulator / kSimDt` and have the renderer interpolate. Keep the interpolated values in a small `RenderState` struct.
-- [ ] Pause becomes "don't step the simulation" (used by **G5**).
-- [ ] Remove the old dt smoothing in the loop.
-- [ ] Test: simulate 10 s of identical inputs with frame times of 1/30, 1/60, 1/144 and jittered values. The final simulation state must be **bit-identical**.
+- [x] Measure real elapsed time in `onGameLoop` with `QElapsedTimer`, then accumulate it and step `engine.update(kSimDt)` with `kSimDt = 1.0/120.0`. Cap the steps per frame at 8 so the game can't fall into a spiral of death.
+- [x] Remove the variable-dt clamp `if (dt > 0.05)` from `GameEngine::update`, because the step size is now always fixed.
+- [x] Keep a `prev` and `curr` copy of the state the renderer uses (player `z`, `x`, speed, camera shake, rival `z`/`x`). After stepping, set `alpha = accumulator / kSimDt` and have the renderer interpolate. Keep the interpolated values in a small `RenderState` struct.
+- [x] Pause becomes "don't step the simulation" (used by **G5**).
+- [x] Remove the old dt smoothing in the loop.
+- [x] Test: simulate 10 s of identical inputs with frame times of 1/30, 1/60, 1/144 and jittered values. The final simulation state must be **bit-identical**.
 
 **Done when:** the test passes and the game feels the same as before at 60 fps (**👤 HUMAN** play-tests for 2 minutes).
 

@@ -14,3 +14,4 @@ endfunction()
 
 apex_add_test(tst_network_auth SOURCES tst_network_auth.cpp)
 apex_add_test(tst_profile SOURCES tst_profile.cpp)
+apex_add_test(tst_fixed_timestep SOURCES tst_fixed_timestep.cpp)

@@ -1,11 +1,25 @@
 #include "GameEngine.h"
 #include <QtMath>
 #include <QRandomGenerator>
+#include <QDebug>
 #include <algorithm>
+
+void GameEngine::seedGenerators() {
+    m_rng.seed(m_seed);
+    m_fxRng.seed(m_seed ^ 0x9E3779B9u);
+}
+
+void GameEngine::setSeed(quint32 seed) {
+    m_seed = seed;
+    m_seedPending = true;
+    seedGenerators();
+}
 
 GameEngine::GameEngine(QObject *parent)
     : QObject(parent)
 {
+    m_seed = QRandomGenerator::system()->generate();
+    seedGenerators();
     m_profile.load();
     m_player.selectedCar = m_profile.selectedCar;
     m_player.selectedEngine = m_profile.selectedEngine;
@@ -34,6 +48,15 @@ void GameEngine::setDifficulty(GameDifficulty diff) {
 }
 
 void GameEngine::resetPlayer() {
+    // A new race gets a new seed unless setSeed() pinned one. Logging it makes any race reproducible.
+    if (m_seedPending) {
+        m_seedPending = false;
+    } else {
+        m_seed = QRandomGenerator::system()->generate();
+    }
+    seedGenerators();
+    qInfo() << "[RACE] seed" << m_seed;
+    m_renderAlpha = -1.0;   // snapshots are stale after a reset; render the live state until the next step
     m_player.worldZ = 0;
     m_player.x = 0;
     m_player.speed = 0;
@@ -274,10 +297,43 @@ void GameEngine::setHorn(bool active) {
     m_keyHorn = active;
 }
 
+void GameEngine::updateRenderState(qreal alpha) {
+    alpha = qBound<qreal>(0.0, alpha, 1.0);
+    m_renderPlayer = m_player;
+    m_renderTraffic = m_traffic;
+
+    // A jump this large is a teleport (reset, respawn, recycled traffic): never blend across it.
+    constexpr qreal kTeleportZ = 5000.0;
+    auto lerp = [alpha](qreal prev, qreal cur) { return prev + (cur - prev) * alpha; };
+
+    if (qAbs(m_player.worldZ - m_prevPlayer.worldZ) < kTeleportZ) {
+        m_renderPlayer.worldZ = lerp(m_prevPlayer.worldZ, m_player.worldZ);
+        m_renderPlayer.x = lerp(m_prevPlayer.x, m_player.x);
+        m_renderPlayer.speed = lerp(m_prevPlayer.speed, m_player.speed);
+        m_renderPlayer.steerAngle = lerp(m_prevPlayer.steerAngle, m_player.steerAngle);
+        m_renderPlayer.pitchG = lerp(m_prevPlayer.pitchG, m_player.pitchG);
+        m_renderPlayer.rollG = lerp(m_prevPlayer.rollG, m_player.rollG);
+        m_renderPlayer.verticalOffset = lerp(m_prevPlayer.verticalOffset, m_player.verticalOffset);
+        m_renderPlayer.vibration = lerp(m_prevPlayer.vibration, m_player.vibration);
+    }
+    if (m_prevTraffic.size() == m_traffic.size()) {
+        for (int i = 0; i < m_traffic.size(); ++i) {
+            const NPCCar& prev = m_prevTraffic[i];
+            const NPCCar& cur = m_traffic[i];
+            if (prev.id != cur.id || qAbs(cur.worldZ - prev.worldZ) >= kTeleportZ) continue;
+            m_renderTraffic[i].worldZ = lerp(prev.worldZ, cur.worldZ);
+            m_renderTraffic[i].x = lerp(prev.x, cur.x);
+        }
+    }
+    m_renderAlpha = alpha;
+}
+
 void GameEngine::update(qreal dt) {
     if (m_paused) return;
 
-    if (dt > 0.05) dt = 0.05;
+    // Keep the state before this step so the renderer can interpolate between steps.
+    m_prevPlayer = m_player;
+    m_prevTraffic = m_traffic;
 
     m_player.lookingBack = m_keyLookBack;
     m_player.lookingLeft = m_keyLookLeft;
@@ -685,7 +741,7 @@ void GameEngine::updateGearAndRpm(qreal dt) {
     }
 
     if (m_player.isAccelerating && m_player.rpm > 7400) {
-        m_player.rpm = 7400 + (QRandomGenerator::global()->generate() % 200) - 100;
+        m_player.rpm = 7400 + (m_rng.generate() % 200) - 100;
     }
 
     if (m_player.gear != oldGear) {
@@ -696,20 +752,20 @@ void GameEngine::updateGearAndRpm(qreal dt) {
 void GameEngine::spawnCrashSparks(qreal z, qreal x, int count, bool isHeadOn, qreal severity) {
     for (int k = 0; k < count; ++k) {
         CrashSpark spark;
-        spark.worldZ = z + ((QRandomGenerator::global()->generateDouble() - 0.5) * 35.0);
-        spark.x = x + ((QRandomGenerator::global()->generateDouble() - 0.5) * 0.16);
-        spark.y = 80.0 + (QRandomGenerator::global()->generateDouble() * 110.0);
+        spark.worldZ = z + ((m_fxRng.generateDouble() - 0.5) * 35.0);
+        spark.x = x + ((m_fxRng.generateDouble() - 0.5) * 0.16);
+        spark.y = 80.0 + (m_fxRng.generateDouble() * 110.0);
 
-        qreal angle = QRandomGenerator::global()->generateDouble() * 2.0 * M_PI;
-        qreal speed = (160.0 + QRandomGenerator::global()->generateDouble() * 340.0) * severity;
+        qreal angle = m_fxRng.generateDouble() * 2.0 * M_PI;
+        qreal speed = (160.0 + m_fxRng.generateDouble() * 340.0) * severity;
 
         spark.vx = cos(angle) * speed * 0.003;
-        spark.vy = 90.0 + QRandomGenerator::global()->generateDouble() * 170.0; // Upward explosive arc
+        spark.vy = 90.0 + m_fxRng.generateDouble() * 170.0; // Upward explosive arc
         spark.vz = sin(angle) * speed * (isHeadOn ? -1.3 : 0.9);
-        spark.life = 0.45 + QRandomGenerator::global()->generateDouble() * 0.55;
+        spark.life = 0.45 + m_fxRng.generateDouble() * 0.55;
         spark.maxLife = spark.life;
         spark.type = (k % 4 == 0) ? 1 : ((k % 7 == 0) ? 2 : 0); // 0: spark, 1: glass shard, 2: smoke
-        spark.size = (spark.type == 2) ? 18.0 : (2.5 + QRandomGenerator::global()->generateDouble() * 3.5);
+        spark.size = (spark.type == 2) ? 18.0 : (2.5 + m_fxRng.generateDouble() * 3.5);
 
         m_sparks.append(spark);
     }
@@ -878,8 +934,8 @@ void GameEngine::spawnTraffic() {
             npc.x = laneCoords[0];
             npc.targetX = npc.x;
             npc.type = (i % 2 == 0) ? VEHICLE_SPORTS_RED : VEHICLE_SEDAN_SILVER;
-            npc.speed = 115.0 + speedDelta + (QRandomGenerator::global()->generate() % 30);
-            curZ += 450.0 + (QRandomGenerator::global()->generate() % 350);
+            npc.speed = 115.0 + speedDelta + (m_rng.generate() % 30);
+            curZ += 450.0 + (m_rng.generate() % 350);
         } else {
             // Forward lane with anti-block guarantee: pick a lane that avoids 3-wide blocks
             int lane = 1 + (i % 3);
@@ -890,20 +946,20 @@ void GameEngine::spawnTraffic() {
 
             if (lane == 1) {
                 npc.type = (i % 2 == 0) ? VEHICLE_SPORTS_RED : VEHICLE_SEDAN_SILVER;
-                npc.speed = 148.0 + speedDelta + (QRandomGenerator::global()->generate() % 25);
+                npc.speed = 148.0 + speedDelta + (m_rng.generate() % 25);
             } else if (lane == 3) {
                 npc.type = (i % 2 == 0) ? VEHICLE_TRUCK_SEMI : VEHICLE_COMPACT_BLUE;
-                npc.speed = 88.0 + speedDelta + (QRandomGenerator::global()->generate() % 18);
+                npc.speed = 88.0 + speedDelta + (m_rng.generate() % 18);
             } else {
                 npc.type = (i % 2 == 0) ? VEHICLE_SUV_BLACK : VEHICLE_SEDAN_SILVER;
-                npc.speed = 118.0 + speedDelta + (QRandomGenerator::global()->generate() % 22);
+                npc.speed = 118.0 + speedDelta + (m_rng.generate() % 22);
             }
 
             // Varied distance spreading across the full forward road
             if (i % 2 == 0) {
-                curZ += 320.0 + (QRandomGenerator::global()->generate() % 180);
+                curZ += 320.0 + (m_rng.generate() % 180);
             } else {
-                curZ += 680.0 + (QRandomGenerator::global()->generate() % 350);
+                curZ += 680.0 + (m_rng.generate() % 350);
             }
         }
 
@@ -1260,7 +1316,7 @@ void GameEngine::updateTraffic(qreal dt) {
 
             // Once oncoming car passes behind player (-3000m, well past mirror range), recycle ahead far on horizon
             if (relDist < -3000) {
-                npc.worldZ = m_player.worldZ + 16000 + (QRandomGenerator::global()->generate() % 10000);
+                npc.worldZ = m_player.worldZ + 16000 + (m_rng.generate() % 10000);
                 if (npc.worldZ >= totalTrackLen) npc.worldZ -= totalTrackLen;
                 npc.assignedLane = 0;
                 npc.x = laneCoords[0];
@@ -1306,10 +1362,10 @@ void GameEngine::updateTraffic(qreal dt) {
 
             // Continuous recycling: when car falls far behind (-4500m, receding completely out of mirrors), recycle far ahead
             if (relDist < -4500) {
-                npc.worldZ = m_player.worldZ + 14000 + (QRandomGenerator::global()->generate() % 9000);
+                npc.worldZ = m_player.worldZ + 14000 + (m_rng.generate() % 9000);
                 if (npc.worldZ >= totalTrackLen) npc.worldZ -= totalTrackLen;
 
-                int lane = 1 + (QRandomGenerator::global()->generate() % 3);
+                int lane = 1 + (m_rng.generate() % 3);
                 npc.assignedLane = lane;
                 npc.x = laneCoords[lane];
                 npc.targetX = npc.x;
@@ -1393,7 +1449,7 @@ void GameEngine::updateTraffic(qreal dt) {
 
                 if (curLane == 1) newLane = 2;
                 else if (curLane == 3) newLane = 2;
-                else newLane = (QRandomGenerator::global()->generate() % 2 == 0) ? 1 : 3;
+                else newLane = (m_rng.generate() % 2 == 0) ? 1 : 3;
 
                 npc.assignedLane = newLane;
                 npc.targetX = laneCoords[newLane];
@@ -1461,7 +1517,7 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
 
             if (npc.isOncoming) {
                 // 1. Violent Head-On Crash (Delta V > 200 km/h)
-                damageTaken = 48 + (QRandomGenerator::global()->generate() % 14);
+                damageTaken = 48 + (m_rng.generate() % 14);
                 m_player.speed = qMin(30.0, m_player.speed * 0.20);
                 m_player.impactCameraShake = 1.0;
                 m_player.pitchG = -0.85;
@@ -1480,7 +1536,7 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
                 spawnCrashSparks((m_player.worldZ + npc.worldZ) / 2.0, (m_player.x + npc.x) / 2.0, 48, true, 1.2);
             } else if (deltaV > 110) {
                 // 2. High-Speed Rear-End Collision
-                damageTaken = 28 + (QRandomGenerator::global()->generate() % 10);
+                damageTaken = 28 + (m_rng.generate() % 10);
                 m_player.speed = qMax(35.0, m_player.speed * 0.42);
                 m_player.impactCameraShake = 0.80;
                 m_player.pitchG = -0.65;
@@ -1499,7 +1555,7 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
                 spawnCrashSparks((m_player.worldZ + npc.worldZ) / 2.0, (m_player.x + npc.x) / 2.0, 36, false, 1.0);
             } else {
                 // 3. Glancing Sideswipe Scrape
-                damageTaken = 9 + (QRandomGenerator::global()->generate() % 6);
+                damageTaken = 9 + (m_rng.generate() % 6);
                 m_player.speed = qMax(25.0, m_player.speed * 0.84);
                 m_player.impactCameraShake = 0.45;
                 m_player.rollG = (lateralOffset >= 0 ? 0.35 : -0.35);
