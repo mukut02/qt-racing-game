@@ -28,3 +28,11 @@ async def test_web_root_can_be_overridden(server, tmp_path, monkeypatch):
 def test_default_web_root_is_the_sibling_web_folder(monkeypatch):
     monkeypatch.delenv("APEX_WEB_ROOT", raising=False)
     assert srv.web_root().endswith("/web")
+
+
+async def test_shared_physics_module_is_served_as_javascript(server):
+    from conftest import http_request
+    status, body = await http_request(server, "GET", "/js/physics.js")
+    assert status == 200 and b"export function step" in body
+    assert (await http_request(server, "GET", "/js/nope.js"))[0] == 404
+    assert (await http_request(server, "GET", "/js/../apex_relay_server.py"))[0] == 404

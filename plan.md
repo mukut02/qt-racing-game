@@ -485,11 +485,12 @@ docs/
 - [x] Remove the "must match … in GameData.h and web_game.html" comments, and retire the parity rule in section 0.3. *(Retired for game data; physics constants stay mirrored until E9.)*
 
 ### E9 Web physics parity
-> **Blocked on a decision (found while starting it):** the web `updatePhysics` has diverged from the C++ engine. Steering, drag, gravity on slopes, braking and handbrake rates, off-road drag and the crest-hop constants all differ, and it reads page globals (`keys`, `traffic`, `mpState`). A golden-trace match would fail today, and making it pass means changing web gameplay. 👤 Decide: make the web match C++ (then extract `web/js/physics.js`), or accept two physics models and drop E9.
+> **Decision made (rewrite the web physics to match C++, per the Opus review). Done: `web/js/physics.js` reproduces the desktop trace bit for bit over 1,200 ticks. Web tracks are still much shorter than desktop; see `MIN_RACE_SECONDS` in the server.**
+> *(Earlier note)* **Blocked on a decision (found while starting it):** the web `updatePhysics` has diverged from the C++ engine. Steering, drag, gravity on slopes, braking and handbrake rates, off-road drag and the crest-hop constants all differ, and it reads page globals (`keys`, `traffic`, `mpState`). A golden-trace match would fail today, and making it pass means changing web gameplay. 👤 Decide: make the web match C++ (then extract `web/js/physics.js`), or accept two physics models and drop E9.
 **Depends on:** E8, E5  **Files:** `web/`, `tests/`  **Size:** M (optional)
-- [ ] Move the web physics into `web/js/physics.js` as an ES module with no DOM access.
-- [ ] Add a golden trace: the C++ test writes speed and z per tick for a fixed input script to `tests/golden/physics_trace.csv`, and a Node test (`node --test`) runs the JS physics on the same inputs and compares within a tolerance.
-- [ ] Add it to CI. Node is already on the GitHub runners.
+- [x] Move the web physics into `web/js/physics.js` as an ES module with no DOM access.
+- [x] Add a golden trace: the C++ test writes speed and z per tick for a fixed input script to `tests/golden/physics_trace.csv`, and a Node test (`node --test`) runs the JS physics on the same inputs and compares within a tolerance.
+- [x] Add it to CI. *(Not run on GitHub: nothing is pushed.)* Node is already on the GitHub runners.
 
 ---
 

@@ -1469,6 +1469,16 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
         await send_http_response(writer, "404 Not Found", "text/plain; charset=utf-8", b"Not Found")
         return "CLOSED"
 
+    if path.startswith("/js/") and method == "GET":
+        name = os.path.basename(path[len("/js/"):])
+        fpath = os.path.join(web_root(), "js", name)
+        if name.endswith(".js") and os.path.isfile(fpath):
+            with open(fpath, "rb") as f:
+                await send_http_response(writer, "200 OK", "text/javascript; charset=utf-8", f.read())
+            return "CLOSED"
+        await send_http_response(writer, "404 Not Found", "text/plain; charset=utf-8", b"Not Found")
+        return "CLOSED"
+
     if path.startswith("/assets/"):
         fname = os.path.basename(path[len("/assets/"):])
         if fname.endswith(".png"):

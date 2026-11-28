@@ -65,6 +65,16 @@ jobs:
           path: ${{ runner.temp }}/determinism-${{ runner.os }}.txt
           if-no-files-found: warn
 
+  web-physics:
+    name: Web physics replay (Node)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: node --test tests/js/physics.test.mjs
+
   determinism-compare:
     name: Cross-OS determinism (warning only)
     needs: cpp

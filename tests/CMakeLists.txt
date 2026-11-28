@@ -61,3 +61,10 @@ add_executable(tst_damage tst_damage.cpp)
 target_link_libraries(tst_damage PRIVATE apex_sim Qt6::Test apex_warnings)
 add_test(NAME tst_damage COMMAND tst_damage)
 set_tests_properties(tst_damage PROPERTIES ENVIRONMENT "APEX_DB_PATH=${CMAKE_CURRENT_BINARY_DIR}/tst_damage.db;APEX_PBKDF2_ITERATIONS=1000" TIMEOUT 60)
+
+# Writes/checks tests/golden/*.csv, the trace that web/js/physics.js is replayed against (plan E9).
+add_executable(tst_physics_golden tst_physics_golden.cpp)
+target_compile_definitions(tst_physics_golden PRIVATE GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/golden")
+target_link_libraries(tst_physics_golden PRIVATE apex_sim Qt6::Test apex_warnings)
+add_test(NAME tst_physics_golden COMMAND tst_physics_golden)
+set_tests_properties(tst_physics_golden PROPERTIES ENVIRONMENT "APEX_DB_PATH=${CMAKE_CURRENT_BINARY_DIR}/tst_physics_golden.db;APEX_PBKDF2_ITERATIONS=1000" TIMEOUT 60)

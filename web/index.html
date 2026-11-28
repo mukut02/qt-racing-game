@@ -127,6 +127,7 @@ const ECONOMY = { startingCoins: 500, basePayouts: [], defaultPayout: 70, cleanR
                   difficultyMultipliers: [1, 1.5, 2.5], multiplayerMultiplier: 1.25 };
 
 async function loadGameData() {
+  Physics = await import('/js/physics.js');
   const get = async name => {
     const res = await fetch(`/data/${name}.json`);
     if (!res.ok) throw new Error(`Could not load /data/${name}.json (${res.status})`);
@@ -602,6 +603,11 @@ function getRaceStandings() {
   return list;
 }
 
+// Shared physics (web/js/physics.js), loaded at start-up by loadGameData().
+let Physics = null;
+const physState = { worldZ: 0, x: 0, speed: 0, steerAngle: 0, slipAngle: 0, isHandbraking: false, isOffroad: false };
+let physTrack = null, physTrackSource = null, physAccumulator = 0;
+
 function updatePhysics(dt) {
   if (mpState.countdown > 0) {
     mpState.countdown -= dt;
@@ -617,55 +623,40 @@ function updatePhysics(dt) {
   const nextSeg = getSegment(player.worldZ + SEG_LEN);
   const slope = (nextSeg.elevation - curSeg.elevation) / SEG_LEN;
 
-  // 1. Steering & ADAS Assist
-  let steerInput = 0;
-  if (keys.left) steerInput -= 1;
-  if (keys.right) steerInput += 1;
-
-  if (player.adasEnabled && steerInput === 0 && player.speed > 40) {
-    // ADAS obstacle scan ahead
-    let blocked = false;
+  // 1. Player physics: the shared, pure module (web/js/physics.js) steps at a fixed 1/120 s like the desktop game.
+  // ADAS is web-only, so it is applied here as a digital steering override before the shared step.
+  let left = !!keys.left, right = !!keys.right;
+  if (player.adasEnabled && !left && !right && player.speed > 40) {
     for (const npc of traffic) {
       const dz = npc.worldZ - player.worldZ;
       if (dz > 0 && dz < 750 && Math.abs(npc.x - player.x) < 0.23) {
-        blocked = true;
-        steerInput = (player.x > 0) ? -0.65 : 0.65;
+        if (player.x > 0) left = true; else right = true;
         break;
       }
     }
   }
-
-  const steerSpeed = 3.2 * player.gripMult;
-  player.steerAngle += (steerInput - player.steerAngle) * Math.min(1, steerSpeed * dt);
-  player.x += player.steerAngle * player.gripMult * (Math.max(40, player.speed) / 130) * 1.45 * dt;
-  // Centrifugal curve pull
-  player.x -= curSeg.curve * (player.speed / player.maxSpeed) * 0.42 * dt;
-  player.x = Math.max(-1.25, Math.min(1.25, player.x));
-
-  // 2. Throttle, Engine Torque Band & Braking
-  let accel = 0;
-  if (keys.up && !player.raceFinished) {
-    const topRef = Math.max(215, player.maxSpeed + 18);
-    const powerFactor = Math.max(0.38, Math.min(1.0, 1.0 - (player.speed / topRef)));
-    const bandBonus = (player.speed < 95) ? player.lowTorque : ((player.speed > 130) ? player.highBoost : player.lowTorque * 0.35);
-    accel = (player.accelRate + bandBonus) * powerFactor;
-    player.boostBar = Math.min(1, player.boostBar + 1.2 * dt);
-  } else {
-    player.boostBar = Math.max(0, player.boostBar - 2.2 * dt);
+  const physInput = { throttle: !!keys.up && !player.raceFinished, brake: !!keys.down, left, right, handbrake: !!keys.space };
+  if (physTrackSource !== trackSegments) {
+    physTrackSource = trackSegments;
+    physTrack = Physics.makeTrack(SEG_LEN, trackSegments, { wrap: false });   // the web race track is not a closed loop
   }
-
-  if (keys.down) accel -= 98;
-  if (keys.space) accel -= 145;
-  if (Math.abs(player.x) > 1.02) accel -= 60; // Off-road drag
-  accel -= (0.00018 * player.speed * player.speed + 4.0 + slope * 0.045);
-
-  player.speed = Math.max(0, Math.min(player.maxSpeed, player.speed + accel * dt));
-  const worldSpeed = (player.speed > 0.2) ? ((player.speed / 3.6) * TUNING.kWorldUnitsPerMps + TUNING.kLowSpeedFlowBoost * Math.min(1, player.speed / TUNING.kLowSpeedBlendKmh)) * dt : 0;
+  const physParams = { accelRate: player.accelRate, maxSpeed: player.maxSpeed, gripMultiplier: player.gripMult,
+                       lowSpeedTorqueBonus: player.lowTorque, highSpeedBoostBonus: player.highBoost, brakeRate: 95 };
+  Object.assign(physState, { worldZ: player.worldZ, x: player.x, speed: player.speed, steerAngle: player.steerAngle });
+  physAccumulator = Math.min(physAccumulator + dt, Physics.TUNING.kSimDt * 8);
+  const startZ = physState.worldZ;
+  while (physAccumulator >= Physics.TUNING.kSimDt) {
+    Physics.step(physState, physInput, physTrack, physParams, Physics.TUNING.kSimDt);
+    physAccumulator -= Physics.TUNING.kSimDt;
+  }
+  player.x = physState.x; player.speed = physState.speed; player.steerAngle = physState.steerAngle;
+  const worldSpeed = physState.worldZ - startZ;
+  player.boostBar = physInput.throttle ? Math.min(1, player.boostBar + 1.2 * dt) : Math.max(0, player.boostBar - 2.5 * dt);
 
   if (!player.raceFinished && (keys.up || player.speed > 1)) {
     player.raceTime += dt;
   }
-  player.worldZ += worldSpeed;
+  player.worldZ = physState.worldZ;
   player.distanceKm += (player.speed / 3600) * dt;
   player.score += Math.floor((player.speed / 3600) * dt * 320);
 
