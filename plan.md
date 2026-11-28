@@ -802,9 +802,9 @@ docs/
 
 ### R2 Cache static layers
 **Depends on:** R1  **Size:** M
-- [ ] Cache the sky and backdrop per theme, time of day and resolution. Cache HUD frames, dial faces and gradients as `QImage`s.
-- [ ] Invalidate caches on resize, theme or time-of-day change, and HUD scale change.
-- [ ] Measure before and after with R1, and record the numbers in the log.
+- [ ] *(Tried and not merged: caching the scaled sky panorama changed 10% of the pixels (pitch slides the image instead of stretching it) and saved only about 0.1 ms of the 3.3 ms the backdrop stage takes. The time is in the mountains and cloud drawing, not the scaling. HUD frames, dial faces and gradients were not attempted.)* Cache the sky and backdrop per theme, time of day and resolution. Cache HUD frames, dial faces and gradients as `QImage`s.
+- [ ] *(Nothing to invalidate: no cache was kept.)* Invalidate caches on resize, theme or time-of-day change, and HUD scale change.
+- [x] Measure before and after with R1, and record the numbers in the log. *(Release, offscreen, 1280x720, 6 s autopilot: 13.3 ms per frame before and after; backdrop stage 3.30 ms before, 3.20 ms after. Per-section breakdown: backdrop 3.3, road 3.1, hud 2.5, cars 2.3, scenery 1.1, postfx 0.6, mirrors 0.6 ms.)*
 
 ### R3 Asset generation cache
 **Depends on:** R1  **Size:** S
