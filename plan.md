@@ -368,10 +368,10 @@ docs/
 
 ### S7 Account management
 **Depends on:** S3  **Files:** server, both clients  **Size:** M
-- [ ] `POST /api/account/delete` requires a token and the current password. Delete or anonymise `race_history`, and return the result.
-- [ ] `POST /api/account/password` changes the password (token plus old password) and revokes the other sessions.
-- [ ] **❓DECIDE** a recovery method. There is no email in the data model. The recommendation is **recovery codes**: show 1 code once at registration, store only its PBKDF2 hash, and let it set a new password. The alternative is to add an email and a mail provider, which costs money and needs a GDPR review.
-- [ ] Add UI entries in the Profile screen (**G3**).
+- [x] `POST /api/account/delete` requires a token and the current password. Delete or anonymise `race_history`, and return the result.
+- [x] `POST /api/account/password` changes the password (token plus old password) and revokes the other sessions.
+- [x] **❓DECIDE** a recovery method. *(Plan default applied: recovery codes, no email.)* There is no email in the data model. The recommendation is **recovery codes**: show 1 code once at registration, store only its PBKDF2 hash, and let it set a new password. The alternative is to add an email and a mail provider, which costs money and needs a GDPR review.
+- [ ] Add UI entries in the Profile screen (**G3**). *(Not done: the Profile screen does not exist yet. For now the web client shows the recovery code once in the banner after registering.)*
 
 ### S8 LAN and room password challenge
 **Depends on:** S2  **Files:** `NetworkManager.cpp`, server WebSocket rooms, `web_game.html`  **Size:** M

@@ -303,8 +303,13 @@ def _migration_2_sessions(conn):
     conn.execute("CREATE INDEX idx_sessions_username ON sessions (username)")
 
 
+def _migration_3_recovery_codes(conn):
+    """Recovery codes: only a PBKDF2 hash of the one-time code is stored ('' = the account has none yet)."""
+    conn.execute("ALTER TABLE users ADD COLUMN recovery_hash TEXT NOT NULL DEFAULT ''")
+
+
 # Ordered list: MIGRATIONS[i] upgrades the schema from version i to i + 1. Append only, never edit.
-MIGRATIONS = [_migration_1_base_schema, _migration_2_sessions]
+MIGRATIONS = [_migration_1_base_schema, _migration_2_sessions, _migration_3_recovery_codes]
 _MIGRATED_PATHS = set()
 
 
@@ -521,6 +526,108 @@ def legacy_password_saves_enabled() -> bool:
     return os.environ.get("LEGACY_PASSWORD_SAVE") == "1"
 
 
+# ----------------------------------------------------------------------------
+#  Account management (plan S7). No email exists in the data model, so recovery uses a one-time code shown
+#  once at registration (and again whenever the player regenerates it with their password).
+# ----------------------------------------------------------------------------
+RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"      # no 0/O/1/I to avoid misreading
+
+
+def new_recovery_code() -> str:
+    raw = "".join(secrets.choice(RECOVERY_ALPHABET) for _ in range(16))
+    return "-".join(raw[i:i + 4] for i in range(0, 16, 4))
+
+
+def normalise_recovery_code(code) -> str:
+    return re.sub(r"[^A-Z0-9]", "", code.upper()) if isinstance(code, str) else ""
+
+
+def set_recovery_code(conn, user_id: int) -> str:
+    code = new_recovery_code()
+    conn.execute("UPDATE users SET recovery_hash = ? WHERE id = ?", (hash_password(normalise_recovery_code(code)), user_id))
+    return code
+
+
+def _valid_new_password(pw) -> bool:
+    return isinstance(pw, str) and PASSWORD_MIN <= len(pw) <= PASSWORD_MAX
+
+
+def db_delete_account(token: str, password: str) -> dict:
+    """Deletes the account, its sessions and its race history. Needs a valid token AND the current password."""
+    conn = get_db()
+    try:
+        row = authenticate_token(conn, token)
+        if row is None or not isinstance(password, str) or not verify_password(row, password):
+            return {"ok": False, "error": "Unauthorized"}
+        conn.execute("DELETE FROM race_history WHERE username = ? COLLATE NOCASE", (row["username"],))
+        conn.execute("DELETE FROM sessions WHERE username = ? COLLATE NOCASE", (row["username"],))
+        conn.execute("DELETE FROM users WHERE id = ?", (row["id"],))
+        conn.commit()
+        return {"ok": True}
+    finally:
+        conn.close()
+
+
+def db_change_password(token: str, old_password: str, new_password: str) -> dict:
+    """Changes the password (token plus old password) and revokes every other session."""
+    if not _valid_new_password(new_password):
+        return {"ok": False, "error": f"Security Passkey must be {PASSWORD_MIN}-{PASSWORD_MAX} characters."}
+    conn = get_db()
+    try:
+        row = authenticate_token(conn, token)
+        if row is None or not isinstance(old_password, str) or not verify_password(row, old_password):
+            return {"ok": False, "error": "Unauthorized"}
+        conn.execute("UPDATE users SET password_hash = ?, password_salt = '' WHERE id = ?", (hash_password(new_password), row["id"]))
+        conn.execute("DELETE FROM sessions WHERE username = ? COLLATE NOCASE AND token_hash != ?",
+                     (row["username"], hash_token(token)))
+        conn.commit()
+        return {"ok": True}
+    finally:
+        conn.close()
+
+
+def db_regenerate_recovery_code(token: str, password: str) -> dict:
+    """Issues a fresh recovery code (the old one stops working). Needs the token and the current password."""
+    conn = get_db()
+    try:
+        row = authenticate_token(conn, token)
+        if row is None or not isinstance(password, str) or not verify_password(row, password):
+            return {"ok": False, "error": "Unauthorized"}
+        code = set_recovery_code(conn, row["id"])
+        conn.commit()
+        return {"ok": True, "recoveryCode": code}
+    finally:
+        conn.close()
+
+
+def db_recover_account(username: str, recovery_code: str, new_password: str) -> dict:
+    """Sets a new password with a recovery code. The code is single use: a new one is issued and all sessions are revoked."""
+    generic = {"ok": False, "error": "Invalid username or recovery code."}      # never reveal which part was wrong
+    if not _valid_new_password(new_password):
+        return {"ok": False, "error": f"Security Passkey must be {PASSWORD_MIN}-{PASSWORD_MAX} characters."}
+    conn = get_db()
+    try:
+        u = as_str(username, 64)
+        row = conn.execute("SELECT * FROM users WHERE username = ? COLLATE NOCASE", (u,)).fetchone() if u else None
+        code = normalise_recovery_code(recovery_code)
+        stored = row["recovery_hash"] if row else ""
+        parsed = parse_password_hash(stored)
+        if row is None or parsed is None or not code:
+            # Spend comparable time so a missing account or code is not obvious from the response time.
+            hashlib.pbkdf2_hmac("sha256", b"x", b"y" * 16, pbkdf2_iterations())
+            return generic
+        iterations, salt, digest = parsed
+        if not hmac.compare_digest(hashlib.pbkdf2_hmac("sha256", code.encode("utf-8"), salt, iterations), digest):
+            return generic
+        conn.execute("UPDATE users SET password_hash = ?, password_salt = '' WHERE id = ?", (hash_password(new_password), row["id"]))
+        conn.execute("DELETE FROM sessions WHERE username = ? COLLATE NOCASE", (row["username"],))
+        new_code = set_recovery_code(conn, row["id"])
+        conn.commit()
+        return {"ok": True, "recoveryCode": new_code}
+    finally:
+        conn.close()
+
+
 def db_list_users():
     conn = get_db()
     try:
@@ -553,11 +660,14 @@ def db_register_user(username: str, password: str):
             ) VALUES (?, '', ?, 500, 1, 1, 0, 0, 0, 0, 0, 500, '', ?, ?)
         """, (u, phash, now, now))
         token, expires_at = create_session(conn, u)
+        user_id = conn.execute("SELECT id FROM users WHERE username = ? COLLATE NOCASE", (u,)).fetchone()["id"]
+        recovery_code = set_recovery_code(conn, user_id)
         conn.commit()
         return {
             "ok": True,
             "token": token,
             "expiresAt": expires_at,
+            "recoveryCode": recovery_code,       # shown once; only its hash is stored
             "username": u,
             "coins": 500,
             "ownedCars": 1,
@@ -1155,6 +1265,43 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
         res = await asyncio.to_thread(db_save_profile, payload, bearer_token(headers, payload))
         log_event("save" if res.get("ok") else "save_denied", has_race=isinstance(payload.get("raceRecord"), dict),
                   ip=client_ip(writer, headers))
+        await send_http_response(writer, "200 OK", "application/json; charset=utf-8", json.dumps(res).encode("utf-8"))
+        return "CLOSED"
+
+    if path in ("/api/account/delete", "/api/account/password", "/api/account/recovery_code", "/api/account/recover") and method == "POST":
+        try:
+            payload = json.loads(body_bytes.decode("utf-8", errors="ignore"))
+        except Exception:
+            payload = {}
+        if not isinstance(payload, dict):
+            payload = {}
+        ip = client_ip(writer, headers)
+        retry = check_auth_rate_limit(ip, as_str(payload.get("username"), 64))
+        if retry:
+            await send_rate_limited(writer, retry)
+            return "CLOSED"
+        token = bearer_token(headers, payload)
+        if path == "/api/account/delete":
+            res = await asyncio.to_thread(db_delete_account, token, payload.get("password"))
+            log_event("account_delete" if res.get("ok") else "account_delete_denied", ip=ip)
+        elif path == "/api/account/password":
+            res = await asyncio.to_thread(db_change_password, token, payload.get("oldPassword"), payload.get("newPassword"))
+            log_event("password_change" if res.get("ok") else "password_change_denied", ip=ip)
+        elif path == "/api/account/recovery_code":
+            res = await asyncio.to_thread(db_regenerate_recovery_code, token, payload.get("password"))
+            log_event("recovery_code_issued" if res.get("ok") else "recovery_code_denied", ip=ip)
+        else:
+            uname = as_str(payload.get("username"), 64).lower()
+            retry = LOCKOUT.retry_after("recover:" + uname)
+            if retry:
+                await send_rate_limited(writer, retry)
+                return "CLOSED"
+            res = await asyncio.to_thread(db_recover_account, payload.get("username"), payload.get("recoveryCode"), payload.get("newPassword"))
+            if res.get("ok"):
+                LOCKOUT.record_success("recover:" + uname)
+            else:
+                LOCKOUT.record_failure("recover:" + uname)       # the same backoff as failed logins
+            log_event("account_recovered" if res.get("ok") else "account_recover_failed", level=logging.INFO if res.get("ok") else logging.WARNING, ip=ip, user=uname)
         await send_http_response(writer, "200 OK", "application/json; charset=utf-8", json.dumps(res).encode("utf-8"))
         return "CLOSED"
 

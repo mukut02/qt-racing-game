@@ -1597,6 +1597,11 @@ async function submitLoginOrRegister(isRegister) {
     menuState.bannerText = `WELCOME, ${profile.username.toUpperCase()}!  •  ${profile.coins} COINS IN VAULT  •  ${profile.wins} CAREER WINS`;
     menuState.bannerError = false;
     menuState.bannerTimer = 5.0;
+    if (data.recoveryCode) {
+      // Shown once: only its hash is stored on the server. A Profile screen entry for it comes with plan chunk G3.
+      menuState.bannerText = `WRITE DOWN YOUR RECOVERY CODE:  ${data.recoveryCode}  (SHOWN ONLY ONCE, NEEDED IF YOU FORGET YOUR PASSKEY)`;
+      menuState.bannerTimer = 90.0;
+    }
     fetchSavedUsers();
     playTone(660, 0.15, 'triangle', 0.14);
   } catch (e) {
