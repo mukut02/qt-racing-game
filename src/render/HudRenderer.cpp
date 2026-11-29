@@ -723,10 +723,15 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
             {engine.devHud() ? QString("[3] AR GAP: %1").arg(player.arGuidesEnabled ? "ON" : "OFF") : QString("RACING LINE [F]: %1").arg(player.arGuidesEnabled ? "ON" : "OFF"), player.arGuidesEnabled, QColor(255, 205, 55)},
             {QString("[4] PIXEL: %1px").arg(player.pixelSize), player.pixelSize > 1, QColor(235, 115, 255)}};
 
+        // In the cockpit the centre top of the glass belongs to the rear-view mirror, so the chips stack in the top-right
+        // corner instead of covering it.
+        const bool cockpit = !player.thirdPersonView;
+        int shown = 0;
         p.setFont(QFont("Arial", 7, QFont::Bold));
         for (int i = 0; i < 4; ++i) {
             if (!engine.devHud() && (i == 0 || i == 3)) continue; // developer toggles (G4)
-            QRect r(startX + i * (btnW + btnGap), btnY, btnW, btnH);
+            QRect r = cockpit ? QRect(w - btnW - 14, 58 + shown * (btnH + 4), btnW, btnH) : QRect(startX + i * (btnW + btnGap), btnY, btnW, btnH);
+            ++shown;
             p.setBrush(pills[i].active ? QColor(pills[i].col.red(), pills[i].col.green(), pills[i].col.blue(), 58)
                                        : QColor(14, 18, 28, 215));
             p.setPen(QPen(pills[i].active ? pills[i].col : QColor(70, 84, 108), 1.4));
@@ -737,7 +742,7 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
 
         // Live Windshield ADAS Autopilot Banner when ADAS ([2]/[G]) is ON
         if (player.adasEnabled) {
-            QRect adasBox(cx - 195, 82, 390, 24);
+            QRect adasBox = cockpit ? QRect(w - 14 - 300, 58 + shown * (btnH + 4) + 2, 300, 24) : QRect(cx - 195, 82, 390, 24);
             bool intervening = player.adasInterventionActive || (player.adasRadarDistM < 65.0);
             QColor aCol = intervening ? QColor(255, 195, 40) : QColor(45, 240, 130);
             p.setBrush(QColor(10, 18, 26, 215));

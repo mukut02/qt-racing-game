@@ -148,8 +148,9 @@ void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int scr
             renderCockpit(painter, engine, screenWidth, screenHeight);
 
             // Dynamic Animated Windshield Wipers sweeping across the front glass
-            int pitchOffset = qRound(player.pitchG * 90.0);
-            int rollOffset = qRound(player.rollG * 60.0);
+            const QPoint rig = cockpitOffset(player);
+            const int pitchOffset = rig.y();
+            const int rollOffset = rig.x();
             renderAnimatedWipers(painter, engine, screenWidth, screenHeight, rollOffset, pitchOffset);
 
             // Windshield Holographic Head-Up Display (HUD)

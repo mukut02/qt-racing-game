@@ -315,13 +315,12 @@ void RasterRenderer::renderAnimatedWipers(QPainter& p, const GameEngine& engine,
 }
 
 void RasterRenderer::renderWindshieldHolographicHUD(QPainter& p, const GameEngine& engine, int w, int h, int dashX, int dashY) {
-    Q_UNUSED(w);
-    Q_UNUSED(h);
     const PlayerCar& player = engine.getRenderPlayer();
 
-    // Professional Supercar / Fighter Jet Holographic HUD projected on windshield
-    int hudX = dashX + 375;
-    int hudY = dashY + 365;
+    // Head-up readout in the lower centre of the glass, just above the dash line: it no longer sits on top of the road in
+    // the left lane, the rival labels or the steering wheel. It moves with the window size.
+    int hudX = dashX + qRound(640.0 * w / 1280.0);
+    int hudY = dashY + qRound(385.0 * h / 720.0);
 
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
@@ -723,18 +722,23 @@ void RasterRenderer::renderSideMirrors(QPainter& p, const GameEngine& engine, in
     }
 }
 
+QPoint RasterRenderer::cockpitOffset(const PlayerCar& pl) const {
+    qreal dx = pl.rollG * 60.0;
+    qreal dy = pl.pitchG * 90.0 - pl.verticalOffset * 0.85;
+    if (pl.vibration > 0 && !m_hud.reducedMotion) { // engine and road buzz: a fast, tiny wobble
+        dx += std::sin(m_rainAnimTime * 61.0) * 1.5;
+        dy += std::sin(m_rainAnimTime * 47.0 + 0.7) * 1.5;
+    }
+    return QPoint(qRound(qBound(-12.0, dx, 12.0)), qRound(qBound(-16.0, dy, 16.0)));
+}
+
 void RasterRenderer::renderCockpit(QPainter& p, const GameEngine& engine, int w, int h) {
     APEX_PROFILE(Cockpit);
     const PlayerCar& player = engine.getRenderPlayer();
 
-    int pitchOffset = qRound(player.pitchG * 90.0);
-    int rollOffset = qRound(player.rollG * 60.0);
-    int bumpLiftY = -qRound(player.verticalOffset * 0.85);
-    int vibX = (player.vibration > 0) ? (fxRng().generate() % 5 - 2) : 0;
-    int vibY = (player.vibration > 0) ? (fxRng().generate() % 5 - 2) : 0;
-
-    int dashX = rollOffset + vibX;
-    int dashY = pitchOffset + bumpLiftY + vibY;
+    const QPoint rig = cockpitOffset(player);
+    int dashX = rig.x();
+    int dashY = rig.y();
 
     const QImage& dash = RasterAssets::instance().getDashboard();
     p.drawImage(QRect(dashX, dashY, w, h), dash);
@@ -765,12 +769,14 @@ void RasterRenderer::renderDashboardInstruments(QPainter& p, const GameEngine& e
 
     qreal scaleX = w / 1280.0;
     qreal scaleY = h / 720.0;
-    qreal dialScale = qMin(scaleX, scaleY);
+    // The dials are smaller and sit high in the binnacle, so the steering wheel rim crosses only their lowest edge and
+    // both faces stay readable.
+    qreal dialScale = qMin(scaleX, scaleY) * 0.78;
 
     // 1. SPEEDOMETER (Left Dial)
     int dialSize = qRound(180 * dialScale);
-    int speedX = dashX + qRound(175 * scaleX);
-    int speedY = dashY + qRound(465 * scaleY);
+    int speedX = dashX + qRound(200 * scaleX);
+    int speedY = dashY + qRound(440 * scaleY);
     p.drawImage(QRect(speedX, speedY, dialSize, dialSize), assets.getGaugeDialSpeed(isNight));
 
     // Active neon arc sweep along speedometer perimeter
@@ -796,22 +802,22 @@ void RasterRenderer::renderDashboardInstruments(QPainter& p, const GameEngine& e
     const QImage& needle = assets.getNeedle();
     int needleW = qRound(needle.width() * dialScale);
     int needleH = qRound(needle.height() * dialScale);
-    p.drawImage(-needleW / 2, -needleH + qRound(16 * dialScale), needle);
+    p.drawImage(QRect(-needleW / 2, -needleH + qRound(16 * dialScale), needleW, needleH), needle); // scaled to the dial
     p.restore();
 
     QFont numFont("Arial", qMax(9, qRound(18 * dialScale)), QFont::Bold);
     p.setFont(numFont);
     p.setPen(isNight ? QColor(0, 240, 255) : QColor(255, 230, 80));
-    p.drawText(QRect(speedX, speedY + qRound(115 * dialScale), dialSize, qRound(30 * dialScale)), Qt::AlignCenter, QString::number((int)player.speed));
+    p.drawText(QRect(speedX, speedY + qRound(115 * dialScale), dialSize, qRound(30 * dialScale)), Qt::AlignCenter, QString::number(shownSpeed(player.speed))); // km/h or mph as chosen in Settings
 
     // 2. TACHOMETER (Right Dial)
-    int rpmX = dashX + qRound(375 * scaleX);
-    int rpmY = dashY + qRound(465 * scaleY);
+    int rpmX = dashX + qRound(360 * scaleX);
+    int rpmY = dashY + qRound(440 * scaleY);
     p.drawImage(QRect(rpmX, rpmY, dialSize, dialSize), assets.getGaugeDialRpm(isNight));
 
     // Active color-shifting LED arc sweep along tachometer perimeter
     {
-        qreal rpmRatio = qBound(0.0, (player.rpm - 800.0) / 7200.0, 1.0);
+        qreal rpmRatio = qBound(0.0, player.rpm / 8000.0, 1.0); // the same scale as the needle and the dial face
         int spanAngle16 = qRound(-rpmRatio * 270.0 * 16.0);
         int startAngle16 = 225 * 16;
         qreal pad = 11.0 * dialScale;
@@ -835,7 +841,7 @@ void RasterRenderer::renderDashboardInstruments(QPainter& p, const GameEngine& e
     p.save();
     p.translate(rpmX + dialSize / 2.0, rpmY + dialSize / 2.0);
     p.rotate(rpmAngle - 270.0);
-    p.drawImage(-needleW / 2, -needleH + qRound(16 * dialScale), needle);
+    p.drawImage(QRect(-needleW / 2, -needleH + qRound(16 * dialScale), needleW, needleH), needle);
     p.restore();
 
     QString gearStr;
@@ -862,9 +868,41 @@ void RasterRenderer::renderDashboardInstruments(QPainter& p, const GameEngine& e
     };
     drawLensGlare(speedX, speedY);
     drawLensGlare(rpmX, rpmY);
+
+    // Backlight bloom behind each dial (cached glow sprites, added to the dark binnacle): stronger at night.
+    {
+        const QPointF c1(speedX + dialSize / 2.0, speedY + dialSize / 2.0), c2(rpmX + dialSize / 2.0, rpmY + dialSize / 2.0);
+        const bool redline = player.rpm / 8000.0 > 0.82;
+        drawGlow(p, c1, QColor(0, 200, 255), qRound(dialSize * 0.85), isNight ? 0.30 : 0.14);
+        drawGlow(p, c2, redline ? QColor(255, 60, 50) : QColor(255, 170, 40), qRound(dialSize * 0.85), isNight ? 0.28 : 0.12);
+    }
+
+    // Shift lights along the top of the binnacle: they come on from 3500 rpm, green, then amber, then red, and blink at the
+    // limiter (steady when reduced motion is on).
+    {
+        const qreal ratio = qBound(0.0, (player.rpm - 3500.0) / 4300.0, 1.0);
+        const int lit = qRound(ratio * 10.0);
+        const bool off = ratio > 0.97 && !m_hud.reducedMotion && (static_cast<int>(m_rainAnimTime * 14.0) % 2 == 0);
+        p.save();
+        p.setPen(Qt::NoPen);
+        for (int i = 0; i < 10; ++i) {
+            const qreal lx = dashX + (215.0 + i * 30.0) * scaleX;
+            const qreal ly = dashY + 424.0 * scaleY;
+            const QColor col = i < 5 ? QColor(60, 235, 110) : (i < 8 ? QColor(255, 190, 40) : QColor(255, 55, 55));
+            const QRectF cell(lx - 8 * dialScale, ly - 3 * dialScale, 16 * dialScale, 6 * dialScale);
+            if (i < lit && !off) {
+                drawGlow(p, QPointF(lx, ly), col, qRound(14 * dialScale + 4), 0.9);
+                p.setBrush(col.lighter(125));
+            } else {
+                p.setBrush(QColor(col.red() / 5, col.green() / 5, col.blue() / 5, 200));
+            }
+            p.drawRoundedRect(cell, 2, 2);
+        }
+        p.restore();
+    }
 }
 
-void RasterRenderer::renderSteeringWheel(QPainter& p, const GameEngine& engine, int /*w*/, int h) {
+void RasterRenderer::renderSteeringWheel(QPainter& p, const GameEngine& engine, int w, int h) {
     const PlayerCar& player = engine.getRenderPlayer();
     const QImage& wheel = RasterAssets::instance().getSteeringWheel();
 
@@ -872,12 +910,17 @@ void RasterRenderer::renderSteeringWheel(QPainter& p, const GameEngine& engine, 
     if (player.impactCameraShake > 0) {
         wheelKick = (fxRng().generateDouble() * 2.0 - 1.0) * player.impactCameraShake * 35.0;
     }
-    qreal wheelCenterX = 285.0 + player.rollG * 40.0;
-    qreal wheelCenterY = h - 145.0 + player.pitchG * 60.0;
+    // The wheel sits low and a little smaller (78%), so only its upper rim and spokes rise into the cockpit and the dials
+    // above stay readable. It scales with the window like the dash image does.
+    const qreal sx = w / 1280.0, sy = h / 720.0;
+    const QPoint rig = cockpitOffset(player); // the same offset as the dash, so the wheel stays on its column
+    qreal wheelCenterX = 330.0 * sx + rig.x();
+    qreal wheelCenterY = h - 20.0 * sy + rig.y();
     qreal wheelRot = player.steerAngle * 85.0 + wheelKick;
 
     p.save();
     p.translate(wheelCenterX, wheelCenterY);
+    p.scale(0.78 * qMin(sx, sy), 0.78 * qMin(sx, sy));
     p.rotate(wheelRot);
     p.drawImage(-wheel.width() / 2, -wheel.height() / 2, wheel);
 
@@ -927,6 +970,18 @@ void RasterRenderer::renderWindshieldEffects(QPainter& p, const GameEngine& engi
         damVig.setColorAt(0.40, QColor(220, 20, 20, (int)(90 * intensity)));
         damVig.setColorAt(1.0, QColor(240, 25, 25, (int)(220 * intensity)));
         p.fillRect(0, 0, w, h, damVig);
+    }
+
+    // Everything that lives ON the glass (steam, cracks, sparks and shards, rain) is clipped to the windshield opening, so
+    // it can no longer spill over the dashboard, the dials and the steering wheel. The opening is measured on the 1280 x 720
+    // dash image: between the A-pillars, down to the dash line.
+    p.save();
+    {
+        const qreal gsx = w / 1280.0, gsy = h / 720.0;
+        QPainterPath glass;
+        glass.addPolygon(QPolygonF({QPointF(200 * gsx, 42 * gsy), QPointF(1082 * gsx, 42 * gsy), QPointF(1124 * gsx, 484 * gsy), QPointF(612 * gsx, 440 * gsy), QPointF(150 * gsx, 478 * gsy)}));
+        glass.closeSubpath();
+        p.setClipPath(glass);
     }
 
     // Radiator Steam / Smoke Billows on Low Health (< 40%)
@@ -1032,6 +1087,8 @@ void RasterRenderer::renderWindshieldEffects(QPainter& p, const GameEngine& engi
             p.drawEllipse(QPointF(bx, by), r, r * 1.25);
         }
     }
+
+    p.restore(); // end of the glass clip
 
     // Total Wreck Center Screen Warning Banner
     if (player.isWrecked) {

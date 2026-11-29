@@ -39,6 +39,9 @@ private:
     // descents, so the road dropping away below the dash stays visible. Stateless: it depends only on the options and the
     // render player, so physics and determinism are untouched.
     qreal cameraHorizon(const GameEngine& engine, int h) const;
+    // One offset for the whole cockpit (dash, wheel, wipers, head-up readout) so they move together as a rigid body:
+    // body roll and pitch, bumps and engine vibration, kept small. Deterministic, no random numbers.
+    QPoint cockpitOffset(const PlayerCar& player) const;
     // Cached soft glow sprites, drawn additively: a light that blooms without building a gradient every frame.
     const QImage& glowSprite(const QColor& c, int radius) const;
     void drawGlow(QPainter& p, const QPointF& centre, const QColor& c, int radius, qreal strength, bool additive = true) const;
