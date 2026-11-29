@@ -107,6 +107,7 @@ struct PlayerCar {
     qreal brakeRate = 95; // Braking deceleration
     qreal steerAngle = 0; // -1.0 (left) to 1.0 (right)
     qreal steerTarget = 0;
+    qreal steerKey = 0; // keyboard steering, ramped from 0 to +-1 so taps give fine control
 
     int gear = 1;    // 1 to 6, 0 for Neutral, -1 for Reverse
     qreal rpm = 900; // 800 to 8000

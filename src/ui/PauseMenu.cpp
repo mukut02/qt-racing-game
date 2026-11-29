@@ -213,7 +213,7 @@ void GameWindow::renderPauseOverlay(QPainter& p) {
         cap(12, 2, 2, "F8", "MUTE", extra);
         p.setFont(QFont("Arial", 12));
         p.setPen(QColor(210, 222, 240));
-        p.drawText(QRect(0, y0 + 3 * u + 10, w, 26), Qt::AlignCenter, "The arrow keys do the same as W A S D.   Gamepad layout: coming with controller support.");
+        p.drawText(QRect(0, y0 + 3 * u + 10, w, 26), Qt::AlignCenter, "The arrow keys do the same as W A S D.   PAGE UP / PAGE DOWN tilt the cockpit view, HOME resets it.");
         p.setPen(QColor(140, 160, 185));
         p.drawText(QRect(0, height() - 60, w, 30), Qt::AlignCenter, "ESC to go back");
     } else {

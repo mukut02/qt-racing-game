@@ -15,7 +15,7 @@ export const TUNING = Object.freeze({
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 export function createState() {
-  return { worldZ: 0, x: 0, speed: 0, steerAngle: 0, slipAngle: 0, isHandbraking: false, isOffroad: false };
+  return { worldZ: 0, x: 0, speed: 0, steerAngle: 0, steerKey: 0, slipAngle: 0, isHandbraking: false, isOffroad: false };
 }
 
 // Track as the physics sees it: segment length and per-segment curve and elevation.
@@ -37,18 +37,23 @@ export function makeTrack(segLen, segments, { wrap = true } = {}) {
 // input:  { throttle, brake, left, right, handbrake } (booleans)
 export function step(s, input, track, params, dt = TUNING.kSimDt) {
   // --- applySteering
-  let steerTarget = 0;
-  if (input.left) steerTarget -= 1.0;
-  if (input.right) steerTarget += 1.0;
+  // Keys ramp: about 0.17 s to full lock when held, twice as fast when reversing, 0.1 s back to centre (as GameEngine::applySteering).
+  const keyDir = (input.right ? 1.0 : 0.0) - (input.left ? 1.0 : 0.0);
+  const keyRate = keyDir !== 0.0 ? (s.steerKey * keyDir < 0.0 ? 12.0 : 6.0) : 10.0;
+  const keyStep = keyRate * dt;
+  s.steerKey = Math.abs(keyDir - s.steerKey) <= keyStep ? keyDir : s.steerKey + (keyDir > s.steerKey ? keyStep : -keyStep);
+  const steerTarget = clamp(s.steerKey + 0.0, -1.0, 1.0);
   const steerSpeedFactor = clamp(1.0 - s.speed / 480.0, 0.60, 1.0);
   const steerInterp = steerTarget === 0 ? 18.0 : 15.0 * steerSpeedFactor;
   s.steerAngle += (steerTarget - s.steerAngle) * steerInterp * dt;
-  s.x += s.steerAngle * params.gripMultiplier * (Math.max(45.0, s.speed) / 125.0) * 4.0 * dt;
+  const veff = Math.max(45.0, s.speed);
+  const lateralGain = 3.0 * veff / (veff + 50.0);
+  s.x += s.steerAngle * params.gripMultiplier * lateralGain * dt;
 
   // --- updateDrift (uses last tick's handbrake flag, as the desktop engine does)
   const hand = s.isHandbraking && s.speed > 40.0;
   const speedNorm = s.speed / 150.0;
-  const forcing = s.steerAngle * speedNorm * (hand ? 3.0 : 0.35);
+  const forcing = s.steerAngle * speedNorm * (hand ? 3.0 : 0.12);
   let damping = hand ? 0.8 : 2.2;
   if (s.steerAngle * s.slipAngle < 0) damping *= 2.5;
   s.slipAngle += forcing * dt;

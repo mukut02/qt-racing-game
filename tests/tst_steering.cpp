@@ -1,0 +1,87 @@
+#include <QtTest>
+
+#include "GameEngine.h"
+
+// Play-test feedback: keyboard steering ramps in instead of snapping, and the sideways speed is calm at high speed.
+class TstSteering : public QObject {
+    Q_OBJECT
+
+    static GameEngine* freshEngine() {
+        auto* e = new GameEngine;
+        e->setTrackTheme(THEME_SUNSET_COAST);
+        e->setSeed(1);
+        e->resetPlayer();
+        e->getTrafficMutable().clear();
+        e->getPlayerMutable().adasEnabled = false;
+        return e;
+    }
+    // Holds `speed` constant and the keys as given for `ticks` simulation steps (1/120 s each).
+    static void drive(GameEngine& e, int ticks, bool left, bool right, qreal speed) {
+        for (int i = 0; i < ticks; ++i) {
+            InputFrame f;
+            f.set(InputFrame::SteerLeft, left);
+            f.set(InputFrame::SteerRight, right);
+            e.setInput(f);
+            e.getPlayerMutable().speed = speed;
+            e.update(GameEngine::kSimDt);
+        }
+    }
+
+private slots:
+    void keyRampsToFullLockInAboutAFifthOfASecond() {
+        QScopedPointer<GameEngine> e(freshEngine());
+        drive(*e, 6, false, true, 125.0); // 0.05 s
+        const qreal early = e->getPlayer().steerKey;
+        QVERIFY2(early > 0.2 && early < 0.5, qPrintable(QString::number(early)));
+        drive(*e, 24, false, true, 125.0); // 0.25 s in total
+        QCOMPARE(e->getPlayer().steerKey, 1.0);
+    }
+
+    void releasingTheKeyCentresQuickly() {
+        QScopedPointer<GameEngine> e(freshEngine());
+        drive(*e, 30, false, true, 125.0);
+        drive(*e, 14, false, false, 125.0); // about 0.12 s
+        QCOMPARE(e->getPlayer().steerKey, 0.0);
+    }
+
+    void reversingPassesThroughCentreTwiceAsFastAsBuildingUp() {
+        QScopedPointer<GameEngine> e(freshEngine());
+        drive(*e, 30, false, true, 125.0); // full right
+        drive(*e, 9, true, false, 125.0);  // 0.075 s of left: at 12/s it is almost at centre (building up would be at 0.55)
+        QVERIFY(e->getPlayer().steerKey > 0.0 && e->getPlayer().steerKey < 0.15);
+        drive(*e, 2, true, false, 125.0);
+        QVERIFY(e->getPlayer().steerKey < 0.0); // across centre after 11 ticks; then it builds up at the normal 6/s
+    }
+
+    void aShortTapMovesTheCarOnlyALittle() {
+        QScopedPointer<GameEngine> e(freshEngine());
+        const qreal x0 = e->getPlayer().x;
+        drive(*e, 6, false, true, 125.0);  // a 0.05 s tap
+        drive(*e, 30, false, false, 125.0); // let it settle
+        const qreal moved = e->getPlayer().x - x0;
+        QVERIFY2(moved > 0.0 && moved < 0.12, qPrintable(QString::number(moved)));
+    }
+
+    void sidewaysSpeedIsCalmAtHighSpeed() {
+        QScopedPointer<GameEngine> slow(freshEngine());
+        QScopedPointer<GameEngine> fast(freshEngine());
+        drive(*slow, 60, false, true, 125.0);
+        drive(*fast, 60, false, true, 250.0);
+        const qreal slowMove = slow->getPlayer().x;
+        const qreal fastMove = fast->getPlayer().x;
+        QVERIFY(slowMove > 0.3);
+        QVERIFY2(fastMove < slowMove * 1.35, qPrintable(QString("slow %1 fast %2").arg(slowMove).arg(fastMove))); // used to be about 2x
+    }
+
+    void leftAndRightAreSymmetric() {
+        QScopedPointer<GameEngine> l(freshEngine());
+        QScopedPointer<GameEngine> r(freshEngine());
+        drive(*l, 40, true, false, 150.0);
+        drive(*r, 40, false, true, 150.0);
+        QVERIFY(qAbs(l->getPlayer().steerKey + r->getPlayer().steerKey) < 1e-12);
+        QVERIFY(l->getPlayer().x < 0.0 && r->getPlayer().x > 0.0);
+    }
+};
+
+QTEST_MAIN(TstSteering)
+#include "tst_steering.moc"

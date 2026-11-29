@@ -79,7 +79,7 @@ void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int scr
 
         // Distance atmosphere fog overlay
         {
-            qreal fogHorizon = screenHeight * 0.42 + player.pitchG * 140.0;
+            qreal fogHorizon = cameraHorizon(engine, screenHeight);
             QLinearGradient fogGrad(0, fogHorizon, 0, fogHorizon + screenHeight * 0.12);
             TimeOfDay tod = engine.getTimeOfDay();
             if (tod == TIME_NIGHT) {

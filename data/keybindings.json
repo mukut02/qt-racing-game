@@ -77,6 +77,18 @@
       "note": "Web has a single chase view."
     },
     {
+      "id": "cockpit_pitch",
+      "action": "Tilt the first-person view (look down / up / reset)",
+      "desktop": [
+        "PageDown",
+        "PageUp",
+        "Home"
+      ],
+      "web": [],
+      "gamepad": "",
+      "note": "Also = and - on the main row. The setting is saved. Web has no cockpit view."
+    },
+    {
       "id": "look_back",
       "action": "Look back",
       "desktop": [

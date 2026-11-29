@@ -28,15 +28,37 @@ struct RenderableSprite {
     bool isRemotePlayer = false;
 };
 
+qreal RasterRenderer::cameraHorizon(const GameEngine& engine, int h) const {
+    const PlayerCar& pl = engine.getRenderPlayer();
+    qreal horizon = h * 0.42 + pl.pitchG * 140.0;
+    if (pl.thirdPersonView || pl.lookingBack) return horizon;
+    horizon -= m_hud.cockpitPitch * h;
+
+    // Look down on descents: a road that falls away appears lower on screen by slope * camDepth * h / 2, so shift the
+    // horizon up by 60% of that, up to 10% of the screen. Uphill needs nothing: the road rises above the dash anyway.
+    const Track& track = engine.getTrack();
+    const qreal segLen = track.getInfo().segmentLength;
+    auto elevAt = [&](qreal z) {
+        const int i = static_cast<int>(std::floor(z / segLen));
+        const qreal t = z / segLen - i;
+        const qreal a = track.getSegment(i).elevation;
+        return a + (track.getSegment(i + 1).elevation - a) * t;
+    };
+    const qreal lookAhead = 10.0 * segLen;
+    const qreal slope = (elevAt(pl.worldZ + lookAhead) - elevAt(pl.worldZ)) / lookAhead;
+    const qreal camDepth = 0.80 * (1.0 + (pl.speed / 400.0) * 0.15);
+    horizon += qBound(-0.10 * h, 0.6 * qMin(0.0, slope) * camDepth * h * 0.5, 0.0);
+    return horizon;
+}
+
 void RasterRenderer::renderBackdrop(QPainter& p, const GameEngine& engine, int w, int h) {
     APEX_PROFILE(Backdrop);
     const TrackTheme theme = engine.getCurrentTheme();
     const TimeOfDay tod = engine.getTimeOfDay();
     const PlayerCar& player = engine.getRenderPlayer();
 
-    qreal horizonY = (h * 0.42);
     qreal pitchOffset = player.pitchG * 140.0;
-    qreal currentHorizon = horizonY + pitchOffset;
+    qreal currentHorizon = cameraHorizon(engine, h);
 
     // 1. Sky and distant panoramic backdrop (Clouds, Sun/Moon, Stars, Mountains/City)
     const QImage& bg = RasterAssets::instance().getBackdrop(theme, tod);
@@ -392,7 +414,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
     int laneCount = 4;
 
     qreal horizonY = isMirror ? (h * 0.50) : (h * 0.42);
-    qreal currentHorizon = horizonY + (player.pitchG * 140.0);
+    qreal currentHorizon = isMirror ? horizonY + (player.pitchG * 140.0) : cameraHorizon(engine, h);
 
     qreal speedFovBoost = 1.0 + (player.speed / 400.0) * 0.15;
     qreal camDepth = 0.80 * speedFovBoost;

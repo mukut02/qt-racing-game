@@ -7,7 +7,7 @@ function(apex_add_test name)
     add_executable(${name} ${ARG_SOURCES})
     target_link_libraries(${name} PRIVATE apex_core Qt6::Test apex_warnings)
     add_test(NAME ${name} COMMAND ${name})
-    set(_env "QT_QPA_PLATFORM=offscreen;APEX_DB_PATH=${CMAKE_CURRENT_BINARY_DIR}/${name}.db;APEX_PBKDF2_ITERATIONS=1000")
+    set(_env "QT_QPA_PLATFORM=offscreen;APEX_AUDIO=null;APEX_DB_PATH=${CMAKE_CURRENT_BINARY_DIR}/${name}.db;APEX_PBKDF2_ITERATIONS=1000")
     if(APEX_SANITIZE)
         # Leak detection on, minus the known third-party libproxy leak (see lsan.supp).
         list(APPEND _env "ASAN_OPTIONS=detect_leaks=1" "LSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/lsan.supp")
@@ -75,6 +75,7 @@ set_tests_properties(tst_penalties PROPERTIES ENVIRONMENT "APEX_DB_PATH=${CMAKE_
 apex_add_test(tst_title_flow SOURCES tst_title_flow.cpp)
 apex_add_test(tst_ui_widgets SOURCES tst_ui_widgets.cpp)
 apex_add_test(tst_camera_view SOURCES tst_camera_view.cpp)
+apex_add_test(tst_steering SOURCES tst_steering.cpp)
 set_tests_properties(tst_title_flow PROPERTIES TIMEOUT 300)
 
 add_executable(tst_profiler tst_profiler.cpp)

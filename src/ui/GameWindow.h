@@ -116,6 +116,8 @@ private:
     void renderHome(QPainter& p);
     // Results screen (plan G6)
     bool m_resultsOpen = false;
+    qreal m_cockpitPitch = 0.06; // first-person view tilt, saved in QSettings ("camera/cockpitPitch")
+    void nudgeCockpitPitch(qreal delta, bool reset);
     qreal m_hudScale = 1.0;
     bool m_highContrast = false, m_colorBlind = false, m_reducedMotion = false; // Accessibility (plan G15)
     bool m_mph = false, m_postFx = true; // Settings (plan G10), persisted in QSettings

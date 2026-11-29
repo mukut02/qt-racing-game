@@ -1,4 +1,5 @@
 #include "GameWindow.h"
+#include <QSettings>
 #include "FxRandom.h"
 #include <QPainter>
 #include <QPainterPath>
@@ -221,6 +222,18 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
             break;
         case Qt::Key_F7:
             NetworkManager::instance().sendQuickChat("See you at the finish line!");
+            break;
+        case Qt::Key_PageDown: // first-person view: look down / up, Home resets (saved)
+        case Qt::Key_Equal:
+        case Qt::Key_Plus:
+            nudgeCockpitPitch(+0.02, false);
+            break;
+        case Qt::Key_PageUp:
+        case Qt::Key_Minus:
+            nudgeCockpitPitch(-0.02, false);
+            break;
+        case Qt::Key_Home:
+            nudgeCockpitPitch(0.0, true);
             break;
         case Qt::Key_U: { // broadcast panels: standings tower and track map
             const bool shown = m_broadcastOverride >= 0 ? m_broadcastOverride == 1 : m_engine.getPlayer().thirdPersonView;
@@ -998,4 +1011,13 @@ void GameWindow::mouseMoveEvent(QMouseEvent* event) {
         update();
     }
     QWidget::mouseMoveEvent(event);
+}
+
+void GameWindow::nudgeCockpitPitch(qreal delta, bool reset) {
+    m_cockpitPitch = reset ? 0.06 : qBound(-0.04, qRound((m_cockpitPitch + delta) * 100.0) / 100.0, 0.16);
+    QSettings().setValue("camera/cockpitPitch", m_cockpitPitch);
+    PlayerCar& p = m_engine.getPlayerMutable();
+    p.lastAnnouncement = QString("COCKPIT VIEW %1").arg(qRound((m_cockpitPitch - 0.06) * 50.0), 0, 10);
+    p.announcementTimer = 1.2;
+    update();
 }

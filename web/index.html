@@ -390,6 +390,7 @@ function resetRace() {
   player.x = 0.25;
   player.speed = 0;
   player.steerAngle = 0;
+  physState.steerKey = 0; // keyboard steering ramp (web/js/physics.js)
   player.gear = 1;
   player.rpm = 900;
   player.pitchG = 0;
@@ -605,7 +606,7 @@ function getRaceStandings() {
 
 // Shared physics (web/js/physics.js), loaded at start-up by loadGameData().
 let Physics = null;
-const physState = { worldZ: 0, x: 0, speed: 0, steerAngle: 0, slipAngle: 0, isHandbraking: false, isOffroad: false };
+const physState = { worldZ: 0, x: 0, speed: 0, steerAngle: 0, steerKey: 0, slipAngle: 0, isHandbraking: false, isOffroad: false };
 let physTrack = null, physTrackSource = null, physAccumulator = 0;
 
 function updatePhysics(dt) {

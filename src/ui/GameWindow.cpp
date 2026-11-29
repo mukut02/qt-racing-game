@@ -22,6 +22,7 @@ GameWindow::GameWindow(QWidget* parent)
     setAttribute(Qt::WA_OpaquePaintEvent, true);
     setAttribute(Qt::WA_NoSystemBackground, true);
     m_onboardingDone = QSettings().value("onboardingDone", false).toBool();
+    m_cockpitPitch = qBound(-0.04, QSettings().value("camera/cockpitPitch", 0.06).toDouble(), 0.16);
     m_hudScale = QSettings().value("access/hudScale", 1.0).toDouble();
     m_highContrast = QSettings().value("access/highContrast", false).toBool();
     m_colorBlind = QSettings().value("access/colorBlind", false).toBool();
@@ -312,6 +313,7 @@ void GameWindow::paintEvent(QPaintEvent* event) {
         ho.mph = m_mph;
         ho.postFx = m_postFx;
         ho.hudScale = m_hudScale;
+        ho.cockpitPitch = m_cockpitPitch;
         ho.highContrast = m_highContrast;
         ho.colorBlind = m_colorBlind;
         ho.reducedMotion = m_reducedMotion;

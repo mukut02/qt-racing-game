@@ -10,6 +10,7 @@ Generated from `data/keybindings.json` by `tools/gen_controls_doc.py`. Edit the 
 | Steer right | `D`, `Right` | `D`, `Right` | Left stick right |  |
 | Handbrake (starts a drift) | `Space` | `Space` | A |  |
 | Change camera | `C`, `V` | - | Y | Web has a single chase view. |
+| Tilt the first-person view (look down / up / reset) | `PageDown`, `PageUp`, `Home` | - | - | Also = and - on the main row. The setting is saved. Web has no cockpit view. |
 | Look back | `B` | - | Right stick down | Web has no rear view. |
 | Look left (side POV) | `Q` | - | Right stick left | Web has no side POV. |
 | Look right (side POV) | `E` | - | Right stick right | Web has no side POV. |
