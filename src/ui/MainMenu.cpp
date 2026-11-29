@@ -338,25 +338,11 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
 
         currentY += 48;
 
-        // 2. Authentication Error or Connecting Banner
-        if (m_authErrorTimer > 0.0 && !m_lastAuthError.isEmpty()) {
-            QRect errRect(paneX, currentY, paneW, 32);
-            p.setBrush(QColor(150, 22, 32, 235));
-            p.setPen(QPen(QColor(255, 80, 90), 1.5));
-            p.drawRoundedRect(errRect, 5, 5);
-            p.setFont(QFont("Arial", 9, QFont::Bold));
-            p.setPen(Qt::white);
-            p.drawText(errRect, Qt::AlignCenter, QString("UNABLE TO JOIN ROOM: %1").arg(m_lastAuthError));
-            currentY += 38;
-        } else if (net.isSearchingRoom()) {
-            QRect searchRect(paneX, currentY, paneW, 32);
-            p.setBrush(QColor(16, 48, 72, 235));
-            p.setPen(QPen(QColor(0, 220, 255), 1.5));
-            p.drawRoundedRect(searchRect, 5, 5);
-            p.setFont(QFont("Arial", 9, QFont::Bold));
-            p.setPen(QColor(0, 235, 255));
-            p.drawText(searchRect, Qt::AlignCenter, QString("CONNECTING TO ROOM [%1]...").arg(m_joinRoomId));
-            currentY += 38;
+        // 2. The joining spinner, or the reason a join failed with Retry and Back (plan G12)
+        if (m_net.active || m_net.failed) {
+            const int bannerH = m_net.failed ? 56 : 36;
+            renderNetCall(p, QRect(paneX, currentY, paneW, bannerH));
+            currentY += bannerH + 6;
         }
 
         // 3. Room Creation & Join Panels (when not connected)

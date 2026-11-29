@@ -66,6 +66,8 @@ public:
     QString label;
     qreal min, max, step, value;
     std::function<void(qreal)> onChange;
+    QString suffix; // drawn after the number when showValue is on, for example "%"
+    bool showValue = false;
     void set(qreal v);
     void paint(QPainter& p, bool focused) const override;
     bool key(int k, const QString&) override;
@@ -141,6 +143,8 @@ class UiStack {
 public:
     UiScreen* push(std::unique_ptr<UiScreen> s);
     void pop();
+    // Pops after the current key or click has finished. A button may not destroy the screen it is running in.
+    void popLater() { m_popPending = true; }
     bool empty() const { return m_screens.empty(); }
     int depth() const { return int(m_screens.size()); }
     UiScreen* top() const { return m_screens.empty() ? nullptr : m_screens.back().get(); }
@@ -148,14 +152,25 @@ public:
     void mouseMove(const QPoint& pos) {
         if (top()) top()->mouseMove(pos);
     }
-    bool mousePress(const QPoint& pos) { return top() && top()->mousePress(pos); }
+    bool mousePress(const QPoint& pos) {
+        const bool used = top() && top()->mousePress(pos);
+        applyPendingPop();
+        return used;
+    }
     void paint(QPainter& p) const {
         if (top()) top()->paint(p);
     }
     std::function<void(UiSound)> sound; // applied to screens as they are pushed
 
 private:
+    void applyPendingPop() {
+        if (m_popPending) {
+            m_popPending = false;
+            pop();
+        }
+    }
     std::vector<std::unique_ptr<UiScreen>> m_screens;
+    bool m_popPending = false;
 };
 
 #endif // WIDGETS_H

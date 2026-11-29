@@ -66,7 +66,9 @@ class Ws:
         else:
             header.append(0x80 | 127)
             header.extend(struct.pack("!Q", n))
-        self.writer.write(bytes(header) + mask + bytes(b ^ mask[i & 3] for i, b in enumerate(payload)))
+        keystream = (mask * (n // 4 + 1))[:n]
+        masked = (int.from_bytes(payload, "big") ^ int.from_bytes(keystream, "big")).to_bytes(n, "big") if n else b""
+        self.writer.write(bytes(header) + mask + masked)
 
     async def send(self, obj: dict):
         self.send_nowait(obj)
@@ -88,10 +90,31 @@ class Ws:
             if hdr[0] & 0x0F == 0x1:
                 return json.loads(data)
 
-    async def recv_type(self, mtype: str, timeout: float = 10):
-        async def find():
+    def start_reader(self, pid: int, stats: "Stats"):
+        """Reads this socket for the whole run, as a browser does. Telemetry from the others is timed here; replies
+        that the setup waits for go to the inbox. Anything else (the lobby list) is dropped."""
+        self.inbox = asyncio.Queue()
+
+        async def loop():
             while True:
                 msg = await self.recv()
+                if msg is None:
+                    self.inbox.put_nowait(None)
+                    return
+                kind = msg.get("type")
+                if kind == "WS_TELEM":
+                    if msg.get("id") != pid and "t" in msg:
+                        stats.received += 1
+                        stats.latencies_ms.append((time.time() - msg["t"]) * 1000.0)
+                elif kind in ("WS_HOST_OK", "WS_WELCOME", "WS_AUTH_FAILED"):
+                    self.inbox.put_nowait(msg)
+
+        self.reader_task = asyncio.ensure_future(loop())
+
+    async def wait_for(self, mtype: str, timeout: float = 10):
+        async def find():
+            while True:
+                msg = await self.inbox.get()
                 if msg is None or msg.get("type") == mtype:
                     return msg
         return await asyncio.wait_for(find(), timeout)
@@ -113,30 +136,20 @@ class Room:
         self.sent = 0
 
 
-async def connect_room(host: str, port: int, rid: str, players: int) -> Room:
+async def connect_room(host: str, port: int, rid: str, players: int, stats: Stats) -> Room:
     room = Room(rid)
     h = await Ws.connect(host, port)
+    h.start_reader(0, stats)
     await h.send({"type": "WS_HOST_ROOM", "v": PROTOCOL_VERSION, "roomId": rid, "name": "LoadHost"})
-    ok = await h.recv_type("WS_HOST_OK")
-    assert ok is not None
+    await h.wait_for("WS_HOST_OK")
     room.members.append((0, h))
     for k in range(1, players):
         g = await Ws.connect(host, port)
+        g.start_reader(k, stats)
         await g.send({"type": "WS_JOIN_ROOM", "v": PROTOCOL_VERSION, "roomId": rid, "name": f"Load{k}"})
-        welcome = await g.recv_type("WS_WELCOME")
+        welcome = await g.wait_for("WS_WELCOME")
         room.members.append((welcome["assignedId"], g))
     return room
-
-
-async def drain(ws: Ws, pid: int, stats: Stats):
-    """Reads everything the server sends this driver; times the telemetry from the others."""
-    while True:
-        msg = await ws.recv()
-        if msg is None:
-            return
-        if msg.get("type") == "WS_TELEM" and msg.get("id") != pid and "t" in msg:
-            stats.received += 1
-            stats.latencies_ms.append((time.time() - msg["t"]) * 1000.0)
 
 
 async def send_telemetry(ws: Ws, pid: int, room: Room, hz: float, seconds: float):
@@ -177,7 +190,7 @@ def read_proc(pid: int):
 
 async def run(args) -> dict:
     stats = Stats()
-    setup = await asyncio.gather(*[connect_room(args.host, args.port, f"LT-{r:03d}", args.players)
+    setup = await asyncio.gather(*[connect_room(args.host, args.port, f"LT-{r:03d}", args.players, stats)
                                    for r in range(args.rooms)], return_exceptions=True)
     rooms = [r for r in setup if isinstance(r, Room)]
     failed = len(setup) - len(rooms)
@@ -186,7 +199,6 @@ async def run(args) -> dict:
     server_before = read_proc(args.server_pid) if args.server_pid else None
     cpu_before = resource.getrusage(resource.RUSAGE_SELF)
     wall_start = time.monotonic()
-    receivers = [asyncio.ensure_future(drain(ws, pid, stats)) for room in rooms for pid, ws in room.members]
     senders = [send_telemetry(ws, pid, room, args.hz, args.seconds) for room in rooms for pid, ws in room.members]
     await asyncio.gather(*senders)
     await asyncio.sleep(1.0)                                         # the last packets are still in flight
@@ -194,7 +206,7 @@ async def run(args) -> dict:
     for room in rooms:
         for _, ws in room.members:
             ws.close()
-    await asyncio.gather(*receivers, return_exceptions=True)
+    await asyncio.gather(*[ws.reader_task for room in rooms for _, ws in room.members], return_exceptions=True)
 
     cpu_after = resource.getrusage(resource.RUSAGE_SELF)
     client_cpu = (cpu_after.ru_utime + cpu_after.ru_stime) - (cpu_before.ru_utime + cpu_before.ru_stime)

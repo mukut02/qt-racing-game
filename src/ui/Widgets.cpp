@@ -66,6 +66,11 @@ void UiSlider::paint(QPainter& p, bool focused) const {
     p.fillRect(bar, QColor(36, 44, 60));
     const qreal t = max > min ? (value - min) / (max - min) : 0.0;
     p.fillRect(QRect(bar.left(), bar.top(), qRound(bar.width() * t), bar.height()), QColor(0, 220, 255));
+    if (showValue) {
+        p.setPen(QColor(200, 214, 235));
+        p.drawText(QRect(bar.left() - 66, rect.top(), 56, rect.height()), Qt::AlignRight | Qt::AlignVCenter,
+                   QString::number(qRound(value)) + suffix);
+    }
     p.restore();
 }
 bool UiSlider::key(int k, const QString&) {
@@ -260,5 +265,6 @@ bool UiStack::handleKey(int k, const QString& text) {
     const bool wasEditing = f && dynamic_cast<const UiTextField*>(f) && static_cast<const UiTextField*>(f)->editing; // before the key is applied
     const bool handled = t->handleKey(k, text);
     if (handled && wasBack && !wasEditing && !t->onBack) pop(); // no custom handler: Esc simply goes back
+    applyPendingPop();
     return handled;
 }

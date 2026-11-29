@@ -14,6 +14,10 @@
 #include "AudioSynthesizer.h"
 #include "NetworkManager.h"
 #include "Widgets.h"
+#include "KeyBindings.h"
+#include <QColor>
+#include <QRect>
+#include <functional>
 
 class GameWindow : public QWidget {
     Q_OBJECT
@@ -47,6 +51,7 @@ public:
     bool isHomeOpen() const { return m_homeOpen; }
     bool isResultsOpen() const { return m_resultsOpen; }
     bool isPauseOpen() const { return m_pauseOpen; }
+    bool isPauseSettingsShown() const { return m_pauseOpen && m_pausePage == 2 && !m_ui.empty(); }
     bool isMainMenuShown() const { return m_showMainMenu; }
     GameEngine& getEngine() { return m_engine; }
 
@@ -123,13 +128,65 @@ public:
     // The label of the focused home-menu button (for tests).
     QString homeFocusLabel() const {
         const UiScreen* t = m_ui.top();
-        const auto* b = t ? dynamic_cast<const UiButton*>(t->focused()) : nullptr;
-        return b ? b->label : QString();
+        const UiWidget* f = t ? t->focused() : nullptr;
+        if (const auto* b = dynamic_cast<const UiButton*>(f)) return b->label;
+        if (const auto* g = dynamic_cast<const UiToggle*>(f)) return g->label;
+        if (const auto* s = dynamic_cast<const UiSlider*>(f)) return s->label;
+        return QString();
     }
 private:
-    std::unique_ptr<UiScreen> buildSettingsScreen();
     std::unique_ptr<UiScreen> buildProfileScreen();
     void renderHome(QPainter& p);
+    // Settings (plan G10): a root page with one screen per section, shared by Home and the pause menu.
+    std::unique_ptr<UiScreen> buildSettingsRoot();
+    std::unique_ptr<UiScreen> buildControlsScreen();
+    std::unique_ptr<UiScreen> buildAudioScreen();
+    std::unique_ptr<UiScreen> buildGraphicsScreen();
+    std::unique_ptr<UiScreen> buildGameplayScreen();
+    std::unique_ptr<UiScreen> buildAccessibilityScreen();
+    void openPauseSettings();
+    int paintUiPage(QPainter& p, UiScreen* top, int topY); // returns the row height it used
+    void syncControlsScreen(UiScreen* top);
+    QString controlsRowLabel(int actionIndex) const;
+    void beginRebind(int actionIndex);
+    bool handleRebindKey(QKeyEvent* e);
+    KeyBindings m_keys;
+    int m_rebindIndex = -1;       // the action waiting for a key, -1 when none
+    int m_rebindSwapIndex = -1;   // a conflicting rebindable action waiting for Enter to swap
+    int m_rebindSwapKey = 0;
+    QString m_rebindNote;
+    int m_windowMode = 0;         // 0 windowed, 1 borderless, 2 fullscreen (plan G10, "graphics/windowMode")
+    void applyWindowMode(int mode);
+    void applyGraphicsFromSettings();
+    // Network status (plan G12): a spinner with a label, a timeout with Retry and Back, and the Home badge.
+    struct NetCall {
+        bool active = false;
+        bool failed = false;
+        QString label;   // "Joining room APEX-101..."
+        QString failure; // plain-language reason shown with Retry and Back
+        QElapsedTimer since;
+        std::function<void()> start; // runs again on Retry
+    };
+    NetCall m_net;
+    bool m_lastCallFailed = false; // the badge says "last call failed" until a later call connects
+    bool m_lastCallOk = false;     // a call has connected at least once this session
+    QRect m_netRetryRect, m_netBackRect;
+    void beginNetCall(const QString& label, std::function<void()> start);
+    void failNetCall(const QString& reason);
+    void endNetCall();
+    void tickNetCall();
+    bool handleNetCallClick(const QPoint& pos);
+    bool handleNetCallKey(int key);
+    void renderNetCall(QPainter& p, const QRect& area);
+    static QString plainNetReason(const QString& reason);
+public:
+    QString networkBadgeText(QColor* color = nullptr) const;
+    KeyBindings& keyBindings() { return m_keys; }
+    QString rebindNote() const { return m_rebindNote; }
+    bool isRebinding() const { return m_rebindIndex >= 0; }
+    int windowMode() const { return m_windowMode; }
+    bool netCallActive() const { return m_net.active; }
+    bool netCallFailed() const { return m_net.failed; }
     // Results screen (plan G6)
     bool m_resultsOpen = false;
     qreal m_cockpitPitch = 0.06; // first-person view tilt, saved in QSettings ("camera/cockpitPitch")
@@ -150,7 +207,6 @@ private:
     bool m_pauseOpen = false;
     int m_pausePage = 0; // 0 menu, 1 controls, 2 settings
     int m_pauseIndex = 0;
-    int m_settingsIndex = 0;
     bool pauseStopsTheSimulation() const;
     void openPauseMenu();
     void closePauseMenu();

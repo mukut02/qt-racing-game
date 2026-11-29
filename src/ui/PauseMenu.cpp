@@ -9,7 +9,6 @@
 namespace {
 const char* kPauseItems[] = {"RESUME", "RESTART", "CONTROLS", "SETTINGS", "QUIT TO MENU"};
 constexpr int kPauseItemCount = 5;
-constexpr int kSettingsRows = 7; // four sliders, mute, speed units, post effects
 } // namespace
 
 bool GameWindow::pauseStopsTheSimulation() const {
@@ -28,6 +27,10 @@ void GameWindow::openPauseMenu() {
 }
 
 void GameWindow::closePauseMenu() {
+    if (m_pausePage == 2) { // the settings pages live in the UI stack; drop them with the menu
+        m_ui = UiStack();
+        m_pausePage = 0;
+    }
     m_pauseOpen = false;
     m_engine.setPaused(false);
     update();
@@ -51,7 +54,7 @@ void GameWindow::activatePauseItem(int index) {
             m_pausePage = 1;
             break;
         case 3:
-            m_pausePage = 2;
+            openPauseSettings();
             break;
         case 4: // Quit to menu
             closePauseMenu();
@@ -67,49 +70,23 @@ void GameWindow::activatePauseItem(int index) {
 // Returns true if the key was handled (the pause menu owns the keyboard while it is open).
 bool GameWindow::handlePauseKey(QKeyEvent* e) {
     const int k = e->key();
-    if (m_pausePage != 0) { // sub-pages
+    if (m_pausePage == 2) { // Settings: the shared settings pages, Esc goes back one page
+        if (m_ui.empty()) {
+            m_pausePage = 0;
+        } else {
+            m_ui.handleKey(k, e->text());
+            if (m_ui.empty()) m_pausePage = 0; // Back on the root page returns to the pause menu
+        }
+        update();
+        return true;
+    }
+    if (m_pausePage != 0) { // Controls: the keyboard picture
         if (k == Qt::Key_Escape || k == Qt::Key_Backspace) {
             m_pausePage = 0;
             update();
             return true;
         }
-        if (m_pausePage == 2) { // Settings: four volume sliders and mute
-            if (k == Qt::Key_Up)
-                m_settingsIndex = (m_settingsIndex + kSettingsRows - 1) % kSettingsRows;
-            else if (k == Qt::Key_Down)
-                m_settingsIndex = (m_settingsIndex + 1) % kSettingsRows;
-            else if (k == Qt::Key_Left || k == Qt::Key_Right || k == Qt::Key_Return || k == Qt::Key_Enter) {
-                MixerSettings m = m_audio.volumes();
-                const qreal d = (k == Qt::Key_Left) ? -0.1 : 0.1;
-                switch (m_settingsIndex) {
-                    case 0:
-                        m.master = qBound(0.0, m.master + d, 1.0);
-                        break;
-                    case 1:
-                        m.music = qBound(0.0, m.music + d, 1.0);
-                        break;
-                    case 2:
-                        m.engine = qBound(0.0, m.engine + d, 1.0);
-                        break;
-                    case 3:
-                        m.sfx = qBound(0.0, m.sfx + d, 1.0);
-                        break;
-                    case 4:
-                        m.muted = !m.muted;
-                        break;
-                    case 5:
-                        m_mph = !m_mph;
-                        QSettings().setValue("gameplay/mph", m_mph);
-                        break;
-                    case 6:
-                        m_postFx = !m_postFx;
-                        QSettings().setValue("graphics/postfx", m_postFx);
-                        break;
-                }
-                m_audio.setVolumes(m);
-            }
-            update();
-        }
+        update();
         return true;
     }
     if (k == Qt::Key_Escape) {
@@ -135,6 +112,12 @@ QRect GameWindow::pauseItemRect(int i) const {
 }
 
 bool GameWindow::handlePauseMouse(const QPoint& pos) {
+    if (m_pausePage == 2) {
+        if (!m_ui.empty()) m_ui.mousePress(pos);
+        if (m_ui.empty()) m_pausePage = 0;
+        update();
+        return true;
+    }
     if (m_pausePage != 0) {
         m_pausePage = 0;
         update();
@@ -158,7 +141,9 @@ void GameWindow::renderPauseOverlay(QPainter& p) {
     QFont title("Arial", qMax(20, height() / 20), QFont::Black);
     p.setFont(title);
     p.setPen(Qt::white);
-    p.drawText(QRect(0, height() / 8, w, height() / 10), Qt::AlignCenter, m_pausePage == 1 ? "CONTROLS" : (m_pausePage == 2 ? "SETTINGS" : "PAUSED"));
+    const bool settingsPage = m_pausePage == 2 && !m_ui.empty();
+    p.drawText(QRect(0, height() / 8, w, height() / 10), Qt::AlignCenter,
+               m_pausePage == 1 ? QString("CONTROLS") : (settingsPage ? m_ui.top()->title : QString("PAUSED")));
 
     if (!pauseStopsTheSimulation()) {
         p.setFont(QFont("Arial", 11, QFont::Bold));
@@ -217,29 +202,11 @@ void GameWindow::renderPauseOverlay(QPainter& p) {
         p.setPen(QColor(140, 160, 185));
         p.drawText(QRect(0, height() - 60, w, 30), Qt::AlignCenter, "ESC to go back");
     } else {
-        const MixerSettings& m = m_audio.volumes();
-        const char* names[kSettingsRows] = {"MASTER VOLUME", "MUSIC", "ENGINE", "EFFECTS", "MUTE ALL", "SPEED UNITS", "POST EFFECTS"};
-        const qreal values[4] = {m.master, m.music, m.engine, m.sfx};
-        p.setFont(QFont("Arial", 13, QFont::Bold));
-        for (int i = 0; i < kSettingsRows; ++i) {
-            const QRect r(width() / 2 - 230, height() / 4 + i * 54, 460, 44);
-            const bool sel = (i == m_settingsIndex);
-            p.setBrush(sel ? QColor(0, 200, 235, 60) : QColor(20, 28, 42, 220));
-            p.setPen(QPen(sel ? QColor(0, 235, 255) : QColor(70, 86, 110), 1.6));
-            p.drawRoundedRect(r, 8, 8);
-            p.setPen(Qt::white);
-            p.drawText(r.adjusted(14, 0, 0, 0), Qt::AlignLeft | Qt::AlignVCenter, names[i]);
-            if (i < 4) {
-                const QRect bar(r.right() - 190, r.center().y() - 5, 170, 10);
-                p.fillRect(bar, QColor(36, 44, 60));
-                p.fillRect(QRect(bar.left(), bar.top(), qRound(bar.width() * values[i]), bar.height()), QColor(0, 220, 255));
-            } else {
-                const QString v = i == 4 ? (m.muted ? "ON" : "OFF") : i == 5 ? (m_mph ? "MPH" : "KM/H") : (m_postFx ? "ON" : "OFF");
-                p.drawText(r.adjusted(0, 0, -20, 0), Qt::AlignRight | Qt::AlignVCenter, v);
-            }
-        }
+        // Settings: the same pages as on the Home menu (SettingsScreens.cpp).
+        if (settingsPage) paintUiPage(p, m_ui.top(), height() / 4);
+        p.setFont(QFont("Arial", 11));
         p.setPen(QColor(140, 160, 185));
-        p.drawText(QRect(0, height() - 60, w, 30), Qt::AlignCenter, "UP / DOWN to choose, LEFT / RIGHT to change, ESC to go back");
+        p.drawText(QRect(0, height() - 60, w, 30), Qt::AlignCenter, "UP / DOWN to choose, ENTER to open or change, ESC to go back");
     }
     p.restore();
 }

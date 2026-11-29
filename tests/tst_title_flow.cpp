@@ -284,8 +284,9 @@ private slots:
             QTest::keyClick(&w, Qt::Key_Return); // home
             focusHome(w, "SETTINGS");
             QTest::keyClick(&w, Qt::Key_Return); // SETTINGS
-            for (int i = 0; i < 7; ++i) QTest::keyClick(&w, Qt::Key_Down); // HUD SIZE
-            QTest::keyClick(&w, Qt::Key_Right);
+            for (int i = 0; i < 4; ++i) QTest::keyClick(&w, Qt::Key_Down); // ACCESSIBILITY (after Controls, Audio, Graphics, Gameplay)
+            QTest::keyClick(&w, Qt::Key_Return);
+            QTest::keyClick(&w, Qt::Key_Right); // HUD SIZE, first on the page
             QTest::keyClick(&w, Qt::Key_Down); // HIGH CONTRAST
             QTest::keyClick(&w, Qt::Key_Return);
             QTest::keyClick(&w, Qt::Key_Down); // COLOUR-BLIND
@@ -397,10 +398,14 @@ private slots:
             QTest::keyClick(&w, Qt::Key_Down);
             QTest::keyClick(&w, Qt::Key_Down); // SETTINGS
             QTest::keyClick(&w, Qt::Key_Return);
-            for (int i = 0; i < 5; ++i) QTest::keyClick(&w, Qt::Key_Down); // SPEED UNITS
-            QTest::keyClick(&w, Qt::Key_Right);
+            for (int i = 0; i < 3; ++i) QTest::keyClick(&w, Qt::Key_Down); // GAMEPLAY
+            QTest::keyClick(&w, Qt::Key_Return);
+            QTest::keyClick(&w, Qt::Key_Right); // SPEED IN MPH, first on the page
             QVERIFY(w.usesMph());
-            QTest::keyClick(&w, Qt::Key_Down); // POST EFFECTS
+            QTest::keyClick(&w, Qt::Key_Escape); // back to the settings root
+            QTest::keyClick(&w, Qt::Key_Up); // GRAPHICS, the row above GAMEPLAY where the focus stayed
+            QTest::keyClick(&w, Qt::Key_Return);
+            for (int i = 0; i < 3; ++i) QTest::keyClick(&w, Qt::Key_Down); // POST EFFECTS
             QTest::keyClick(&w, Qt::Key_Right);
             QVERIFY(!w.postFxOn());
             QVERIFY(w.grab().toImage().width() > 0);

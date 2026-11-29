@@ -63,7 +63,7 @@ void GameWindow::openHome() {
         update();
     });
     home->add<UiButton>("SETTINGS", [this] {
-        m_ui.push(buildSettingsScreen());
+        m_ui.push(buildSettingsRoot());
         update();
     });
     home->add<UiButton>("PROFILE", [this] {
@@ -73,54 +73,6 @@ void GameWindow::openHome() {
     home->add<UiButton>("QUIT", [] { QCoreApplication::quit(); });
     m_ui.push(std::move(home));
     m_homeOpen = true;
-}
-
-std::unique_ptr<UiScreen> GameWindow::buildSettingsScreen() {
-    auto s = std::make_unique<UiScreen>();
-    s->title = "SETTINGS";
-    const MixerSettings m = m_audio.volumes();
-    auto mixer = [this](qreal MixerSettings::*field) {
-        return [this, field](qreal v) {
-            MixerSettings cur = m_audio.volumes();
-            cur.*field = v;
-            m_audio.setVolumes(cur);
-        };
-    };
-    s->add<UiSlider>("MASTER VOLUME", 0.0, 1.0, 0.1, m.master, mixer(&MixerSettings::master));
-    s->add<UiSlider>("MUSIC", 0.0, 1.0, 0.1, m.music, mixer(&MixerSettings::music));
-    s->add<UiSlider>("ENGINE", 0.0, 1.0, 0.1, m.engine, mixer(&MixerSettings::engine));
-    s->add<UiSlider>("EFFECTS", 0.0, 1.0, 0.1, m.sfx, mixer(&MixerSettings::sfx));
-    s->add<UiToggle>("MUTE ALL", m.muted, [this](bool v) {
-        MixerSettings cur = m_audio.volumes();
-        cur.muted = v;
-        m_audio.setVolumes(cur);
-    });
-    s->add<UiToggle>("SPEED IN MPH", m_mph, [this](bool v) {
-        m_mph = v;
-        QSettings().setValue("gameplay/mph", v);
-    });
-    s->add<UiToggle>("POST EFFECTS", m_postFx, [this](bool v) {
-        m_postFx = v;
-        QSettings().setValue("graphics/postfx", v);
-    });
-    s->add<UiSlider>("HUD SIZE", 0.75, 1.5, 0.25, m_hudScale, [this](qreal v) {
-        m_hudScale = v;
-        QSettings().setValue("access/hudScale", v);
-    });
-    s->add<UiToggle>("HIGH CONTRAST HUD", m_highContrast, [this](bool v) {
-        m_highContrast = v;
-        QSettings().setValue("access/highContrast", v);
-    });
-    s->add<UiToggle>("COLOUR-BLIND COLOURS", m_colorBlind, [this](bool v) {
-        m_colorBlind = v;
-        QSettings().setValue("access/colorBlind", v);
-    });
-    s->add<UiToggle>("REDUCED MOTION AND FLASHING", m_reducedMotion, [this](bool v) {
-        m_reducedMotion = v;
-        QSettings().setValue("access/reducedMotion", v);
-    });
-    s->add<UiButton>("BACK", [this] { m_ui.pop(); });
-    return s;
 }
 
 std::unique_ptr<UiScreen> GameWindow::buildProfileScreen() {
@@ -134,7 +86,7 @@ std::unique_ptr<UiScreen> GameWindow::buildProfileScreen() {
         m_loginStatusIsError = false;
         update();
     });
-    s->add<UiButton>("BACK", [this] { m_ui.pop(); });
+    s->add<UiButton>("BACK", [this] { m_ui.popLater(); });
     return s;
 }
 
@@ -176,10 +128,20 @@ void GameWindow::renderHome(QPainter& p) {
     p.setPen(QColor(0, 235, 255));
     p.drawText(QRect(0, h / 14, w, h / 8), Qt::AlignCenter, top->title);
 
-    const int itemH = qBound(26, (h - h / 4 - 70) * 4 / (5 * qMax(1, top->count())), 60); // long lists (Settings) shrink to fit
-    const int colW = qMin(420, w - 80);
-    top->layoutColumn(QRect((w - colW) / 2, h / 4, colW, itemH), itemH, itemH / 4);
-    top->paint(p);
+    // The network badge (plan G12): top right, from state only; no call is made to draw it.
+    {
+        QColor badgeColor;
+        const QString badge = networkBadgeText(&badgeColor);
+        const QRect pill(w - 312, 12, 300, 26);
+        p.setBrush(QColor(4, 8, 16, 230));
+        p.setPen(QPen(badgeColor.darker(140), 1.2));
+        p.drawRoundedRect(pill, 6, 6);
+        p.setFont(QFont("Arial", 10, QFont::Bold));
+        p.setPen(badgeColor);
+        p.drawText(pill.adjusted(10, 0, -10, 0), Qt::AlignCenter, badge);
+    }
+
+    const int itemH = paintUiPage(p, top, h / 4);
 
     // The profile page lists the career numbers above its buttons.
     if (top->title == "PROFILE") {

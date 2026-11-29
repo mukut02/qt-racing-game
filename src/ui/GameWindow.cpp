@@ -43,6 +43,7 @@ GameWindow::GameWindow(QWidget* parent)
     m_reducedMotion = QSettings().value("access/reducedMotion", false).toBool();
     m_mph = QSettings().value("gameplay/mph", false).toBool();
     m_postFx = QSettings().value("graphics/postfx", true).toBool();
+    applyGraphicsFromSettings(); // pixel size, CRT and window mode (plan G10)
     {
         // The infotainment tab the player last chose by hand; absent means the GPS default.
         const int savedTab = QSettings().value("cockpit/infoTab", -1).toInt();
@@ -106,6 +107,7 @@ GameWindow::GameWindow(QWidget* parent)
     connect(&net, &NetworkManager::authFailed, this, [this](const QString& reason) {
         m_lastAuthError = reason;
         m_authErrorTimer = 6.0;
+        failNetCall(reason); // the join panel says why, with Retry and Back (plan G12)
         m_engine.getPlayerMutable().lastAnnouncement = QString("AUTH FAILED: %1").arg(reason);
         m_engine.getPlayerMutable().announcementTimer = 3.5;
         update();
@@ -214,6 +216,7 @@ void GameWindow::onGameLoop() {
     if (m_garageBannerTimer > 0) {
         m_garageBannerTimer -= rawDt;
     }
+    tickNetCall(); // spinner timeout and join success (plan G12)
 
     // UI animation and presentation use the real frame time. The simulation uses fixed steps (below).
     const qreal dt = qBound(0.001, rawDt, tuning::kMaxFrameDt);

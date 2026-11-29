@@ -42,6 +42,18 @@ bool GameWindow::isDeveloperKey(int key) {
 }
 
 void GameWindow::keyPressEvent(QKeyEvent* event) {
+    if (m_rebindIndex >= 0) { // a Controls row is waiting for a key (plan G10); nothing else sees it
+        handleRebindKey(event);
+        if (UiScreen* t = m_ui.top()) {
+            if (t->title == "CONTROLS") syncControlsScreen(t); // the row shows the new key straight away
+        }
+        update();
+        return;
+    }
+    if (m_net.failed && handleNetCallKey(event->key())) { // Retry / Back on a failed join (plan G12)
+        update();
+        return;
+    }
     if (m_resultsOpen && handleResultsKey(event)) return;
     noteOnboardingKey(event->key());
     if (m_pauseOpen && handlePauseKey(event)) return;
@@ -133,7 +145,12 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
         return;
     }
 
-    switch (event->key()) {
+    // Rebound keys: the switch below knows the default keys, so a key now bound to an action is turned into that
+    // action's default key, and a default key that was moved away does nothing (plan G10).
+    bool movedAway = false;
+    const int key = m_keys.canonicalKey(event->key(), &movedAway);
+    if (movedAway) return;
+    switch (key) {
         case Qt::Key_W:
         case Qt::Key_Up:
             m_keyGas = true;
@@ -341,7 +358,10 @@ void GameWindow::keyReleaseEvent(QKeyEvent* event) {
         return;
     }
 
-    switch (event->key()) {
+    bool movedAway = false;
+    const int key = m_keys.canonicalKey(event->key(), &movedAway);
+    if (movedAway) return;
+    switch (key) {
         case Qt::Key_W:
         case Qt::Key_Up:
             m_keyGas = false;
@@ -412,6 +432,10 @@ void GameWindow::mousePressEvent(QMouseEvent* event) {
     }
     QPoint pos = event->pos();
     m_mousePos = pos;
+    if (handleNetCallClick(pos)) { // Retry / Back on a failed join (plan G12)
+        update();
+        return;
+    }
 
     if (m_homeOpen && m_showMainMenu && !m_isTransitioningToRace) {
         m_ui.mousePress(pos);
@@ -706,7 +730,10 @@ void GameWindow::mousePressEvent(QMouseEvent* event) {
                 if (m_enterRoomBtn.contains(pos)) {
                     m_lastAuthError.clear();
                     net.notifyCarChange(m_engine.getPlayer().selectedCar);
-                    net.joinRoom(m_joinRoomId, m_joinRoomPassword);
+                    // The spinner, the 10 s timeout and Retry / Back are in NetStatus.cpp (plan G12).
+                    beginNetCall(QString("Joining room %1...").arg(m_joinRoomId), [this] {
+                        NetworkManager::instance().joinRoom(m_joinRoomId, m_joinRoomPassword);
+                    });
                     update();
                     return;
                 }
