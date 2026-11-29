@@ -31,6 +31,8 @@ public:
     // True when the rules end the race before the line and the cars still on track finish ahead of the player
     // (Elimination). Time-limited modes keep the normal projection.
     virtual bool rivalsFinishAhead() const { return false; }
+    // Endurance tyres and fuel (plan D8). Off everywhere else: the disabled path adds no physics at all.
+    virtual bool usesTyresAndFuel() const { return false; }
     // Score-based modes (Drift): the running score. Position-based modes return 0.
     virtual int modeScore(const GameEngine&) const { return 0; }
 

@@ -60,6 +60,7 @@ private slots:
         QVERIFY(record(RaceMode::TimeTrial, WEATHER_RAIN, 21, 1, 1).verify());
         QVERIFY(record(RaceMode::Elimination, WEATHER_FOG, 22, 2, 0).verify());
         QVERIFY(record(RaceMode::Classic, WEATHER_CLEAR, 23, 0, 0, false).verify()); // no start lights
+        QVERIFY(record(RaceMode::Endurance, WEATHER_CLEAR, 26, 0, 0).verify());     // tyres, fuel and pit stops (plan D8)
     }
 
     void aRaceIsOnlyAFewKilobytes() {

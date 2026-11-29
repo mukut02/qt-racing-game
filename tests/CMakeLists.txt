@@ -108,3 +108,5 @@ add_executable(tst_start_sequence tst_start_sequence.cpp)
 target_link_libraries(tst_start_sequence PRIVATE apex_sim Qt6::Test apex_warnings)
 add_test(NAME tst_start_sequence COMMAND tst_start_sequence)
 set_tests_properties(tst_start_sequence PROPERTIES ENVIRONMENT "APEX_DB_PATH=${CMAKE_CURRENT_BINARY_DIR}/tst_start_sequence.db;APEX_PBKDF2_ITERATIONS=1000" TIMEOUT 60)
+
+apex_add_test(tst_tyres_fuel SOURCES tst_tyres_fuel.cpp)

@@ -243,6 +243,22 @@ struct PlayerCar {
     qreal adasRadarDistM = 99.0;         // forward radar distance in metres
     qreal adasBestLaneX = 0.25;          // Clearest passing lane center (-0.75, -0.25, +0.25, +0.75)
     bool adasInterventionActive = false; // True when ADAS obstacle-avoidance steer/brake assist is active
+
+    // Endurance tyres, fuel and pit stops (plan D8). Only written and read while the engine's tyre model is on.
+    int tyreCompound = 1;          // 0 soft, 1 medium, 2 hard (data/tyres.json)
+    qreal tyreWear = 0.0;          // 0 new .. 1 worn
+    qreal tyreGrip = 1.0;          // grip multiplier from the compound and wear, used by steering and braking
+    qreal fuel = 100.0;            // litres
+    bool inPitLane = false;
+    bool pitSpeedPenalised = false; // the speeding penalty for this visit has been given (or was not due)
+    bool pitServed = false;         // this visit's stop has started; one stop per visit
+    bool fuelEmptyAnnounced = false;
+    bool tyresWornAnnounced = false;
+    qreal pitSpeedTimer = 0.0;     // seconds over the pit lane limit in a row
+    qreal pitStopTimer = 0.0;      // seconds left in a stop (the car is held still)
+    qreal pitStopZ = 0.0;          // where the car stands during the stop
+    qreal pitFuelPending = 0.0;    // fuel being added by the stop in progress
+    int pitCompoundPending = 1;    // compound being fitted by the stop in progress
 };
 
 struct RaceStandingEntry {
@@ -294,6 +310,8 @@ public:
     const RaceRules& rules() const { return *m_rules; }
     void setRaceMode(RaceMode mode); // rebuilds the grid for the mode
     int rivalCount() const;
+    // True when the tyre and fuel model is running (Endurance only; plan D8). Every other mode leaves it off.
+    bool tyresFuelEnabled() const { return m_tyresFuel; }
     void removeRivals();             // Time Trial: an empty road
     void eliminateLastRival();       // Elimination: the worst-placed rival is out
     void requestFinish() { m_forceFinish = true; } // the rules end the race for the player on the next step
@@ -477,6 +495,8 @@ private:
     void applyContactResponse(NPCCar& npc, qreal relZ, qreal lateralOffset, qreal halfLen, qreal halfWidth, qreal mass);
     void updateDamageEffects(qreal dt);
     void updateSlipstream(qreal dt);
+    void updateTyresAndFuel(qreal dt);
+    void updatePitLane(qreal worldSpeed, qreal dt);
     void updateDrift(qreal dt);
     void updatePenalties(qreal dt);
     void addPenalty(int reason, const QString& text);
@@ -543,6 +563,7 @@ private:
     void finishRecording();
     Weather m_weather = WEATHER_CLEAR;
     bool m_forceFinish = false;
+    bool m_tyresFuel = false; // set by resetPlayer() from the race rules (plan D8)
 
     // Simulation randomness (traffic, AI, damage). Cosmetic effects use m_fxRng so visuals never
     // change the simulation's random sequence.

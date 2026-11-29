@@ -2,6 +2,7 @@
 #include "FrameProfiler.h"
 #include "Tuning.h"
 #include "NetworkManager.h"
+#include "TyreFuel.h"
 #include <QtMath>
 #include <QPainterPath>
 #include <QPolygonF>
@@ -509,6 +510,13 @@ void RasterRenderer::renderInfotainmentScreen(QPainter& p, const GameEngine& eng
             p.setPen(QColor(120, 140, 165));
             p.setFont(sf);
             p.drawText(tx, ty + 108, QString("G-FORCE DYNAMICS: PITCH %1G • ROLL %2G").arg(QString::number(player.pitchG, 'f', 2)).arg(QString::number(player.rollG, 'f', 2)));
+        }
+
+        // Endurance tyres and fuel (plan D8): the same line the third-person pod shows
+        if (engine.tyresFuelEnabled()) {
+            p.setFont(QFont("Arial", 7, QFont::Bold));
+            p.setPen(tyrefuel::hudWarn(player.tyreWear, player.fuel, player.pitStopTimer) ? QColor(255, 90, 80) : QColor(165, 180, 200));
+            p.drawText(tx, ty + 122, tyrefuel::hudLine(player.tyreCompound, player.tyreWear, player.fuel, player.pitStopTimer));
         }
     }
 
@@ -1396,6 +1404,12 @@ void RasterRenderer::renderThirdPersonHUD(QPainter& p, const GameEngine& engine,
             p.setPen(QColor(10, 12, 18));
             p.drawText(cell, Qt::AlignCenter, labels[i]);
         }
+    }
+
+    // Endurance tyres and fuel (plan D8): a line under the damage cells
+    if (engine.tyresFuelEnabled()) {
+        p.setPen(tyrefuel::hudWarn(player.tyreWear, player.fuel, player.pitStopTimer) ? QColor(255, 90, 80) : QColor(165, 180, 200));
+        p.drawText(boostTrack.left(), podRect.top() + 140, tyrefuel::hudLine(player.tyreCompound, player.tyreWear, player.fuel, player.pitStopTimer));
     }
 
     // Slipstream gauge and live drift score

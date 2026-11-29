@@ -1,0 +1,12 @@
+{
+  "compounds": [
+    {"id": "soft", "grip": 1.06, "wearRate": 1.6},
+    {"id": "medium", "grip": 1.00, "wearRate": 1.0},
+    {"id": "hard", "grip": 0.95, "wearRate": 0.6}
+  ],
+  "wear": {"rolling": 0.0012, "cornering": 0.0020, "slip": 0.0100, "braking": 0.0030, "handbrake": 0.0060, "offroad": 0.0020},
+  "gripCurve": {"linearLoss": 0.12, "cliffStart": 0.7, "cliffK": 1.5},
+  "fuel": {"tank": 100, "start": 100, "burnPerThrottleSecond": 0.55, "massFraction": 0.06},
+  "pit": {"entryFraction": 0.30, "boxStart": 2400, "boxEnd": 3600, "length": 6000, "minX": 0.80, "speedLimitKmh": 80, "speedTolerance": 2, "speedGraceSeconds": 0.25, "baseSeconds": 2.5, "secondsPerFuelUnit": 0.04, "fuelMargin": 1.1},
+  "rivals": {"maxSlowdown": 0.04}
+}

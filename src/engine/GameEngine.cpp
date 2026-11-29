@@ -7,6 +7,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include "Qualifying.h"
+#include "TyreFuel.h"
 #include <algorithm>
 
 void GameEngine::seedGenerators() {
@@ -246,6 +247,22 @@ void GameEngine::resetPlayer() {
     m_lastUnlocked.clear();
     m_forceFinish = false;
     m_player.lastRaceCoinsEarned = 0;
+    // Endurance tyres and fuel (plan D8): the model runs only under the Endurance rules.
+    m_tyresFuel = m_rules && m_rules->usesTyresAndFuel();
+    m_player.tyreCompound = 1;
+    m_player.tyreWear = 0.0;
+    m_player.tyreGrip = 1.0;
+    m_player.fuel = tyreFuel().fuelStart;
+    m_player.inPitLane = false;
+    m_player.pitSpeedPenalised = false;
+    m_player.pitServed = false;
+    m_player.fuelEmptyAnnounced = false;
+    m_player.tyresWornAnnounced = false;
+    m_player.pitSpeedTimer = 0.0;
+    m_player.pitStopTimer = 0.0;
+    m_player.pitStopZ = 0.0;
+    m_player.pitFuelPending = 0.0;
+    m_player.pitCompoundPending = 1;
     qreal fullTrackZ = qMax(240000.0, (qreal)m_track.trackLength() - 16000.0);
     qreal lenScale = (m_difficulty == DIFFICULTY_EASY) ? 0.65 : ((m_difficulty == DIFFICULTY_PRO) ? 1.0 : 0.82);
     m_player.finishLineZ = fullTrackZ * lenScale;
@@ -552,6 +569,10 @@ void GameEngine::update(qreal dt) {
         updateStartSequence(dt);
         if (m_player.startActive) m_input.buttons &= ~quint16(InputFrame::Throttle | InputFrame::Handbrake); // locked on the grid
     }
+    if (m_tyresFuel) { // Endurance (plan D8): no drive with a dry tank, and the car is held still during a stop
+        if (m_player.pitStopTimer > 0.0 || m_player.fuel <= 0.0) m_input.buttons &= ~quint16(InputFrame::Throttle);
+        if (m_player.pitStopTimer > 0.0) m_input.buttons &= ~quint16(InputFrame::Handbrake);
+    }
 
     m_player.lookingBack = m_input.has(InputFrame::LookBack);
     m_player.lookingLeft = m_input.has(InputFrame::LookLeft);
@@ -676,6 +697,7 @@ void GameEngine::applySteering(qreal dt) {
     const qreal shaped = m_player.steerAngle * (0.40 + 0.60 * qAbs(m_player.steerAngle));
     qreal lateralSpeed = shaped * m_player.gripMultiplier * weatherGrip() * lateralGain * dt;
     if (m_player.airborne) lateralSpeed *= 0.35; // almost no steering with the wheels in the air (mirrored in web/js/physics.js)
+    if (m_tyresFuel) lateralSpeed *= m_player.tyreGrip;
     m_player.x += lateralSpeed;
 
     // Damage pulls the car sideways: a bent steering arm drifts one way, and the more damaged side drags.
@@ -789,6 +811,7 @@ qreal GameEngine::computeAcceleration(qreal slope, qreal dt) {
                                     : ((m_player.speed > 130.0) ? m_player.highSpeedBoostBonus : (m_player.lowSpeedTorqueBonus * 0.35));
         accel = ((m_player.accelRate + engineBandBonus) * powerFactor + (m_player.slipstreamStrength * tuning::kSlipstreamAccelKmhPerS)) *
                 (1.0 - tuning::kEnginePowerLoss * m_player.damage[PlayerCar::PartEngine]);
+        if (m_tyresFuel) accel *= tyrefuel::fuelMassFactor(m_player.fuel);
         m_player.boostBar = qMin(1.0, m_player.boostBar + 1.2 * dt);
     } else {
         m_player.boostBar = qMax(0.0, m_player.boostBar - 2.5 * dt);
@@ -803,14 +826,16 @@ qreal GameEngine::computeAcceleration(qreal slope, qreal dt) {
 
     if (m_player.isBraking) {
         if (m_player.speed > 5) {
-            accel -= m_player.brakeRate * weatherGrip();
+            if (m_tyresFuel) accel -= m_player.brakeRate * weatherGrip() * m_player.tyreGrip;
+            else accel -= m_player.brakeRate * weatherGrip();
         } else {
             accel -= 25.0;
         }
     }
 
     if (m_player.isHandbraking) {
-        accel -= m_player.brakeRate * 1.6 * weatherGrip();
+        if (m_tyresFuel) accel -= m_player.brakeRate * 1.6 * weatherGrip() * m_player.tyreGrip;
+        else accel -= m_player.brakeRate * 1.6 * weatherGrip();
     }
 
     // Aero loss: a damaged nose or tail adds drag.
@@ -881,6 +906,98 @@ qreal GameEngine::integrateMotion(const RoadSegment& currentSeg, qreal accel, qr
         if (m_player.speed < 0) m_player.speed = 0;
     }
     return worldSpeed;
+}
+
+// Endurance tyres and fuel (plan D8). Wear builds with the driving and fuel burns on the throttle. Both feed back into
+// the grip and the engine through the hooks above. Only called while m_tyresFuel is on.
+void GameEngine::updateTyresAndFuel(qreal dt) {
+    PlayerCar& p = m_player;
+    const TyreFuelData& d = tyreFuel();
+    const qreal wearStep = tyrefuel::wearPerSecond(p.tyreCompound, p.speed, p.steerAngle, p.slipAngle, p.isBraking, p.isHandbraking, p.isOffroad) * dt;
+    p.tyreWear = qBound(0.0, p.tyreWear + wearStep, 1.0);
+    if (p.isAccelerating) p.fuel = qMax(0.0, p.fuel - d.fuelBurnPerThrottleSecond * dt);
+
+    if (!p.tyresWornAnnounced && p.tyreWear > d.gripCliffStart) {
+        p.tyresWornAnnounced = true;
+        notify({EngineEvent::TyresWorn, 0, 0, 0});
+        p.lastAnnouncement = QStringLiteral("TYRES WORN: PIT FOR NEW ONES");
+        p.announcementTimer = 3.0;
+    }
+    if (!p.fuelEmptyAnnounced && p.fuel <= 0.0) {
+        p.fuelEmptyAnnounced = true;
+        notify({EngineEvent::FuelEmpty, 0, 0, 0});
+        p.lastAnnouncement = QStringLiteral("FUEL EMPTY");
+        p.announcementTimer = 3.0;
+    }
+}
+
+// The pit lane (plan D8). The lane runs from the entry line to the exit on the right-hand edge. Over the speed limit for
+// longer than the grace time earns one penalty per visit. In the stop box, braking to a halt starts a stop: the car is held
+// still while the tyres change (compound from the steering held at that moment) and the tank is filled.
+void GameEngine::updatePitLane(qreal worldSpeed, qreal dt) {
+    PlayerCar& p = m_player;
+    const TyreFuelData& d = tyreFuel();
+    const PitLane& lane = m_track.pitLane();
+    const qreal lap = static_cast<qreal>(m_track.trackLength());
+    const qreal local = std::fmod(p.worldZ, lap);
+
+    if (p.pitStopTimer > 0.0) { // the stop in progress
+        p.speed = 0.0;
+        p.worldZ = p.pitStopZ;
+        p.pitStopTimer -= dt;
+        if (p.pitStopTimer <= 0.0) {
+            p.pitStopTimer = 0.0;
+            p.tyreWear = 0.0;
+            p.tyreCompound = p.pitCompoundPending;
+            p.fuel = qMin(d.fuelTank, p.fuel + p.pitFuelPending);
+            notify({EngineEvent::PitStopDone, p.tyreCompound, 0, 0});
+            p.lastAnnouncement = QStringLiteral("PIT STOP DONE: %1 TYRES").arg(d.compounds[p.tyreCompound].id.toUpper());
+            p.announcementTimer = 3.0;
+        }
+        return;
+    }
+
+    if (!p.inPitLane) {
+        // Crossing the entry line on the right-hand edge puts the car in the lane.
+        const bool crossed = worldSpeed > 0.0 && (local - worldSpeed) < lane.entryZ && local >= lane.entryZ;
+        if (crossed && p.x >= lane.minX) {
+            p.inPitLane = true;
+            p.pitSpeedTimer = 0.0;
+            p.pitSpeedPenalised = false;
+            p.pitServed = false;
+            notify({EngineEvent::PitEntry, 0, 0, 0});
+            p.lastAnnouncement = QStringLiteral("PIT LANE: KEEP UNDER %1 KM/H").arg(int(lane.limitKmh));
+            p.announcementTimer = 3.0;
+        }
+        return;
+    }
+    if (local < lane.entryZ || local >= lane.exitZ) { // past the exit (or back before the entry)
+        p.inPitLane = false;
+        p.pitSpeedTimer = 0.0;
+        p.pitSpeedPenalised = false;
+        p.pitServed = false;
+        return;
+    }
+
+    const qreal limit = lane.limitKmh + d.pitSpeedTolerance;
+    p.pitSpeedTimer = (p.speed > limit) ? p.pitSpeedTimer + dt : 0.0;
+    if (!p.pitSpeedPenalised && p.pitSpeedTimer >= d.pitSpeedGraceSeconds) {
+        p.pitSpeedPenalised = true;
+        if (penaltiesEnabled() && !p.raceFinished) addPenalty(3, QStringLiteral("PIT LANE SPEEDING: +%1 S PENALTY").arg(int(tuning::kPenaltySeconds)));
+    }
+
+    const bool inBox = local >= lane.boxStartZ && local <= lane.boxEndZ;
+    if (!p.pitServed && inBox && p.speed < 3.0 && p.isBraking) {
+        p.pitCompoundPending = m_input.has(InputFrame::SteerLeft) ? 0 : (m_input.has(InputFrame::SteerRight) ? 2 : 1);
+        p.pitFuelPending = tyrefuel::fuelToAdd(p.fuel, p.raceTime);
+        p.pitStopTimer = tyrefuel::pitStopSeconds(p.pitFuelPending);
+        p.pitStopZ = p.worldZ;
+        p.pitServed = true;
+        p.speed = 0.0;
+        notify({EngineEvent::PitStopStart, p.pitCompoundPending, qRound(p.pitFuelPending), 0});
+        p.lastAnnouncement = QStringLiteral("PIT STOP: %1 S").arg(p.pitStopTimer, 0, 'f', 1);
+        p.announcementTimer = 3.0;
+    }
 }
 
 // 3. Vertical bump / crest hop suspension, then pitch, roll, banking, glare and vibration.
@@ -1203,6 +1320,7 @@ void GameEngine::registerFalseStart() {
 }
 
 void GameEngine::updatePlayerPhysics(qreal dt) {
+    if (m_tyresFuel) m_player.tyreGrip = tyrefuel::gripForWear(m_player.tyreCompound, m_player.tyreWear);
     applySteering(dt);
     updateSlipstream(dt);
     updateDrift(dt);
@@ -1210,11 +1328,16 @@ void GameEngine::updatePlayerPhysics(qreal dt) {
     const RoadSegment& currentSeg = m_track.findSegment(m_player.worldZ);
     const RoadSegment& nextSeg = m_track.findSegment(m_player.worldZ + m_track.getInfo().segmentLength);
     applyCurveForce(currentSeg, dt);
+    if (m_tyresFuel && m_player.inPitLane) m_player.x = qBound(m_track.pitLane().minX, m_player.x, 1.0);
     applyAssists(dt);
 
     const qreal slope = updateRoadTelemetry(currentSeg, nextSeg);
     const qreal accel = computeAcceleration(slope, dt);
     const qreal worldSpeed = integrateMotion(currentSeg, accel, dt);
+    if (m_tyresFuel) {
+        updateTyresAndFuel(dt);
+        updatePitLane(worldSpeed, dt);
+    }
     updateAirborne(worldSpeed, dt);
     updateSuspensionAndG(currentSeg, slope, worldSpeed, dt);
 }
@@ -1565,6 +1688,10 @@ void GameEngine::updateRivalSpeed(NPCCar& npc, qreal minLeadDist, qreal leadSpee
             keepClearOfPlayer(npc, oldX);
         }
         if (npc.aiTimer <= 0) npc.aiState = RIVAL_CRUISE;
+    }
+
+    if (m_tyresFuel) { // Endurance (plan D8): rivals slow a little as the race wears on, as the player's tyres do
+        targetRaceSpeed *= 1.0 - tyreFuel().rivalMaxSlowdown * qMin(1.0, m_player.raceTime / tyrefuel::kEnduranceClockSeconds);
     }
 
     if (npc.speed > npc.cornerTarget + 4.0) {
@@ -2098,6 +2225,10 @@ quint64 GameEngine::stateHash() const {
         h.add(v);
     }
     h.add(m_qualifyingLap);
+    if (m_tyresFuel) { // the tyre and fuel model (plan D8): absent from every other mode, so their hashes do not change
+        for (qreal v : {p.tyreWear, p.fuel, p.pitStopTimer, p.pitSpeedTimer, p.pitFuelPending}) h.add(v);
+        for (int v : {p.tyreCompound, p.pitCompoundPending, int(p.inPitLane), int(p.pitSpeedPenalised), int(p.pitServed)}) h.add(v);
+    }
     for (const CarUpgrades& u : m_upgrades)
         for (int lv : u.levels) h.add(lv);
     for (const NPCCar& n : m_traffic) {

@@ -58,6 +58,17 @@ struct TrackInfo {
     int difficulty = 2;    // 1 - 5 stars
 };
 
+// The pit lane (plan D8), in world units along the lap. It runs alongside the road at the right-hand edge; the
+// stop box is inside it. Computed from the lap length, so it never touches the road segments.
+struct PitLane {
+    qreal entryZ = 0;
+    qreal boxStartZ = 0;
+    qreal boxEndZ = 0;
+    qreal exitZ = 0;
+    qreal minX = 0.8;      // the lane's lateral range: x in [minX, 1.0]
+    qreal limitKmh = 80.0;
+};
+
 class Track {
 public:
     Track();
@@ -72,6 +83,8 @@ public:
         int idx = (index % m_segments.size() + m_segments.size()) % m_segments.size();
         return m_segments[idx];
     }
+
+    const PitLane& pitLane() const { return m_pit; }
 
     const RoadSegment& findSegment(qreal worldZ) const {
         int idx = (int)(worldZ / m_info.segmentLength) % m_segments.size();
@@ -93,6 +106,7 @@ private:
 
     TrackInfo m_info;
     QVector<RoadSegment> m_segments;
+    PitLane m_pit;
     qreal m_currentY = 0;
 };
 

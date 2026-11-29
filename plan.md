@@ -665,7 +665,7 @@ docs/
 ### D6 Race modes
 **Depends on:** E7, G6  **Files:** new `src/engine/RaceRules.{h,cpp}`  **Size:** L
 - [x] *(`src/engine/RaceRules.{h,cpp}`: interface with onStart, onTick, onEvent, isFinished, scoreFor, resultsTable; the engine owns one and calls it at fixed points. 10 tests in `tst_race_rules`.)* Add a `RaceRules` interface: `onStart`, `onTick`, `onEvent`, `isFinished`, `scoreFor(driver)`, `resultsTable()`.
-- [ ] *(Classic, Time Trial (no rivals; ghost waits for D7) and Elimination (last place out every 20 s) were done earlier. Drift (90 s, no rivals, the score is the engine's drift points), Endurance (four extra rivals, 4-minute clock) and Championship (four rounds, points table, standings saved per player) are done and tested in `tst_race_modes`. Still open: Endurance without tyres and fuel (**D8**), and the track picker and season screen (UI).)* Modes:
+- [ ] *(Classic, Time Trial (no rivals; ghost waits for D7) and Elimination (last place out every 20 s) were done earlier. Drift (90 s, no rivals, the score is the engine's drift points), Endurance (four extra rivals, 4-minute clock) and Championship (four rounds, points table, standings saved per player) are done and tested in `tst_race_modes`. Endurance tyres and fuel (**D8**) are done. Still open: the track picker and season screen (UI).)* Modes:
   - **Classic** (today's mode).
   - **Time Trial** (no rivals, ghost from **D7**).
   - **Elimination** (last place out every N seconds).
@@ -684,11 +684,13 @@ docs/
 
 ### D8 Tyres, fuel and pit stops
 **Depends on:** D6  **Size:** L
-- [ ] Tyre wear grows with slip and hard braking, and grip follows a wear curve. Add a temperature model later.
-- [ ] Fuel burns with throttle and adds weight.
-- [ ] A pit-lane entry segment with a speed limit, and a pit stop sequence (choose tyres and fuel, with a timer).
-- [ ] Enable it only in Endurance at first. Show tyre and fuel on the HUD.
-- *(Not started in this pass. It changes player physics, so it needs the JS mirror and a regenerated golden trace; the engine model would be OFF by default.)*
+- [x] Tyre wear grows with slip and hard braking, and grip follows a wear curve. Add a temperature model later. *(Wear from speed, steering, slip, braking, handbrake and off-road in `data/tyres.json`; grip falls linearly, then off a cliff past 70% wear. `tst_tyres_fuel`: wear grows and never falls, soft wears faster than medium and hard, the grip curve is bounded and never rises.)*
+- [x] Fuel burns with throttle and adds weight. *(Burns only on throttle; an empty tank gives no engine force; a full tank is 6% heavier. `tst_tyres_fuel`: burn matches the throttle ticks, empty tank gives no drive, weight factor.)*
+- [x] A pit-lane entry segment with a speed limit, and a pit stop sequence (choose tyres and fuel, with a timer). *(The lane is placed from the lap length at 30% of the lap, on the right-hand edge; the road segments are unchanged. Speeding over 82 km/h for 0.25 s costs one +5 s penalty per visit. Braking to a halt in the box starts a stop whose timer depends on the fuel added. Steering left, straight or right picks soft, medium or hard. `tst_tyres_fuel`: one penalty for speeding, stop length 4.9 s, compound from steering, wear reset, one stop per visit.)*
+- [x] Enable it only in Endurance at first. Show tyre and fuel on the HUD. *(Off in every other mode, and its state is left out of their state hashes. The HUD shows one line in the third-person pod and one under the car-tab alert. `tst_tyres_fuel` covers the gating, the hash, and the line's text. The placement was not checked by eye.)*
+- *Endurance tyre and fuel model is desktop-only; the web client keeps Classic.*
+- *Endurance still ends at the finish line, or on its 240 s clock if that comes first, as before. The clock only sets the fuel planning horizon, so a stop late in a long race can add less fuel than the tank holds.*
+- *(The disabled path adds no arithmetic: `tst_tyres_fuel` checks Classic against the golden scenario's hash, with Endurance state poked in. `web/js/physics.js` and `tests/golden/physics_trace.csv` are unchanged.)*
 
 ### D9 Weather and time of day
 **Depends on:** E8, R2  **Size:** M

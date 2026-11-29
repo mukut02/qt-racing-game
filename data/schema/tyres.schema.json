@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["compounds", "wear", "gripCurve", "fuel", "pit", "rivals"],
+  "properties": {
+    "compounds": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "grip", "wearRate"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "grip": {"type": "number", "exclusiveMinimum": 0},
+          "wearRate": {"type": "number", "exclusiveMinimum": 0}
+        }
+      }
+    },
+    "wear": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rolling", "cornering", "slip", "braking", "handbrake", "offroad"],
+      "properties": {
+        "rolling": {"type": "number", "exclusiveMinimum": 0},
+        "cornering": {"type": "number", "exclusiveMinimum": 0},
+        "slip": {"type": "number", "exclusiveMinimum": 0},
+        "braking": {"type": "number", "exclusiveMinimum": 0},
+        "handbrake": {"type": "number", "exclusiveMinimum": 0},
+        "offroad": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "gripCurve": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["linearLoss", "cliffStart", "cliffK"],
+      "properties": {
+        "linearLoss": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "cliffStart": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "cliffK": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "fuel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tank", "start", "burnPerThrottleSecond", "massFraction"],
+      "properties": {
+        "tank": {"type": "number", "exclusiveMinimum": 0},
+        "start": {"type": "number", "exclusiveMinimum": 0},
+        "burnPerThrottleSecond": {"type": "number", "exclusiveMinimum": 0},
+        "massFraction": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "pit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entryFraction", "boxStart", "boxEnd", "length", "minX", "speedLimitKmh", "speedTolerance", "speedGraceSeconds", "baseSeconds", "secondsPerFuelUnit", "fuelMargin"],
+      "properties": {
+        "entryFraction": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "boxStart": {"type": "number", "exclusiveMinimum": 0},
+        "boxEnd": {"type": "number", "exclusiveMinimum": 0},
+        "length": {"type": "number", "exclusiveMinimum": 0},
+        "minX": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "speedLimitKmh": {"type": "number", "exclusiveMinimum": 0},
+        "speedTolerance": {"type": "number", "exclusiveMinimum": 0},
+        "speedGraceSeconds": {"type": "number", "exclusiveMinimum": 0},
+        "baseSeconds": {"type": "number", "exclusiveMinimum": 0},
+        "secondsPerFuelUnit": {"type": "number", "exclusiveMinimum": 0},
+        "fuelMargin": {"type": "number", "exclusiveMinimum": 0}
+      }
+    },
+    "rivals": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxSlowdown"],
+      "properties": {
+        "maxSlowdown": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}
+      }
+    }
+  }
+}

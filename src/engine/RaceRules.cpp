@@ -1,6 +1,7 @@
 #include "RaceRules.h"
 #include "GameEngine.h"
 #include "Championship.h"
+#include "TyreFuel.h"
 
 #include <QtMath>
 
@@ -79,15 +80,16 @@ private:
     int m_banked = 0;
 };
 
-// A longer race: four extra rivals (the roster caps the field) and a fixed clock. Track-length endurance and the
-// tyre and fuel model (plan D8) are not part of this mode yet.
+// A longer race: four extra rivals (the roster caps the field) and a fixed clock, with tyre wear, fuel and pit stops
+// (plan D8). The race still ends at the finish line, as before; the clock is the fuel planning horizon.
 class EnduranceRules : public RaceRules {
 public:
-    static constexpr qreal kSeconds = 240.0;
+    static constexpr qreal kSeconds = tyrefuel::kEnduranceClockSeconds;
     RaceMode mode() const override { return RaceMode::Endurance; }
     QString name() const override { return QStringLiteral("ENDURANCE"); }
-    QString summary() const override { return QStringLiteral("Four extra rivals. Four minutes on the clock"); }
+    QString summary() const override { return QStringLiteral("Four extra rivals. Tyres, fuel and pit stops"); }
     int extraRivals() const override { return 4; }
+    bool usesTyresAndFuel() const override { return true; }
     void onTick(GameEngine& e, qreal) override {
         if (!e.getPlayer().raceFinished && e.getPlayer().raceTime >= kSeconds) e.requestFinish();
     }

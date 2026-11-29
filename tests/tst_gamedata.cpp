@@ -47,6 +47,17 @@ private slots:
         QVERIFY(f.damageFlashSeconds > 0.2); // the white flash window is the last 0.2 s
     }
 
+    void tyreAndFuelDataLoad() {
+        const TyreFuelData& t = tyreFuel();
+        QCOMPARE(t.compounds.size(), 3);
+        QCOMPARE(t.compounds[0].id, QStringLiteral("soft"));
+        QCOMPARE(t.compounds[2].wearRate, 0.6);
+        QCOMPARE(t.fuelTank, 100.0);
+        QCOMPARE(t.pitEntryFraction, 0.30);
+        QCOMPARE(t.pitLength, 6000.0);
+        QCOMPARE(t.rivalMaxSlowdown, 0.04);
+    }
+
     void everyDifficultyHasEnoughDrivers() {
         for (const DifficultySpec& d : driverData().difficulties) QVERIFY(d.rivalCount <= driverData().drivers.size());
     }

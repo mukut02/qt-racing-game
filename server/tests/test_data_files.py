@@ -5,7 +5,7 @@ import jsonschema
 import pytest
 
 DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "data")
-NAMES = ["cars", "engines", "economy", "tracks", "drivers", "achievements", "feel"]
+NAMES = ["cars", "engines", "economy", "tracks", "drivers", "achievements", "feel", "tyres"]
 
 
 def load(path):

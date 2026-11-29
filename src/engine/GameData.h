@@ -146,6 +146,43 @@ struct FeelData {
 };
 const FeelData& feel();
 
+// Endurance tyres and fuel (plan D8), from data/tyres.json. Only the Endurance race reads these; every other mode
+// ignores them, so changing the numbers never changes a Classic, Time Trial, Drift or Championship replay.
+struct TyreCompoundData {
+    QString id;
+    qreal grip = 1.0;     // scales steering and braking grip on a new set
+    qreal wearRate = 1.0; // scales how fast this compound wears
+};
+struct TyreFuelData {
+    QVector<TyreCompoundData> compounds; // soft, medium, hard
+    qreal wearRolling = 0.0012;
+    qreal wearCornering = 0.0020;
+    qreal wearSlip = 0.0100;
+    qreal wearBraking = 0.0030;
+    qreal wearHandbrake = 0.0060;
+    qreal wearOffroad = 0.0020;
+    qreal gripLinearLoss = 0.12;  // grip lost across the whole wear range
+    qreal gripCliffStart = 0.7;   // wear where the grip cliff begins
+    qreal gripCliffK = 1.5;       // steepness of the cliff
+    qreal fuelTank = 100.0;
+    qreal fuelStart = 100.0;
+    qreal fuelBurnPerThrottleSecond = 0.55;
+    qreal fuelMassFraction = 0.06; // car mass fraction of a full tank: lighter as it burns
+    qreal pitEntryFraction = 0.30; // pit lane entry, as a fraction of the lap
+    qreal pitBoxStart = 2400;      // metres of world units after the entry
+    qreal pitBoxEnd = 3600;
+    qreal pitLength = 6000;        // entry to exit
+    qreal pitMinX = 0.80;          // the lane sits at the right-hand edge
+    qreal pitSpeedLimitKmh = 80;
+    qreal pitSpeedTolerance = 2;
+    qreal pitSpeedGraceSeconds = 0.25;
+    qreal pitBaseSeconds = 2.5;
+    qreal pitSecondsPerFuelUnit = 0.04;
+    qreal pitFuelMargin = 1.1;
+    qreal rivalMaxSlowdown = 0.04;
+};
+const TyreFuelData& tyreFuel();
+
 // data/achievements.json (plan D15). The tracker that uses it is in Achievements.h.
 struct AchievementDefData {
     QString id, name, description, stat;

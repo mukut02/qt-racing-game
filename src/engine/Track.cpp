@@ -36,6 +36,16 @@ void Track::buildTrack(TrackTheme theme) {
     m_info.hillRating = meta.hillRating;
     m_info.trafficRating = meta.trafficRating;
     m_info.difficulty = meta.difficulty;
+
+    // Pit lane (plan D8): placed from the lap length and the tyre data, with the road segments left as they are.
+    const TyreFuelData& tf = tyreFuel();
+    const qreal lap = static_cast<qreal>(trackLength());
+    m_pit.entryZ = tf.pitEntryFraction * lap;
+    m_pit.boxStartZ = m_pit.entryZ + tf.pitBoxStart;
+    m_pit.boxEndZ = m_pit.entryZ + tf.pitBoxEnd;
+    m_pit.exitZ = m_pit.entryZ + tf.pitLength;
+    m_pit.minX = tf.pitMinX;
+    m_pit.limitKmh = tf.pitSpeedLimitKmh;
 }
 
 void Track::addStraight(int num) {

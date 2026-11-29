@@ -33,6 +33,7 @@ struct Store {
     EconomyData economy;
     QVector<AchievementDefData> achievements;
     FeelData feel;
+    TyreFuelData tyres;
 
     const char* keep(const QString& s) {
         text.push_back(s.toUtf8());
@@ -126,6 +127,42 @@ struct Store {
         feel.shakeMagnitudeMax = f["shakeMagnitudeMax"].toDouble(feel.shakeMagnitudeMax);
         feel.damageFlashSeconds = f["damageFlashSeconds"].toDouble(feel.damageFlashSeconds);
 
+        const QJsonObject tj = readJson("tyres");
+        for (const QJsonValue v : tj["compounds"].toArray()) {
+            const QJsonObject o = v.toObject();
+            tyres.compounds.append({o["id"].toString(), o["grip"].toDouble(1.0), o["wearRate"].toDouble(1.0)});
+        }
+        if (tyres.compounds.size() != 3) qFatal("GameData: tyres.json needs exactly three compounds");
+        const QJsonObject tw = tj["wear"].toObject();
+        tyres.wearRolling = tw["rolling"].toDouble(tyres.wearRolling);
+        tyres.wearCornering = tw["cornering"].toDouble(tyres.wearCornering);
+        tyres.wearSlip = tw["slip"].toDouble(tyres.wearSlip);
+        tyres.wearBraking = tw["braking"].toDouble(tyres.wearBraking);
+        tyres.wearHandbrake = tw["handbrake"].toDouble(tyres.wearHandbrake);
+        tyres.wearOffroad = tw["offroad"].toDouble(tyres.wearOffroad);
+        const QJsonObject tg = tj["gripCurve"].toObject();
+        tyres.gripLinearLoss = tg["linearLoss"].toDouble(tyres.gripLinearLoss);
+        tyres.gripCliffStart = tg["cliffStart"].toDouble(tyres.gripCliffStart);
+        tyres.gripCliffK = tg["cliffK"].toDouble(tyres.gripCliffK);
+        const QJsonObject tf = tj["fuel"].toObject();
+        tyres.fuelTank = tf["tank"].toDouble(tyres.fuelTank);
+        tyres.fuelStart = tf["start"].toDouble(tyres.fuelStart);
+        tyres.fuelBurnPerThrottleSecond = tf["burnPerThrottleSecond"].toDouble(tyres.fuelBurnPerThrottleSecond);
+        tyres.fuelMassFraction = tf["massFraction"].toDouble(tyres.fuelMassFraction);
+        const QJsonObject tp = tj["pit"].toObject();
+        tyres.pitEntryFraction = tp["entryFraction"].toDouble(tyres.pitEntryFraction);
+        tyres.pitBoxStart = tp["boxStart"].toDouble(tyres.pitBoxStart);
+        tyres.pitBoxEnd = tp["boxEnd"].toDouble(tyres.pitBoxEnd);
+        tyres.pitLength = tp["length"].toDouble(tyres.pitLength);
+        tyres.pitMinX = tp["minX"].toDouble(tyres.pitMinX);
+        tyres.pitSpeedLimitKmh = tp["speedLimitKmh"].toDouble(tyres.pitSpeedLimitKmh);
+        tyres.pitSpeedTolerance = tp["speedTolerance"].toDouble(tyres.pitSpeedTolerance);
+        tyres.pitSpeedGraceSeconds = tp["speedGraceSeconds"].toDouble(tyres.pitSpeedGraceSeconds);
+        tyres.pitBaseSeconds = tp["baseSeconds"].toDouble(tyres.pitBaseSeconds);
+        tyres.pitSecondsPerFuelUnit = tp["secondsPerFuelUnit"].toDouble(tyres.pitSecondsPerFuelUnit);
+        tyres.pitFuelMargin = tp["fuelMargin"].toDouble(tyres.pitFuelMargin);
+        tyres.rivalMaxSlowdown = tj["rivals"].toObject()["maxSlowdown"].toDouble(tyres.rivalMaxSlowdown);
+
         const QJsonObject e = readJson("economy");
         economy.startingCoins = e["startingCoins"].toInt();
         economy.basePayouts.clear();
@@ -169,3 +206,4 @@ const DriverData& driverData() { return store().drivers; }
 const EconomyData& economy() { return store().economy; }
 const QVector<AchievementDefData>& achievementData() { return store().achievements; }
 const FeelData& feel() { return store().feel; }
+const TyreFuelData& tyreFuel() { return store().tyres; }

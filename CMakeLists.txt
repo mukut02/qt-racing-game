@@ -60,12 +60,13 @@ add_library(apex_sim STATIC
     src/engine/Achievements.cpp
     src/engine/Championship.cpp
     src/engine/Qualifying.cpp
+    src/engine/TyreFuel.cpp
     src/profile/PlayerProfile.h
     src/profile/PlayerProfile.cpp
 )
 # data/*.json, embedded in the library as Qt resources (see src/engine/GameData.cpp).
 qt_add_resources(apex_sim apex_data PREFIX "/data" BASE ${CMAKE_CURRENT_SOURCE_DIR}/data FILES
-    data/cars.json data/engines.json data/economy.json data/tracks.json data/drivers.json data/achievements.json data/feel.json
+    data/cars.json data/engines.json data/economy.json data/tracks.json data/drivers.json data/achievements.json data/feel.json data/tyres.json
     data/keybindings.json)
 target_include_directories(apex_sim PUBLIC ${APEX_SRC}/engine ${APEX_SRC}/profile)
 target_link_libraries(apex_sim PUBLIC Qt6::Core Qt6::Sql Qt6::Network)

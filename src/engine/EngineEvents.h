@@ -13,13 +13,18 @@ struct EngineEvent {
                 Finish,
                 GearChange,
                 DriftBanked /* a = points, b = chain */,
-                Penalty /* a = total penalty seconds, b = reason: 0 track limits, 1 blame, 2 false start */,
+                Penalty /* a = total penalty seconds, b = reason: 0 track limits, 1 blame, 2 false start, 3 pit lane speeding */,
                 Warning /* b = reason as for Penalty */,
                 StartLight /* a = lights lit so far */,
                 GreenFlag,
                 Achievement /* a = index into achievementDefs() */,
                 Takeoff /* the car left the road over a crest */,
-                Landing /* a = landing severity 0..100, b = 1 when it was a hard landing (health lost) */ };
+                Landing /* a = landing severity 0..100, b = 1 when it was a hard landing (health lost) */,
+                PitEntry /* the player turned into the pit lane (Endurance) */,
+                PitStopStart /* a = compound fitted (0 soft, 1 medium, 2 hard), b = litres being added */,
+                PitStopDone /* a = compound fitted */,
+                FuelEmpty /* the tank ran dry (once per race) */,
+                TyresWorn /* wear passed the grip cliff (once per race) */ };
     Type type = Collision;
     int a = 0;       // NearMiss: points. Overtake: positions gained. Finish: final position. GearChange: new gear. SectorComplete: sector.
     int b = 0;       // NearMiss: combo. Overtake: new position. Finish: coins earned.
