@@ -79,6 +79,7 @@ set_tests_properties(tst_penalties PROPERTIES ENVIRONMENT "APEX_DB_PATH=${CMAKE_
 apex_add_test(tst_title_flow SOURCES tst_title_flow.cpp)
 apex_add_test(tst_ui_widgets SOURCES tst_ui_widgets.cpp)
 apex_add_test(tst_camera_view SOURCES tst_camera_view.cpp)
+apex_add_test(tst_side_window SOURCES tst_side_window.cpp)
 apex_add_test(tst_steering SOURCES tst_steering.cpp)
 apex_add_test(tst_airborne SOURCES tst_airborne.cpp)
 apex_add_test(tst_player_awareness SOURCES tst_player_awareness.cpp)

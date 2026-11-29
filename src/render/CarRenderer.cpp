@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 #include "RasterRenderer.h"
 #include "FrameProfiler.h"
 #include "FxRandom.h"
@@ -30,53 +31,86 @@ struct RenderableSprite {
     bool isRemotePlayer = false;
 };
 
-void RasterRenderer::renderSideWindowsAndAdjacentCars(QPainter& p, const GameEngine& engine, int w, int /*h*/) {
+// Opaque bounding box of a side sprite (alpha above 16), cached per image: the car is fitted to its body, not to the
+// transparent margin around it.
+static QRect sideSpriteBounds(const QImage& img) {
+    static QHash<qint64, QRect> cache;
+    const qint64 key = img.cacheKey();
+    const auto it = cache.constFind(key);
+    if (it != cache.constEnd()) return it.value();
+    int x0 = img.width(), y0 = img.height(), x1 = -1, y1 = -1;
+    for (int y = 0; y < img.height(); ++y) {
+        for (int x = 0; x < img.width(); ++x) {
+            if (qAlpha(img.pixel(x, y)) <= 16) continue;
+            x0 = qMin(x0, x);
+            y0 = qMin(y0, y);
+            x1 = qMax(x1, x);
+            y1 = qMax(y1, y);
+        }
+    }
+    const QRect box = x1 < 0 ? QRect(0, 0, img.width(), img.height()) : QRect(QPoint(x0, y0), QPoint(x1, y1));
+    cache.insert(key, box);
+    return box;
+}
+
+void RasterRenderer::renderSideWindowsAndAdjacentCars(QPainter& p, const GameEngine& engine, int w, int h) {
     const PlayerCar& player = engine.getRenderPlayer();
+    // Geometry is written in the 1280x720 base frame and scaled to the window. The glass moves with the cockpit, using the
+    // same offset as the dash; the cars stay put, as the road does.
+    const qreal sx = w / 1280.0;
+    const qreal sy = h / 720.0;
+    const QPoint rig = cockpitOffset(player);
 
-    // Quarter window geometry for clipping
-    QPolygon leftWin;
-    leftWin << QPoint(0, 34) << QPoint(140, 34) << QPoint(185, 480) << QPoint(0, 465);
-
-    QPolygon rightWin;
-    rightWin << QPoint(w - 140, 34) << QPoint(w, 34) << QPoint(w, 465) << QPoint(w - 185, 480);
+    // Right glass is the mirror image of the left about the centre line.
+    auto glassPoint = [&](bool left, qreal bx, qreal by) {
+        const qreal x = left ? bx : 1280.0 - bx;
+        return QPointF(x * sx + rig.x(), by * sy + rig.y());
+    };
+    auto glassPath = [&](bool left) {
+        QPainterPath path;
+        path.moveTo(glassPoint(left, 0, 34));
+        path.lineTo(glassPoint(left, 140, 34));
+        path.lineTo(glassPoint(left, 185, 480));
+        path.lineTo(glassPoint(left, 0, 465));
+        path.closeSubpath();
+        return path;
+    };
+    const QPainterPath leftPath = glassPath(true);
+    const QPainterPath rightPath = glassPath(false);
 
     // Dynamic tinted quarter glass reflections with highway motion streaks
-    p.save();
-    QPainterPath leftPath;
-    leftPath.addPolygon(leftWin);
-    p.setClipPath(leftPath);
-    QLinearGradient lg(0, 34, 185, 480);
-    lg.setColorAt(0.0, QColor(20, 25, 35, 120));
-    lg.setColorAt(0.5, QColor(40, 50, 70, 70));
-    lg.setColorAt(1.0, QColor(10, 15, 22, 140));
-    p.fillPath(leftPath, lg);
-    // Road speed reflection line
-    int sRefY = (int)(player.worldZ * 0.4) % 300 + 80;
-    p.setPen(QColor(255, 255, 255, 45));
-    p.drawLine(0, sRefY, 160, sRefY + 80);
-    p.restore();
+    const int sRefY = (int)(player.worldZ * 0.4) % 300 + 80;
+    auto tintGlass = [&](bool left, const QPainterPath& path) {
+        p.save();
+        p.setClipPath(path);
+        QLinearGradient g(glassPoint(left, 0, 34), glassPoint(left, 185, 480));
+        g.setColorAt(0.0, QColor(20, 25, 35, 120));
+        g.setColorAt(0.5, QColor(40, 50, 70, 70));
+        g.setColorAt(1.0, QColor(10, 15, 22, 140));
+        p.fillPath(path, g);
+        // Road speed reflection line
+        p.setPen(QColor(255, 255, 255, 45));
+        p.drawLine(glassPoint(left, 0, sRefY), glassPoint(left, 160, sRefY + 80));
+        p.restore();
+    };
+    tintGlass(true, leftPath);
+    tintGlass(false, rightPath);
 
-    p.save();
-    QPainterPath rightPath;
-    rightPath.addPolygon(rightWin);
-    p.setClipPath(rightPath);
-    QLinearGradient rg(w - 140, 34, w, 480);
-    rg.setColorAt(0.0, QColor(20, 25, 35, 120));
-    rg.setColorAt(0.5, QColor(40, 50, 70, 70));
-    rg.setColorAt(1.0, QColor(10, 15, 22, 140));
-    p.fillPath(rightPath, rg);
-    p.setPen(QColor(255, 255, 255, 45));
-    p.drawLine(w - 160, sRefY + 80, w, sRefY);
-    p.restore();
-
-    // Cars beside and just behind or ahead of you are seen through the side glass (plan: blind spots). A car slides across
-    // the window as it passes: from the rear edge while it is behind, across the middle when it is alongside, toward the
-    // pillar as it pulls ahead, and it shrinks with distance. The zone runs from 700 units behind to 420 ahead.
+    // Cars one lane over are seen through the side glass. Each car is placed by the bearing from the driver's eye to its
+    // nose and tail: the wider the bearing, the further back it sits on the window. Bearings past 96 degrees (the rear
+    // quarter) are outside the glass; the side mirrors show those cars instead.
     struct SideCar {
         const NPCCar* npc;
-        qreal relZ, lat;
+        qreal dist;
+        bool left;
+        QRectF target;
     };
     QVector<SideCar> sideCars;
+    const qreal roadWidth = engine.getTrack().getInfo().roadWidth;
+    const qreal horizon = cameraHorizon(engine, h) / sy; // base px
+    // Base-px x on the left window for a bearing in degrees: 50 degrees is the front edge of the glass (x 155), and
+    // smaller bearings lie behind the pillar.
+    auto windowX = [](qreal bearingDeg) { return 155.0 - (bearingDeg - 50.0) * 3.4; };
     const QVector<NPCCar>& traffic = engine.getRenderTraffic();
     const int totalTrackLen = engine.getTrack().trackLength();
     for (const NPCCar& npc : traffic) {
@@ -84,26 +118,37 @@ void RasterRenderer::renderSideWindowsAndAdjacentCars(QPainter& p, const GameEng
         qreal relZ = npc.worldZ - player.worldZ;
         if (relZ < -totalTrackLen / 2) relZ += totalTrackLen;
         if (relZ > totalTrackLen / 2) relZ -= totalTrackLen;
-        if (relZ < -700.0 || relZ > 420.0) continue;
+        if (relZ < -650.0 || relZ > 1550.0) continue;
         const qreal lat = npc.x - player.x;
-        if (qAbs(lat) < 0.22) continue; // same lane: seen in the windshield or the rear-view mirror
-        sideCars.append({&npc, relZ, lat});
+        if (qAbs(lat) < 0.30 || qAbs(lat) > 1.6) continue; // same lane, or too far out to see
+
+        const bool truck = npc.type == VEHICLE_TRUCK_SEMI;
+        const qreal halfLen = truck ? 1100.0 : 520.0;
+        const qreal roofH = truck ? 720.0 : 420.0;
+        const qreal D = qAbs(lat) * roadWidth; // sideways distance to the car, base units
+        const qreal thetaNose = qRadiansToDegrees(std::atan2(D, relZ + halfLen));
+        const qreal thetaTail = qRadiansToDegrees(std::atan2(D, relZ - halfLen));
+        if (thetaNose > 96.0) continue;
+
+        const bool left = lat < 0;
+        const qreal xNose = windowX(thetaNose);
+        const qreal xTail = windowX(thetaTail); // always the smaller x: the tail is further back
+        const qreal xa = left ? xTail : 1280.0 - xNose;
+        const qreal xb = left ? xNose : 1280.0 - xTail;
+        // Vertical: the eye is 600 above the road; roof and tyres are projected onto the glass by their angle below the horizon.
+        const qreal dist = std::hypot(D, relZ);
+        const qreal yRoof = horizon + std::atan2(600.0 - roofH, dist) * 57.2958 * 6.0;
+        const qreal yTire = horizon + std::atan2(600.0, dist) * 57.2958 * 6.0;
+        sideCars.append({&npc, dist, left, QRectF(xa * sx, yRoof * sy, (xb - xa) * sx, (yTire - yRoof) * sy)});
     }
-    std::sort(sideCars.begin(), sideCars.end(), [](const SideCar& a, const SideCar& b) { return qAbs(a.relZ) > qAbs(b.relZ); }); // far first
+    // Far cars first, so the nearer ones are drawn over them.
+    std::sort(sideCars.begin(), sideCars.end(), [](const SideCar& a, const SideCar& b) { return a.dist > b.dist; });
     for (const SideCar& sc : sideCars) {
-        const bool left = sc.lat < 0;
-        const qreal u = (sc.relZ + 700.0) / 1120.0; // 0 far behind, 1 far ahead
-        qreal scale = 1.0 / (1.0 + qAbs(sc.relZ) / 420.0);
-        scale /= 1.0 + qMax(0.0, qAbs(sc.lat) - 0.5) * 0.9; // a car two lanes over is further away
-        scale = qMax(0.22, scale);
-        const QImage& sideCar = RasterAssets::instance().getVehicleSide(sc.npc->type, !left);
-        const int carW = qRound(310.0 * scale);
-        const int carH = qRound(carW * (qreal(sideCar.height()) / sideCar.width()));
-        const int carY = qRound(272.0 - (1.0 - scale) * 70.0 - carH * 0.5 + carH * 0.5);
-        const int cx = left ? qRound(-60.0 + u * 260.0) : qRound(w + 60.0 - u * 260.0);
+        const QImage& sprite = RasterAssets::instance().getVehicleSide(sc.npc->type, !sc.left);
+        if (sprite.isNull()) continue;
         p.save();
-        p.setClipPath(left ? leftPath : rightPath);
-        p.drawImage(QRect(cx - carW / 2, carY, carW, carH), sideCar);
+        p.setClipPath(sc.left ? leftPath : rightPath);
+        p.drawImage(sc.target, sprite, QRectF(sideSpriteBounds(sprite)));
         p.restore();
     }
 }

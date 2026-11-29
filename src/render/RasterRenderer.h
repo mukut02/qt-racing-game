@@ -34,6 +34,9 @@ public:
     // Main render call
     void render(QPainter& painter, const GameEngine& engine, int screenWidth, int screenHeight, qreal dt = 0.016);
     void renderThirdPersonPlayerCar(QPainter& p, const GameEngine& engine, int w, int h);
+    // Glass tint and the cars seen through the side windows, alone (exposed for tests: the mirrors and blind-spot warning
+    // are drawn over the same glass and would hide the car's own pixels).
+    void renderSideWindowsAndAdjacentCars(QPainter& p, const GameEngine& engine, int w, int h);
 
 private:
     HudOptions m_hud;
@@ -65,7 +68,6 @@ private:
     void renderNightHeadlights(QPainter& p, const GameEngine& engine, int w, int h);
     void renderRearviewMirror(QPainter& p, const GameEngine& engine, int w, int h, bool updateContent = true);
     void renderSideMirrors(QPainter& p, const GameEngine& engine, int w, int h, bool updateLeft = true, bool updateRight = true);
-    void renderSideWindowsAndAdjacentCars(QPainter& p, const GameEngine& engine, int w, int h);
     void renderBlindSpotWarnings(QPainter& p, const GameEngine& engine, int w, int h); // amber lights in the mirrors
     void renderSidewaysPOV(QPainter& p, const GameEngine& engine, int w, int h, bool lookLeft);
     void renderCockpit(QPainter& p, const GameEngine& engine, int w, int h);
