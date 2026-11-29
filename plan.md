@@ -903,8 +903,8 @@ docs/
 
 ### J1 Trim the README
 **Depends on:** G2, A10  **Size:** S
-- [ ] Structure: a one-paragraph player pitch, a GIF, "Play in browser" link, download links, quick start per OS (from A10), the basic controls table, links to docs.
-- [ ] Move the feature wall to `docs/features.md` and rewrite it in player language, not function names.
+- [ ] *(Partly: pitch, controls table and docs links are in. No GIF (J2), no download links (no releases yet, J4) and no public "Play in browser" URL (nothing is deployed), so those are left out rather than invented. The per-OS quick start is the existing build section.)* Structure: a one-paragraph player pitch, a GIF, "Play in browser" link, download links, quick start per OS (from A10), the basic controls table, links to docs.
+- [x] *(New player-language `docs/features.md`; the old text is kept for contributors in `docs/features-technical.md`.)* Move the feature wall to `docs/features.md` and rewrite it in player language, not function names.
 
 ### J2 Screenshots and GIF
 **Depends on:** T6, G6  **Files:** new `tools/make_gif.sh`  **Size:** S
