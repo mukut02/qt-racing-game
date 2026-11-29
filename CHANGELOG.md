@@ -11,11 +11,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - Web: real input fields instead of browser dialogs.
 - Silent audio backend when no sound device exists.
 - Test suites (Qt Test and pytest), GitHub Actions CI, sanitizer build, documentation under `docs/`.
+- Race modes: Time Trial, Elimination, Drift, Endurance and a Championship (points over four tracks, standings saved per player); qualifying and rolling-start data model; replay recording, playback at 0.25x-4x and a ghost car; daily challenge and 15 achievements.
+- Hills: cars can take off over crests at speed (airborne model with hard-landing damage, camera lift and a road shadow), mirrored in `web/js/physics.js`.
+- First-person view: wider tilt range (PageUp/PageDown, held keys repeat), cars visible through the side windows, blind-spot warnings, windshield reflections, dirt and three crack stages, dashboard warning lights, new pedals, side-mirror fixes and a rear-mirror speed blur.
+- Settings screens (key rebinding, audio, graphics, accessibility), an online/offline badge and a join spinner with timeout.
+- Weather (rain, fog), car upgrade levels in `data/cars.json`, and `data/feel.json` for impact strengths.
+- Server: 15 s reconnect grace, server-chosen seed and start time, ready checks, kick and ban, chat limits, spectator slots, `GET /api/rooms`, Glicko-2 ratings, `GET /api/leaderboard`, best laps and a local load-test script.
 
 ### Changed
 - Source tree reorganised into `src/`, `server/`, `web/`, `tools/`, `tests/`, `data/`, `docs/`.
 - Container runs as a non-root user.
 - Account rules: usernames 3 to 20 characters, passwords 8 to 128.
+- Rivals no longer ram the player: lane changes check for the player, a keep-out zone stops sideswipes and a braking backstop prevents rear-end hits.
+- Steering: a progressive response curve, a two-stage key ramp and a capped lateral gain (`web/js/physics.js` and the golden trace updated to match).
 
 ### Removed
 - `-ffast-math`; unreachable legacy traffic code.
