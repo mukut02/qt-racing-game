@@ -1,6 +1,7 @@
 #include <QFile>
 #include <QPixmap>
 #include <QSettings>
+#include <QTemporaryDir>
 #include <QtTest>
 
 #include "GameWindow.h"
@@ -17,7 +18,13 @@ class TstTitleFlow : public QObject {
     }
 
 private slots:
-    void initTestCase() { QFile::remove(PlayerProfile::databaseFilePath()); } // a fresh install
+    void initTestCase() {
+        // Settings the tests change (volume, units, onboarding) go to a temp folder, never to the user's config.
+        static QTemporaryDir settingsDir;
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, settingsDir.path());
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, settingsDir.path());
+        QFile::remove(PlayerProfile::databaseFilePath()); // a fresh install
+    }
 
     void guestProfileIsReservedAndHidden() {
         PlayerProfile p;
@@ -258,6 +265,40 @@ private slots:
         pump(50);
         QVERIFY(w.grab().toImage().width() > 0);
         if (qEnvironmentVariableIsSet("APEX_SHOT_DIR")) w.grab().save(qEnvironmentVariable("APEX_SHOT_DIR") + "/controls_page.png");
+    }
+
+    // ---------------- G15: accessibility options persist and the Settings page fits the screen
+    void accessibilitySettingsToggleAndPersist() {
+        for (const char* k : {"access/hudScale", "access/highContrast", "access/colorBlind", "access/reducedMotion"}) QSettings().remove(k);
+        {
+            GameWindow w;
+            w.resize(1280, 720);
+            w.show();
+            pump(200);
+            QTest::keyClick(&w, Qt::Key_Return); // home
+            for (int i = 0; i < 3; ++i) QTest::keyClick(&w, Qt::Key_Down);
+            QTest::keyClick(&w, Qt::Key_Return); // SETTINGS
+            for (int i = 0; i < 7; ++i) QTest::keyClick(&w, Qt::Key_Down); // HUD SIZE
+            QTest::keyClick(&w, Qt::Key_Right);
+            QTest::keyClick(&w, Qt::Key_Down); // HIGH CONTRAST
+            QTest::keyClick(&w, Qt::Key_Return);
+            QTest::keyClick(&w, Qt::Key_Down); // COLOUR-BLIND
+            QTest::keyClick(&w, Qt::Key_Return);
+            QTest::keyClick(&w, Qt::Key_Down); // REDUCED MOTION
+            QTest::keyClick(&w, Qt::Key_Return);
+            pump(800); // let the menu fade finish
+            if (qEnvironmentVariableIsSet("APEX_SHOT_DIR")) w.grab().save(qEnvironmentVariable("APEX_SHOT_DIR") + "/settings_page.png");
+        }
+        QCOMPARE(QSettings().value("access/hudScale").toDouble(), 1.25);
+        QVERIFY(QSettings().value("access/highContrast").toBool());
+        QVERIFY(QSettings().value("access/colorBlind").toBool());
+        QVERIFY(QSettings().value("access/reducedMotion").toBool());
+        {
+            GameWindow w; // a new window starts a race with them on and still renders
+            startRace(w);
+            QVERIFY(w.grab().toImage().width() > 0);
+        }
+        for (const char* k : {"access/hudScale", "access/highContrast", "access/colorBlind", "access/reducedMotion"}) QSettings().remove(k);
     }
 
     // ---------------- G3: home menu on the UI kit

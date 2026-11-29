@@ -39,3 +39,14 @@ def test_actions_are_unique_and_have_a_desktop_or_web_key():
     assert len(ids) == len(set(ids))
     for a in data["actions"]:
         assert a["desktop"] or a["web"], a["id"]
+
+
+def test_colour_blind_palette_stays_distinguishable():
+    """G15: the colour-blind HUD palette has no confusable pair under protanopia or deuteranopia; the default one does."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import cvd_check
+
+    worst_cb, _, _ = cvd_check.worst_pair(cvd_check.PALETTES["colour-blind"])
+    worst_default, _, _ = cvd_check.worst_pair(cvd_check.PALETTES["default"])
+    assert worst_cb >= cvd_check.LIMIT
+    assert worst_default < cvd_check.LIMIT  # proves the checker would catch a bad palette

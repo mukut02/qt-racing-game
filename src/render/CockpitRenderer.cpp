@@ -384,8 +384,8 @@ void RasterRenderer::renderWindshieldHolographicHUD(QPainter& p, const GameEngin
     for (int i = 0; i < totalLed; ++i) {
         QRect ledRect(startLedX + i * (ledW + ledGap), ledY, ledW, ledH);
         if (i < litLeds) {
-            QColor ledCol = (i < 6) ? QColor(40, 230, 90) : ((i < 9) ? QColor(255, 210, 30) : QColor(255, 45, 45));
-            if (rpmRatio > 0.94 && (int)(m_rainAnimTime * 20) % 2 == 0) {
+            QColor ledCol = (i < 6) ? goodColor() : ((i < 9) ? warnColor() : badColor());
+            if (rpmRatio > 0.94 && (m_hud.reducedMotion || (int)(m_rainAnimTime * 20) % 2 == 0)) { // reduced: solid, never strobing
                 ledCol = QColor(255, 255, 255); // Flashing white shift warning!
             }
             p.fillRect(ledRect, ledCol);
@@ -919,7 +919,7 @@ void RasterRenderer::renderWindshieldEffects(QPainter& p, const GameEngine& engi
     if (player.damageFlashTimer > 0) {
         qreal intensity = qMin(1.0, player.damageFlashTimer / 1.2);
         // Initial white flash frame for violent impacts
-        if (player.damageFlashTimer > 1.0) {
+        if (player.damageFlashTimer > 1.0 && !m_hud.reducedMotion) {
             int flashAlpha = qBound(0, (int)(220 * (player.damageFlashTimer - 1.0) / 0.2), 180);
             p.fillRect(0, 0, w, h, QColor(255, 255, 255, flashAlpha));
         }

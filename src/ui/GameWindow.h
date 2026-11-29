@@ -19,7 +19,12 @@ class GameWindow : public QWidget {
     Q_OBJECT
 public:
     explicit GameWindow(QWidget* parent = nullptr);
-    ~GameWindow() = default;
+    ~GameWindow() override {
+        // Closing the audio output (a member destroyed before m_ui) spins the event loop, which can deliver a paint
+        // event to a half-destroyed window. Stop the timer and the UI-kit layer first so that paint does nothing risky.
+        m_loopTimer.stop();
+        m_homeOpen = false;
+    }
 
     void setShowMainMenu(bool show) {
         m_showTitle = false; // callers that place the menu themselves (tools, tests) want it, not the title
@@ -111,6 +116,8 @@ private:
     void renderHome(QPainter& p);
     // Results screen (plan G6)
     bool m_resultsOpen = false;
+    qreal m_hudScale = 1.0;
+    bool m_highContrast = false, m_colorBlind = false, m_reducedMotion = false; // Accessibility (plan G15)
     bool m_mph = false, m_postFx = true; // Settings (plan G10), persisted in QSettings
     int m_broadcastOverride = -1; // -1 follow the camera, 0 hide, 1 show (plan G8)
     qreal m_finishedFor = 0, m_resultsT = 0;

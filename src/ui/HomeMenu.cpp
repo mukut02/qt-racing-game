@@ -76,6 +76,22 @@ std::unique_ptr<UiScreen> GameWindow::buildSettingsScreen() {
         m_postFx = v;
         QSettings().setValue("graphics/postfx", v);
     });
+    s->add<UiSlider>("HUD SIZE", 0.75, 1.5, 0.25, m_hudScale, [this](qreal v) {
+        m_hudScale = v;
+        QSettings().setValue("access/hudScale", v);
+    });
+    s->add<UiToggle>("HIGH CONTRAST HUD", m_highContrast, [this](bool v) {
+        m_highContrast = v;
+        QSettings().setValue("access/highContrast", v);
+    });
+    s->add<UiToggle>("COLOUR-BLIND COLOURS", m_colorBlind, [this](bool v) {
+        m_colorBlind = v;
+        QSettings().setValue("access/colorBlind", v);
+    });
+    s->add<UiToggle>("REDUCED MOTION AND FLASHING", m_reducedMotion, [this](bool v) {
+        m_reducedMotion = v;
+        QSettings().setValue("access/reducedMotion", v);
+    });
     s->add<UiButton>("BACK", [this] { m_ui.pop(); });
     return s;
 }
@@ -106,7 +122,7 @@ void GameWindow::renderHome(QPainter& p) {
     p.setPen(QColor(0, 235, 255));
     p.drawText(QRect(0, h / 14, w, h / 8), Qt::AlignCenter, top->title);
 
-    const int itemH = qBound(40, h / 15, 60);
+    const int itemH = qBound(26, (h - h / 4 - 70) * 4 / (5 * qMax(1, top->count())), 60); // long lists (Settings) shrink to fit
     const int colW = qMin(420, w - 80);
     top->layoutColumn(QRect((w - colW) / 2, h / 4, colW, itemH), itemH, itemH / 4);
     top->paint(p);

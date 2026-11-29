@@ -518,6 +518,7 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
     int barH = 50;
 
     // 1. Top bar background
+    if (m_hud.highContrast) p.fillRect(0, 0, w, barH, Qt::black);
     QLinearGradient barGrad(0, 0, 0, barH);
     barGrad.setColorAt(0.0, QColor(8, 12, 18, 245));
     barGrad.setColorAt(0.7, QColor(14, 18, 28, 225));
@@ -550,10 +551,10 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
     QColor diffColor = QColor(255, 200, 40);
     if (engine.getDifficulty() == DIFFICULTY_EASY) {
         diffText = "EASY";
-        diffColor = QColor(40, 220, 90);
+        diffColor = goodColor();
     } else if (engine.getDifficulty() == DIFFICULTY_PRO) {
         diffText = "PRO 2.5x";
-        diffColor = QColor(255, 45, 65);
+        diffColor = badColor();
     }
     QRect diffPill(lx + 202, 8, 65, 20);
     p.setBrush(QColor(diffColor.red(), diffColor.green(), diffColor.blue(), 35));
@@ -787,7 +788,7 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
     int segGap = 3;
 
     int activeSegs = qBound(0, qRound((player.health / 100.0) * totalSegs), totalSegs);
-    QColor hpCol = (player.health > 60) ? QColor(40, 225, 90) : ((player.health > 30) ? QColor(255, 180, 30) : QColor(255, 45, 45));
+    QColor hpCol = (player.health > 60) ? goodColor() : ((player.health > 30) ? warnColor() : badColor());
 
     for (int s = 0; s < totalSegs; ++s) {
         QRect segRect(hpX + s * (segW + segGap), hpY, segW, segH);
@@ -816,10 +817,10 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
             if (order[i].isPlayer) me = i;
         if (me >= 0) {
             QString txt;
-            if (me > 0) txt += QString("AHEAD +%1s").arg((order[me - 1].progressZ - player.worldZ) / 3100.0, 0, 'f', 1);
+            if (me > 0) txt += QString("\u25B2 AHEAD +%1s").arg((order[me - 1].progressZ - player.worldZ) / 3100.0, 0, 'f', 1);
             if (me + 1 < order.size()) {
                 if (!txt.isEmpty()) txt += "   ";
-                txt += QString("BEHIND -%1s").arg((player.worldZ - order[me + 1].progressZ) / 3100.0, 0, 'f', 1);
+                txt += QString("\u25BC BEHIND -%1s").arg((player.worldZ - order[me + 1].progressZ) / 3100.0, 0, 'f', 1);
             }
             if (!txt.isEmpty()) {
                 p.setFont(QFont("Arial", 8, QFont::Bold));
@@ -847,6 +848,7 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
 
         // 1. LEFT SIDE PANEL: LIVE 8-CAR STANDINGS TOWER (x = 14, y = 56, w = 208, h = 246)
         QRect towerRect(14, 56, 208, 246);
+        if (m_hud.highContrast) p.fillRect(towerRect, Qt::black);
         QLinearGradient tGrad(towerRect.topLeft(), towerRect.bottomRight());
         tGrad.setColorAt(0.0, QColor(12, 16, 24, 215));
         tGrad.setColorAt(1.0, QColor(8, 10, 16, 230));
@@ -921,6 +923,7 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
 
         // 2. RIGHT SIDE PANEL: 2D CIRCUIT TRACK MAP & TELEMETRY (x = w - 222, y = 56, w = 208, h = 246)
         QRect mapCard(w - 222, 56, 208, 246);
+        if (m_hud.highContrast) p.fillRect(mapCard, Qt::black);
         QLinearGradient mGrad(mapCard.topLeft(), mapCard.bottomRight());
         mGrad.setColorAt(0.0, QColor(12, 16, 24, 215));
         mGrad.setColorAt(1.0, QColor(8, 10, 16, 230));

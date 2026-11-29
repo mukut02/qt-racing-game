@@ -17,6 +17,11 @@ public:
         bool resultsOpen = false;    // the results screen replaces the old finish board
         bool mph = false;            // speed units (plan G10)
         bool postFx = true;          // vignette and grading overlay (plan G10)
+        // Accessibility (plan G15)
+        qreal hudScale = 1.0;       // 0.75 .. 1.5
+        bool highContrast = false;  // solid panel backgrounds
+        bool colorBlind = false;    // blue / yellow / orange instead of green / amber / red, plus shapes
+        bool reducedMotion = false; // no camera shake, speed streaks or flashes
     };
     void setHudOptions(const HudOptions& o) { m_hud = o; }
 
@@ -27,6 +32,10 @@ public:
 private:
     HudOptions m_hud;
     int shownSpeed(qreal kmh) const { return qRound(m_hud.mph ? kmh * 0.621371 : kmh); }
+    // Good / warning / bad colours that stay apart under red-green colour blindness (Okabe-Ito blue, yellow, vermillion).
+    QColor goodColor() const { return m_hud.colorBlind ? QColor(0, 114, 178) : QColor(40, 225, 90); }
+    QColor warnColor() const { return m_hud.colorBlind ? QColor(240, 228, 66) : QColor(255, 180, 30); }
+    QColor badColor() const { return m_hud.colorBlind ? QColor(213, 94, 0) : QColor(255, 45, 45); }
     const char* speedUnit() const { return m_hud.mph ? "MPH" : "KM/H"; }
     void renderBackdrop(QPainter& p, const GameEngine& engine, int w, int h);
     void renderApproachingMountains(QPainter& p, const GameEngine& engine, int w, int h, qreal horizonY);

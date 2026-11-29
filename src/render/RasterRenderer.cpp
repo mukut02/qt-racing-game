@@ -63,7 +63,7 @@ void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int scr
         // 1. Dynamic road banking & chassis tilt & impact shockwave
         qreal shakeWorldX = 0;
         qreal shakeWorldY = 0;
-        if (player.impactCameraShake > 0) {
+        if (player.impactCameraShake > 0 && !m_hud.reducedMotion) {
             qreal sMag = player.impactCameraShake * 28.0;
             shakeWorldX = (fxRng().generateDouble() * 2.0 - 1.0) * sMag;
             shakeWorldY = (fxRng().generateDouble() * 2.0 - 1.0) * sMag;
@@ -99,7 +99,7 @@ void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int scr
             renderNightHeadlights(painter, engine, screenWidth, screenHeight);
         }
 
-        renderSpeedStreaks(painter, engine, screenWidth, screenHeight);
+        if (!m_hud.reducedMotion) renderSpeedStreaks(painter, engine, screenWidth, screenHeight);
 
         painter.restore(); // Restore frame for interior cockpit
 
@@ -160,5 +160,13 @@ void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int scr
 
     // Enable high-quality anti-aliasing specifically for HUD text and instruments
     painter.setRenderHint(QPainter::Antialiasing, true);
-    renderHUD(painter, engine, screenWidth, screenHeight);
+    const qreal hs = qBound(0.75, m_hud.hudScale, 1.5);
+    if (hs != 1.0) {
+        painter.save();
+        painter.scale(hs, hs); // lay the HUD out in a smaller or larger virtual screen so right-aligned parts stay on screen
+        renderHUD(painter, engine, qRound(screenWidth / hs), qRound(screenHeight / hs));
+        painter.restore();
+    } else {
+        renderHUD(painter, engine, screenWidth, screenHeight);
+    }
 }

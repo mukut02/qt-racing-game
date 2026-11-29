@@ -22,6 +22,10 @@ GameWindow::GameWindow(QWidget* parent)
     setAttribute(Qt::WA_OpaquePaintEvent, true);
     setAttribute(Qt::WA_NoSystemBackground, true);
     m_onboardingDone = QSettings().value("onboardingDone", false).toBool();
+    m_hudScale = QSettings().value("access/hudScale", 1.0).toDouble();
+    m_highContrast = QSettings().value("access/highContrast", false).toBool();
+    m_colorBlind = QSettings().value("access/colorBlind", false).toBool();
+    m_reducedMotion = QSettings().value("access/reducedMotion", false).toBool();
     m_mph = QSettings().value("gameplay/mph", false).toBool();
     m_postFx = QSettings().value("graphics/postfx", true).toBool();
 
@@ -307,6 +311,10 @@ void GameWindow::paintEvent(QPaintEvent* event) {
         ho.resultsOpen = m_resultsOpen;
         ho.mph = m_mph;
         ho.postFx = m_postFx;
+        ho.hudScale = m_hudScale;
+        ho.highContrast = m_highContrast;
+        ho.colorBlind = m_colorBlind;
+        ho.reducedMotion = m_reducedMotion;
         m_renderer.setHudOptions(ho);
     }
     if (pSize > 1 && (!m_showMainMenu || m_isTransitioningToRace)) {
@@ -402,7 +410,7 @@ void GameWindow::renderRaceTransitionOverlay(QPainter& p) {
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
 
-    qreal flash = qBound(0.0, m_raceTransitionFlash, 1.0);
+    qreal flash = m_reducedMotion ? 0.0 : qBound(0.0, m_raceTransitionFlash, 1.0);
     // Smooth bell curve peaking mid-transition when menu crossfades into cockpit
     qreal bell = qSin(flash * M_PI);
 
