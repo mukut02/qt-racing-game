@@ -116,7 +116,7 @@ void GameEngine::resetPlayer() {
     m_player.lookingRight = false;
     m_player.povPan = 0;
     m_player.wiperAngle = 0;
-    m_player.wipersActive = true;
+    m_player.wipersActive = (m_weather == WEATHER_RAIN);
     m_player.wiperDirection = 1.0;
     m_player.glassReflectionOffset = 0;
     m_player.sunGlareX = 0;
@@ -552,7 +552,7 @@ void GameEngine::applySteering(qreal dt) {
     // twice as twitchy as at 125). Mirrored in web/js/physics.js.
     const qreal veff = qMax(45.0, m_player.speed);
     const qreal lateralGain = 3.0 * veff / (veff + 50.0);
-    qreal lateralSpeed = m_player.steerAngle * m_player.gripMultiplier * lateralGain * dt;
+    qreal lateralSpeed = m_player.steerAngle * m_player.gripMultiplier * weatherGrip() * lateralGain * dt;
     m_player.x += lateralSpeed;
 
     // Damage pulls the car sideways: a bent steering arm drifts one way, and the more damaged side drags.
@@ -680,14 +680,14 @@ qreal GameEngine::computeAcceleration(qreal slope, qreal dt) {
 
     if (m_player.isBraking) {
         if (m_player.speed > 5) {
-            accel -= m_player.brakeRate;
+            accel -= m_player.brakeRate * weatherGrip();
         } else {
             accel -= 25.0;
         }
     }
 
     if (m_player.isHandbraking) {
-        accel -= m_player.brakeRate * 1.6;
+        accel -= m_player.brakeRate * 1.6 * weatherGrip();
     }
 
     // Aero loss: a damaged nose or tail adds drag.

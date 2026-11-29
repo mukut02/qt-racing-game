@@ -17,6 +17,12 @@ class TstTitleFlow : public QObject {
         while (t.elapsed() < ms) QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
     }
 
+    // Moves the home-menu focus down to the button whose label starts with `prefix`.
+    static void focusHome(GameWindow& w, const QString& prefix) {
+        for (int i = 0; i < 12 && !w.homeFocusLabel().startsWith(prefix); ++i) QTest::keyClick(&w, Qt::Key_Down);
+        QVERIFY2(w.homeFocusLabel().startsWith(prefix), qPrintable(w.homeFocusLabel()));
+    }
+
 private slots:
     void initTestCase() {
         // Settings the tests change (volume, units, onboarding) go to a temp folder, never to the user's config.
@@ -276,7 +282,7 @@ private slots:
             w.show();
             pump(200);
             QTest::keyClick(&w, Qt::Key_Return); // home
-            for (int i = 0; i < 4; ++i) QTest::keyClick(&w, Qt::Key_Down);
+            focusHome(w, "SETTINGS");
             QTest::keyClick(&w, Qt::Key_Return); // SETTINGS
             for (int i = 0; i < 7; ++i) QTest::keyClick(&w, Qt::Key_Down); // HUD SIZE
             QTest::keyClick(&w, Qt::Key_Right);
@@ -333,7 +339,7 @@ private slots:
         QTest::keyClick(&w, Qt::Key_Return); // title -> home
         pump(100);
         QVERIFY(w.isHomeOpen());
-        for (int i = 0; i < 4; ++i) QTest::keyClick(&w, Qt::Key_Down); // SETTINGS
+        focusHome(w, "SETTINGS");
         QTest::keyClick(&w, Qt::Key_Return);
         QVERIFY(w.isHomeOpen()); // a sub-screen, still the kit
         QVERIFY(w.grab().toImage().width() > 0);

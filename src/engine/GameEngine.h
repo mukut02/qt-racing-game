@@ -303,6 +303,13 @@ public:
     void setLookRight(bool active);
     void setHorn(bool active);
     void toggleWipers() { m_player.wipersActive = !m_player.wipersActive; }
+    Weather weather() const { return m_weather; }
+    void setWeather(Weather w) {
+        m_weather = w;
+        m_player.wipersActive = (w == WEATHER_RAIN); // wipers come on with rain and go off without it; X still toggles them
+    }
+    // Tyres lose grip on a wet road: steering authority and braking are both scaled by this.
+    qreal weatherGrip() const { return m_weather == WEATHER_RAIN ? 0.8 : 1.0; }
     void toggleCameraView() { m_player.thirdPersonView = !m_player.thirdPersonView; }
     void setThirdPersonView(bool active) { m_player.thirdPersonView = active; }
     bool isThirdPersonView() const { return m_player.thirdPersonView; }
@@ -453,6 +460,7 @@ private:
     }
     std::function<void(const EngineEvent&)> m_eventListener;
     std::unique_ptr<RaceRules> m_rules;
+    Weather m_weather = WEATHER_CLEAR;
     bool m_forceFinish = false;
 
     // Simulation randomness (traffic, AI, damage). Cosmetic effects use m_fxRng so visuals never

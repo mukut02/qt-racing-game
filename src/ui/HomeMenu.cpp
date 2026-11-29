@@ -8,6 +8,16 @@
 // first and focused item, so a new player is two Enter presses from driving. Race Setup, Garage and the account
 // overlay still use the older menu screens, which migrate one at a time.
 
+namespace {
+const char* weatherName(Weather w) {
+    switch (w) {
+        case WEATHER_RAIN: return "RAIN";
+        case WEATHER_FOG: return "FOG";
+        default: return "CLEAR";
+    }
+}
+} // namespace
+
 void GameWindow::openHome() {
     m_ui = UiStack();
     m_ui.sound = [this](UiSound s) {
@@ -29,6 +39,12 @@ void GameWindow::openHome() {
     modeBtn->onActivate = [this, modeBtn] {
         cycleRaceMode();
         modeBtn->label = "MODE: " + m_engine.rules().name();
+        update();
+    };
+    auto* weatherBtn = home->add<UiButton>(QString("WEATHER: ") + weatherName(m_engine.weather()));
+    weatherBtn->onActivate = [this, weatherBtn] {
+        cycleWeather();
+        weatherBtn->label = QString("WEATHER: ") + weatherName(m_engine.weather());
         update();
     };
     home->add<UiButton>("RACE SETUP", [this] {
@@ -115,6 +131,12 @@ std::unique_ptr<UiScreen> GameWindow::buildProfileScreen() {
     });
     s->add<UiButton>("BACK", [this] { m_ui.pop(); });
     return s;
+}
+
+void GameWindow::cycleWeather() {
+    const int next = (static_cast<int>(m_engine.weather()) + 1) % kWeatherCount;
+    m_engine.setWeather(static_cast<Weather>(next));
+    QSettings().setValue("game/weather", next);
 }
 
 void GameWindow::cycleRaceMode() {

@@ -11,6 +11,14 @@ enum TrackTheme {
     THEME_RED_ROCK = 3
 };
 
+// Weather (plan D9). Rain lowers grip and brings the wipers; fog shortens the view.
+enum Weather {
+    WEATHER_CLEAR = 0,
+    WEATHER_RAIN = 1,
+    WEATHER_FOG = 2
+};
+constexpr int kWeatherCount = 3;
+
 enum TimeOfDay {
     TIME_DAY = 0,
     TIME_SUNSET = 1,

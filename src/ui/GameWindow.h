@@ -112,6 +112,15 @@ private:
     bool m_homeOpen = false;
     void openHome();
     void cycleRaceMode();
+    void cycleWeather();
+public:
+    // The label of the focused home-menu button (for tests).
+    QString homeFocusLabel() const {
+        const UiScreen* t = m_ui.top();
+        const auto* b = t ? dynamic_cast<const UiButton*>(t->focused()) : nullptr;
+        return b ? b->label : QString();
+    }
+private:
     std::unique_ptr<UiScreen> buildSettingsScreen();
     std::unique_ptr<UiScreen> buildProfileScreen();
     void renderHome(QPainter& p);

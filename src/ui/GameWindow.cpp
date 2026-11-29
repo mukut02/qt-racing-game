@@ -27,6 +27,10 @@ GameWindow::GameWindow(QWidget* parent)
         const int savedMode = QSettings().value("game/raceMode", 0).toInt();
         if (savedMode > 0 && savedMode < kRaceModeCount) m_engine.setRaceMode(static_cast<RaceMode>(savedMode));
     }
+    {
+        const int savedWeather = QSettings().value("game/weather", 0).toInt();
+        if (savedWeather > 0 && savedWeather < kWeatherCount) m_engine.setWeather(static_cast<Weather>(savedWeather));
+    }
     m_hudScale = QSettings().value("access/hudScale", 1.0).toDouble();
     m_highContrast = QSettings().value("access/highContrast", false).toBool();
     m_colorBlind = QSettings().value("access/colorBlind", false).toBool();

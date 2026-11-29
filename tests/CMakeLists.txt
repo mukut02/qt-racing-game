@@ -77,6 +77,7 @@ apex_add_test(tst_ui_widgets SOURCES tst_ui_widgets.cpp)
 apex_add_test(tst_camera_view SOURCES tst_camera_view.cpp)
 apex_add_test(tst_steering SOURCES tst_steering.cpp)
 apex_add_test(tst_race_rules SOURCES tst_race_rules.cpp)
+apex_add_test(tst_weather SOURCES tst_weather.cpp)
 set_tests_properties(tst_title_flow PROPERTIES TIMEOUT 300)
 
 add_executable(tst_profiler tst_profiler.cpp)

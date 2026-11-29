@@ -691,8 +691,8 @@ docs/
 
 ### D9 Weather and time of day
 **Depends on:** E8, R2  **Size:** M
-- [ ] Rain lowers grip (about 0.8×) and adds spray particles behind cars, droplets on the cockpit glass and active wipers (the wiper code exists).
-- [ ] Fog shortens draw distance and increases fog density. Night needs headlight cones and lit scenery.
+- [x] *(`Weather` in the engine: rain scales steering and braking by 0.8, turns the wipers on, draws streaks and glass beads that clear faster with the wipers on, and puffs of spray behind the player in the chase view. Rivals get no spray. A WEATHER button on the Home menu cycles it and saves the choice. Wipers now start off and come on with rain. Rain no longer appears automatically on the Neon or night tracks. Tests in `tst_weather`.)* Rain lowers grip (about 0.8×) and adds spray particles behind cars, droplets on the cockpit glass and active wipers (the wiper code exists).
+- [ ] *(Fog is done: the road draws 36 segments instead of 80, with denser fog and a veil at the horizon. The night headlight cones already existed; lit scenery is not done.)* Fog shortens draw distance and increases fog density. Night needs headlight cones and lit scenery.
 - [ ] Use the multiplayer room `tod` field. Let the host choose weather too.
 - [ ] Cache the sky and backdrop per theme and time of day (**R2**).
 
@@ -1022,3 +1022,4 @@ docs/
 | 2026-11-28 | R1, R2 | `plan/R1-profiler`, `plan/R2-cache-layers` | R1 done; R2 measured, not merged | Profiler, F12 graph, `--benchmark`. A sky cache saved only 0.1 ms and changed pixels, so it was dropped. |
 | 2026-11-29 | G6 (start, results), G8 (partial), G10 (partial), D2 overlay, A6, G3 (kit, home menu) | `plan/G6-results-screen`, `plan/G8-hud`, `plan/G10-settings`, `plan/D2-overlay`, `plan/G3-ui-kit` | Lights and results screen done; HUD gap readout and U panel toggle; units and post-FX settings; rubber factor in F12; UI kit with 10 tests; Home menu on the kit | Opus triage queue followed in order. Race Setup, Garage and account overlay still use old hit-testing. All local, nothing pushed. |
 | 2026-11-29 | Play-test fixes | `plan/play-feedback` | wipers, steering, camera, drift threshold done | Wipers pivot on the windshield edge and scale with the window. Keyboard steering ramps in (0.17 s to full lock) and sideways speed levels off at speed (physics and web port updated together, golden regenerated). First-person view is tilted down by default, adjustable with PageUp/PageDown/Home (saved) and looks down on descents, so the road below the dash stays visible. Normal steering no longer scores drifts. Opus set the numbers. |
+| 2026-11-29 | D3 response, D6 (modes), D9 (weather) | `plan/D3-collision-response`, `plan/D6-race-modes`, `plan/D9-weather` | D3 response done; D6 Classic, Time Trial and Elimination done; D9 rain and fog done | Contact response by shortest axis with momentum exchange (a bug where an eliminated player ranked first was found and fixed). `RaceRules` plus a mode button and per-mode reward multipliers capped at 1.0. Weather: rain grip 0.8, wipers, beads, spray; fog veil and shorter view. 26 test programs and 210 pytest tests pass. |

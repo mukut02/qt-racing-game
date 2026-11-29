@@ -36,6 +36,7 @@ private:
     // descents, so the road dropping away below the dash stays visible. Stateless: it depends only on the options and the
     // render player, so physics and determinism are untouched.
     qreal cameraHorizon(const GameEngine& engine, int h) const;
+    void renderRainSpray(QPainter& p, const GameEngine& engine, int w, int h) const; // plan D9
     int shownSpeed(qreal kmh) const { return qRound(m_hud.mph ? kmh * 0.621371 : kmh); }
     // Good / warning / bad colours that stay apart under red-green colour blindness (Okabe-Ito blue, yellow, vermillion).
     QColor goodColor() const { return m_hud.colorBlind ? QColor(0, 114, 178) : QColor(40, 225, 90); }

@@ -1009,14 +1009,27 @@ void RasterRenderer::renderWindshieldEffects(QPainter& p, const GameEngine& engi
         }
     }
 
-    // Dynamic Raindrops streaming across the front glass
-    if (engine.getCurrentTheme() == THEME_NEON_METROPOLIS || engine.getTimeOfDay() == TIME_NIGHT) {
+    // Rain on the front glass (plan D9): streaks that run with the speed, and beads that build up and are cleared by the
+    // wipers (they live about 3 s with the wipers on, 9 s with them off). Positions are a fixed function of the index and
+    // the animation clock, so the picture is the same for the same time and uses no random numbers.
+    if (engine.weather() == WEATHER_RAIN) {
         p.setPen(QColor(190, 225, 255, 140));
         qreal speedStretch = qMax(1.0, player.speed / 40.0);
         for (int i = 0; i < 45; ++i) {
             int rx = (i * 97 + (int)(m_rainAnimTime * 800)) % (w - 240) + 120;
             int ry = (i * 73 + (int)(m_rainAnimTime * 1400)) % (int)(h * 0.58) + 40;
             p.drawLine(rx, ry, rx + qRound(speedStretch * 2), ry + qRound(speedStretch * 7));
+        }
+        const qreal life = player.wipersActive ? 3.0 : 9.0;
+        p.setPen(Qt::NoPen);
+        for (int i = 0; i < 70; ++i) {
+            const qreal phase = std::fmod(i * 0.6180339887, 1.0);
+            const qreal age = std::fmod(m_rainAnimTime / life + phase, 1.0); // 0 fresh, 1 about to be wiped
+            const qreal bx = 150 + std::fmod(i * 193.0 + 37.0, qMax(1.0, w - 300.0));
+            const qreal by = 60 + std::fmod(i * 131.0 + 11.0, h * 0.5) + age * 18.0; // beads creep down as they grow
+            const qreal r = 1.5 + 3.5 * age;
+            p.setBrush(QColor(200, 228, 255, qRound(40 + 90 * age)));
+            p.drawEllipse(QPointF(bx, by), r, r * 1.25);
         }
     }
 

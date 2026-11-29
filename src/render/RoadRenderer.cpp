@@ -430,7 +430,8 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
     qreal eyeHeight = baseElevation + camHeight + (player.verticalOffset * 12.5);
     qreal camZ = player.worldZ;
 
-    int drawDistance = isMirror ? 16 : 80;
+    const bool foggy = engine.weather() == WEATHER_FOG;
+    int drawDistance = isMirror ? 16 : (foggy ? 36 : 80); // fog shortens the view
 
     // Atmospheric perspective: distant road, terrain & markings blend into the horizon haze
     TrackTheme theme = engine.getCurrentTheme();
@@ -446,10 +447,10 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
         }
     }
     const qreal fogFar = drawDistance * (qreal)segLen;
-    const qreal fogNear = fogFar * 0.06;
+    const qreal fogNear = fogFar * (foggy ? 0.01 : 0.06);
     auto fogAmount = [&](qreal z) {
         qreal t = qBound(0.0, (z - fogNear) / (fogFar - fogNear), 1.0);
-        return t * (2.0 - t) * 0.92; // ease-out curve, never fully opaque
+        return t * (2.0 - t) * (foggy ? 0.985 : 0.92); // ease-out curve; thick fog nearly hides the far road
     };
     auto fogMix = [&](const QColor& c, qreal f) {
         return QColor(c.red() + qRound((fogCol.red() - c.red()) * f),
@@ -748,7 +749,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
         // View vector V from camera eye to segment center, Halfway vector H = normalize(L + V)
         qreal viewDistNorm = qBound(0.0, s.p1.camZ / (fogFar * 0.85), 1.0);
         qreal nDotH = qBound(0.0, 0.86 + slope1 * 1.45 - qAbs(viewDistNorm - 0.38) * 0.42, 1.0);
-        bool isWetRoad = (player.wipersActive || (theme == THEME_NEON_METROPOLIS));
+        bool isWetRoad = (engine.weather() == WEATHER_RAIN || (theme == THEME_NEON_METROPOLIS));
         qreal phongExp = isWetRoad ? 24.0 : 36.0;
         qreal phongSpec = qPow(nDotH, phongExp) * (isWetRoad ? 1.85 : 0.95);
         int specBoost1 = qRound(phongSpec * (tod == TIME_SUNSET ? 46.0 : (tod == TIME_NIGHT ? 28.0 : 34.0)));

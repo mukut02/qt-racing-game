@@ -95,6 +95,19 @@ void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int scr
             painter.fillRect(0, (int)fogHorizon - 20, screenWidth, (int)(screenHeight * 0.14), fogGrad);
         }
 
+        // Fog (plan D9): a thick veil around the horizon that washes out the far scenery, and a light milkiness above it.
+        if (engine.weather() == WEATHER_FOG) {
+            const TimeOfDay fogTod = engine.getTimeOfDay();
+            const QColor veil = (fogTod == TIME_NIGHT) ? QColor(26, 30, 44) : (fogTod == TIME_SUNSET ? QColor(206, 160, 140) : QColor(208, 216, 228));
+            const qreal hz = cameraHorizon(engine, screenHeight);
+            QLinearGradient g(0, 0, 0, hz + screenHeight * 0.36);
+            const qreal hp = qBound(0.05, hz / (hz + screenHeight * 0.36), 0.95);
+            g.setColorAt(0.0, QColor(veil.red(), veil.green(), veil.blue(), 120));
+            g.setColorAt(hp, QColor(veil.red(), veil.green(), veil.blue(), 245));
+            g.setColorAt(1.0, QColor(veil.red(), veil.green(), veil.blue(), 0));
+            painter.fillRect(0, 0, screenWidth, qRound(hz + screenHeight * 0.36), g);
+        }
+
         if (engine.getTimeOfDay() == TIME_NIGHT) {
             renderNightHeadlights(painter, engine, screenWidth, screenHeight);
         }

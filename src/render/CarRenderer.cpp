@@ -114,6 +114,7 @@ void RasterRenderer::renderSideWindowsAndAdjacentCars(QPainter& p, const GameEng
 void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& engine, int w, int h) {
     APEX_PROFILE(Cars);
     const PlayerCar& player = engine.getRenderPlayer();
+    renderRainSpray(p, engine, w, h);
 
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
@@ -978,5 +979,25 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
         }
     }
 
+    p.restore();
+}
+
+// Rain spray behind the player's car in the chase view: pale puffs that drift back and fade, more of them the faster
+// the car goes. A fixed function of the animation clock and the index, so it needs no random numbers.
+void RasterRenderer::renderRainSpray(QPainter& p, const GameEngine& engine, int w, int h) const {
+    const PlayerCar& player = engine.getRenderPlayer();
+    if (engine.weather() != WEATHER_RAIN || player.speed < 50.0) return;
+    const int puffs = qBound(6, int(player.speed / 12.0), 22);
+    p.save();
+    p.setPen(Qt::NoPen);
+    for (int i = 0; i < puffs; ++i) {
+        const qreal age = std::fmod(m_rainAnimTime * 1.6 + i * 0.137, 1.0);
+        const qreal side = (i % 2 == 0) ? -1.0 : 1.0;
+        const qreal x = w * 0.5 + side * (w * 0.07 + age * w * 0.05) + std::sin(i * 2.3) * w * 0.02;
+        const qreal y = h * 0.80 - age * h * 0.10;
+        const qreal r = 5.0 + age * 16.0;
+        p.setBrush(QColor(225, 235, 248, qRound(110 * (1.0 - age))));
+        p.drawEllipse(QPointF(x, y), r * 1.6, r);
+    }
     p.restore();
 }
