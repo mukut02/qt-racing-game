@@ -34,7 +34,8 @@
           "armor",
           "accent",
           "sprite",
-          "web"
+          "web",
+          "upgrades"
         ],
         "properties": {
           "id": {
@@ -107,6 +108,58 @@
               "spoiler": {
                 "type": "string",
                 "minLength": 1
+              }
+            }
+          },
+          "upgrades": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "tyres",
+              "brakes",
+              "aero",
+              "engine"
+            ],
+            "properties": {
+              "tyres": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 1.25
+                }
+              },
+              "brakes": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 1.25
+                }
+              },
+              "aero": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 1.25
+                }
+              },
+              "engine": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "items": {
+                  "type": "number",
+                  "minimum": 1,
+                  "maximum": 1.25
+                }
               }
             }
           }

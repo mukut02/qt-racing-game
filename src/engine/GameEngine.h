@@ -9,6 +9,8 @@
 #include "GameData.h"
 #include "PlayerProfile.h"
 #include "RaceRules.h"
+#include "RaceSetup.h"
+#include "Championship.h"
 #include "Replay.h"
 #include "Achievements.h"
 #include <QMap>
@@ -296,6 +298,24 @@ public:
     void eliminateLastRival();       // Elimination: the worst-placed rival is out
     void requestFinish() { m_forceFinish = true; } // the rules end the race for the player on the next step
 
+    // Championship (plan D6): the saved season for the signed-in player. A round is scored when a championship race ends.
+    const ChampionshipSeries& championship() const { return m_series; }
+    void resetChampionship();
+
+    // Race setup (plan D12, D9). The start style and qualifying lap decide the grid, so set them before the race starts.
+    // A qualifying lap of 0 means the player has not run one: the player starts mid-grid.
+    void applyRaceSetup(const RaceSetup& s);
+    RaceSetup raceSetup() const;
+    StartStyle startStyle() const { return m_startStyle; }
+    void setStartStyle(StartStyle style) { m_startStyle = style; }
+    qreal qualifyingLap() const { return m_qualifyingLap; }
+    void setQualifyingLap(qreal seconds) { m_qualifyingLap = seconds > 0.0 ? seconds : 0.0; }
+
+    // Car upgrades (plan D13): levels per car and part. Applied to the selected car in applyCarAndEngineSpecs().
+    const CarUpgrades& carUpgrades(int car) const { return m_upgrades[qBound(0, car, kCarCount - 1)]; }
+    void setCarUpgrades(int car, const CarUpgrades& u);
+    bool hasUpgrades(int car) const;
+
     void setTrackTheme(TrackTheme theme);
     void setTimeOfDay(TimeOfDay tod) { m_timeOfDay = tod; }
     TimeOfDay getTimeOfDay() const { return m_timeOfDay; }
@@ -368,6 +388,7 @@ public:
     // Fixed-step simulation. update() must always be called with kSimDt; the window accumulates real
     // time and steps the engine (see FixedStepper.h).
     static constexpr qreal kSimDt = 1.0 / 120.0;
+    static constexpr qreal kPaceLapSeconds = 45.0; // rolling start: the pace-car lap before green
 
     // Deterministic randomness. setSeed() pins the seed that the next resetPlayer() will use, so the same
     // seed gives the same traffic grid. Without it, every race picks a fresh seed (logged at race start).
@@ -506,6 +527,11 @@ private:
     bool m_dailyActive = false;
     int m_lastDailyBonus = 0;
     QVector<AchievementDef> m_lastUnlocked;
+    ChampionshipSeries m_series;
+    QString championshipPath() const;
+    StartStyle m_startStyle = StartStyle::Standing;
+    qreal m_qualifyingLap = 0.0;
+    CarUpgrades m_upgrades[kCarCount];
     Replay m_replay;
     bool m_recording = false;
     quint32 m_recTick = 0;

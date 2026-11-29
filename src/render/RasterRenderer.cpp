@@ -1,5 +1,6 @@
 #include "RasterRenderer.h"
 #include "FxRandom.h"
+#include "GameData.h"
 #include "NetworkManager.h"
 #include <QtMath>
 #include <QPainterPath>
@@ -66,7 +67,7 @@ void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int scr
         qreal shakeWorldY = 0;
         if (player.impactCameraShake > 0 && !m_hud.reducedMotion) {
             // A damped wobble instead of random jitter: it reads as a hit, not as noise, and never exceeds 10 px.
-            const qreal mag = qMin(10.0, player.impactCameraShake * 12.0);
+            const qreal mag = qMin(feel().shakeMagnitudeMax, player.impactCameraShake * feel().shakeGain);
             shakeWorldX = std::sin(m_rainAnimTime * 41.0) * mag;
             shakeWorldY = std::sin(m_rainAnimTime * 53.0 + 1.3) * mag * 0.7;
         }

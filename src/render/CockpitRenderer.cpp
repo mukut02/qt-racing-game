@@ -1,6 +1,7 @@
 #include "RasterRenderer.h"
 #include "FrameProfiler.h"
 #include "FxRandom.h"
+#include "GameData.h"
 #include "NetworkManager.h"
 #include <QtMath>
 #include <QPainterPath>
@@ -1132,7 +1133,7 @@ void RasterRenderer::renderSteeringWheel(QPainter& p, const GameEngine& engine, 
 
     qreal wheelKick = 0;
     if (player.impactCameraShake > 0 && !m_hud.reducedMotion) {
-        wheelKick = std::sin(m_rainAnimTime * 37.0) * player.impactCameraShake * 12.0; // a quick twitch that dies away
+        wheelKick = std::sin(m_rainAnimTime * 37.0) * player.impactCameraShake * feel().shakeGain; // a quick twitch that dies away
     }
     // The drawn wheel eases toward the steering (about 60 ms behind), so it turns smoothly instead of snapping.
     m_wheelAngle += (player.steerAngle * 85.0 - m_wheelAngle) * (1.0 - std::exp(-m_frameDt * 16.0));
@@ -1208,10 +1209,11 @@ void RasterRenderer::renderWindshieldEffects(QPainter& p, const GameEngine& engi
 
     // Red Damage Impact Vignette Flash — enhanced for clarity
     if (player.damageFlashTimer > 0) {
-        qreal intensity = qMin(1.0, player.damageFlashTimer / 1.2);
+        const qreal flashSeconds = feel().damageFlashSeconds;
+        qreal intensity = qMin(1.0, player.damageFlashTimer / flashSeconds);
         // Initial white flash frame for violent impacts
-        if (player.damageFlashTimer > 1.0 && !m_hud.reducedMotion) {
-            int flashAlpha = qBound(0, (int)(220 * (player.damageFlashTimer - 1.0) / 0.2), 180);
+        if (player.damageFlashTimer > flashSeconds - 0.2 && !m_hud.reducedMotion) {
+            int flashAlpha = qBound(0, (int)(220 * (player.damageFlashTimer - (flashSeconds - 0.2)) / 0.2), 180);
             p.fillRect(0, 0, w, h, QColor(255, 255, 255, flashAlpha));
         }
         QRadialGradient damVig(w / 2.0, h / 2.0, w * 0.60);

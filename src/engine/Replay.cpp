@@ -58,6 +58,8 @@ void Replay::configure(GameEngine& e, const ReplaySetup& s) {
     e.setTrackTheme(static_cast<TrackTheme>(s.theme));
     e.setTimeOfDay(static_cast<TimeOfDay>(s.timeOfDay));
     e.setWeather(static_cast<Weather>(s.weather));
+    e.setStartStyle(StartStyle::Standing); // replays are standing starts (grid and rolling starts are not recorded)
+    e.setQualifyingLap(0);
     e.setRaceMode(static_cast<RaceMode>(s.mode));
     e.setDifficulty(static_cast<GameDifficulty>(s.difficulty));
     e.getPlayerMutable().selectedCar = s.car;
@@ -79,6 +81,25 @@ bool Replay::verify() const {
         e.update(GameEngine::kSimDt);
     }
     return e.stateHash() == finalHash;
+}
+
+void ReplayPlayback::start(GameEngine& e) {
+    Replay::configure(e, m_replay.setup);
+    e.cancelRecording(); // a playback is not a new recording
+    m_player.rewind();
+    m_playing = false;
+    m_owed = 0.0;
+}
+
+void ReplayPlayback::advance(GameEngine& e, qreal realDt) {
+    if (!m_playing) return;
+    m_owed += realDt * m_speed;
+    while (m_owed >= GameEngine::kSimDt && !finished()) {
+        e.setInput(m_player.next());
+        e.update(GameEngine::kSimDt);
+        m_owed -= GameEngine::kSimDt;
+    }
+    if (finished()) m_playing = false;
 }
 
 QString Replay::describe() const {

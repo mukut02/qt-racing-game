@@ -538,25 +538,25 @@ docs/
 
 ### G6 Race flow and ceremony
 **Depends on:** E7 (events), G3  **Size:** L
-- [ ] **Pre-race:** a 2–3 s camera fly-by of the grid with the track name and conditions, skippable with Enter.
+- [ ] **Pre-race:** a 2–3 s camera fly-by of the grid with the track name and conditions, skippable with Enter. *(Not started: needs a camera path over the grid.)*
 - [x] **Start:** *(Done offline; online races keep the network countdown. Lamps are drawn in a panel at the top of the screen, not on the 3D gantry. The false-start penalty hook from D11 is wired.)* a 5-light sequence with a beep per light and a random 0.2–1.0 s hold before lights out (from `m_rng`). A false-start hook feeds **D11**.
-- [ ] **During the race:** sector and lap split pop-ups (green if faster, red if slower), a "Final lap" banner, a gap-ahead/behind readout, and a flash when you gain a position.
-- [ ] **Finish:** about 1.5 s of slow motion as you cross the line, then an orbit camera.
+- [ ] **During the race:** sector and lap split pop-ups (green if faster, red if slower), a "Final lap" banner, a gap-ahead/behind readout, and a flash when you gain a position. *(Not started: the race model is point-to-finish with no lap counter, and sector times are not stored, so the lap and split items need that first.)*
+- [ ] **Finish:** about 1.5 s of slow motion as you cross the line, then an orbit camera. *(Not started: slow motion needs a presentation time scale in `GameWindow`, which is not built.)*
 - [x] *(Done in `ResultsScreen.cpp`: position, race time, penalties, coin breakdown with a ticking count-up, Enter/R/G buttons, affordable-unlock hint. No best-lap line yet, because lap times are not tracked.)* **Results screen:** position (big), race time, best lap, the penalties applied, then a **coin count-up animation** with a sound per tick and a line for each bonus (clean race, difficulty, multiplayer). Buttons: **Next race · Retry · Garage**. If the player can now afford an unlock, show "New car affordable!" with a jump to the garage.
 - [x] *(The results screen announces "PROMOTED!" and Next race applies it. Covered by `tst_title_flow`.)* Keep the level-up promotion (top 3 → next level), but present it as a "Promoted!" screen, not a hidden R-key behaviour.
 
 ### G7 Game feel ("juice")
 **Depends on:** E7, G6  **Size:** M
-- [ ] Audit the existing effects (camera shake, combo timer, announcements, sparks, smoke) and write each one's trigger and strength into `docs/game-feel.md`.
-- [ ] Layer every important event with at least **three channels**: visual, audio and camera (or haptics). Examples:
+- [x] Audit the existing effects (camera shake, combo timer, announcements, sparks, smoke) and write each one's trigger and strength into `docs/game-feel.md`. *(Done; smoke is not listed because it has no separate trigger in the engine.)*
+- [ ] Layer every important event with at least **three channels**: visual, audio and camera (or haptics). Examples: *(Not done: the `EngineEvent` hook feeds audio and HUD, but camera and rumble are not attached per event yet. See `docs/game-feel.md`.)*
   - Heavy collision: a 40–60 ms hit-stop, a camera shake with falloff, sparks, a crunch sound, gamepad rumble.
   - Near miss: a whoosh panned to the side, a small "+50 CLOSE CALL" pop, a brief FOV pulse.
   - Overtake: "+1 POSITION" with the new position number, a rising chime.
   - Drift: tyre smoke, a squeal tied to slip angle, a drift score meter.
   - High speed: speed lines, a subtle FOV increase, wind noise rising.
-- [ ] Consolidate the text banners. At most **one** centre banner at a time, with priority ordering; minor events become small side pop-ups.
-- [ ] Put all strengths in `data/feel.json` so they can be tuned without recompiling.
-- [ ] Respect the reduced-motion and reduced-flashing settings (**G15**).
+- [ ] Consolidate the text banners. At most **one** centre banner at a time, with priority ordering; minor events become small side pop-ups. *(Not done: announcements can still overlap. See `docs/game-feel.md`.)*
+- [x] Put all strengths in `data/feel.json` so they can be tuned without recompiling. *(Shake, decay, shake gain and damage-flash strengths only; hit-stop and FOV kick are not built, so they have no entries. Schema and C++ test in `tst_gamedata`; the pytest entry is added but pytest is not installed here, so its schema check was run directly with jsonschema.)*
+- [x] Respect the reduced-motion and reduced-flashing settings (**G15**). *(The impact shake and damage flash read `feel()` but stay behind the same reduced-motion gate.)*
 
 ### G8 Declutter the HUD
 **Depends on:** G1, E1  **Size:** M
@@ -665,7 +665,7 @@ docs/
 ### D6 Race modes
 **Depends on:** E7, G6  **Files:** new `src/engine/RaceRules.{h,cpp}`  **Size:** L
 - [x] *(`src/engine/RaceRules.{h,cpp}`: interface with onStart, onTick, onEvent, isFinished, scoreFor, resultsTable; the engine owns one and calls it at fixed points. 10 tests in `tst_race_rules`.)* Add a `RaceRules` interface: `onStart`, `onTick`, `onEvent`, `isFinished`, `scoreFor(driver)`, `resultsTable()`.
-- [ ] *(Classic, Time Trial (no rivals; ghost waits for D7) and Elimination (last place out every 20 s) are done. Drift, Endurance (needs D8) and Championship are not.)* Modes:
+- [ ] *(Classic, Time Trial (no rivals; ghost waits for D7) and Elimination (last place out every 20 s) were done earlier. Drift (90 s, no rivals, the score is the engine's drift points), Endurance (four extra rivals, 4-minute clock) and Championship (four rounds, points table, standings saved per player) are done and tested in `tst_race_modes`. Still open: Endurance without tyres and fuel (**D8**), and the track picker and season screen (UI).)* Modes:
   - **Classic** (today's mode).
   - **Time Trial** (no rivals, ghost from **D7**).
   - **Elimination** (last place out every N seconds).
@@ -679,7 +679,7 @@ docs/
 **Depends on:** E5, D6  **Size:** L
 - [x] *(`Replay`: setup + seed + input changes + a 10 Hz ghost track, about 150 bytes per second; every race with the lights is recorded automatically and ends when the player finishes. `Replay::verify()` re-simulates it and checks the final state hash. Found and fixed on the way: reversing behind the start line wrapped to the end of the track and instantly finished the race, in C++ and web. Tests in `tst_replay`.)* Record the `InputFrame` stream plus seed and car setup (a few KB per race). A replay re-simulates from that record.
 - [x] *(The best run for the track, mode, difficulty and car is the ghost in Time Trial: drawn at 40% opacity, never in the standings or collisions. Tested.)* A ghost car in Time Trial is the best run's replay, drawn semi-transparent and without collision.
-- [ ] *(Not started: needs a playback screen, speed control and a TV camera.)* A replay viewer with play, pause, 0.25–4× speed, and a choice of TV camera (fixed camera points along the track) or chase camera.
+- [ ] *(Engine part done: `ReplayPlayback` in `src/engine/Replay.h` drives the engine from the recorded inputs at 0.25x to 4x, with pause, and ends on the recorded hash; tested in `tst_replay_playback`. Not started, and the UI's job: the viewer screen, its controls and the TV camera.)* A replay viewer with play, pause, 0.25–4× speed, and a choice of TV camera (fixed camera points along the track) or chase camera.
 - [ ] *(Local part done: `ReplayStore` keeps the best finished run per track, mode, difficulty and car, written atomically; the results screen says "NEW BEST RUN!" with the gain. The server `best_laps` table and S9 checks are not done.)* Save the best lap per track and car locally and, when signed in, on the server (`best_laps` table, validated with the **S9** checks).
 
 ### D8 Tyres, fuel and pit stops
@@ -688,12 +688,14 @@ docs/
 - [ ] Fuel burns with throttle and adds weight.
 - [ ] A pit-lane entry segment with a speed limit, and a pit stop sequence (choose tyres and fuel, with a timer).
 - [ ] Enable it only in Endurance at first. Show tyre and fuel on the HUD.
+- *(Not started in this pass. It changes player physics, so it needs the JS mirror and a regenerated golden trace; the engine model would be OFF by default.)*
 
 ### D9 Weather and time of day
 **Depends on:** E8, R2  **Size:** M
 - [x] *(`Weather` in the engine: rain scales steering and braking by 0.8, turns the wipers on, draws streaks and glass beads that clear faster with the wipers on, and puffs of spray behind the player in the chase view. Rivals get no spray. A WEATHER button on the Home menu cycles it and saves the choice. Wipers now start off and come on with rain. Rain no longer appears automatically on the Neon or night tracks. Tests in `tst_weather`.)* Rain lowers grip (about 0.8×) and adds spray particles behind cars, droplets on the cockpit glass and active wipers (the wiper code exists).
 - [ ] *(Fog is done: the road draws 36 segments instead of 80, with denser fog and a veil at the horizon. The night headlight cones already existed; lit scenery is not done.)* Fog shortens draw distance and increases fog density. Night needs headlight cones and lit scenery.
 - [ ] Use the multiplayer room `tod` field. Let the host choose weather too.
+- *(Data model only: `RaceSetup` in `src/engine/RaceSetup.h` carries mode, start style, time of day and weather, and `GameEngine::applyRaceSetup()` applies it; tested in `tst_qualifying`. The room message and the host's choice belong to the net and server workers.)*
 - [ ] Cache the sky and backdrop per theme and time of day (**R2**).
 
 ### D10 Damage model
@@ -714,11 +716,14 @@ docs/
 - [ ] Single-lap qualifying sets the grid. AI gets simulated qualifying times from skill plus noise.
 - [ ] Rolling start: a pace-car lap, then green.
 - [ ] Choose standing, rolling or qualifying in race setup.
+- *(Engine part done, tested in `tst_qualifying`: `src/engine/Qualifying.{h,cpp}` gives each AI a seeded lap from skill plus noise, qualifying orders the grid from those laps, and `setQualifyingLap()` places the player. `StartStyle` in `RaceSetup` picks the start. Rolling is a 45 s pace-car lock with no lights and no false start. Not done: the player's own timed lap (the engine has no lap timing yet), pace-car visuals and cars that roll at pace speed (rivals stay still during the lock), and the setup screen (UI).)*
 
 ### D13 Car progression
 **Depends on:** E8, G3  **Size:** L
 - [ ] Upgrade tracks per car (tyres, brakes, aero, engine), 3 levels each, with stats in `cars.json`.
+- *(Engine part done, tested in `tst_upgrades`: `upgrades` per car in `data/cars.json` (schema checked), three levels for each part, level 0 exactly 1.0 so stock cars are bit-identical; `setCarUpgrades()` applies them to that car. Upgraded races are not recorded as replays. Not done: buying and saving levels (profile and server), so this box stays open.)*
 - [ ] Liveries as palette swaps of the procedural car art (`RasterAssets`), some unlockable.
+- *(Not started in this pass: it touches `src/render`, which another worker is editing.)*
 - [ ] A garage preview: a turntable view of the car with stat bars (speed, acceleration, handling, braking) and the difference after an upgrade.
 - [ ] Server: store upgrades and liveries, and validate purchases exactly like the current unlock masks. Add a tamper test.
 
@@ -1062,3 +1067,5 @@ The owner called the first-person view the most important part of the game. Thes
 | 2026-11-30 | Airborne hills, step A | `plan/hill-physics` | partly done, not fully tested | Per Opus's design: crest take-off (speed 110+ km/h, road falling away faster than 6000 wu/s^2), ballistic flight relative to the road capped at 450 units, landing thump, hard-landing damage, camera rises in the air, cars are passed over while flying. Golden trace and web physics unchanged (core tests pass). NOT done: a dedicated tst_airborne test file, step B (no traction and reduced steering in the air, which also needs the web port and a regenerated golden), the car sprite lift in the chase view, rival hops. Full suite not re-run after this step. |
 | 2026-11-30 | Airborne hills, step B and tests | `plan/hill-physics` | done | No traction, brakes or slope force in the air; steering at 35%; drift frozen; edge and lane-keep assists off; a heavy landing scrubs up to 3% speed. Ported to `web/js/physics.js` (airborne state and the same arc), golden trace regenerated on purpose (the test lap really takes off) and replayed bit-exactly in Node. 11 tests in `tst_airborne` (take-off, no take-off at 90 km/h on any track, bounded height and air time on all four tracks at 200 and 250 km/h, landings pair with take-offs, hard-landing damage, never wrecks, fly over traffic, hash), 2 new JS tests. Chase-view car rises slightly in the air. Rival hops not done. |
 | 2026-11-30 | Play-test round 3 | `plan/hill-physics` | done, not owner-tested | Rivals no longer hit the player (lane-clear includes the player, keep-out zone, rear-end backstop; tst_rival_safety: rival-fault contacts 6/17/27/0/5 -> 0/0/3/0/0). First-person tilt range -0.12..+0.27 with key repeat. Steering: progressive curve, two-stage key ramp, capped gain (golden + JS mirror regenerated). Side window: bearing-projected cars scaled to the screen (tst_side_window). 32/32 C++ tests pass. Not yet play-tested by the owner. |
+| 2026-11-30 | D6 remainder, D7 playback, D12, D13 engine part, D9 data model | uncommitted (controller commits) | partly done | Drift, Endurance (timed, no D8) and Championship modes plus a saved points table; `ReplayPlayback`; `Qualifying` grid and rolling start; per-car upgrade levels with stock-neutral multipliers; `RaceSetup`. Tests: `tst_race_modes`, `tst_qualifying`, `tst_upgrades`, `tst_replay_playback`. Left open: D8, liveries, garage, purchases and server validation, the viewer, the room data wiring. `tst_title_flow` expects the mode button to wrap after three modes and now cycles six, so the UI owner must update it. Physics untouched; golden and JS mirror unchanged. |
+| 2026-11-30 | G7 game feel, part 1 | `plan/G7-game-feel` | partly done | Audit written to `docs/game-feel.md`. Impact shake, landing shake and the damage flash read strengths from new `data/feel.json` (schema in `data/schema/`, loaded by `feel()`, C++ check in `tst_gamedata`); defaults equal the old constants, so replays and golden traces are unchanged. Not done: banner consolidation, per-event layering, hit-stop, FOV kick; G6 race ceremony not started (no lap counter in the race model). |

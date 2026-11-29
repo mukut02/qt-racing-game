@@ -35,6 +35,18 @@ private slots:
         QCOMPARE(driverData().drivers[0].name, QStringLiteral("VORTEX GT"));
     }
 
+    void feelStrengthsLoadAndStayInRange() {
+        const FeelData& f = feel();
+        QCOMPARE(f.headOnShake, 1.0);
+        QCOMPARE(f.damageFlashSeconds, 1.2);
+        QVERIFY(f.headOnShake > f.rearEndShake && f.rearEndShake > f.sideswipeShake);
+        QVERIFY(f.sideswipeShake > f.hardLandingShake && f.hardLandingShake > 0.0);
+        for (qreal v : {f.headOnShake, f.rearEndShake, f.sideswipeShake, f.hardLandingShake}) QVERIFY(v >= 0.0 && v <= 1.0);
+        QVERIFY(f.impactShakeDecayPerSecond > 0.0);
+        QVERIFY(f.shakeGain > 0.0 && f.shakeMagnitudeMax > 0.0);
+        QVERIFY(f.damageFlashSeconds > 0.2); // the white flash window is the last 0.2 s
+    }
+
     void everyDifficultyHasEnoughDrivers() {
         for (const DifficultySpec& d : driverData().difficulties) QVERIFY(d.rivalCount <= driverData().drivers.size());
     }

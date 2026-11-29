@@ -47,11 +47,14 @@
     "modeMultipliers": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["classic", "timeTrial", "elimination"],
+      "required": ["classic", "timeTrial", "elimination", "drift", "endurance", "championship"],
       "properties": {
         "classic": {"type": "number", "minimum": 0, "maximum": 1},
         "timeTrial": {"type": "number", "minimum": 0, "maximum": 1},
-        "elimination": {"type": "number", "minimum": 0, "maximum": 1}
+        "elimination": {"type": "number", "minimum": 0, "maximum": 1},
+        "drift": {"type": "number", "minimum": 0, "maximum": 1},
+        "endurance": {"type": "number", "minimum": 0, "maximum": 1},
+        "championship": {"type": "number", "minimum": 0, "maximum": 1}
       }
     }
   }

@@ -18,6 +18,9 @@
   "modeMultipliers": {
     "classic": 1.0,
     "timeTrial": 0.5,
-    "elimination": 0.9
+    "elimination": 0.9,
+    "drift": 0.6,
+    "endurance": 0.9,
+    "championship": 1.0
   }
 }

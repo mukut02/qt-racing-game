@@ -1,5 +1,8 @@
 #include "RaceRules.h"
 #include "GameEngine.h"
+#include "Championship.h"
+
+#include <QtMath>
 
 namespace {
 
@@ -29,6 +32,7 @@ public:
     QString name() const override { return QStringLiteral("ELIMINATION"); }
     QString summary() const override { return QStringLiteral("Last place is out every 20 seconds"); }
     bool promotes() const override { return true; }
+    bool rivalsFinishAhead() const override { return true; }
     void onStart(GameEngine&) override { m_timer = kPeriodSeconds; }
     void onTick(GameEngine& e, qreal dt) override {
         const PlayerCar& p = e.getPlayer();
@@ -51,6 +55,52 @@ private:
     qreal m_timer = kPeriodSeconds;
 };
 
+// Score as much drift as you can in the time limit. No rivals. The score is the drift points the engine banks
+// (angle x speed x time x chain, see updateDrift) plus the drift still in progress when the clock runs out.
+class DriftRules : public RaceRules {
+public:
+    static constexpr qreal kSeconds = 90.0;
+    RaceMode mode() const override { return RaceMode::Drift; }
+    QString name() const override { return QStringLiteral("DRIFT"); }
+    QString summary() const override { return QStringLiteral("No rivals. Score drift points in 90 seconds"); }
+    void onStart(GameEngine& e) override {
+        e.removeRivals();
+        m_banked = 0;
+    }
+    void onEvent(GameEngine&, const EngineEvent& ev) override {
+        if (ev.type == EngineEvent::DriftBanked) m_banked += ev.a;
+    }
+    void onTick(GameEngine& e, qreal) override {
+        if (!e.getPlayer().raceFinished && e.getPlayer().raceTime >= kSeconds) e.requestFinish();
+    }
+    int modeScore(const GameEngine& e) const override { return m_banked + qRound(e.getPlayer().driftScore); }
+
+private:
+    int m_banked = 0;
+};
+
+// A longer race: four extra rivals (the roster caps the field) and a fixed clock. Track-length endurance and the
+// tyre and fuel model (plan D8) are not part of this mode yet.
+class EnduranceRules : public RaceRules {
+public:
+    static constexpr qreal kSeconds = 240.0;
+    RaceMode mode() const override { return RaceMode::Endurance; }
+    QString name() const override { return QStringLiteral("ENDURANCE"); }
+    QString summary() const override { return QStringLiteral("Four extra rivals. Four minutes on the clock"); }
+    int extraRivals() const override { return 4; }
+    void onTick(GameEngine& e, qreal) override {
+        if (!e.getPlayer().raceFinished && e.getPlayer().raceTime >= kSeconds) e.requestFinish();
+    }
+};
+
+// Four rounds on four tracks, scored with the points table. The engine keeps the saved standings (Championship.h).
+class ChampionshipRules : public RaceRules {
+public:
+    RaceMode mode() const override { return RaceMode::Championship; }
+    QString name() const override { return QStringLiteral("CHAMPIONSHIP"); }
+    QString summary() const override { return QStringLiteral("Four rounds, points for the top ten"); }
+};
+
 } // namespace
 
 qreal RaceRules::rewardMultiplier() const {
@@ -62,8 +112,7 @@ bool RaceRules::isFinished(const GameEngine& e) const {
 }
 
 int RaceRules::scoreFor(const GameEngine&, int position) const {
-    static const int points[10] = {25, 18, 15, 12, 10, 8, 6, 4, 2, 1};
-    return (position >= 1 && position <= 10) ? points[position - 1] : 0;
+    return ChampionshipSeries::pointsForPosition(position);
 }
 
 QVector<RaceStandingEntry> RaceRules::resultsTable(const GameEngine& e) const {
@@ -74,6 +123,9 @@ std::unique_ptr<RaceRules> RaceRules::make(RaceMode mode) {
     switch (mode) {
         case RaceMode::TimeTrial: return std::make_unique<TimeTrialRules>();
         case RaceMode::Elimination: return std::make_unique<EliminationRules>();
+        case RaceMode::Drift: return std::make_unique<DriftRules>();
+        case RaceMode::Endurance: return std::make_unique<EnduranceRules>();
+        case RaceMode::Championship: return std::make_unique<ChampionshipRules>();
         case RaceMode::Classic: break;
     }
     return std::make_unique<ClassicRules>();

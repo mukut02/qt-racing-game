@@ -32,6 +32,7 @@ struct Store {
     DriverData drivers;
     EconomyData economy;
     QVector<AchievementDefData> achievements;
+    FeelData feel;
 
     const char* keep(const QString& s) {
         text.push_back(s.toUtf8());
@@ -53,6 +54,13 @@ struct Store {
             c.armor = o["armor"].toDouble();
             c.accentRgb = rgb(o["accent"].toString());
             c.sprite = static_cast<VehicleType>(o["sprite"].toInt());
+            const QJsonObject up = o["upgrades"].toObject();
+            const char* partKeys[kUpgradePartCount] = {"tyres", "brakes", "aero", "engine"};
+            for (int part = 0; part < kUpgradePartCount; ++part) {
+                const QJsonArray levels = up[partKeys[part]].toArray();
+                if (levels.size() != kUpgradeLevels) qFatal("GameData: cars.json upgrades.%s must list %d levels", partKeys[part], kUpgradeLevels);
+                for (int lv = 0; lv < kUpgradeLevels; ++lv) c.upgrade[part][lv] = levels[lv].toDouble(1.0);
+            }
             cars.append(c);
         }
         for (const QJsonValue v : carsJson["displayOrder"].toArray()) displayOrder.append(v.toInt());
@@ -107,6 +115,17 @@ struct Store {
             achievements.append({o["id"].toString(), o["name"].toString(), o["description"].toString(), o["stat"].toString(), o["target"].toInt(1)});
         }
 
+        const QJsonObject f = readJson("feel");
+        const QJsonObject fi = f["impactShake"].toObject();
+        feel.headOnShake = fi["headOn"].toDouble(feel.headOnShake);
+        feel.rearEndShake = fi["rearEnd"].toDouble(feel.rearEndShake);
+        feel.sideswipeShake = fi["sideswipe"].toDouble(feel.sideswipeShake);
+        feel.hardLandingShake = fi["hardLanding"].toDouble(feel.hardLandingShake);
+        feel.impactShakeDecayPerSecond = f["impactShakeDecayPerSecond"].toDouble(feel.impactShakeDecayPerSecond);
+        feel.shakeGain = f["shakeGain"].toDouble(feel.shakeGain);
+        feel.shakeMagnitudeMax = f["shakeMagnitudeMax"].toDouble(feel.shakeMagnitudeMax);
+        feel.damageFlashSeconds = f["damageFlashSeconds"].toDouble(feel.damageFlashSeconds);
+
         const QJsonObject e = readJson("economy");
         economy.startingCoins = e["startingCoins"].toInt();
         economy.basePayouts.clear();
@@ -120,6 +139,9 @@ struct Store {
         economy.modeMultipliers[0] = qBound(0.0, mm.value("classic").toDouble(1.0), 1.0);
         economy.modeMultipliers[1] = qBound(0.0, mm.value("timeTrial").toDouble(0.5), 1.0);
         economy.modeMultipliers[2] = qBound(0.0, mm.value("elimination").toDouble(0.9), 1.0);
+        economy.modeMultipliers[3] = qBound(0.0, mm.value("drift").toDouble(0.6), 1.0);
+        economy.modeMultipliers[4] = qBound(0.0, mm.value("endurance").toDouble(0.9), 1.0);
+        economy.modeMultipliers[5] = qBound(0.0, mm.value("championship").toDouble(1.0), 1.0);
     }
 };
 
@@ -131,6 +153,11 @@ const Store& store() {
 } // namespace
 
 const CarTable kCars;
+
+qreal upgradeMultiplier(int carIndex, int part, int level) {
+    if (level <= 0 || part < 0 || part >= kUpgradePartCount) return 1.0;
+    return kCars[qBound(0, carIndex, kCarCount - 1)].upgrade[part][qBound(0, level, kUpgradeLevels) - 1];
+}
 const EngineTable kEngines;
 const IntTable kCarDisplayOrder;
 
@@ -141,3 +168,4 @@ const TrackMeta& trackMeta(TrackTheme theme) { return store().tracks[qBound(0, i
 const DriverData& driverData() { return store().drivers; }
 const EconomyData& economy() { return store().economy; }
 const QVector<AchievementDefData>& achievementData() { return store().achievements; }
+const FeelData& feel() { return store().feel; }

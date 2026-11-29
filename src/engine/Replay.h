@@ -61,6 +61,7 @@ class ReplayPlayer {
 public:
     explicit ReplayPlayer(const Replay& r) : m_replay(r) {}
     InputFrame next(); // the input for the next tick
+    void rewind() { m_tick = 0; m_index = 0; m_current = InputFrame(); }
     quint32 tick() const { return m_tick; }
     bool atEnd() const { return m_tick >= m_replay.ticks; }
 
@@ -69,6 +70,35 @@ private:
     quint32 m_tick = 0;
     int m_index = 0;
     InputFrame m_current;
+};
+
+// Plays a recorded race back through the engine (plan D7): each simulation step feeds the recorded input and runs
+// one fixed step, exactly as Replay::verify() does, so a full playback ends on the recorded hash. Speed is 0.25x to
+// 4x of real time. The Replay must outlive the playback. Drawing and the viewer screen are not part of this.
+class ReplayPlayback {
+public:
+    static constexpr qreal kMinSpeed = 0.25;
+    static constexpr qreal kMaxSpeed = 4.0;
+
+    explicit ReplayPlayback(const Replay& r) : m_replay(r), m_player(r) {}
+    // Puts the engine into the recorded race at its start. Playback starts paused.
+    void start(GameEngine& e);
+    void play() { m_playing = !finished(); }
+    void pause() { m_playing = false; }
+    bool playing() const { return m_playing; }
+    void setSpeed(qreal speed) { m_speed = qBound(kMinSpeed, speed, kMaxSpeed); }
+    qreal speed() const { return m_speed; }
+    // Advances by `realDt` seconds of wall time: steps the engine at speed x kSimDt. Does nothing while paused.
+    void advance(GameEngine& e, qreal realDt);
+    bool finished() const { return m_player.atEnd(); }
+    quint32 tick() const { return m_player.tick(); }
+
+private:
+    const Replay& m_replay;
+    ReplayPlayer m_player;
+    bool m_playing = false;
+    qreal m_speed = 1.0;
+    qreal m_owed = 0.0; // simulated seconds not yet stepped
 };
 
 #endif // REPLAY_H

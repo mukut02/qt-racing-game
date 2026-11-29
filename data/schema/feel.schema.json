@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["impactShake", "impactShakeDecayPerSecond", "shakeGain", "shakeMagnitudeMax", "damageFlashSeconds"],
+  "properties": {
+    "impactShake": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["headOn", "rearEnd", "sideswipe", "hardLanding"],
+      "properties": {
+        "headOn": {"type": "number", "minimum": 0, "maximum": 1},
+        "rearEnd": {"type": "number", "minimum": 0, "maximum": 1},
+        "sideswipe": {"type": "number", "minimum": 0, "maximum": 1},
+        "hardLanding": {"type": "number", "minimum": 0, "maximum": 1}
+      }
+    },
+    "impactShakeDecayPerSecond": {"type": "number", "exclusiveMinimum": 0},
+    "shakeGain": {"type": "number", "exclusiveMinimum": 0},
+    "shakeMagnitudeMax": {"type": "number", "exclusiveMinimum": 0},
+    "damageFlashSeconds": {"type": "number", "exclusiveMinimum": 0}
+  }
+}

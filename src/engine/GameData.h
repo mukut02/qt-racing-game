@@ -11,6 +11,18 @@
 #include <QVector>
 #include "GameTypes.h"
 
+// Car upgrades (plan D13). Level 0 is stock and multiplies by exactly 1.0, so stock physics is bit-identical.
+enum UpgradePart { UpgradeTyres = 0, UpgradeBrakes = 1, UpgradeAero = 2, UpgradeEngine = 3, kUpgradePartCount = 4 };
+constexpr int kUpgradeLevels = 3;
+struct CarUpgrades {
+    int levels[kUpgradePartCount] = {0, 0, 0, 0};
+    bool operator==(const CarUpgrades& o) const {
+        for (int i = 0; i < kUpgradePartCount; ++i)
+            if (levels[i] != o.levels[i]) return false;
+        return true;
+    }
+};
+
 struct CarSpec {
     const char* name;
     const char* tagline;
@@ -22,6 +34,7 @@ struct CarSpec {
     qreal armor;         // crash damage resistance multiplier
     quint32 accentRgb;   // UI accent colour
     VehicleType sprite;  // visual model (matches renderer car index)
+    qreal upgrade[kUpgradePartCount][kUpgradeLevels]; // multiplier at level 1..3 per part (data/cars.json "upgrades")
 };
 
 // Synthesised engine voice (data/engines.json "sound"), used by the audio layer.
@@ -69,6 +82,9 @@ extern const CarTable kCars;
 extern const EngineTable kEngines;
 extern const IntTable kCarDisplayOrder;
 
+// Multiplier one upgrade part gives a car at a level: exactly 1.0 at level 0 (plan D13).
+qreal upgradeMultiplier(int carIndex, int part, int level);
+
 // Track metadata (name, blurb, star ratings) from data/tracks.json, indexed by TrackTheme.
 struct TrackMeta {
     QString name;
@@ -112,9 +128,23 @@ struct EconomyData {
     int cleanRaceBonus = 100;
     qreal difficultyMultipliers[3] = {1.0, 1.5, 2.5};
     qreal multiplayerMultiplier = 1.25;
-    qreal modeMultipliers[3] = {1.0, 0.5, 0.9}; // Classic, Time Trial, Elimination; each at most 1.0 (plan D6)
+    qreal modeMultipliers[6] = {1.0, 0.5, 0.9, 0.6, 0.9, 1.0}; // Classic, Time Trial, Elimination, Drift, Endurance, Championship; each at most 1.0 (plan D6)
 };
 const EconomyData& economy();
+
+// Game-feel strengths from data/feel.json (plan G7): how hard impacts shake the camera, how long flashes last.
+// Presentation only; the simulation reads none of these, so tuning them never changes a replay.
+struct FeelData {
+    qreal headOnShake = 1.0;
+    qreal rearEndShake = 0.8;
+    qreal sideswipeShake = 0.45;
+    qreal hardLandingShake = 0.35;
+    qreal impactShakeDecayPerSecond = 2.4;
+    qreal shakeGain = 12.0;        // renderer: shake value -> pixels
+    qreal shakeMagnitudeMax = 10.0; // renderer: cap on the shake offset in pixels
+    qreal damageFlashSeconds = 1.2;
+};
+const FeelData& feel();
 
 // data/achievements.json (plan D15). The tracker that uses it is in Achievements.h.
 struct AchievementDefData {

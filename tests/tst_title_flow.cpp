@@ -341,8 +341,9 @@ private slots:
         QCOMPARE(w.getEngine().rivalCount(), 0);
         QTest::keyClick(&w, Qt::Key_Return);
         QVERIFY(w.getEngine().raceMode() == RaceMode::Elimination);
+        for (int i = 3; i < kRaceModeCount; ++i) QTest::keyClick(&w, Qt::Key_Return); // Drift, Endurance, Championship
         QTest::keyClick(&w, Qt::Key_Return);
-        QVERIFY(w.getEngine().raceMode() == RaceMode::Classic); // wraps around
+        QVERIFY(w.getEngine().raceMode() == RaceMode::Classic); // wraps around after every mode
         QTest::keyClick(&w, Qt::Key_Return); // Time Trial again; it is saved
         QCOMPARE(QSettings().value("game/raceMode").toInt(), 1);
         QVERIFY(w.grab().toImage().width() > 0);

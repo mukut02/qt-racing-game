@@ -1,0 +1,12 @@
+{
+  "impactShake": {
+    "headOn": 1.0,
+    "rearEnd": 0.8,
+    "sideswipe": 0.45,
+    "hardLanding": 0.35
+  },
+  "impactShakeDecayPerSecond": 2.4,
+  "shakeGain": 12.0,
+  "shakeMagnitudeMax": 10.0,
+  "damageFlashSeconds": 1.2
+}

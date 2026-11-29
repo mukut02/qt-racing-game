@@ -12,8 +12,8 @@ struct RaceStandingEntry;
 
 // Race modes (plan D6). A RaceRules object decides how a race is set up, ticked, finished and paid. The engine owns one
 // and calls it at fixed points, so a new mode is one class and no change to the physics.
-enum class RaceMode { Classic = 0, TimeTrial = 1, Elimination = 2 };
-constexpr int kRaceModeCount = 3;
+enum class RaceMode { Classic = 0, TimeTrial = 1, Elimination = 2, Drift = 3, Endurance = 4, Championship = 5 };
+constexpr int kRaceModeCount = 6;
 
 class RaceRules {
 public:
@@ -26,6 +26,13 @@ public:
     virtual qreal rewardMultiplier() const;
     // Finishing in the top three promotes the player to the next difficulty (Classic only).
     virtual bool promotes() const { return false; }
+    // Extra AI cars on top of the difficulty's rival count (Endurance). The roster caps the total.
+    virtual int extraRivals() const { return 0; }
+    // True when the rules end the race before the line and the cars still on track finish ahead of the player
+    // (Elimination). Time-limited modes keep the normal projection.
+    virtual bool rivalsFinishAhead() const { return false; }
+    // Score-based modes (Drift): the running score. Position-based modes return 0.
+    virtual int modeScore(const GameEngine&) const { return 0; }
 
     virtual void onStart(GameEngine&) {}                       // the grid has just been built
     virtual void onTick(GameEngine&, qreal /*dt*/) {}          // once per simulation step
