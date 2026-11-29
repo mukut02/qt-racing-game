@@ -1,0 +1,301 @@
+{
+  "version": 1,
+  "note": "Source of truth for the default bindings. docs/controls.md is generated from this file by tools/gen_controls_doc.py.",
+  "actions": [
+    {
+      "id": "throttle",
+      "action": "Accelerate",
+      "desktop": [
+        "W",
+        "Up"
+      ],
+      "web": [
+        "W",
+        "Up"
+      ],
+      "gamepad": "Right trigger"
+    },
+    {
+      "id": "brake",
+      "action": "Brake / reverse",
+      "desktop": [
+        "S",
+        "Down"
+      ],
+      "web": [
+        "S",
+        "Down"
+      ],
+      "gamepad": "Left trigger"
+    },
+    {
+      "id": "steer_left",
+      "action": "Steer left",
+      "desktop": [
+        "A",
+        "Left"
+      ],
+      "web": [
+        "A",
+        "Left"
+      ],
+      "gamepad": "Left stick left"
+    },
+    {
+      "id": "steer_right",
+      "action": "Steer right",
+      "desktop": [
+        "D",
+        "Right"
+      ],
+      "web": [
+        "D",
+        "Right"
+      ],
+      "gamepad": "Left stick right"
+    },
+    {
+      "id": "handbrake",
+      "action": "Handbrake (starts a drift)",
+      "desktop": [
+        "Space"
+      ],
+      "web": [
+        "Space"
+      ],
+      "gamepad": "A"
+    },
+    {
+      "id": "camera",
+      "action": "Change camera",
+      "desktop": [
+        "C",
+        "V"
+      ],
+      "web": [],
+      "gamepad": "Y",
+      "note": "Web has a single chase view."
+    },
+    {
+      "id": "look_back",
+      "action": "Look back",
+      "desktop": [
+        "B"
+      ],
+      "web": [],
+      "gamepad": "Right stick down",
+      "note": "Web has no rear view."
+    },
+    {
+      "id": "look_left",
+      "action": "Look left (side POV)",
+      "desktop": [
+        "Q"
+      ],
+      "web": [],
+      "gamepad": "Right stick left",
+      "note": "Web has no side POV."
+    },
+    {
+      "id": "look_right",
+      "action": "Look right (side POV)",
+      "desktop": [
+        "E"
+      ],
+      "web": [],
+      "gamepad": "Right stick right",
+      "note": "Web has no side POV."
+    },
+    {
+      "id": "horn",
+      "action": "Horn",
+      "desktop": [
+        "H"
+      ],
+      "web": [],
+      "gamepad": "Right stick click"
+    },
+    {
+      "id": "wipers",
+      "action": "Wipers",
+      "desktop": [
+        "X"
+      ],
+      "web": [],
+      "gamepad": "X",
+      "note": "Rain arrives with plan D9."
+    },
+    {
+      "id": "steering_assist",
+      "action": "Steering assist",
+      "desktop": [
+        "G"
+      ],
+      "web": [],
+      "gamepad": "D-pad left",
+      "note": "Web has no assists yet."
+    },
+    {
+      "id": "racing_line",
+      "action": "Racing line",
+      "desktop": [
+        "F"
+      ],
+      "web": [],
+      "gamepad": "D-pad right",
+      "note": "Web has no assists yet."
+    },
+    {
+      "id": "broadcast_panels",
+      "action": "Show or hide standings tower and map",
+      "desktop": [
+        "U"
+      ],
+      "web": [],
+      "gamepad": "D-pad up"
+    },
+    {
+      "id": "pause",
+      "action": "Pause menu",
+      "desktop": [
+        "Esc"
+      ],
+      "web": [
+        "Esc (menu)"
+      ],
+      "gamepad": "Start",
+      "note": "Web has no pause screen; Esc returns to the menu."
+    },
+    {
+      "id": "menu",
+      "action": "Open the main menu",
+      "desktop": [
+        "M",
+        "T"
+      ],
+      "web": [
+        "M"
+      ],
+      "gamepad": "Back"
+    },
+    {
+      "id": "confirm",
+      "action": "Confirm / start race",
+      "desktop": [
+        "Enter"
+      ],
+      "web": [
+        "Enter"
+      ],
+      "gamepad": "A"
+    },
+    {
+      "id": "mute",
+      "action": "Mute all sound",
+      "desktop": [
+        "F8"
+      ],
+      "web": [],
+      "gamepad": ""
+    },
+    {
+      "id": "quick_chat",
+      "action": "Quick chat (multiplayer)",
+      "desktop": [
+        "F5",
+        "F6",
+        "F7"
+      ],
+      "web": [],
+      "gamepad": ""
+    },
+    {
+      "id": "select_car",
+      "action": "Pick car 1 to 4 (menu)",
+      "desktop": [
+        "F1",
+        "F2",
+        "F3",
+        "F4"
+      ],
+      "web": [
+        "F1",
+        "F2",
+        "F3",
+        "F4"
+      ],
+      "gamepad": ""
+    },
+    {
+      "id": "repair",
+      "action": "Field repair (menu)",
+      "desktop": [
+        "Y"
+      ],
+      "web": [],
+      "gamepad": ""
+    },
+    {
+      "id": "lighting",
+      "action": "Cycle time of day",
+      "desktop": [
+        "N"
+      ],
+      "web": [],
+      "gamepad": ""
+    },
+    {
+      "id": "music",
+      "action": "Music play, next, previous",
+      "desktop": [
+        "P",
+        "]",
+        "["
+      ],
+      "web": [],
+      "gamepad": ""
+    },
+    {
+      "id": "pixel_size",
+      "action": "Pixel size / preset (developer)",
+      "desktop": [
+        "J",
+        "5-9"
+      ],
+      "web": [],
+      "gamepad": "",
+      "note": "Developer only (--dev)."
+    },
+    {
+      "id": "crt",
+      "action": "CRT scanlines (developer)",
+      "desktop": [
+        "K"
+      ],
+      "web": [],
+      "gamepad": "",
+      "note": "Developer only (--dev)."
+    },
+    {
+      "id": "zbuffer",
+      "action": "3D depth mode (developer)",
+      "desktop": [
+        "Z",
+        "L"
+      ],
+      "web": [],
+      "gamepad": "",
+      "note": "Developer only (--dev)."
+    },
+    {
+      "id": "dev_overlay",
+      "action": "Developer overlay",
+      "desktop": [
+        "F12"
+      ],
+      "web": [],
+      "gamepad": "",
+      "note": "Developer only (--dev)."
+    }
+  ]
+}
