@@ -97,6 +97,7 @@ int main(int argc, char* argv[]) {
     }
 
     GameWindow window;
+    window.skipOnboarding(); // the baseline shows a normal race, not the first-run prompts
     window.resize(1280, 720);
 
     // The title screen as a first launch shows it (attract mode needs a few frames to be under way).

@@ -36,6 +36,7 @@ public:
     }
     bool usesMph() const { return m_mph; }
     bool postFxOn() const { return m_postFx; }
+    void skipOnboarding() { m_onboardingDone = true; } // for tools; does not touch the saved setting
     bool onboardingDone() const { return m_onboardingDone; }
     int onboardingStep() const { return m_obStep; }
     bool isHomeOpen() const { return m_homeOpen; }
