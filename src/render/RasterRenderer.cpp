@@ -42,6 +42,7 @@ void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int scr
     const RoadSegment& currentSeg = engine.getTrack().findSegment(player.worldZ);
     m_cameraHeading += currentSeg.curve * (player.speed / 180.0) * dt;
     m_rainAnimTime += dt;
+    m_frameDt = qBound(0.001, dt, 0.1);
     m_frameCounter++;
 
     if (player.lookingBack) {

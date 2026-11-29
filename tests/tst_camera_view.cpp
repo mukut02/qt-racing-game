@@ -47,6 +47,35 @@ private slots:
         }
     }
 
+    // The cockpit at night with the wheel turned and the engine near the limiter: dash tint, strips, hands, shift lights.
+    void nightCockpitRenders() {
+        auto render = [](TimeOfDay tod) {
+            GameWindow w;
+            w.skipOnboarding();
+            w.resize(1280, 720);
+            w.setShowMainMenu(false);
+            GameEngine& e = w.getEngine();
+            e.setTrackTheme(THEME_NEON_METROPOLIS);
+            e.setTimeOfDay(tod);
+            PlayerCar& p = e.getPlayerMutable();
+            p.thirdPersonView = false;
+            p.worldZ = 12000.0;
+            p.speed = 210.0;
+            p.rpm = 7600;
+            p.gear = 5;
+            p.steerAngle = 0.6;
+            QPixmap px(1280, 720);
+            w.render(&px);
+            if (qEnvironmentVariableIsSet("APEX_SHOT_DIR")) px.save(QString("%1/view_tod%2.png").arg(qEnvironmentVariable("APEX_SHOT_DIR")).arg(int(tod)));
+            return px.toImage();
+        };
+        const QImage day = render(TIME_DAY), night = render(TIME_NIGHT), sunset = render(TIME_SUNSET);
+        QVERIFY(day != night && day != sunset && night != sunset);
+        // the dash itself is darker at night: compare a patch of dashboard wood on the right of the console
+        auto lum = [](const QImage& i) { return qGray(i.pixel(1150, 640)); };
+        QVERIFY2(lum(night) < lum(day), qPrintable(QString("night %1 day %2").arg(lum(night)).arg(lum(day))));
+    }
+
     // D7: the ghost shows up in the chase view as a see-through car.
     void ghostIsDrawn() {
         auto render = [](bool ghost) {

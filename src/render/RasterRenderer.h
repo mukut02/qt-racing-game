@@ -42,6 +42,10 @@ private:
     // One offset for the whole cockpit (dash, wheel, wipers, head-up readout) so they move together as a rigid body:
     // body roll and pitch, bumps and engine vibration, kept small. Deterministic, no random numbers.
     QPoint cockpitOffset(const PlayerCar& player) const;
+    // The dash image tinted for the time of day (cached): dark and blue at night, warm at sunset. Only the dash pixels are
+    // tinted, never the see-through glass.
+    const QImage& dashboardFor(TimeOfDay tod) const;
+    mutable QImage m_dashNight, m_dashSunset;
     // Cached soft glow sprites, drawn additively: a light that blooms without building a gradient every frame.
     const QImage& glowSprite(const QColor& c, int radius) const;
     void drawGlow(QPainter& p, const QPointF& centre, const QColor& c, int radius, qreal strength, bool additive = true) const;
@@ -78,6 +82,8 @@ private:
 
     qreal m_cameraHeading = 0;
     qreal m_rainAnimTime = 0;
+    qreal m_frameDt = 0.016;  // the last frame time, for render-side smoothing
+    qreal m_wheelAngle = 0.0; // the wheel as drawn: it follows the steering a moment late, like a real one
     quint64 m_frameCounter = 0;
     QImage m_postFxOverlay; // cached vignette + colour-grade layer (rebuilt only on resize / time-of-day change)
     qint64 m_postFxKey = -1;

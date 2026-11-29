@@ -722,6 +722,19 @@ void RasterRenderer::renderSideMirrors(QPainter& p, const GameEngine& engine, in
     }
 }
 
+const QImage& RasterRenderer::dashboardFor(TimeOfDay tod) const {
+    const QImage& base = RasterAssets::instance().getDashboard();
+    if (tod == TIME_DAY) return base;
+    QImage& cache = (tod == TIME_NIGHT) ? m_dashNight : m_dashSunset;
+    if (cache.size() != base.size()) {
+        cache = base.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+        QPainter t(&cache);
+        t.setCompositionMode(QPainter::CompositionMode_SourceAtop); // tint only where the dash has pixels
+        t.fillRect(cache.rect(), tod == TIME_NIGHT ? QColor(5, 9, 24, 135) : QColor(255, 110, 40, 36));
+    }
+    return cache;
+}
+
 QPoint RasterRenderer::cockpitOffset(const PlayerCar& pl) const {
     qreal dx = pl.rollG * 60.0;
     qreal dy = pl.pitchG * 90.0 - pl.verticalOffset * 0.85;
@@ -740,8 +753,18 @@ void RasterRenderer::renderCockpit(QPainter& p, const GameEngine& engine, int w,
     int dashX = rig.x();
     int dashY = rig.y();
 
-    const QImage& dash = RasterAssets::instance().getDashboard();
+    const TimeOfDay interiorTod = engine.getTimeOfDay();
+    const QImage& dash = dashboardFor(interiorTod);
     p.drawImage(QRect(dashX, dashY, w, h), dash);
+
+    // Night: ambient light strips along the dash trim, added to the dark panel, and the glow of the screen on the console.
+    if (interiorTod == TIME_NIGHT) {
+        const qreal ksx = w / 1280.0, ksy = h / 720.0;
+        for (int i = 0; i < 8; ++i) {
+            drawGlow(p, QPointF(dashX + (990.0 + i * 38.0) * ksx, dashY + 505.0 * ksy), QColor(0, 190, 255), qRound(30 * ksx), 0.32);
+        }
+        drawGlow(p, QPointF(dashX + 790.0 * ksx, dashY + 590.0 * ksy), QColor(40, 120, 200), qRound(150 * ksx), 0.18);
+    }
 
     renderDashboardInstruments(p, engine, dashX, dashY, w, h);
 
@@ -907,22 +930,47 @@ void RasterRenderer::renderSteeringWheel(QPainter& p, const GameEngine& engine, 
     const QImage& wheel = RasterAssets::instance().getSteeringWheel();
 
     qreal wheelKick = 0;
-    if (player.impactCameraShake > 0) {
-        wheelKick = (fxRng().generateDouble() * 2.0 - 1.0) * player.impactCameraShake * 35.0;
+    if (player.impactCameraShake > 0 && !m_hud.reducedMotion) {
+        wheelKick = std::sin(m_rainAnimTime * 37.0) * player.impactCameraShake * 12.0; // a quick twitch that dies away
     }
+    // The drawn wheel eases toward the steering (about 60 ms behind), so it turns smoothly instead of snapping.
+    m_wheelAngle += (player.steerAngle * 85.0 - m_wheelAngle) * (1.0 - std::exp(-m_frameDt * 16.0));
     // The wheel sits low and a little smaller (78%), so only its upper rim and spokes rise into the cockpit and the dials
     // above stay readable. It scales with the window like the dash image does.
     const qreal sx = w / 1280.0, sy = h / 720.0;
     const QPoint rig = cockpitOffset(player); // the same offset as the dash, so the wheel stays on its column
     qreal wheelCenterX = 330.0 * sx + rig.x();
     qreal wheelCenterY = h - 20.0 * sy + rig.y();
-    qreal wheelRot = player.steerAngle * 85.0 + wheelKick;
+    qreal wheelRot = m_wheelAngle + wheelKick;
 
     p.save();
     p.translate(wheelCenterX, wheelCenterY);
     p.scale(0.78 * qMin(sx, sy), 0.78 * qMin(sx, sy));
     p.rotate(wheelRot);
     p.drawImage(-wheel.width() / 2, -wheel.height() / 2, wheel);
+
+    // Gloved hands at ten and two o'clock. They are drawn in wheel space, so they turn with the rim.
+    {
+        const qreal R = wheel.width() * 0.45; // the rim radius
+        p.setRenderHint(QPainter::Antialiasing, true);
+        for (int side = -1; side <= 1; side += 2) {
+            p.save();
+            p.translate(side * R * 0.87, -R * 0.50); // 60 degrees either side of the top
+            p.rotate(side * 60.0);                  // lie along the rim
+            p.setPen(Qt::NoPen);
+            p.setBrush(QColor(26, 28, 34)); // palm and back of the glove
+            p.drawRoundedRect(QRectF(-38, -22, 76, 44), 16, 16);
+            p.setBrush(QColor(40, 43, 52)); // padded knuckle band
+            p.drawRoundedRect(QRectF(-30, -20, 60, 14), 7, 7);
+            p.setBrush(QColor(20, 22, 27)); // four fingers wrapped over the rim
+            for (int f = 0; f < 4; ++f) p.drawRoundedRect(QRectF(-30 + f * 15.5, 10, 13, 26), 6, 6);
+            p.setBrush(QColor(34, 37, 45)); // thumb resting on the inside of the rim
+            p.drawRoundedRect(QRectF(side > 0 ? -44 : 30, -6, 16, 28), 7, 7);
+            p.setPen(QPen(QColor(88, 94, 108, 150), 1.6)); // stitching highlight
+            p.drawLine(QPointF(-26, -4), QPointF(26, -4));
+            p.restore();
+        }
+    }
 
     // 12 o'clock motorsport centering stripe (matches selected car color)
     QColor stripeCol = (player.selectedCar == 1) ? QColor(255, 40, 50) : ((player.selectedCar == 2) ? QColor(245, 185, 45) : ((player.selectedCar == 3) ? QColor(45, 220, 110) : QColor(228, 182, 86)));
