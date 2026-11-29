@@ -238,7 +238,7 @@ void RasterRenderer::renderSidewaysPOV(QPainter& p, const GameEngine& engine, in
     p.drawRect(lookLeft ? 60 : 240, 35, (int)(w * 0.65), 440);
     p.restore();
 
-    // 7. Sleek Glancing HUD in Bottom Corner
+    // 7. Small speed readout in the bottom corner
     int hudX = lookLeft ? w - 240 : 30;
     int hudY = h - 120;
     p.setBrush(QColor(12, 14, 18, 210));
@@ -328,7 +328,7 @@ void RasterRenderer::renderWindshieldHolographicHUD(QPainter& p, const GameEngin
     p.setRenderHint(QPainter::Antialiasing, true);
     p.setOpacity(0.88);
 
-    // 1. Sleek Cyber HUD Framing Brackets [  ]
+    // 1. Corner brackets around the readout
     p.setPen(QPen(QColor(0, 240, 255, 120), 1.5));
     p.drawLine(hudX - 85, hudY - 26, hudX - 95, hudY - 26);
     p.drawLine(hudX - 95, hudY - 26, hudX - 95, hudY + 38);

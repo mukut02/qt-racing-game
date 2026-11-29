@@ -524,7 +524,7 @@ void GameEngine::applyCurveForce(const RoadSegment& currentSeg, qreal dt) {
 
 // Driver assists: forward radar and ADAS lane-keep / obstacle avoidance, soft edge stabilisation, off-road detection.
 void GameEngine::applyAssists(qreal dt) {
-    // Forward Ultrasonic Radar & ADAS Passing-Gap / Obstacle Avoidance Assist (Sayanaditya Feature)
+    // Forward radar and the steering assist: passing gap and obstacle avoidance
     m_player.adasRadarDistM = 99.0;
     m_player.adasInterventionActive = false;
     static const qreal kLaneCenters[4] = {-0.75, -0.25, 0.25, 0.75};

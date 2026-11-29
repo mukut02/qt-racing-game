@@ -223,7 +223,7 @@ struct PlayerCar {
     qreal roadSlopeDeg = 0.0;            // Live uneven road vertical pitch/slope in degrees
     qreal roadBankDeg = 0.0;             // Live 3D road camber/banking angle in degrees
     bool crestWarning = false;           // True when approaching a steep hill crest
-    qreal adasRadarDistM = 99.0;         // Ultrasonic forward radar distance in meters
+    qreal adasRadarDistM = 99.0;         // forward radar distance in metres
     qreal adasBestLaneX = 0.25;          // Clearest passing lane center (-0.75, -0.25, +0.25, +0.75)
     bool adasInterventionActive = false; // True when ADAS obstacle-avoidance steer/brake assist is active
 };

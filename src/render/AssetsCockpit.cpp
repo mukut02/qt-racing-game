@@ -127,7 +127,7 @@ void RasterAssets::generateCockpitAssets() {
     p.setPen(QColor(48, 52, 60));
     p.drawPath(dashPath);
 
-    // Lower Dashboard Two-Tone Luxury Bolster (Warm Espresso / Saddle-Tan Nappa Leather Band)
+    // Lower dashboard: two-tone leather band
     {
         QPainterPath lowerTrim;
         lowerTrim.moveTo(0, dashY + 94);
@@ -732,7 +732,7 @@ void RasterAssets::generateSteeringWheel() {
     p.setBrush(QColor(80, 215, 245));
     p.drawEllipse(QPointF(center.x() + 122, center.y() - 5), 3.5, 3.5);
 
-    // Luxury Center Airbag Hub with Champagne-Gold Bezel & Obsidian Crest
+    // Steering wheel centre hub with a gold bezel
     QRadialGradient luxHub(center.x() - 12, center.y() - 16, 62);
     luxHub.setColorAt(0.0, QColor(52, 55, 62));
     luxHub.setColorAt(0.75, QColor(24, 26, 30));

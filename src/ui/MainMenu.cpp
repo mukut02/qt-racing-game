@@ -15,7 +15,7 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
     p.setRenderHint(QPainter::Antialiasing, true);
     p.setRenderHint(QPainter::SmoothPixmapTransform, true);
 
-    // 1. Luxury Obsidian-Glass Showroom Backdrop
+    // 1. Dark gradient backdrop
     QLinearGradient bgGrad(0, 0, 0, h);
     bgGrad.setColorAt(0.0, QColor(5, 9, 17, 236));
     bgGrad.setColorAt(0.45, QColor(9, 14, 26, 216));

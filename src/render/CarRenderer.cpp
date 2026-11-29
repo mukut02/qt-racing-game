@@ -376,7 +376,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
     // 4. Sculpted Widebody Rear Haunches & Lower Bumper (Liquid Gunmetal Metallic)
     {
         QPainterPath lowerBody;
-        if (carModel == 1) { // VORTEX V12 (Ultra-Low Exotic Hypercar Wedge)
+        if (carModel == 1) { // VORTEX V12 (low wedge body)
             lowerBody.moveTo(-W * 0.50, -32);
             lowerBody.cubicTo(-W * 0.52, -58, -W * 0.46, -82, -W * 0.36 + yawShift * 0.25, -88);
             lowerBody.lineTo(W * 0.36 + yawShift * 0.25, -88);
@@ -777,7 +777,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
         p.drawRoundedRect(fasciaRect, 6, 6);
 
         if (carModel == 1) {
-            // VORTEX V12: Ultra-Slim Razor Chevron LED Blades (Lamborghini/Ferrari inspired)
+            // VORTEX V12: thin chevron LED tail blades
             p.setPen(QPen(player.isBraking ? QColor(255, 45, 45) : QColor(215, 25, 35), player.isBraking ? 4.0 : 2.5));
             // Left Chevron Blade (> shape)
             QPolygonF leftChev;

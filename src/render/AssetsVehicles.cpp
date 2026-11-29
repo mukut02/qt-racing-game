@@ -102,7 +102,7 @@ QImage RasterAssets::createVehicleSprite(VehicleType type, bool rearView, bool b
     if (type == VEHICLE_TRUCK_SEMI) {
         body.addRoundedRect(left, carY, carWidth, carHeight - 10, 6, 6);
     } else if (type == VEHICLE_SPORTS_RED) {
-        // VORTEX V12: Ultra-low wide exotic hypercar wedge
+        // VORTEX V12: low, wide wedge body
         body.moveTo(left + 8, carY + carHeight - 10);
         body.lineTo(right - 8, carY + carHeight - 10);
         body.cubicTo(right + 8, carY + carHeight - 12, right + 6, carY + carHeight * 0.40, right - 16, carY + carHeight * 0.36);

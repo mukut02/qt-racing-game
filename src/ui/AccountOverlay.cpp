@@ -266,7 +266,7 @@ void GameWindow::renderAccountLoginOverlay(QPainter& p, int w, int h) {
     p.setPen(QColor(205, 225, 248));
     p.drawText(m_loginShowPassRect, Qt::AlignCenter, m_showPasswordPlain ? "HIDE KEY" : "VIEW KEY");
 
-    // 7. Side-by-Side Luxury Action Buttons: [ ▶ LOGIN TO GARAGE ] and [ ✚ REGISTER (+500 COINS) ]
+    // 7. Login and register buttons, side by side
     int subY = pY + 64;
     int btnGap = 12;
     int halfBtnW = (cardW - 36 - btnGap) / 2;

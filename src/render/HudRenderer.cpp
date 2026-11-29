@@ -517,7 +517,7 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
 
     int barH = 50;
 
-    // 1. Sleek Carbon & Frosted Glass Top Racing Header
+    // 1. Top bar background
     QLinearGradient barGrad(0, 0, 0, barH);
     barGrad.setColorAt(0.0, QColor(8, 12, 18, 245));
     barGrad.setColorAt(0.7, QColor(14, 18, 28, 225));
@@ -1288,7 +1288,7 @@ void RasterRenderer::renderThirdPersonHUD(QPainter& p, const GameEngine& engine,
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
 
-    // Sleek Bottom-Left Supercar Telemetry Pod (Tachometer Arc + Digital Speed + Gear + Boost)
+    // Bottom-left pod: rev arc, digital speed, gear and boost
     QRect podRect(20, h - 148, 276, 124);
     QLinearGradient podGrad(podRect.topLeft(), podRect.bottomRight());
     podGrad.setColorAt(0.0, QColor(16, 18, 24, 225));
