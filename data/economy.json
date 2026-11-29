@@ -14,5 +14,10 @@
     1.5,
     2.5
   ],
-  "multiplayerMultiplier": 1.25
+  "multiplayerMultiplier": 1.25,
+  "modeMultipliers": {
+    "classic": 1.0,
+    "timeTrial": 0.5,
+    "elimination": 0.9
+  }
 }

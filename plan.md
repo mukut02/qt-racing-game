@@ -664,15 +664,15 @@ docs/
 
 ### D6 Race modes
 **Depends on:** E7, G6  **Files:** new `src/engine/RaceRules.{h,cpp}`  **Size:** L
-- [ ] Add a `RaceRules` interface: `onStart`, `onTick`, `onEvent`, `isFinished`, `scoreFor(driver)`, `resultsTable()`.
-- [ ] Modes:
+- [x] *(`src/engine/RaceRules.{h,cpp}`: interface with onStart, onTick, onEvent, isFinished, scoreFor, resultsTable; the engine owns one and calls it at fixed points. 10 tests in `tst_race_rules`.)* Add a `RaceRules` interface: `onStart`, `onTick`, `onEvent`, `isFinished`, `scoreFor(driver)`, `resultsTable()`.
+- [ ] *(Classic, Time Trial (no rivals; ghost waits for D7) and Elimination (last place out every 20 s) are done. Drift, Endurance (needs D8) and Championship are not.)* Modes:
   - **Classic** (today's mode).
   - **Time Trial** (no rivals, ghost from **D7**).
   - **Elimination** (last place out every N seconds).
   - **Drift** (score-based).
   - **Endurance** (uses **D8**).
   - **Championship**: 4 tracks with points 25-18-15-12-10-8-6-4-2-1, saved between races.
-- [ ] Mode select in Play, rewards per mode in `economy.json`, and the server ceiling updated per mode (**👤 HUMAN** for the ceiling policy).
+- [x] *(A MODE button on the Home menu cycles the mode and saves it; online races stay Classic. `economy.json` has `modeMultipliers` (Time Trial 0.5, Elimination 0.9), each capped at 1.0 in code and schema, so the server ceiling (Classic worst case) already covers every mode; pytest checks every position and mode.)* Mode select in Play, rewards per mode in `economy.json`, and the server ceiling updated per mode (**👤 HUMAN** for the ceiling policy).
   - *(Owner confirmed 2026-11-29: no mode may pay more than today's Classic worst case per position, with mode multipliers at most 1.0. T5 tests get one case per mode.)*
 
 ### D7 Ghosts, replays and best laps

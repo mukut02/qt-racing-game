@@ -25,6 +25,12 @@ void GameWindow::openHome() {
         startTransitionToRace(false);
         update();
     });
+    auto* modeBtn = home->add<UiButton>("MODE: " + m_engine.rules().name());
+    modeBtn->onActivate = [this, modeBtn] {
+        cycleRaceMode();
+        modeBtn->label = "MODE: " + m_engine.rules().name();
+        update();
+    };
     home->add<UiButton>("RACE SETUP", [this] {
         m_homeOpen = false;
         m_menuTab = 0;
@@ -111,6 +117,12 @@ std::unique_ptr<UiScreen> GameWindow::buildProfileScreen() {
     return s;
 }
 
+void GameWindow::cycleRaceMode() {
+    const int next = (static_cast<int>(m_engine.raceMode()) + 1) % kRaceModeCount;
+    m_engine.setRaceMode(static_cast<RaceMode>(next)); // rebuilds the grid; fine while a menu is up
+    QSettings().setValue("game/raceMode", next);
+}
+
 void GameWindow::renderHome(QPainter& p) {
     UiScreen* top = m_ui.top();
     if (!top) return;
@@ -136,6 +148,11 @@ void GameWindow::renderHome(QPainter& p) {
         p.drawText(QRect(0, h / 4 + 2 * (itemH + itemH / 4), w, 30), Qt::AlignCenter, who);
         p.drawText(QRect(0, h / 4 + 2 * (itemH + itemH / 4) + 34, w, 30), Qt::AlignCenter,
                    QString("%1 coins   %2 races   %3 wins   %4 podiums").arg(pr.coins).arg(pr.racesCompleted).arg(pr.wins).arg(pr.podiums));
+    }
+    if (top->title == "APEX VELOCITY") { // the current mode's rule, under the buttons
+        p.setFont(QFont("Arial", 12));
+        p.setPen(QColor(190, 205, 225));
+        p.drawText(QRect(0, h - 84, w, 26), Qt::AlignCenter, m_engine.rules().summary());
     }
     p.setFont(QFont("Arial", 11));
     p.setPen(QColor(140, 160, 185));

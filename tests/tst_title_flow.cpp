@@ -276,7 +276,7 @@ private slots:
             w.show();
             pump(200);
             QTest::keyClick(&w, Qt::Key_Return); // home
-            for (int i = 0; i < 3; ++i) QTest::keyClick(&w, Qt::Key_Down);
+            for (int i = 0; i < 4; ++i) QTest::keyClick(&w, Qt::Key_Down);
             QTest::keyClick(&w, Qt::Key_Return); // SETTINGS
             for (int i = 0; i < 7; ++i) QTest::keyClick(&w, Qt::Key_Down); // HUD SIZE
             QTest::keyClick(&w, Qt::Key_Right);
@@ -301,6 +301,29 @@ private slots:
         for (const char* k : {"access/hudScale", "access/highContrast", "access/colorBlind", "access/reducedMotion"}) QSettings().remove(k);
     }
 
+    // ---------------- D6: mode selector on the home menu
+    void modeButtonCyclesTheRaceMode() {
+        QSettings().remove("game/raceMode");
+        GameWindow w;
+        w.resize(1280, 720);
+        w.show();
+        pump(200);
+        QTest::keyClick(&w, Qt::Key_Return); // home
+        QVERIFY(w.getEngine().raceMode() == RaceMode::Classic);
+        QTest::keyClick(&w, Qt::Key_Down);   // MODE
+        QTest::keyClick(&w, Qt::Key_Return);
+        QVERIFY(w.getEngine().raceMode() == RaceMode::TimeTrial);
+        QCOMPARE(w.getEngine().rivalCount(), 0);
+        QTest::keyClick(&w, Qt::Key_Return);
+        QVERIFY(w.getEngine().raceMode() == RaceMode::Elimination);
+        QTest::keyClick(&w, Qt::Key_Return);
+        QVERIFY(w.getEngine().raceMode() == RaceMode::Classic); // wraps around
+        QTest::keyClick(&w, Qt::Key_Return); // Time Trial again; it is saved
+        QCOMPARE(QSettings().value("game/raceMode").toInt(), 1);
+        QVERIFY(w.grab().toImage().width() > 0);
+        QSettings().remove("game/raceMode");
+    }
+
     // ---------------- G3: home menu on the UI kit
     void homeMenuNavigatesToSettingsAndBackAndGarage() {
         GameWindow w;
@@ -310,7 +333,7 @@ private slots:
         QTest::keyClick(&w, Qt::Key_Return); // title -> home
         pump(100);
         QVERIFY(w.isHomeOpen());
-        for (int i = 0; i < 3; ++i) QTest::keyClick(&w, Qt::Key_Down); // SETTINGS
+        for (int i = 0; i < 4; ++i) QTest::keyClick(&w, Qt::Key_Down); // SETTINGS
         QTest::keyClick(&w, Qt::Key_Return);
         QVERIFY(w.isHomeOpen()); // a sub-screen, still the kit
         QVERIFY(w.grab().toImage().width() > 0);

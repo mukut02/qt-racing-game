@@ -17,7 +17,7 @@ void GameEngine::setSeed(quint32 seed) {
 }
 
 GameEngine::GameEngine(QObject* parent)
-    : QObject(parent) {
+    : QObject(parent), m_rules(RaceRules::make(RaceMode::Classic)) {
     m_seed = QRandomGenerator::system()->generate();
     seedGenerators();
     m_profile.load();
@@ -25,6 +25,43 @@ GameEngine::GameEngine(QObject* parent)
     m_player.selectedEngine = m_profile.selectedEngine;
     setTrackTheme(THEME_SUNSET_COAST);
     resetPlayer();
+}
+
+GameEngine::~GameEngine() = default; // here, where RaceRules is a complete type
+
+void GameEngine::setRaceMode(RaceMode mode) {
+    m_rules = RaceRules::make(mode);
+    resetPlayer(); // rebuilds the grid, which calls the new rules' onStart
+    m_player.lastAnnouncement = QString("MODE: %1").arg(m_rules->name());
+    m_player.announcementTimer = 2.0;
+}
+
+int GameEngine::rivalCount() const {
+    int n = 0;
+    for (const NPCCar& c : m_traffic) if (!c.racerName.isEmpty() && !c.isRemotePlayer) ++n;
+    return n;
+}
+
+void GameEngine::removeRivals() {
+    for (int i = m_traffic.size() - 1; i >= 0; --i)
+        if (!m_traffic[i].racerName.isEmpty() && !m_traffic[i].isRemotePlayer) m_traffic.removeAt(i);
+    m_player.totalRacers = m_traffic.size() + 1;
+    m_player.currentPosition = 1;
+}
+
+void GameEngine::eliminateLastRival() {
+    int worst = -1;
+    for (int i = 0; i < m_traffic.size(); ++i) {
+        const NPCCar& c = m_traffic[i];
+        if (c.racerName.isEmpty() || c.isRemotePlayer) continue;
+        if (worst < 0 || c.currentPosition > m_traffic[worst].currentPosition) worst = i;
+    }
+    if (worst < 0) return;
+    const QString name = m_traffic[worst].racerName;
+    m_traffic.removeAt(worst);
+    m_player.totalRacers = m_traffic.size() + 1;
+    m_player.lastAnnouncement = QString("%1 ELIMINATED! %2 LEFT").arg(name.toUpper()).arg(m_player.totalRacers);
+    m_player.announcementTimer = 2.5;
 }
 
 void GameEngine::setTrackTheme(TrackTheme theme) {
@@ -104,7 +141,7 @@ void GameEngine::resetPlayer() {
     m_player.lastSectorAnnounced = 1;
     m_player.x = 0.25;
     setSelectedCar(m_player.selectedCar);
-    if (m_player.raceFinished && m_player.currentPosition <= 3) {
+    if (m_player.raceFinished && m_player.currentPosition <= 3 && m_rules->promotes()) {
         if (m_difficulty == DIFFICULTY_EASY) {
             m_difficulty = DIFFICULTY_NORMAL;
         } else if (m_difficulty == DIFFICULTY_NORMAL) {
@@ -132,6 +169,7 @@ void GameEngine::resetPlayer() {
     m_player.finishTime = 0.0;
     m_player.raceFinished = false;
     m_player.raceRewardClaimed = false;
+    m_forceFinish = false;
     m_player.lastRaceCoinsEarned = 0;
     qreal fullTrackZ = qMax(240000.0, (qreal)m_track.trackLength() - 16000.0);
     qreal lenScale = (m_difficulty == DIFFICULTY_EASY) ? 0.65 : ((m_difficulty == DIFFICULTY_PRO) ? 1.0 : 0.82);
@@ -1079,6 +1117,7 @@ void GameEngine::spawnTraffic() {
     }
     m_player.totalRacers = m_traffic.size() + 1;
     m_player.currentPosition = plan.aheadCount + 1;
+    m_rules->onStart(*this);
 }
 
 QVector<RaceStandingEntry> GameEngine::getRaceStandings() const {
@@ -1375,9 +1414,11 @@ void GameEngine::advanceRival(NPCCar& npc, qreal dt) {
 // Marks the player as finished when the line is crossed and projects finish times for rivals still racing.
 // Returns true on the tick the player finishes.
 bool GameEngine::checkPlayerFinish() {
-    if (m_player.raceFinished || m_player.worldZ < m_player.finishLineZ) return false;
+    if (m_player.raceFinished || (m_player.worldZ < m_player.finishLineZ && !m_forceFinish)) return false;
     m_player.raceFinished = true;
     m_player.finishTime = qMax(0.1, m_player.raceTime) + m_player.penaltySeconds; // penalties count against the finish time
+    // Ended by the rules before the line (Elimination, player last): everyone still on track finished ahead of the player.
+    const bool endedByRules = m_forceFinish && m_player.worldZ < m_player.finishLineZ;
 
     // Compute projected finish times for any AI racers still behind the finish line
     for (int i = 0; i < m_traffic.size(); ++i) {
@@ -1386,7 +1427,7 @@ bool GameEngine::checkPlayerFinish() {
             qreal remZ = qMax(40.0, m_player.finishLineZ - npc.worldZ);
             qreal estSpd = qMax(165.0, npc.speed);
             qreal unitsPerSec = (estSpd / 3.6) * tuning::kWorldUnitsPerMps + tuning::kLowSpeedFlowBoost;
-            npc.finishTime = m_player.finishTime + (remZ / unitsPerSec) + (i * 0.18);
+            npc.finishTime = endedByRules ? (m_player.finishTime - 1.0 + i * 0.001) : (m_player.finishTime + (remZ / unitsPerSec) + (i * 0.18));
             npc.hasFinished = true;
         }
     }
@@ -1417,11 +1458,12 @@ void GameEngine::awardRaceReward() {
         m_player.currentPosition,
         static_cast<int>(m_difficulty),
         !m_remoteCars.isEmpty(),
-        m_player.crashCount);
+        m_player.crashCount,
+        m_rules->rewardMultiplier());
     m_player.lastRaceCoinsEarned = reward.total;
     m_player.lastRaceBaseCoins = reward.base;
     m_player.lastRaceCleanBonus = reward.cleanBonus;
-    m_player.lastRaceCoinMult = reward.difficultyMult * reward.multiplayerMult;
+    m_player.lastRaceCoinMult = reward.difficultyMult * reward.multiplayerMult * reward.modeMult;
     m_profile.recordRace(m_player.currentPosition, reward.total);
     m_player.lastAnnouncement = QString("CHECKERED FLAG P%1/%2!  +%3 COINS EARNED (WALLET: %4 COINS)")
                                     .arg(m_player.currentPosition)
@@ -1481,6 +1523,7 @@ void GameEngine::updateTraffic(qreal dt) {
     const bool justFinishedNow = checkPlayerFinish();
     const int prevPlayerPos = m_player.currentPosition;
     updateStandings();
+    m_rules->onTick(*this, dt);
     if (justFinishedNow) awardRaceReward();
     announceRaceProgress(prevPlayerPos);
 }

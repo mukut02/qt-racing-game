@@ -110,6 +110,10 @@ struct Store {
         const QJsonArray dm = e["difficultyMultipliers"].toArray();
         for (int i = 0; i < 3 && i < dm.size(); ++i) economy.difficultyMultipliers[i] = dm[i].toDouble();
         economy.multiplayerMultiplier = e["multiplayerMultiplier"].toDouble();
+        const QJsonObject mm = e["modeMultipliers"].toObject();
+        economy.modeMultipliers[0] = qBound(0.0, mm.value("classic").toDouble(1.0), 1.0);
+        economy.modeMultipliers[1] = qBound(0.0, mm.value("timeTrial").toDouble(0.5), 1.0);
+        economy.modeMultipliers[2] = qBound(0.0, mm.value("elimination").toDouble(0.9), 1.0);
     }
 };
 

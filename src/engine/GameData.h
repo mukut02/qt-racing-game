@@ -112,6 +112,7 @@ struct EconomyData {
     int cleanRaceBonus = 100;
     qreal difficultyMultipliers[3] = {1.0, 1.5, 2.5};
     qreal multiplayerMultiplier = 1.25;
+    qreal modeMultipliers[3] = {1.0, 0.5, 0.9}; // Classic, Time Trial, Elimination; each at most 1.0 (plan D6)
 };
 const EconomyData& economy();
 
@@ -134,16 +135,18 @@ struct CoinReward {
     int cleanBonus = 0;
     qreal difficultyMult = 1.0;
     qreal multiplayerMult = 1.0;
+    qreal modeMult = 1.0;
     int total = 0;
 };
 
-inline CoinReward computeCoinReward(int position, int difficulty, bool multiplayer, int crashCount) {
+inline CoinReward computeCoinReward(int position, int difficulty, bool multiplayer, int crashCount, qreal modeMult = 1.0) {
     CoinReward r;
     r.base = basePositionCoins(position);
     r.cleanBonus = (crashCount == 0) ? economy().cleanRaceBonus : 0;
     r.difficultyMult = difficultyCoinMultiplier(difficulty);
     r.multiplayerMult = multiplayer ? economy().multiplayerMultiplier : 1.0;
-    r.total = qRound((r.base + r.cleanBonus) * r.difficultyMult * r.multiplayerMult);
+    r.modeMult = qBound(0.0, modeMult, 1.0);
+    r.total = qRound((r.base + r.cleanBonus) * r.difficultyMult * r.multiplayerMult * r.modeMult);
     return r;
 }
 

@@ -111,6 +111,7 @@ private:
     UiStack m_ui;
     bool m_homeOpen = false;
     void openHome();
+    void cycleRaceMode();
     std::unique_ptr<UiScreen> buildSettingsScreen();
     std::unique_ptr<UiScreen> buildProfileScreen();
     void renderHome(QPainter& p);

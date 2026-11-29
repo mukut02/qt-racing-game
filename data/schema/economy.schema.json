@@ -43,6 +43,16 @@
     "multiplayerMultiplier": {
       "type": "number",
       "exclusiveMinimum": 0
+    },
+    "modeMultipliers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["classic", "timeTrial", "elimination"],
+      "properties": {
+        "classic": {"type": "number", "minimum": 0, "maximum": 1},
+        "timeTrial": {"type": "number", "minimum": 0, "maximum": 1},
+        "elimination": {"type": "number", "minimum": 0, "maximum": 1}
+      }
     }
   }
 }

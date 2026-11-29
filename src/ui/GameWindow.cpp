@@ -23,6 +23,10 @@ GameWindow::GameWindow(QWidget* parent)
     setAttribute(Qt::WA_NoSystemBackground, true);
     m_onboardingDone = QSettings().value("onboardingDone", false).toBool();
     m_cockpitPitch = qBound(-0.04, QSettings().value("camera/cockpitPitch", 0.06).toDouble(), 0.16);
+    {
+        const int savedMode = QSettings().value("game/raceMode", 0).toInt();
+        if (savedMode > 0 && savedMode < kRaceModeCount) m_engine.setRaceMode(static_cast<RaceMode>(savedMode));
+    }
     m_hudScale = QSettings().value("access/hudScale", 1.0).toDouble();
     m_highContrast = QSettings().value("access/highContrast", false).toBool();
     m_colorBlind = QSettings().value("access/colorBlind", false).toBool();
@@ -153,6 +157,7 @@ GameWindow::GameWindow(QWidget* parent)
 }
 
 void GameWindow::startTransitionToRace(bool resetPlayerFirst) {
+    if (NetworkManager::instance().isConnected() && m_engine.raceMode() != RaceMode::Classic) m_engine.setRaceMode(RaceMode::Classic); // online races are Classic
     prepareFirstRace();
     if (resetPlayerFirst) {
         m_engine.resetPlayer();

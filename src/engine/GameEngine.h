@@ -8,6 +8,7 @@
 #include <functional>
 #include "GameData.h"
 #include "PlayerProfile.h"
+#include "RaceRules.h"
 #include <QMap>
 #include <QObject>
 #include <QRandomGenerator>
@@ -249,6 +250,16 @@ class GameEngine : public QObject {
     Q_OBJECT
 public:
     explicit GameEngine(QObject* parent = nullptr);
+    ~GameEngine() override;
+
+    // Race modes (plan D6)
+    RaceMode raceMode() const { return m_rules->mode(); }
+    const RaceRules& rules() const { return *m_rules; }
+    void setRaceMode(RaceMode mode); // rebuilds the grid for the mode
+    int rivalCount() const;
+    void removeRivals();             // Time Trial: an empty road
+    void eliminateLastRival();       // Elimination: the worst-placed rival is out
+    void requestFinish() { m_forceFinish = true; } // the rules end the race for the player on the next step
 
     void setTrackTheme(TrackTheme theme);
     void setTimeOfDay(TimeOfDay tod) { m_timeOfDay = tod; }
@@ -438,8 +449,11 @@ private:
     void seedGenerators();
     void notify(const EngineEvent& e) const {
         if (m_eventListener) m_eventListener(e);
+        if (m_rules) m_rules->onEvent(const_cast<GameEngine&>(*this), e); // the rules may react; notify is only called from the engine itself
     }
     std::function<void(const EngineEvent&)> m_eventListener;
+    std::unique_ptr<RaceRules> m_rules;
+    bool m_forceFinish = false;
 
     // Simulation randomness (traffic, AI, damage). Cosmetic effects use m_fxRng so visuals never
     // change the simulation's random sequence.
