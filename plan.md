@@ -517,8 +517,8 @@ docs/
 
 ### G3 Main menu rebuild with keyboard and gamepad focus
 **Depends on:** G2, E1  **Files:** new `src/ui/Widgets.{h,cpp}`, `MainMenu.cpp`, `GarageTab.cpp`, `InputHandling.cpp`  **Size:** L
-- [ ] Build a small retained-mode UI kit drawn with QPainter: `UiButton`, `UiList`, `UiSlider`, `UiToggle`, `UiTextField`, and a `UiScreen` stack (push and pop). Each widget has a rect, a focus state and an `onActivate` callback, and draws in the game's style.
-- [ ] Navigation: arrows or WASD move focus, Enter or Space activates, Esc goes back. Mouse hover sets focus and click activates. Add a gamepad mapping later (**G13**).
+- [x] *(`src/ui/Widgets.{h,cpp}`, 10 tests in `tst_ui_widgets`; nothing uses it yet, the screens migrate in the next boxes.)* Build a small retained-mode UI kit drawn with QPainter: `UiButton`, `UiList`, `UiSlider`, `UiToggle`, `UiTextField`, and a `UiScreen` stack (push and pop). Each widget has a rect, a focus state and an `onActivate` callback, and draws in the game's style.
+- [x] *(Implemented and tested in the kit; the gamepad mapping is G13.)* Navigation: arrows or WASD move focus, Enter or Space activates, Esc goes back. Mouse hover sets focus and click activates. Add a gamepad mapping later (**G13**).
 - [ ] Menu tree: **Play** (Quick Race · Career/Championship · Time Trial · Multiplayer) · **Garage** · **Settings** · **Profile** (sign in/out, stats, account actions from S7) · **Quit**.
 - [ ] Replace the 570-line hit-testing in `mousePressEvent` with widget dispatch. Delete the old code paths once each screen is migrated, one screen per commit.
 - [ ] Add focus sounds and activation sounds through the event hook (stubbed until **AU4**).

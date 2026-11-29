@@ -73,6 +73,7 @@ target_link_libraries(tst_penalties PRIVATE apex_sim Qt6::Test apex_warnings)
 add_test(NAME tst_penalties COMMAND tst_penalties)
 set_tests_properties(tst_penalties PROPERTIES ENVIRONMENT "APEX_DB_PATH=${CMAKE_CURRENT_BINARY_DIR}/tst_penalties.db;APEX_PBKDF2_ITERATIONS=1000" TIMEOUT 60)
 apex_add_test(tst_title_flow SOURCES tst_title_flow.cpp)
+apex_add_test(tst_ui_widgets SOURCES tst_ui_widgets.cpp)
 set_tests_properties(tst_title_flow PROPERTIES TIMEOUT 90)
 
 add_executable(tst_profiler tst_profiler.cpp)
