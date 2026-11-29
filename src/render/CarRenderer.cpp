@@ -230,10 +230,14 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
 
     // Deep multi-layer ground contact AO shadow stays anchored on the road surface (+bumpUpwardPx below car)
     {
-        qreal shadowDropY = qMax(0.0, bumpUpwardPx * 0.92);
-        qreal shadowScale = qBound(0.84, 1.0 - bumpUpwardPx * 0.008, 1.04);
-        int shadowAlpha = qBound(140, 235 - qRound(bumpUpwardPx * 5.0), 240);
-        QRadialGradient aoGrad(0, -6 + shadowDropY, W * 0.58 * shadowScale);
+        // In the air the body rises on screen (airLift, above), but the contact shadow stays on the road: it is moved back
+        // down by airLift, and shrinks (scale 1 -> 0.6) and fades (alpha * (1 - airHeight/450)) as the car gets higher.
+        const qreal airLift = qBound(0.0, player.airHeight * 0.06, 28.0);
+        const qreal airF = qBound(0.0, player.airHeight / 450.0, 1.0);
+        qreal shadowDropY = qMax(0.0, bumpUpwardPx * 0.92) + airLift;
+        qreal shadowScale = qBound(0.84, 1.0 - bumpUpwardPx * 0.008, 1.04) * (1.0 - 0.4 * airF);
+        int shadowAlpha = qRound(qBound(140, 235 - qRound(bumpUpwardPx * 5.0), 240) * (1.0 - airF));
+        QRadialGradient aoGrad(0, -6 + shadowDropY, W * 0.54 * shadowScale);
         aoGrad.setColorAt(0.0, QColor(4, 6, 10, shadowAlpha));
         aoGrad.setColorAt(0.68, QColor(6, 8, 12, qRound(shadowAlpha * 0.68)));
         aoGrad.setColorAt(1.0, QColor(6, 8, 12, 0));

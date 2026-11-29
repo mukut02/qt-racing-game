@@ -9,6 +9,13 @@
 #include <QInputDialog>
 #include <QtMath>
 
+// The player picked an infotainment tab by hand: the next race opens on it (QSettings "cockpit/infoTab").
+static void rememberInfotainmentTab(GameEngine& engine) {
+    const InfotainmentMode mode = engine.getInfotainment().mode;
+    engine.setInfotainmentDefault(mode);
+    QSettings().setValue("cockpit/infoTab", static_cast<int>(mode));
+}
+
 // Keys that only make sense to a developer: renderer debug modes, pixel-size presets, CRT, infotainment shortcuts.
 bool GameWindow::isDeveloperKey(int key) {
     switch (key) {
@@ -199,6 +206,7 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
             break;
         case Qt::Key_Tab:
             m_engine.cycleInfotainmentMode();
+            rememberInfotainmentTab(m_engine);
             break;
         case Qt::Key_Return:
         case Qt::Key_Enter:
@@ -876,6 +884,7 @@ void GameWindow::mousePressEvent(QMouseEvent* event) {
             int tabIdx = (pos.x() - sx) / tabW;
             if (tabIdx >= 0 && tabIdx < 4) {
                 m_engine.setInfotainmentMode(static_cast<InfotainmentMode>(tabIdx));
+                rememberInfotainmentTab(m_engine);
                 update();
                 return;
             }
@@ -954,6 +963,7 @@ void GameWindow::mousePressEvent(QMouseEvent* event) {
         // 4. GPS / CAR mode
         else {
             m_engine.cycleInfotainmentMode();
+            rememberInfotainmentTab(m_engine);
             update();
             return;
         }

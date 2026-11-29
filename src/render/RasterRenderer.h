@@ -18,6 +18,7 @@ public:
         bool resultsOpen = false;    // the results screen replaces the old finish board
         bool mph = false;            // speed units (plan G10)
         bool postFx = true;          // vignette and grading overlay (plan G10)
+        bool glassEffects = true;    // windshield reflection and dirt / bug layer (cockpit only; render-side, no sim effect)
         // Accessibility (plan G15)
         qreal hudScale = 1.0;       // 0.75 .. 1.5
         bool highContrast = false;  // solid panel backgrounds
@@ -27,6 +28,9 @@ public:
         qreal cockpitPitch = 0.06;  // first-person view tilt in screen heights: + looks down (horizon moves up). -0.12 .. 0.27, steps of 0.03
     };
     void setHudOptions(const HudOptions& o) { m_hud = o; }
+
+    // Text of the camera button in the top bar for this player's view ("" when none is shown). Exposed for tests.
+    static QString cameraHintText(const PlayerCar& player);
 
     // Horizon row in screen pixels for the current options and render player (exposed for tests).
     qreal cameraHorizon(const GameEngine& engine, int h) const;
@@ -100,6 +104,15 @@ private:
     bool m_mirrorsInitialized = false;
     QVector<RoadSegment> m_forwardSegments;
     QVector<RoadSegment> m_mirrorSegments;
+    // Windshield glass layers (K1). The reflection and the dirt sprite are cached per window size; the dirt level is
+    // render-side state: it grows with distance driven, is wiped to 0 at each wiper pass, and is washed down in rain.
+    QImage m_glassReflection;   // dash-top reflection and sky shimmer, built once per size
+    QImage m_glassDirtScaled;   // the dirt speckle scaled to the window, built once per size
+    QSize m_glassLayerSize;
+    qreal m_dirt = 0.0;         // 0 clean .. about 0.6 grimy
+    qreal m_dirtPrevZ = 0.0;    // worldZ on the last frame, to measure the distance driven
+    qreal m_prevWiperDir = 1.0; // wiper direction on the last frame: a flip to +1 means a pass has just finished
+    bool m_dirtInit = false;
 };
 
 #endif // RASTERRENDERER_H

@@ -192,6 +192,7 @@ void GameEngine::resetPlayer() {
     m_player.isHandbraking = false;
     m_player.isOffroad = false;
     m_player.lookingBack = false;
+    m_infoState.mode = m_infoDefault; // a new race opens on the default tab (GPS)
 
     // Reset health & damage
     m_player.health = 100;

@@ -43,6 +43,11 @@ GameWindow::GameWindow(QWidget* parent)
     m_reducedMotion = QSettings().value("access/reducedMotion", false).toBool();
     m_mph = QSettings().value("gameplay/mph", false).toBool();
     m_postFx = QSettings().value("graphics/postfx", true).toBool();
+    {
+        // The infotainment tab the player last chose by hand; absent means the GPS default.
+        const int savedTab = QSettings().value("cockpit/infoTab", -1).toInt();
+        if (savedTab >= 0 && savedTab < 4) m_engine.setInfotainmentDefault(static_cast<InfotainmentMode>(savedTab));
+    }
 
     // Initialize procedural raster assets
     RasterAssets::instance().initialize();

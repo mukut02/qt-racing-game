@@ -28,7 +28,12 @@ public:
     const QImage& getGaugeDialSpeed(bool night = false) const { return night ? m_gaugeDialSpeedNight : m_gaugeDialSpeed; }
     const QImage& getGaugeDialRpm(bool night = false) const { return night ? m_gaugeDialRpmNight : m_gaugeDialRpm; }
     const QImage& getNeedle() const { return m_needle; }
-    const QImage& getWindshieldCrack() const { return m_windshieldCrack; }
+    // Windshield damage: three cumulative stages (0 light, 1 medium, 2 heavy) from one fixed seeded set of crack lines, and a
+    // small star crack for the collision flash. Built once, so they never flicker.
+    const QImage& getWindshieldCrack(int stage) const { return m_windshieldCracks[qBound(0, stage, 2)]; }
+    const QImage& getWindshieldStarCrack() const { return m_windshieldStarCrack; }
+    // Seeded grime speckle over the whole 1280 x 720 dash frame (the glass part is what gets drawn).
+    const QImage& getGlassDirt() const { return m_glassDirt; }
     const QImage& getHeadlightBeam() const { return m_headlightBeam; }
     const QImage& getWiperBlade() const { return m_wiperBlade; }
     const QImage& getSunGlare() const { return m_sunGlare; }
@@ -58,6 +63,7 @@ private:
     void generateSideVehicles();
     void generateTextures();
     void generateCrackTexture();
+    void generateGlassDirt();
     void generateHeadlightBeam();
     void generateWiperAndGlare();
 
@@ -86,7 +92,9 @@ private:
     QImage m_gaugeDialRpm;
     QImage m_gaugeDialRpmNight;
     QImage m_needle;
-    QImage m_windshieldCrack;
+    QImage m_windshieldCracks[3];
+    QImage m_windshieldStarCrack;
+    QImage m_glassDirt;
     QImage m_headlightBeam;
     QImage m_wiperBlade;
     QImage m_sunGlare;

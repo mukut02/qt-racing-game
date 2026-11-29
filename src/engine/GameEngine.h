@@ -409,6 +409,9 @@ public:
     const InfotainmentState& getInfotainment() const { return m_infoState; }
     InfotainmentState& getInfotainmentMutable() { return m_infoState; }
     void setInfotainmentMode(InfotainmentMode mode) { m_infoState.mode = mode; }
+    // The tab a new race starts on (GPS unless the player picked another; the window stores the pick). Applied by resetPlayer().
+    void setInfotainmentDefault(InfotainmentMode mode) { m_infoDefault = mode; }
+    InfotainmentMode infotainmentDefault() const { return m_infoDefault; }
     void cycleInfotainmentMode() {
         m_infoState.mode = static_cast<InfotainmentMode>((static_cast<int>(m_infoState.mode) + 1) % 4);
     }
@@ -534,6 +537,7 @@ private:
     QVector<NPCCar> m_traffic;
     QVector<CrashSpark> m_sparks;
     InfotainmentState m_infoState;
+    InfotainmentMode m_infoDefault = INFO_MODE_RADAR; // the GPS tab, unless the player chose another
     TimeOfDay m_timeOfDay = TIME_SUNSET;
 
     // Input for the current tick (set through setInput() or the per-button setters)

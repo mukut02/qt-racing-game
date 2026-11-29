@@ -1,6 +1,8 @@
 #include "RasterRenderer.h"
 #include "FrameProfiler.h"
 #include "NetworkManager.h"
+#include "Tuning.h"
+#include <cmath>
 #include <QtMath>
 #include <QPainterPath>
 #include <QPolygonF>
@@ -26,7 +28,33 @@ struct RenderableSprite {
     int racerPos = 0;
     int racerId = 0;
     bool isRemotePlayer = false;
+    qreal hopLift = 0;        // px the car is lifted over a crest (the sprite only; its contact shadow stays on the road)
 };
+
+// Render-only crest hop for rival cars. A rival at speed v gets the take-off test that GameEngine::updateAirborne applies to
+// the player (road acceleration v^2 * d(slope)/dz below -kAirGravity), evaluated over the track as a pure function of the
+// rival's worldZ and speed: nothing is stored and the simulation is untouched. If a take-off point lies within the last
+// 0.7 s of the rival's travel, the sprite follows a parabola that is 0 at take-off, 0 at landing and 25 px at the top.
+static qreal rivalCrestHopPx(const Track& track, qreal worldZ, qreal speedKmh) {
+    if (speedKmh < tuning::kAirMinKmh) return 0.0;
+    const qreal segLen = track.getInfo().segmentLength;
+    if (segLen <= 0.0) return 0.0;
+    const qreal v = (speedKmh / 3.6) * tuning::kWorldUnitsPerMps + tuning::kLowSpeedFlowBoost; // world units per second
+    const qreal span = v * 0.7;                                                               // world units flown in 0.7 s
+    auto slopeAt = [&](int k) { return (track.getSegment(k + 1).elevation - track.getSegment(k).elevation) / segLen; };
+    const int kFirst = static_cast<int>(std::floor((worldZ - span) / segLen));
+    const int kLast = static_cast<int>(std::floor(worldZ / segLen));
+    for (int k = kFirst; k <= kLast; ++k) {
+        const qreal zTake = (k + 1) * segLen; // the road ahead of segment k falls away from here
+        if (zTake < worldZ - span || zTake > worldZ) continue;
+        const qreal roadAcc = v * v * (slopeAt(k + 1) - slopeAt(k)) / segLen;
+        if (roadAcc < -tuning::kAirGravity) {
+            const qreal ph = (worldZ - zTake) / span; // 0 at take-off, 1 after 0.7 s
+            return 100.0 * ph * (1.0 - ph);           // parabola, peak 25 px at the middle of the flight
+        }
+    }
+    return 0.0;
+}
 
 void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine, int w, int h, bool isMirror, qreal mirrorOffsetAngle) {
     APEX_PROFILE(Scenery);
@@ -182,10 +210,12 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
         }
 
         if (cw >= 3 && screenX + cw / 2 > -100 && screenX - cw / 2 < w + 100 && screenY > 10 && screenY < h + 250) {
+            const qreal hop = rivalCrestHopPx(track, npc.worldZ, npc.speed);
             RenderableSprite rs;
             rs.camZ = roadCamZ;
             rs.screenX = screenX;
-            rs.screenY = screenY;
+            rs.screenY = screenY - hop;
+            rs.hopLift = hop;
             rs.scale = scale;
             rs.sprite = carImg;
             rs.width = cw;
@@ -235,12 +265,15 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
         }
         // Asphalt contact shadow & tail-light ground reflection pool (optimized)
         if (s.isCar && s.width >= 18) {
-            qreal contactY = s.height * s.anchorYRatio;
+            // The sprite is lifted by hopLift over a crest, the shadow is not: it is drawn at the road and gets a little
+            // lighter and smaller the higher the car is (on the ground: full strength).
+            const qreal hopF = qBound(0.0, s.hopLift / 25.0, 1.0);
+            qreal contactY = s.height * s.anchorYRatio + s.hopLift;
             p.setPen(Qt::NoPen);
 
             // Fast contact shadow
-            p.setBrush(QColor(4, 6, 10, 160));
-            p.drawEllipse(QPointF(0, contactY + s.height * 0.015), s.width * 0.46, qMax(2.5, s.height * 0.075));
+            p.setBrush(QColor(4, 6, 10, qRound(160 * (1.0 - 0.45 * hopF))));
+            p.drawEllipse(QPointF(0, contactY + s.height * 0.015), s.width * 0.46 * (1.0 - 0.2 * hopF), qMax(2.5, s.height * 0.075) * (1.0 - 0.2 * hopF));
 
             // Fast tail-light reflection pool
             QColor glowCol = s.showRear

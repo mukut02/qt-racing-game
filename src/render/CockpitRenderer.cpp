@@ -292,6 +292,80 @@ void RasterRenderer::renderDynamicGlassReflections(QPainter& p, const GameEngine
     p.setBrush(glassReflect);
     p.setPen(Qt::NoPen);
     p.drawPolygon(glassZone);
+
+    if (!m_hud.glassEffects) return;
+
+    // 3. Glass layers (K1). The windshield opening in base 1280 x 720 units, the same outline the glass effects use.
+    const qreal gsx = w / 1280.0, gsy = h / 720.0;
+    QPainterPath glass;
+    glass.addPolygon(QPolygonF({QPointF(200 * gsx, 42 * gsy), QPointF(1082 * gsx, 42 * gsy), QPointF(1124 * gsx, 484 * gsy),
+                                QPointF(612 * gsx, 440 * gsy), QPointF(150 * gsx, 478 * gsy)}));
+    glass.closeSubpath();
+
+    // The reflection (dash band mirrored onto the lower glass, sky shimmer on the upper glass, and a warm cabin glow at
+    // night) and the dirt sprite are built once per window size. Only their opacity changes from frame to frame.
+    if (m_glassLayerSize != QSize(w, h) || m_glassReflection.isNull()) {
+        m_glassLayerSize = QSize(w, h);
+        m_glassReflection = QImage(w, h, QImage::Format_ARGB32_Premultiplied);
+        m_glassReflection.fill(Qt::transparent);
+        {
+            QPainter g(&m_glassReflection);
+            g.setRenderHint(QPainter::Antialiasing, true);
+            g.setClipPath(glass);
+            // the dash top, mirrored: a soft dark band that is strongest where the glass meets the dash
+            QLinearGradient dash(0, 300 * gsy, 0, 448 * gsy);
+            dash.setColorAt(0.0, QColor(18, 24, 34, 0));
+            dash.setColorAt(0.7, QColor(18, 24, 34, 42));
+            dash.setColorAt(1.0, QColor(14, 18, 26, 76));
+            g.fillRect(QRectF(0, 300 * gsy, w, 150 * gsy), dash);
+            // sky shimmer on the upper glass
+            QLinearGradient sky(0, 42 * gsy, 0, 300 * gsy);
+            sky.setColorAt(0.0, QColor(190, 215, 255, 34));
+            sky.setColorAt(0.45, QColor(210, 230, 255, 10));
+            sky.setColorAt(1.0, QColor(210, 230, 255, 0));
+            g.fillRect(QRectF(0, 42 * gsy, w, 258 * gsy), sky);
+            // warm cabin light glow low on the glass (shown at full strength only at night)
+            QRadialGradient cabin(QPointF(w * 0.5, 470 * gsy), w * 0.36);
+            cabin.setColorAt(0.0, QColor(255, 196, 120, 40));
+            cabin.setColorAt(1.0, QColor(255, 196, 120, 0));
+            g.fillRect(QRectF(0, 300 * gsy, w, 180 * gsy), cabin);
+            g.end();
+        }
+        m_glassDirtScaled = RasterAssets::instance().getGlassDirt().scaled(w, h, Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    }
+
+    // Dirt level. The cap grows along the track (worldZ, wrapping every 60 000 units) between 0.1 and 0.6. The glass gets
+    // dirtier with the distance driven, is wiped clean when a wiper pass finishes (the blade turns back at the bottom),
+    // and rain washes it down. Deterministic: it depends only on the simulation state and the frame time.
+    const bool night = engine.getTimeOfDay() == TIME_NIGHT;
+    const bool rainy = engine.weather() == WEATHER_RAIN;
+    const bool foggy = engine.weather() == WEATHER_FOG;
+    const qreal dirtCap = (rainy ? 0.12 : 0.1) + std::fmod(qMax(0.0, player.worldZ), 60000.0) / 60000.0 * (rainy ? 0.1 : 0.5);
+    if (!m_dirtInit) {
+        m_dirt = dirtCap;
+        m_dirtPrevZ = player.worldZ;
+        m_prevWiperDir = player.wiperDirection;
+        m_dirtInit = true;
+    }
+    const qreal travelled = qMax(0.0, player.worldZ - m_dirtPrevZ);
+    m_dirtPrevZ = player.worldZ;
+    if (player.wipersActive && player.wiperDirection > 0 && m_prevWiperDir < 0) m_dirt = 0.0; // a wiper pass: clean
+    m_prevWiperDir = player.wiperDirection;
+    m_dirt = qMin(dirtCap, m_dirt + travelled / 60000.0 * 0.5);
+    if (rainy) m_dirt *= std::exp(-m_frameDt * 0.6); // rain washes the glass down
+    m_dirt = qBound(0.0, m_dirt, 0.6);
+
+    // Reflection strength: strong at night (the cabin light is on), faint by day, weaker in rain and fog.
+    qreal reflectionOpacity = night ? 1.0 : 0.5;
+    if (rainy || foggy) reflectionOpacity *= 0.5;
+
+    p.save();
+    p.setClipPath(glass);
+    p.setOpacity(reflectionOpacity);
+    p.drawImage(0, 0, m_glassReflection);
+    p.setOpacity(qMin(0.55, m_dirt * 0.9));
+    p.drawImage(0, 0, m_glassDirtScaled);
+    p.restore();
 }
 
 void RasterRenderer::renderAnimatedWipers(QPainter& p, const GameEngine& engine, int w, int h, int dashX, int dashY) {
@@ -408,6 +482,22 @@ void RasterRenderer::renderNightHeadlights(QPainter& p, const GameEngine& engine
     p.drawImage(beamRect, beam);
 }
 
+// A strip of the backdrop for a mirror. scale is source pixels per mirror pixel, so the sky keeps its proportions (it is never
+// squeezed or stretched). The strip wraps at the image edge by drawing a second piece. startX is a source column in any range.
+static void drawSkyStrip(QPainter& p, const QImage& bg, qreal dx, qreal dy, qreal dw, qreal dh, qreal startX, qreal scale) {
+    const qreal bgW = bg.width();
+    if (bgW <= 0.0 || scale <= 0.0 || dw <= 0.0) return;
+    const qreal q = startX / bgW;
+    qreal sx = (q - qFloor(q)) * bgW;
+    qreal x = 0.0;
+    while (x < dw) {
+        const qreal take = qMin((bgW - sx) / scale, dw - x); // mirror pixels until the source wraps
+        p.drawImage(QRectF(dx + x, dy, take, dh), bg, QRectF(sx, 0, take * scale, bg.height()));
+        x += take;
+        sx = 0.0;
+    }
+}
+
 void RasterRenderer::renderRearviewMirror(QPainter& p, const GameEngine& engine, int w, int /*h*/, bool updateContent) {
     APEX_PROFILE(Mirrors);
     const int mw = 320;
@@ -435,13 +525,7 @@ void RasterRenderer::renderRearviewMirror(QPainter& p, const GameEngine& engine,
         const QImage& bg = RasterAssets::instance().getBackdrop(engine.getCurrentTheme(), engine.getTimeOfDay());
         int bgW = bg.width();
         int bgH = bg.height();
-        int bgOffset = (int)(-m_cameraHeading * 280.0 + bgW * 0.5) % bgW;
-        if (bgOffset < 0) bgOffset += bgW;
-        mp.drawImage(QRect(0, 0, mw, (int)(mh * 0.52)), bg, QRect(bgOffset, 0, bgW - bgOffset, bgH));
-        if (bgOffset > 0) {
-            int drawnW = (int)(((qreal)(bgW - bgOffset) / bgW) * mw);
-            mp.drawImage(QRect(drawnW, 0, mw - drawnW, (int)(mh * 0.52)), bg, QRect(0, 0, bgOffset, bgH));
-        }
+        drawSkyStrip(mp, bg, 0, 0, mw, mh * 0.52, -m_cameraHeading * 280.0 + bgW * 0.5, bgH / (mh * 0.52));
 
         // 2. Real-time Rear Road & Receding/Approaching Traffic
         renderRoad(mp, engine, mw, mh, true, 0);
@@ -498,9 +582,23 @@ void RasterRenderer::renderRearviewMirror(QPainter& p, const GameEngine& engine,
     // Clip mirror to aerodynamic beveled shape
     QPainterPath mirrorClip;
     mirrorClip.addRoundedRect(mx + 6, my + 6, mw - 12, mh - 12, 14, 14);
+    // Speed feel (off with reduced motion): a faint second copy slid a few pixels gives a mild motion blur, and a soft vignette
+    // darkens the corners of the glass. Both grow with speed up to 250 km/h. Drawn per frame from the existing buffer.
+    const qreal speedF = m_hud.reducedMotion ? 0.0 : qBound(0.0, engine.getRenderPlayer().speed / 250.0, 1.0);
     p.save();
     p.setClipPath(mirrorClip);
     p.drawImage(mx, my, m_rearMirrorBuffer);
+    if (speedF > 0.02) {
+        p.setOpacity(0.36 * speedF);
+        p.drawImage(QPointF(mx + 2.5 * speedF, my + 1.0 * speedF), m_rearMirrorBuffer);
+        p.setOpacity(1.0);
+        QRadialGradient vig(QPointF(mx + mw * 0.5, my + mh * 0.5), mw * 0.6);
+        vig.setColorAt(0.45, QColor(0, 0, 0, 0));
+        vig.setColorAt(1.0, QColor(0, 0, 0, qRound(185.0 * speedF)));
+        p.setPen(Qt::NoPen);
+        p.setBrush(vig);
+        p.drawRect(QRectF(mx, my, mw, mh));
+    }
     p.restore();
 
     // Outer titanium/chrome bevel frame
@@ -567,9 +665,8 @@ void RasterRenderer::renderSideMirrors(QPainter& p, const GameEngine& engine, in
             const QImage& bg = RasterAssets::instance().getBackdrop(engine.getCurrentTheme(), tod);
             int bgW = bg.width();
             int bgH = bg.height();
-            int bgOffset = (int)(-m_cameraHeading * 260.0 + bgW * 0.45) % bgW;
-            if (bgOffset < 0) bgOffset += bgW;
-            lmp.drawImage(QRect(0, 0, mw, (int)(mh * 0.55)), bg, QRect(bgOffset, 0, bgW - bgOffset, bgH));
+            // A mirror reverses the scene, so the sky slides the other way from the forward view (+ heading, not -).
+            drawSkyStrip(lmp, bg, 0, 0, mw, mh * 0.55, m_cameraHeading * 260.0 + bgW * 0.45, bgH / (mh * 0.55));
 
             // Real-time Road and Receding Traffic in Left Lanes
             m_sideMirrorDepth = 0.46; // a wide-angle mirror: more of the lanes beside and behind fits in
@@ -657,17 +754,17 @@ void RasterRenderer::renderSideMirrors(QPainter& p, const GameEngine& engine, in
         }
 
         if (updateRight) {
+            // Own buffer, cleared first: the glass below the sky is never left over from an earlier frame.
+            m_rightMirrorBuffer.fill(QColor(12, 16, 24));
             QPainter rmp(&m_rightMirrorBuffer);
             rmp.setRenderHint(QPainter::Antialiasing, true);
             rmp.setRenderHint(QPainter::SmoothPixmapTransform, true);
 
-            // Background sky reflected behind
+            // Background sky reflected behind (mirrored scroll, as the left mirror)
             const QImage& bg = RasterAssets::instance().getBackdrop(engine.getCurrentTheme(), tod);
             int bgW = bg.width();
             int bgH = bg.height();
-            int bgOffset = (int)(-m_cameraHeading * 260.0 + bgW * 0.55) % bgW;
-            if (bgOffset < 0) bgOffset += bgW;
-            rmp.drawImage(QRect(0, 0, mw, (int)(mh * 0.55)), bg, QRect(bgOffset, 0, bgW - bgOffset, bgH));
+            drawSkyStrip(rmp, bg, 0, 0, mw, mh * 0.55, m_cameraHeading * 260.0 + bgW * 0.55, bgH / (mh * 0.55));
 
             // Real-time Road and Receding Traffic in Right Lanes
             m_sideMirrorDepth = 0.46; // wide-angle, as the left mirror
@@ -693,11 +790,20 @@ void RasterRenderer::renderSideMirrors(QPainter& p, const GameEngine& engine, in
             rmp.setPen(QPen(QColor(220, 230, 255, 130), 1.5, Qt::DashLine));
             rmp.drawLine(mw * 0.72, 6, mw * 0.72, mh - 6);
 
-            // Laser-Etched Safety Notice at bottom
-            QFont ef("Arial", 5, QFont::Bold);
+            // Safety notice on a dark translucent plate, two lines. The font is as large as both lines fit the plate width.
+            // The plate starts right of the first 30 px: the windscreen A-pillar hides the left edge of this mirror.
+            const QString notice = QStringLiteral("OBJECTS ARE CLOSER\nTHAN THEY APPEAR");
+            const QRectF plate(30, mh - 34, mw - 36, 22);
+            rmp.setPen(Qt::NoPen);
+            rmp.setBrush(QColor(0, 0, 0, 150));
+            rmp.drawRoundedRect(plate, 3, 3);
+            QFont ef("Arial", 7, QFont::Bold);
+            while (ef.pointSizeF() > 4.5 && QFontMetricsF(ef).horizontalAdvance(QStringLiteral("OBJECTS ARE CLOSER")) > plate.width() - 8) {
+                ef.setPointSizeF(ef.pointSizeF() - 0.5);
+            }
             rmp.setFont(ef);
-            rmp.setPen(QColor(220, 230, 245, 150));
-            rmp.drawText(QRect(24, mh - 12, mw - 48, 9), Qt::AlignCenter, "OBJECTS IN MIRROR ARE CLOSER THAN THEY APPEAR");
+            rmp.setPen(QColor(235, 240, 250, 235));
+            rmp.drawText(plate, Qt::AlignCenter, notice);
 
             // Electrochromic anti-glare glass tint & sheen
             QColor tintCol = (tod == TIME_NIGHT) ? QColor(8, 42, 32, 70) : QColor(14, 55, 110, 35);
@@ -791,6 +897,70 @@ void RasterRenderer::renderRearCockpitView(QPainter& p, const GameEngine& engine
     int vibY = (player.vibration > 0) ? (fxRng().generate() % 4 - 2) : 0;
     const QImage& rearDash = RasterAssets::instance().getRearCockpitView();
     p.drawImage(QRect(0, vibY, w, h), rearDash);
+}
+
+// One warning tell-tale: a small dark tile with a pictogram. Dark grey when off, the colour and a halo when on.
+static void drawTellTale(QPainter& p, const QPointF& c, qreal s, int kind, bool lit, const QColor& col, bool highContrast, bool colorBlind) {
+    const QRectF tile(c.x() - s / 2, c.y() - s / 2, s, s);
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setPen(Qt::NoPen);
+    p.setBrush(highContrast ? QColor(6, 8, 12) : QColor(10, 12, 18, 170));
+    p.drawRoundedRect(tile, 4, 4);
+    if (lit) {
+        QColor inner = col, outer = col;
+        inner.setAlpha(120);
+        outer.setAlpha(0);
+        QRadialGradient halo(c, s * 1.1);
+        halo.setColorAt(0.0, inner);
+        halo.setColorAt(1.0, outer);
+        p.setBrush(halo);
+        p.drawEllipse(c, s * 1.1, s * 1.1);
+        if (colorBlind) { // a second cue beyond hue: a ring around every lit lamp
+            p.setPen(QPen(col, 1.4));
+            p.setBrush(Qt::NoBrush);
+            p.drawRoundedRect(tile.adjusted(-1.5, -1.5, 1.5, 1.5), 5, 5);
+            p.setPen(Qt::NoPen);
+        }
+    }
+    const QColor ink = lit ? col.lighter(125) : QColor(60, 66, 80);
+    const qreal x = tile.left(), y = tile.top();
+    p.setBrush(ink);
+    switch (kind) {
+    case 0: // engine block with its cylinder head and a tab
+        p.drawRoundedRect(QRectF(x + s * 0.22, y + s * 0.40, s * 0.56, s * 0.30), 2, 2);
+        p.drawRect(QRectF(x + s * 0.34, y + s * 0.28, s * 0.32, s * 0.14));
+        p.drawRect(QRectF(x + s * 0.14, y + s * 0.50, s * 0.10, s * 0.12));
+        break;
+    case 1: // thermometer: a stem with a bulb
+        p.drawRoundedRect(QRectF(x + s * 0.40, y + s * 0.16, s * 0.20, s * 0.50), s * 0.10, s * 0.10);
+        p.drawEllipse(QPointF(x + s * 0.5, y + s * 0.72), s * 0.15, s * 0.15);
+        break;
+    case 2: // brake: a ring with an exclamation mark
+        p.setPen(QPen(ink, qMax(1.4, s * 0.09)));
+        p.setBrush(Qt::NoBrush);
+        p.drawEllipse(QPointF(x + s / 2, y + s / 2), s * 0.32, s * 0.32);
+        p.setPen(Qt::NoPen);
+        p.setBrush(ink);
+        p.drawRoundedRect(QRectF(x + s * 0.46, y + s * 0.30, s * 0.08, s * 0.24), 1, 1);
+        p.drawEllipse(QPointF(x + s / 2, y + s * 0.64), s * 0.05, s * 0.05);
+        break;
+    case 3: // battery: a case with two terminals
+        p.setPen(QPen(ink, qMax(1.4, s * 0.09)));
+        p.setBrush(Qt::NoBrush);
+        p.drawRoundedRect(QRectF(x + s * 0.16, y + s * 0.32, s * 0.68, s * 0.40), 2, 2);
+        p.setPen(Qt::NoPen);
+        p.setBrush(ink);
+        p.drawRect(QRectF(x + s * 0.30, y + s * 0.22, s * 0.12, s * 0.10));
+        p.drawRect(QRectF(x + s * 0.58, y + s * 0.22, s * 0.12, s * 0.10));
+        break;
+    case 4: // low health: a medical cross
+        p.setPen(Qt::NoPen);
+        p.drawRoundedRect(QRectF(x + s * 0.40, y + s * 0.20, s * 0.20, s * 0.60), 2, 2);
+        p.drawRoundedRect(QRectF(x + s * 0.20, y + s * 0.40, s * 0.60, s * 0.20), 2, 2);
+        break;
+    }
+    p.restore();
 }
 
 void RasterRenderer::renderDashboardInstruments(QPainter& p, const GameEngine& engine, int dashX, int dashY, int w, int h) {
@@ -931,6 +1101,29 @@ void RasterRenderer::renderDashboardInstruments(QPainter& p, const GameEngine& e
         }
         p.restore();
     }
+
+    // Warning lights (K3): a column of five tell-tales just right of the tachometer, clear of both dials. Each one is lit by
+    // the damage model. The car has no battery or temperature sensor, so the battery lamp follows a heavy engine hit and the
+    // temperature lamp follows the engine running at the redline. During the self-test (the countdown, and the first 1.2 s
+    // of the race) every lamp is lit.
+    {
+        const bool selfTest = (player.startActive && !player.raceGo) || (player.raceTime < 1.2 && !player.raceFinished);
+        const qreal s = 24.0 * dialScale;
+        const qreal cx = rpmX + dialSize + s * 0.9;
+        const qreal top = rpmY + dialSize * 0.20;
+        const qreal step = s + 6.0 * dialScale;
+        const struct Lamp { int kind; bool lit; QColor col; } lamps[5] = {
+            {0, player.damage[PlayerCar::PartEngine] > 0.15, warnColor()},              // check engine
+            {1, player.rpm >= 7600.0, badColor()},                                      // temperature / oil (redline)
+            {2, player.isHandbraking || player.damage[PlayerCar::PartFront] > 0.6, badColor()}, // brake
+            {3, player.damage[PlayerCar::PartEngine] > 0.5, badColor()},               // battery / charging
+            {4, player.health < 25, badColor()}                                         // low health
+        };
+        for (int i = 0; i < 5; ++i) {
+            drawTellTale(p, QPointF(cx, top + i * step), s, lamps[i].kind, selfTest || lamps[i].lit, lamps[i].col,
+                         m_hud.highContrast, m_hud.colorBlind);
+        }
+    }
 }
 
 void RasterRenderer::renderSteeringWheel(QPainter& p, const GameEngine& engine, int w, int h) {
@@ -1060,13 +1253,25 @@ void RasterRenderer::renderWindshieldEffects(QPainter& p, const GameEngine& engi
         p.restore();
     }
 
-    // Windshield Crack on Collision
-    if (!player.thirdPersonView && (player.crashTimer > 0 || player.health < 50)) {
-        const QImage& crack = RasterAssets::instance().getWindshieldCrack();
-        qreal crackAlpha = (player.health < 50) ? 0.85 : qMin(1.0, player.crashTimer / 1.0);
-        p.setOpacity(crackAlpha);
-        p.drawImage(w / 2 - crack.width() / 2, h * 0.25, crack);
-        p.setOpacity(1.0);
+    // Windshield damage (K2): three cumulative stages by car health (light below 70, medium below 40, heavy below 15),
+    // all cut from one fixed set of crack lines. The collision flash adds a brief star crack at the impact point.
+    // The impact sits in the upper windshield (above the speed readout), 200 px down the 600 x 400 crack image.
+    const qreal impactY = h * 0.25 - 90;
+    if (!player.thirdPersonView) {
+        if (player.health < 70) {
+            const int stage = player.health < 15 ? 2 : (player.health < 40 ? 1 : 0);
+            static const qreal stageAlpha[3] = {0.6, 0.8, 0.95};
+            const QImage& crack = RasterAssets::instance().getWindshieldCrack(stage);
+            p.setOpacity(stageAlpha[stage]);
+            p.drawImage(QPointF(w / 2 - crack.width() / 2, impactY), crack);
+            p.setOpacity(1.0);
+        }
+        if (player.crashTimer > 0) {
+            const QImage& star = RasterAssets::instance().getWindshieldStarCrack();
+            p.setOpacity(qMin(1.0, player.crashTimer));
+            p.drawImage(QPointF(w / 2 - star.width() / 2, impactY + 200 - star.height() / 2), star);
+            p.setOpacity(1.0);
+        }
     }
 
     // Dynamic Crash Sparks, Glass Shards & Smoke billows spraying across front windshield
@@ -1164,128 +1369,90 @@ void RasterRenderer::renderWindshieldEffects(QPainter& p, const GameEngine& engi
     }
 }
 
+// One foot pedal seen from the driver's seat: a pivot arm from a floor bracket to a trapezoidal pad (narrower at the far
+// edge, for the perspective) with rubber grip ribs. A pressed pedal sinks toward the floor and glows faintly.
+// The box is the pedal's rest rectangle, the same one the mouse hit-test uses.
+static void drawPedal(QPainter& p, const QRectF& box, bool pressed, const QColor& glow) {
+    const qreal W = box.width(), H = box.height();
+    const qreal sink = pressed ? 7.0 : 0.0;
+    const QRectF pad = box.translated(0, sink);
+    const qreal cx = pad.center().x();
+    const qreal top = pad.top(), bottom = pad.bottom();
+
+    // Footwell recess behind the pedal
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(8, 10, 14, 170));
+    p.drawRoundedRect(box.adjusted(-5, -6, 5, 5), 6, 6);
+
+    if (pressed) { // a faint glow on the floor under the pad
+        QRadialGradient g(pad.center(), W * 0.85);
+        QColor inner = glow, outer = glow;
+        inner.setAlpha(60);
+        outer.setAlpha(0);
+        g.setColorAt(0.0, inner);
+        g.setColorAt(1.0, outer);
+        p.setBrush(g);
+        p.drawEllipse(pad.center(), W * 0.85, H * 0.85);
+    }
+
+    // Pivot arm and floor bracket
+    const qreal pivotY = box.top() - 14.0;
+    QLinearGradient armG(cx, pivotY, cx, top);
+    armG.setColorAt(0.0, QColor(72, 78, 90));
+    armG.setColorAt(1.0, QColor(30, 34, 40));
+    p.setBrush(armG);
+    p.drawRoundedRect(QRectF(cx - 3.5, pivotY, 7.0, top - pivotY + 6.0), 3, 3);
+    p.setBrush(QColor(20, 23, 28));
+    p.drawRoundedRect(QRectF(cx - 10, pivotY - 6, 20, 10), 3, 3);
+    p.setBrush(QColor(96, 104, 118));
+    p.drawEllipse(QPointF(cx, pivotY - 1), 2.2, 2.2);
+
+    // The pad: dark gunmetal trapezoid with rounded lower corners
+    const qreal topHalf = 0.40 * W, botHalf = 0.5 * W;
+    QPainterPath face;
+    face.moveTo(cx - topHalf, top);
+    face.lineTo(cx + topHalf, top);
+    face.lineTo(cx + botHalf, bottom - 4);
+    face.quadTo(cx + botHalf, bottom, cx + botHalf - 4, bottom);
+    face.lineTo(cx - botHalf + 4, bottom);
+    face.quadTo(cx - botHalf, bottom, cx - botHalf, bottom - 4);
+    face.closeSubpath();
+
+    QLinearGradient padG(cx, top, cx, bottom);
+    padG.setColorAt(0.0, QColor(60, 65, 75));
+    padG.setColorAt(0.55, QColor(36, 39, 46));
+    padG.setColorAt(1.0, QColor(20, 22, 27));
+    p.setBrush(padG);
+    p.setPen(QPen(pressed ? glow.darker(170) : QColor(92, 100, 114), 1.2));
+    p.drawPath(face);
+
+    // Rubber grip ribs across the face, narrowing with the perspective, clipped to the pad
+    p.save();
+    p.setClipPath(face);
+    p.setPen(Qt::NoPen);
+    for (int i = 0; i < 5; ++i) {
+        const qreal f = 0.22 + 0.12 * i;             // how far down the face the rib sits
+        const qreal y = top + f * H;
+        const qreal half = (0.40 + 0.10 * f) * W - 5.0;
+        p.setBrush(QColor(12, 13, 16));
+        p.drawRoundedRect(QRectF(cx - half, y, 2.0 * half, H * 0.055), 2, 2);
+        p.setBrush(QColor(78, 84, 96, 140));           // lit lower lip of the rib
+        p.drawRect(QRectF(cx - half, y + H * 0.055, 2.0 * half, 1.0));
+    }
+    p.restore();
+
+    // Highlight along the far edge
+    p.setPen(QPen(QColor(150, 158, 172, 130), 1.2));
+    p.drawLine(QPointF(cx - topHalf + 3, top + 1), QPointF(cx + topHalf - 3, top + 1));
+}
+
 void RasterRenderer::renderSportPedals(QPainter& p, const GameEngine& engine, int w, int h) {
     const PlayerCar& player = engine.getRenderPlayer();
-    bool isGas = player.isAccelerating;
-    bool isBrake = player.isBraking;
 
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
-
-    // Dynamic Pedal Placement in Bottom-Right Cockpit Footwell
-    // Brake pedal: wider sports billet aluminum plate
-    // Gas pedal: longer curved racing accelerator plate
-    int brakeX = w - 215;
-    int brakeY = h - 110 + (isBrake ? 5 : 0); // Depresses when active
-    int brakeW = 85;
-    int brakeH = 82;
-
-    int gasX = w - 115;
-    int gasY = h - 122 + (isGas ? 6 : 0); // Depresses when active
-    int gasW = 75;
-    int gasH = 96;
-
-    // 1. BRAKE PEDAL ASSEMBLY
-    {
-        // Dark Footwell Recess / Mounting Bracket
-        p.fillRect(brakeX - 4, brakeY - 4, brakeW + 8, brakeH + 8, QColor(8, 10, 14, 180));
-
-        // Pedal Plate Gradient
-        QLinearGradient bpGrad(brakeX, brakeY, brakeX + brakeW, brakeY + brakeH);
-        if (isBrake) {
-            // Glowing Racing Red When Pressed
-            bpGrad.setColorAt(0.0, QColor(255, 70, 70));
-            bpGrad.setColorAt(0.5, QColor(210, 25, 25));
-            bpGrad.setColorAt(1.0, QColor(140, 12, 12));
-        } else {
-            // Brushed Billet Aluminum Sport Plate
-            bpGrad.setColorAt(0.0, QColor(200, 208, 220));
-            bpGrad.setColorAt(0.4, QColor(145, 155, 168));
-            bpGrad.setColorAt(1.0, QColor(95, 105, 118));
-        }
-        p.setBrush(bpGrad);
-        p.setPen(QPen(isBrake ? QColor(255, 120, 120) : QColor(230, 238, 250), isBrake ? 2.5 : 1.5));
-        p.drawRoundedRect(brakeX, brakeY, brakeW, brakeH, 8, 8);
-
-        // Anti-Slip Rubber Grips / Cross-Drilled Holes
-        p.setBrush(isBrake ? QColor(80, 10, 10) : QColor(25, 28, 35));
-        p.setPen(Qt::NoPen);
-        for (int r = 0; r < 3; ++r) {
-            for (int c = 0; c < 3; ++c) {
-                p.drawEllipse(brakeX + 18 + c * 24, brakeY + 14 + r * 18, 10, 10);
-            }
-        }
-
-        // Label: "BRAKE" & "[R-CLICK]"
-        QFont bf("Arial", 8, QFont::Bold);
-        p.setFont(bf);
-        p.setPen(isBrake ? Qt::white : QColor(22, 25, 30));
-        p.drawText(QRect(brakeX, brakeY + brakeH - 24, brakeW, 12), Qt::AlignCenter, "BRAKE");
-        QFont sf("Arial", 6, QFont::Normal);
-        p.setFont(sf);
-        p.setPen(isBrake ? QColor(255, 220, 220) : QColor(45, 52, 62));
-        p.drawText(QRect(brakeX, brakeY + brakeH - 12, brakeW, 10), Qt::AlignCenter, "[R-CLICK]");
-
-        // Dynamic Brake Caliper Glow Halo when Active
-        if (isBrake) {
-            QRadialGradient bglow(brakeX + brakeW / 2, brakeY + brakeH / 2, brakeW * 0.9);
-            bglow.setColorAt(0.0, QColor(255, 40, 40, 100));
-            bglow.setColorAt(0.6, QColor(255, 20, 20, 30));
-            bglow.setColorAt(1.0, QColor(255, 0, 0, 0));
-            p.setBrush(bglow);
-            p.drawEllipse(brakeX - 16, brakeY - 16, brakeW + 32, brakeH + 32);
-        }
-    }
-
-    // 2. ACCELERATOR (GAS) PEDAL ASSEMBLY
-    {
-        // Dark Footwell Recess
-        p.fillRect(gasX - 4, gasY - 4, gasW + 8, gasH + 8, QColor(8, 10, 14, 180));
-
-        // Pedal Plate Gradient
-        QLinearGradient gpGrad(gasX, gasY, gasX + gasW, gasY + gasH);
-        if (isGas) {
-            // Glowing Electric Neon Green / Cyan When Throttle Applied
-            gpGrad.setColorAt(0.0, QColor(60, 255, 140));
-            gpGrad.setColorAt(0.5, QColor(20, 210, 100));
-            gpGrad.setColorAt(1.0, QColor(10, 140, 65));
-        } else {
-            // Polished Aluminum Racing Pedal
-            gpGrad.setColorAt(0.0, QColor(210, 218, 230));
-            gpGrad.setColorAt(0.4, QColor(155, 165, 178));
-            gpGrad.setColorAt(1.0, QColor(105, 115, 128));
-        }
-        p.setBrush(gpGrad);
-        p.setPen(QPen(isGas ? QColor(140, 255, 190) : QColor(235, 242, 252), isGas ? 2.5 : 1.5));
-        p.drawRoundedRect(gasX, gasY, gasW, gasH, 8, 8);
-
-        // Vertical Anti-Slip Ribbed Rubber Inserts
-        p.setBrush(isGas ? QColor(10, 70, 35) : QColor(25, 28, 35));
-        p.setPen(Qt::NoPen);
-        for (int c = 0; c < 3; ++c) {
-            p.drawRoundedRect(gasX + 16 + c * 18, gasY + 12, 8, gasH - 42, 3, 3);
-        }
-
-        // Label: "GAS" & "[L-CLICK]"
-        QFont bf("Arial", 8, QFont::Bold);
-        p.setFont(bf);
-        p.setPen(isGas ? Qt::white : QColor(22, 25, 30));
-        p.drawText(QRect(gasX, gasY + gasH - 26, gasW, 13), Qt::AlignCenter, "GAS");
-        QFont sf("Arial", 6, QFont::Normal);
-        p.setFont(sf);
-        p.setPen(isGas ? QColor(220, 255, 230) : QColor(45, 52, 62));
-        p.drawText(QRect(gasX, gasY + gasH - 13, gasW, 11), Qt::AlignCenter, "[L-CLICK]");
-
-        // Dynamic Throttle Glow Halo when Active
-        if (isGas) {
-            QRadialGradient gglow(gasX + gasW / 2, gasY + gasH / 2, gasW * 0.9);
-            gglow.setColorAt(0.0, QColor(0, 255, 130, 95));
-            gglow.setColorAt(0.6, QColor(0, 220, 110, 30));
-            gglow.setColorAt(1.0, QColor(0, 200, 100, 0));
-            p.setBrush(gglow);
-            p.drawEllipse(gasX - 16, gasY - 16, gasW + 32, gasH + 32);
-        }
-    }
-
+    // Brake on the left (wider), throttle on the right (narrower and taller); no click prompts in the cockpit view.
+    drawPedal(p, QRectF(w - 215, h - 110, 85, 82), player.isBraking, QColor(255, 40, 40));
+    drawPedal(p, QRectF(w - 115, h - 122, 75, 96), player.isAccelerating, QColor(0, 255, 130));
     p.restore();
 }

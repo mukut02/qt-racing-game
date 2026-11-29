@@ -29,6 +29,14 @@ struct RenderableSprite {
     bool isRemotePlayer = false;
 };
 
+// The camera button names the view the C key switches TO. In chase view that is the cockpit; in the cockpit it is only a
+// small "CHASE [C]" hint for the first six seconds of a race, so the top bar stays clear afterwards.
+QString RasterRenderer::cameraHintText(const PlayerCar& player) {
+    if (player.thirdPersonView) return QStringLiteral("1ST PERSON VIEW [C]");
+    if (player.raceTime < 6.0 && !player.raceFinished) return QStringLiteral("CHASE [C]");
+    return QString();
+}
+
 void RasterRenderer::renderInfotainmentScreen(QPainter& p, const GameEngine& engine, const QRect& screenRect) {
     p.save();
     p.setClipRect(screenRect);
@@ -578,12 +586,14 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
             camGrad.setColorAt(1.0, QColor(0, 110, 160, 45));
             p.setPen(QPen(QColor(0, 235, 255), 1.5));
         }
-        p.setBrush(camGrad);
-        p.drawRoundedRect(camBtn, 5, 5);
-        p.setFont(QFont("Arial", 7, QFont::Bold));
-        p.setPen(player.thirdPersonView ? QColor(255, 230, 150) : QColor(180, 248, 255));
-        p.drawText(camBtn, Qt::AlignCenter,
-                   player.thirdPersonView ? "1ST PERSON VIEW [C]" : "3RD PERSON VIEW [C]");
+        const QString camHint = cameraHintText(player);
+        if (!camHint.isEmpty()) {
+            p.setBrush(camGrad);
+            p.drawRoundedRect(camBtn, 5, 5);
+            p.setFont(QFont("Arial", 7, QFont::Bold));
+            p.setPen(player.thirdPersonView ? QColor(255, 230, 150) : QColor(180, 248, 255));
+            p.drawText(camBtn, Qt::AlignCenter, camHint);
+        }
 
         // Live Race Position & Finish Line Timer Badge
         QRect posBadge(292, 30, 148, 17);
