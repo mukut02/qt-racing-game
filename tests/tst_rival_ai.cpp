@@ -114,7 +114,7 @@ private slots:
         p.speed = 180.0;
         p.x = 0.25; // lane 2
         e.setThrottle(true);
-        rival.worldZ = 5150.0; // 150 units ahead
+        rival.worldZ = 5750.0; // 750 units ahead: defending needs room to move over safely
         rival.x = rival.targetX = -0.25;
         rival.assignedLane = 1;
         rival.speed = rival.maxSpeed = 160.0;
@@ -138,19 +138,19 @@ private slots:
         NPCCar& rival = cars[0];
         PlayerCar& p = e.getPlayerMutable();
         p.worldZ = 5000.0;
-        p.speed = 190.0;
+        p.speed = 170.0;
         p.x = 0.25;
         e.setThrottle(true);
-        rival.worldZ = 5150.0;
+        rival.worldZ = 5750.0;
         rival.x = rival.targetX = -0.25;
         rival.assignedLane = 1;
-        rival.speed = rival.maxSpeed = 150.0;
+        rival.speed = rival.maxSpeed = 150.0; // closing 20 km/h
         rival.aggression = 1.0;
         rival.laneChangeTimer = 5.0;
         int moves = 0, lastLane = 1;
         for (int t = 0; t < 360; ++t) {
             // keep the player glued behind the rival, jumping between lanes to provoke a second defence
-            e.getPlayerMutable().worldZ = e.getTraffic()[0].worldZ - 150.0;
+            e.getPlayerMutable().worldZ = e.getTraffic()[0].worldZ - 750.0;
             e.getPlayerMutable().x = (t > 180) ? -0.25 : 0.25;
             e.update(GameEngine::kSimDt);
             const int lane = e.getTraffic()[0].assignedLane;

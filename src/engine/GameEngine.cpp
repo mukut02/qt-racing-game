@@ -1228,6 +1228,7 @@ NPCCar GameEngine::assignDriver(int i, const GridPlan& plan) {
     npc.racerName = drv.name;
     npc.type = drv.vehicle;
     npc.assignedLane = drv.lane;
+    npc.laneFrom = drv.lane;
     npc.isOncoming = false; // 100% One-Way Motorsport Race Track
     npc.x = laneCoords[drv.lane];
     npc.targetX = npc.x;
@@ -1390,8 +1391,10 @@ void GameEngine::updateRemoteRival(NPCCar& npc) {
 // Post-crash skid, fishtailing and recovery.
 void GameEngine::updateRivalCrash(NPCCar& npc, qreal dt) {
     npc.crashRecoveryTimer -= dt;
+    const qreal oldX = npc.x;
     npc.x += npc.lateralVelocity * dt;
     npc.x = qBound(-1.10, npc.x, 1.10);
+    keepClearOfPlayer(npc, oldX);
     npc.lateralVelocity *= (1.0 - 2.8 * dt);
     npc.skidAngle = sin(npc.crashRecoveryTimer * 15.0) * 0.35 * qMax(0.0, npc.crashRecoveryTimer / 2.5);
     npc.hazardLights = true;
@@ -1423,7 +1426,7 @@ void GameEngine::findLeadCar(int rivalIndex, qreal& minLeadDist, qreal& leadSpee
     }
     // The player is a car on the road too. Rivals used to ignore it and drove straight into its back whenever it was
     // slower (on every climb, for example), which looked like the player crashing by itself.
-    if (qAbs(m_player.x - npc.x) < 0.22) {
+    if (qAbs(m_player.x - npc.x) < 0.30) { // wider than for rivals: the player straddles lanes and cuts in
         const qreal dist = m_player.worldZ - npc.worldZ;
         if (dist > 0 && dist < minLeadDist) {
             minLeadDist = dist;
@@ -1460,13 +1463,17 @@ void GameEngine::updateRivalSpeed(NPCCar& npc, qreal minLeadDist, qreal leadSpee
     qreal relDist = npc.worldZ - m_player.worldZ;
     if (relDist < -250.0 && !npc.hasFinished) {
         // Trailing rivals slipstream and attempt to counter-attack at near top speed
-        targetRaceSpeed = qBound(165.0, m_player.speed * 0.98, topSpeed);
+        targetRaceSpeed = qBound(qMin(165.0, m_player.speed + 20.0), m_player.speed * 0.98, topSpeed);
     }
     if (npc.aiState == RIVAL_RECOVER) {
         npc.aiTimer -= dt;
         targetRaceSpeed = qMin(targetRaceSpeed, npc.cornerTarget * 0.88);
         // Running wide: drift towards the nearer road edge until the car is back under control.
-        npc.x = qBound(-1.12, npc.x + ((npc.x >= 0) ? 0.25 : -0.25) * dt, 1.12);
+        {
+            const qreal oldX = npc.x;
+            npc.x = qBound(-1.12, npc.x + ((npc.x >= 0) ? 0.25 : -0.25) * dt, 1.12);
+            keepClearOfPlayer(npc, oldX);
+        }
         if (npc.aiTimer <= 0) npc.aiState = RIVAL_CRUISE;
     }
 
@@ -1502,6 +1509,54 @@ void GameEngine::updateRivalSpeed(NPCCar& npc, qreal minLeadDist, qreal leadSpee
             npc.speed -= 28.0 * dt;
         }
     }
+
+    // Hard backstop against rear-ending the player: whatever the state above decided, never let the closing speed exceed
+    // what braking can absorb in the room left (the player's car is 280 units long).
+    if (qAbs(m_player.x - npc.x) < 0.30) {
+        const qreal g = m_player.worldZ - npc.worldZ - 280.0;
+        const qreal c = npc.speed - m_player.speed;
+        if (g >= 0.0 && c > 0.0) { // already overlapping (g < 0): the contact response handles it
+            const qreal need = 8.61 * c * c / qMax(g, 1.0); // km/h per second
+            if (need > 140.0) {
+                npc.speed = qMax(0.0, npc.speed - qMin(need, 400.0) * dt);
+                npc.isBraking = true;
+            }
+            if (g < 60.0) npc.speed = qMin(npc.speed, qMax(0.0, m_player.speed));
+        }
+    }
+}
+
+// Every other car, rivals and the player, that would be in the way of rival `rivalIndex` moving into lane `cand`.
+bool GameEngine::laneClear(int rivalIndex, int cand) const {
+    const NPCCar& npc = m_traffic[rivalIndex];
+    const qreal candX = kLaneCoords[qBound(0, cand, 3)];
+    auto blocks = [&](qreal ox, qreal oTargetX, qreal oz, qreal ov, qreal lateralLimit, bool useTarget) {
+        const qreal lat = useTarget ? qMin(qAbs(ox - candX), qAbs(oTargetX - candX)) : qAbs(ox - candX);
+        if (lat >= lateralLimit) return false;
+        const qreal d = oz - npc.worldZ;
+        const qreal behindWindow = 450.0 + 12.0 * qMax(0.0, ov - npc.speed); // a faster car behind needs more room
+        const qreal aheadWindow = 450.0 + 6.0 * qMax(0.0, npc.speed - ov);
+        return d > -behindWindow && d < aheadWindow;
+    };
+    for (int k = 0; k < m_traffic.size(); ++k) {
+        if (k == rivalIndex) continue;
+        const NPCCar& o = m_traffic[k];
+        if (blocks(o.x, o.targetX, o.worldZ, o.speed, 0.40, true)) return false;
+    }
+    return !blocks(m_player.x, m_player.x, m_player.worldZ, m_player.speed, 0.45, false);
+}
+
+// Last line of defence: a rival never moves sideways into the player's keep-out zone (the move is stopped, and an unsafe
+// lane change is called off), so a sideswipe cannot be the rival's doing.
+void GameEngine::keepClearOfPlayer(NPCCar& npc, qreal oldX) {
+    if (qAbs(npc.worldZ - m_player.worldZ) >= 300.0) return;
+    const qreal px = m_player.x;
+    const qreal newDist = qAbs(npc.x - px), oldDist = qAbs(oldX - px);
+    if (newDist >= 0.20 || newDist >= oldDist) return;
+    npc.x = (oldDist >= 0.20) ? px + (oldX >= px ? 1.0 : -1.0) * 0.20 : oldX;
+    npc.assignedLane = npc.laneFrom;
+    npc.targetX = kLaneCoords[qBound(0, npc.laneFrom, 3)];
+    if (npc.isCrashing) npc.lateralVelocity = 0.0;
 }
 
 // Lane decisions: overtake when blocked and the next lane is clear (with a commit timer, so cars never flicker between
@@ -1513,14 +1568,16 @@ void GameEngine::updateRivalLane(int rivalIndex, NPCCar& npc, qreal minLeadDist,
     // Defend: a faster car right behind, in my lane, and I am the aggressive type.
     if (!npc.defendedThisStraight && !npc.inCorner && npc.aggression > 0.5) {
         const qreal behind = npc.worldZ - m_player.worldZ; // positive: the player is behind me
-        if (behind > 60.0 && behind < 260.0 && qAbs(m_player.x - npc.x) < 0.6 && m_player.speed > npc.speed) {
+        const qreal closing = m_player.speed - npc.speed;
+        if (behind > 500.0 + 10.0 * closing && behind < 1100.0 && qAbs(m_player.x - npc.x) < 0.6 && closing > 0.0 && closing <= 25.0) {
             int lane = 0;
             for (int l = 1; l < 4; ++l) {
                 if (qAbs(kLaneCoords[l] - m_player.x) < qAbs(kLaneCoords[lane] - m_player.x)) lane = l;
             }
-            if (lane != npc.assignedLane && qAbs(lane - npc.assignedLane) <= 1) {
+            if (lane != npc.assignedLane && qAbs(lane - npc.assignedLane) <= 1 && laneClear(rivalIndex, lane)) {
                 npc.defendedThisStraight = true;
                 npc.laneChangeTimer = 0;
+                npc.laneFrom = npc.assignedLane;
                 npc.assignedLane = lane;
                 npc.targetX = kLaneCoords[lane];
                 if (npc.aiState != RIVAL_RECOVER) npc.aiState = RIVAL_DEFEND;
@@ -1535,20 +1592,14 @@ void GameEngine::updateRivalLane(int rivalIndex, NPCCar& npc, qreal minLeadDist,
         int bestLane = curLane;
         for (int cand = 0; cand < 4; ++cand) {
             if (cand == curLane || qAbs(cand - curLane) > 1) continue;
-            bool clear = true;
-            for (int k = 0; k < m_traffic.size(); ++k) {
-                if (k == rivalIndex) continue;
-                if (qAbs(m_traffic[k].x - kLaneCoords[cand]) < 0.22 && qAbs(m_traffic[k].worldZ - npc.worldZ) < 260.0) {
-                    clear = false;
-                    break;
-                }
-            }
+            const bool clear = laneClear(rivalIndex, cand);
             if (clear) {
                 bestLane = cand;
                 break;
             }
         }
         if (bestLane != curLane && npc.aiState != RIVAL_RECOVER) npc.aiState = RIVAL_OVERTAKE;
+        if (bestLane != curLane) npc.laneFrom = curLane;
         npc.assignedLane = bestLane;
         npc.targetX = kLaneCoords[bestLane];
     }
@@ -1573,7 +1624,9 @@ void GameEngine::advanceRival(NPCCar& npc, qreal dt) {
     npc.blinkerTimer += dt;
     npc.blinkerFlash = (fmod(npc.blinkerTimer, 0.28) < 0.14);
     if (qAbs(npc.x - npc.targetX) > 0.02) {
+        const qreal oldX = npc.x;
         npc.x += (npc.targetX - npc.x) * 2.8 * dt;
+        keepClearOfPlayer(npc, oldX);
         if (!npc.hazardLights) {
             npc.turnLeft = (npc.targetX < npc.x);
             npc.turnRight = (npc.targetX > npc.x);

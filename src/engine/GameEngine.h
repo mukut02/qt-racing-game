@@ -38,6 +38,7 @@ struct NPCCar {
     qreal targetX = 0; // For lane changes
     qreal speed = 100; // km/h
     qreal maxSpeed = 130;
+    int laneFrom = 0; // lane the current lane change started from (so an unsafe change can be aborted)
     int assignedLane = 0; // 0: Far Left (Oncoming), 1: Mid Left, 2: Mid Right, 3: Far Right
     bool isOncoming = false;
     bool isSideLanePacer = false;
@@ -472,6 +473,8 @@ private:
     void updateRivalSpeed(NPCCar& npc, qreal minLeadDist, qreal leadSpeed, qreal dt);
     void updateRivalLane(int rivalIndex, NPCCar& npc, qreal minLeadDist, qreal dt);
     void advanceRival(NPCCar& npc, qreal dt);
+    bool laneClear(int rivalIndex, int cand) const;
+    void keepClearOfPlayer(NPCCar& npc, qreal oldX);
     bool checkPlayerFinish();
     void updateStandings();
     void awardRaceReward();
