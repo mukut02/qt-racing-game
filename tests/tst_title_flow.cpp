@@ -219,6 +219,40 @@ private slots:
         QVERIFY(w.getEngine().isPaused());
     }
 
+    // ---------------- G3: home menu on the UI kit
+    void homeMenuNavigatesToSettingsAndBackAndGarage() {
+        GameWindow w;
+        w.resize(1280, 720);
+        w.show();
+        pump(200);
+        QTest::keyClick(&w, Qt::Key_Return); // title -> home
+        pump(100);
+        QVERIFY(w.isHomeOpen());
+        for (int i = 0; i < 3; ++i) QTest::keyClick(&w, Qt::Key_Down); // SETTINGS
+        QTest::keyClick(&w, Qt::Key_Return);
+        QVERIFY(w.isHomeOpen()); // a sub-screen, still the kit
+        QVERIFY(w.grab().toImage().width() > 0);
+        QTest::keyClick(&w, Qt::Key_Escape);
+        QTest::keyClick(&w, Qt::Key_Escape); // at the top level Esc changes nothing
+        QVERIFY(w.isHomeOpen());
+        QTest::keyClick(&w, Qt::Key_Up);
+        QTest::keyClick(&w, Qt::Key_Up);
+        QTest::keyClick(&w, Qt::Key_Return); // GARAGE hands over to the garage tab
+        QVERIFY(!w.isHomeOpen());
+        QVERIFY(w.isMainMenuShown());
+    }
+
+    void quitToMenuReturnsToTheHomeMenu() {
+        GameWindow w;
+        startRace(w);
+        QTest::keyClick(&w, Qt::Key_Escape);
+        pump(50);
+        for (int i = 0; i < 4; ++i) QTest::keyClick(&w, Qt::Key_Down);
+        QTest::keyClick(&w, Qt::Key_Return);
+        pump(100);
+        QVERIFY(w.isHomeOpen());
+    }
+
     // ---------------- G10: settings page changes units and post effects, and they persist
     void settingsUnitsAndPostFxToggleAndPersist() {
         QSettings().remove("gameplay/mph");

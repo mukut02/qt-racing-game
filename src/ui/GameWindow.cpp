@@ -344,6 +344,7 @@ void GameWindow::paintEvent(QPaintEvent* event) {
         qreal easedOpacity = clamped * clamped * (3.0 - 2.0 * clamped);
         painter.setOpacity(easedOpacity);
         renderMainMenuOverlay(painter);
+        if (m_homeOpen) renderHome(painter);
         painter.restore();
     }
 

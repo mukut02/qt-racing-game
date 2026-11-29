@@ -13,6 +13,7 @@
 #include "RasterRenderer.h"
 #include "AudioSynthesizer.h"
 #include "NetworkManager.h"
+#include "Widgets.h"
 
 class GameWindow : public QWidget {
     Q_OBJECT
@@ -35,6 +36,7 @@ public:
     }
     bool usesMph() const { return m_mph; }
     bool postFxOn() const { return m_postFx; }
+    bool isHomeOpen() const { return m_homeOpen; }
     bool isResultsOpen() const { return m_resultsOpen; }
     bool isPauseOpen() const { return m_pauseOpen; }
     bool isMainMenuShown() const { return m_showMainMenu; }
@@ -88,6 +90,13 @@ private:
     double m_benchSeconds = 0, m_benchElapsed = 0;
     QString m_benchPath;
     void benchmarkTick(double frameSeconds);
+    // Home menu on the UI kit (plan G3)
+    UiStack m_ui;
+    bool m_homeOpen = false;
+    void openHome();
+    std::unique_ptr<UiScreen> buildSettingsScreen();
+    std::unique_ptr<UiScreen> buildProfileScreen();
+    void renderHome(QPainter& p);
     // Results screen (plan G6)
     bool m_resultsOpen = false;
     bool m_mph = false, m_postFx = true; // Settings (plan G10), persisted in QSettings

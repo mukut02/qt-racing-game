@@ -519,9 +519,9 @@ docs/
 **Depends on:** G2, E1  **Files:** new `src/ui/Widgets.{h,cpp}`, `MainMenu.cpp`, `GarageTab.cpp`, `InputHandling.cpp`  **Size:** L
 - [x] *(`src/ui/Widgets.{h,cpp}`, 10 tests in `tst_ui_widgets`; nothing uses it yet, the screens migrate in the next boxes.)* Build a small retained-mode UI kit drawn with QPainter: `UiButton`, `UiList`, `UiSlider`, `UiToggle`, `UiTextField`, and a `UiScreen` stack (push and pop). Each widget has a rect, a focus state and an `onActivate` callback, and draws in the game's style.
 - [x] *(Implemented and tested in the kit; the gamepad mapping is G13.)* Navigation: arrows or WASD move focus, Enter or Space activates, Esc goes back. Mouse hover sets focus and click activates. Add a gamepad mapping later (**G13**).
-- [ ] Menu tree: **Play** (Quick Race · Career/Championship · Time Trial · Multiplayer) · **Garage** · **Settings** · **Profile** (sign in/out, stats, account actions from S7) · **Quit**.
-- [ ] Replace the 570-line hit-testing in `mousePressEvent` with widget dispatch. Delete the old code paths once each screen is migrated, one screen per commit.
-- [ ] Add focus sounds and activation sounds through the event hook (stubbed until **AU4**).
+- [ ] *(Partly: a kit-based Home menu with Quick Race, Race Setup, Garage, Settings, Profile and Quit replaces the first screen. Career and Time Trial wait on D6, and Profile has no password/delete actions until S7 UI.)* Menu tree: **Play** (Quick Race · Career/Championship · Time Trial · Multiplayer) · **Garage** · **Settings** · **Profile** (sign in/out, stats, account actions from S7) · **Quit**.
+- [ ] *(Only the Home menu uses the kit so far. Race Setup, Garage and the account overlay still use the old hit-testing; they migrate next, one per commit.)* Replace the 570-line hit-testing in `mousePressEvent` with widget dispatch. Delete the old code paths once each screen is migrated, one screen per commit.
+- [x] *(The kit calls a sound hook; the home menu plays short synthesized beeps for focus, activate and back. Real UI sounds are AU4.)* Add focus sounds and activation sounds through the event hook (stubbed until **AU4**).
 
 ### G4 Put developer toggles away
 **Depends on:** G3  **Files:** `InputHandling.cpp`, new `DebugOverlay`  **Size:** S

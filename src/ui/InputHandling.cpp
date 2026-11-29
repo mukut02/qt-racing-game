@@ -52,8 +52,14 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
             m_engine.resetPlayer(); // the attract race must not leak into the real one
             m_showMainMenu = true;
             m_menuOpacity = 0.0;
+            openHome();
             update();
         }
+        return;
+    }
+    if (m_homeOpen && m_showMainMenu && !m_isTransitioningToRace) {
+        m_ui.handleKey(event->key(), event->text());
+        update();
         return;
     }
     if (m_showMainMenu && (m_showAccountModal || !m_engine.getProfile().isLoggedIn)) {
@@ -376,6 +382,11 @@ void GameWindow::mousePressEvent(QMouseEvent* event) {
     QPoint pos = event->pos();
     m_mousePos = pos;
 
+    if (m_homeOpen && m_showMainMenu && !m_isTransitioningToRace) {
+        m_ui.mousePress(pos);
+        update();
+        return;
+    }
     if (m_showMainMenu && !m_isTransitioningToRace) {
         // If Account Login / Register Modal is active, handle its interactions exclusively
         if (m_showAccountModal || !m_engine.getProfile().isLoggedIn) {
@@ -961,6 +972,7 @@ void GameWindow::mouseReleaseEvent(QMouseEvent* event) {
 
 void GameWindow::mouseMoveEvent(QMouseEvent* event) {
     m_mousePos = event->pos();
+    if (m_homeOpen) m_ui.mouseMove(m_mousePos);
     if (!m_showMainMenu) {
         int w = width();
         int h = height();

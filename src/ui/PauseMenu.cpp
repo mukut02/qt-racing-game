@@ -58,6 +58,7 @@ void GameWindow::activatePauseItem(int index) {
             m_isTransitioningToRace = false;
             m_showMainMenu = true;
             m_menuOpacity = 1.0;
+            openHome();
             break;
     }
     update();
