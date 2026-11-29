@@ -979,6 +979,11 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
         }
     }
 
+    // The tail lights bloom over the finished car, much more when braking (a cached sprite per size, plan: visual polish).
+    for (int side = -1; side <= 1; side += 2) {
+        drawGlow(p, QPointF(side * W * 0.30, -70), QColor(255, 40, 40), player.isBraking ? 92 : 62, player.isBraking ? 0.95 : 0.7, engine.getTimeOfDay() == TIME_NIGHT);
+    }
+
     p.restore();
 }
 

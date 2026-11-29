@@ -1011,9 +1011,11 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
         }
 
         // 3D Wireframe Perspective Depth Grid along road edges when 3D Mode ([1]/[Z]) is ON
-        if (!isMirror && player.zBuffer3DMode && n >= 4 && n <= 65 && (n % 2 == 0)) {
-            int gAlpha = qBound(25, 165 - n * 2, 165);
-            p.setPen(QPen(QColor(0, 235, 255, gAlpha), 1.2));
+        // Kept as a faint hint of depth: only the nearer segments, every fourth line, fading out quickly, so the road
+        // texture stays the star instead of a cyan mesh.
+        if (!isMirror && player.zBuffer3DMode && n >= 4 && n <= 30 && (n % 4 == 0)) {
+            int gAlpha = qBound(6, 72 - n * 2, 72);
+            p.setPen(QPen(QColor(0, 235, 255, gAlpha), 1.0));
             p.drawLine(QPointF(s.p1.screenX - s.p1.screenW, s.p1.screenY - bank1),
                        QPointF(s.p1.screenX + s.p1.screenW, s.p1.screenY + bank1));
         }
@@ -1021,7 +1023,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
         // 3D AR Bumper Trajectory Rails & Passing-Gap Target Corridor on Road Surface ([3]/[F])
         if (!isMirror && player.arGuidesEnabled && n >= 6 && n <= 42) {
             if (n % 2 == 0) {
-                int railAlpha = qBound(45, 210 - n * 4, 210);
+                int railAlpha = qBound(30, 170 - n * 4, 170);
                 QColor railCol = (arMinLat < 0.165) ? QColor(255, 50, 60, railAlpha)
                                                     : (arMinLat < 0.27 ? QColor(255, 195, 35, railAlpha)
                                                                        : (player.slipstreamActive ? QColor(0, 240, 255, railAlpha)
@@ -1042,8 +1044,8 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
             // Sayanaditya's 3D AR Passing-Gap Target Corridor & Floating Gate in clearest overtaking lane
             if (n >= 12 && n <= 36) {
                 qreal gx = player.adasBestLaneX;
-                QColor gapFill(0, 245, 140, 52);
-                QColor gapEdge(0, 255, 155, 210);
+                QColor gapFill(0, 245, 140, 30);
+                QColor gapEdge(0, 255, 155, 150);
                 QPointF gapPoly[4] = {
                     QPointF(s.p1.screenX + s.p1.screenW * (gx - 0.18), s.p1.screenY),
                     QPointF(s.p2.screenX + s.p2.screenW * (gx - 0.18), s.p2.screenY),

@@ -31,9 +31,9 @@ void GameWindow::renderTitleOverlay(QPainter& p) {
 
     // Dim the race behind the title so the text reads, darker towards the edges.
     QLinearGradient shade(0, 0, 0, h);
-    shade.setColorAt(0.0, QColor(4, 8, 18, 190));
-    shade.setColorAt(0.5, QColor(4, 8, 18, 120));
-    shade.setColorAt(1.0, QColor(4, 8, 18, 200));
+    shade.setColorAt(0.0, QColor(4, 8, 18, 225));
+    shade.setColorAt(0.5, QColor(4, 8, 18, 175));
+    shade.setColorAt(1.0, QColor(4, 8, 18, 232));
     p.fillRect(rect(), shade);
 
     p.setRenderHint(QPainter::Antialiasing, true);

@@ -325,6 +325,7 @@ void GameWindow::paintEvent(QPaintEvent* event) {
         ho.postFx = m_postFx;
         ho.hudScale = m_hudScale;
         ho.cockpitPitch = m_cockpitPitch;
+        ho.hideHud = m_showTitle || m_homeOpen;
         ho.highContrast = m_highContrast;
         ho.colorBlind = m_colorBlind;
         ho.reducedMotion = m_reducedMotion;

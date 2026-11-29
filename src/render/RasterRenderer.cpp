@@ -64,9 +64,10 @@ void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int scr
         qreal shakeWorldX = 0;
         qreal shakeWorldY = 0;
         if (player.impactCameraShake > 0 && !m_hud.reducedMotion) {
-            qreal sMag = player.impactCameraShake * 28.0;
-            shakeWorldX = (fxRng().generateDouble() * 2.0 - 1.0) * sMag;
-            shakeWorldY = (fxRng().generateDouble() * 2.0 - 1.0) * sMag;
+            // A damped wobble instead of random jitter: it reads as a hit, not as noise, and never exceeds 10 px.
+            const qreal mag = qMin(10.0, player.impactCameraShake * 12.0);
+            shakeWorldX = std::sin(m_rainAnimTime * 41.0) * mag;
+            shakeWorldY = std::sin(m_rainAnimTime * 53.0 + 1.3) * mag * 0.7;
         }
         painter.translate(screenWidth / 2.0, screenHeight / 2.0);
         painter.rotate(player.roadBanking * 57.2958);
@@ -152,7 +153,7 @@ void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int scr
             renderAnimatedWipers(painter, engine, screenWidth, screenHeight, rollOffset, pitchOffset);
 
             // Windshield Holographic Head-Up Display (HUD)
-            renderWindshieldHolographicHUD(painter, engine, screenWidth, screenHeight, rollOffset, pitchOffset);
+            if (!m_hud.hideHud) renderWindshieldHolographicHUD(painter, engine, screenWidth, screenHeight, rollOffset, pitchOffset);
 
             renderSteeringWheel(painter, engine, screenWidth, screenHeight);
         }
@@ -171,6 +172,7 @@ void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int scr
         painter.restore();
     }
 
+    if (m_hud.hideHud) return;
     // Enable high-quality anti-aliasing specifically for HUD text and instruments
     painter.setRenderHint(QPainter::Antialiasing, true);
     const qreal hs = qBound(0.75, m_hud.hudScale, 1.5);
@@ -182,4 +184,37 @@ void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int scr
     } else {
         renderHUD(painter, engine, screenWidth, screenHeight);
     }
+}
+
+// A radial glow: the colour at the centre fading out smoothly. Sprites are built once per colour and radius.
+const QImage& RasterRenderer::glowSprite(const QColor& c, int radius) const {
+    const quint64 key = (quint64(c.rgba()) << 16) | quint64(radius);
+    auto it = m_glowCache.find(key);
+    if (it != m_glowCache.end()) return it.value();
+    QImage img(radius * 2, radius * 2, QImage::Format_ARGB32_Premultiplied);
+    img.fill(Qt::transparent);
+    QPainter g(&img);
+    QRadialGradient grad(radius, radius, radius);
+    QColor core = c, mid = c, edge = c;
+    core.setAlpha(230);
+    mid.setAlpha(70);
+    edge.setAlpha(0);
+    grad.setColorAt(0.0, core);
+    grad.setColorAt(0.35, mid);
+    grad.setColorAt(1.0, edge);
+    g.setPen(Qt::NoPen);
+    g.setBrush(grad);
+    g.drawEllipse(QPointF(radius, radius), radius, radius);
+    g.end();
+    return m_glowCache.insert(key, img).value();
+}
+
+void RasterRenderer::drawGlow(QPainter& p, const QPointF& centre, const QColor& c, int radius, qreal strength, bool additive) const {
+    if (radius < 2 || strength <= 0.0) return;
+    p.save();
+    // Additive light for dark scenes; ordinary blending when the background is already bright (adding would clip to white)
+    p.setCompositionMode(additive ? QPainter::CompositionMode_Plus : QPainter::CompositionMode_SourceOver);
+    p.setOpacity(qBound(0.0, strength, 1.0));
+    p.drawImage(QPointF(centre.x() - radius, centre.y() - radius), glowSprite(c, radius));
+    p.restore();
 }

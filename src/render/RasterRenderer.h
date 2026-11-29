@@ -1,6 +1,7 @@
 #ifndef RASTERRENDERER_H
 #define RASTERRENDERER_H
 
+#include <QHash>
 #include "GameEngine.h"
 #include "RasterAssets.h"
 #include <QPainter>
@@ -22,6 +23,7 @@ public:
         bool highContrast = false;  // solid panel backgrounds
         bool colorBlind = false;    // blue / yellow / orange instead of green / amber / red, plus shapes
         bool reducedMotion = false; // no camera shake, speed streaks or flashes
+        bool hideHud = false;       // title and menus: the game world behind them has no HUD text
         qreal cockpitPitch = 0.06;  // first-person view tilt in screen heights: + looks down (horizon moves up). -0.04 .. 0.16
     };
     void setHudOptions(const HudOptions& o) { m_hud = o; }
@@ -32,10 +34,14 @@ public:
 
 private:
     HudOptions m_hud;
+    mutable QHash<quint64, QImage> m_glowCache;
     // Where the horizon sits on screen. In the cockpit view it follows the player's view tilt and looks down a little on
     // descents, so the road dropping away below the dash stays visible. Stateless: it depends only on the options and the
     // render player, so physics and determinism are untouched.
     qreal cameraHorizon(const GameEngine& engine, int h) const;
+    // Cached soft glow sprites, drawn additively: a light that blooms without building a gradient every frame.
+    const QImage& glowSprite(const QColor& c, int radius) const;
+    void drawGlow(QPainter& p, const QPointF& centre, const QColor& c, int radius, qreal strength, bool additive = true) const;
     void renderRainSpray(QPainter& p, const GameEngine& engine, int w, int h) const; // plan D9
     int shownSpeed(qreal kmh) const { return qRound(m_hud.mph ? kmh * 0.621371 : kmh); }
     // Good / warning / bad colours that stay apart under red-green colour blindness (Okabe-Ito blue, yellow, vermillion).
