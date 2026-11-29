@@ -33,6 +33,8 @@ public:
     bool broadcastPanelsShown() const {
         return m_broadcastOverride >= 0 ? m_broadcastOverride == 1 : const_cast<GameWindow*>(this)->m_engine.getPlayer().thirdPersonView;
     }
+    bool usesMph() const { return m_mph; }
+    bool postFxOn() const { return m_postFx; }
     bool isResultsOpen() const { return m_resultsOpen; }
     bool isPauseOpen() const { return m_pauseOpen; }
     bool isMainMenuShown() const { return m_showMainMenu; }
@@ -88,6 +90,7 @@ private:
     void benchmarkTick(double frameSeconds);
     // Results screen (plan G6)
     bool m_resultsOpen = false;
+    bool m_mph = false, m_postFx = true; // Settings (plan G10), persisted in QSettings
     int m_broadcastOverride = -1; // -1 follow the camera, 0 hide, 1 show (plan G8)
     qreal m_finishedFor = 0, m_resultsT = 0;
     int m_resultsTicks = 0;

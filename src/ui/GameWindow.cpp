@@ -1,4 +1,5 @@
 #include "GameWindow.h"
+#include <QSettings>
 #include <QCoreApplication>
 #include "Tuning.h"
 #include "FrameProfiler.h"
@@ -20,6 +21,8 @@ GameWindow::GameWindow(QWidget* parent)
     setMouseTracking(true);
     setAttribute(Qt::WA_OpaquePaintEvent, true);
     setAttribute(Qt::WA_NoSystemBackground, true);
+    m_mph = QSettings().value("gameplay/mph", false).toBool();
+    m_postFx = QSettings().value("graphics/postfx", true).toBool();
 
     // Initialize procedural raster assets
     RasterAssets::instance().initialize();
@@ -299,6 +302,8 @@ void GameWindow::paintEvent(QPaintEvent* event) {
         const bool chase = m_engine.getPlayer().thirdPersonView;
         ho.broadcastPanels = m_broadcastOverride >= 0 ? m_broadcastOverride == 1 : chase;
         ho.resultsOpen = m_resultsOpen;
+        ho.mph = m_mph;
+        ho.postFx = m_postFx;
         m_renderer.setHudOptions(ho);
     }
     if (pSize > 1 && (!m_showMainMenu || m_isTransitioningToRace)) {

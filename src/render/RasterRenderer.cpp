@@ -147,7 +147,7 @@ void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int scr
         renderSportPedals(painter, engine, screenWidth, screenHeight);
     }
 
-    renderPostFX(painter, engine, screenWidth, screenHeight);
+    if (m_hud.postFx) renderPostFX(painter, engine, screenWidth, screenHeight);
 
     if (player.crtScanlines) {
         painter.save();

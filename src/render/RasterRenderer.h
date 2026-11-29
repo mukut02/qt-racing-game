@@ -15,6 +15,8 @@ public:
     struct HudOptions {
         bool broadcastPanels = true; // standings tower and track map
         bool resultsOpen = false;    // the results screen replaces the old finish board
+        bool mph = false;            // speed units (plan G10)
+        bool postFx = true;          // vignette and grading overlay (plan G10)
     };
     void setHudOptions(const HudOptions& o) { m_hud = o; }
 
@@ -24,6 +26,8 @@ public:
 
 private:
     HudOptions m_hud;
+    int shownSpeed(qreal kmh) const { return qRound(m_hud.mph ? kmh * 0.621371 : kmh); }
+    const char* speedUnit() const { return m_hud.mph ? "MPH" : "KM/H"; }
     void renderBackdrop(QPainter& p, const GameEngine& engine, int w, int h);
     void renderApproachingMountains(QPainter& p, const GameEngine& engine, int w, int h, qreal horizonY);
     void renderRoad(QPainter& p, const GameEngine& engine, int w, int h, bool isMirror, qreal mirrorOffsetAngle = 0);

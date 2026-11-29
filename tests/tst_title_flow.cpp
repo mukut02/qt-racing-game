@@ -1,5 +1,6 @@
 #include <QFile>
 #include <QPixmap>
+#include <QSettings>
 #include <QtTest>
 
 #include "GameWindow.h"
@@ -216,6 +217,34 @@ private slots:
         pump(50);
         QVERIFY(w.isPauseOpen());
         QVERIFY(w.getEngine().isPaused());
+    }
+
+    // ---------------- G10: settings page changes units and post effects, and they persist
+    void settingsUnitsAndPostFxToggleAndPersist() {
+        QSettings().remove("gameplay/mph");
+        QSettings().remove("graphics/postfx");
+        {
+            GameWindow w;
+            startRace(w);
+            QVERIFY(!w.usesMph());
+            QTest::keyClick(&w, Qt::Key_Escape);
+            QTest::keyClick(&w, Qt::Key_Down);
+            QTest::keyClick(&w, Qt::Key_Down);
+            QTest::keyClick(&w, Qt::Key_Down); // SETTINGS
+            QTest::keyClick(&w, Qt::Key_Return);
+            for (int i = 0; i < 5; ++i) QTest::keyClick(&w, Qt::Key_Down); // SPEED UNITS
+            QTest::keyClick(&w, Qt::Key_Right);
+            QVERIFY(w.usesMph());
+            QTest::keyClick(&w, Qt::Key_Down); // POST EFFECTS
+            QTest::keyClick(&w, Qt::Key_Right);
+            QVERIFY(!w.postFxOn());
+            QVERIFY(w.grab().toImage().width() > 0);
+        }
+        GameWindow again; // a new window reads the saved values
+        QVERIFY(again.usesMph());
+        QVERIFY(!again.postFxOn());
+        QSettings().remove("gameplay/mph");
+        QSettings().remove("graphics/postfx");
     }
 
     // ---------------- G8: broadcast panels follow the camera and U toggles them

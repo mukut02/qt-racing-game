@@ -576,7 +576,7 @@ docs/
 - [ ] **Controls:** rebind any action ("press a key…"), detect conflicts, reset to defaults, persisted in `QSettings`.
 - [ ] **Audio:** master, music, engine and effects sliders (the mixer comes in **AU2**; the UI can come first).
 - [ ] **Graphics:** window mode, resolution and render scale, pixel preset, CRT, post-effects, draw distance (**R9**).
-- [ ] **Gameplay:** units (km/h or mph), assists, difficulty default, HUD scale.
+- [ ] *(Partly: speed units km/h or mph and a post-effects switch are on the pause-menu Settings page and persist in `QSettings`. Assists, default difficulty and HUD scale are left.)* **Gameplay:** units (km/h or mph), assists, difficulty default, HUD scale.
 - [ ] **Accessibility:** see **G15**.
 - [ ] Language: a placeholder until **G16**.
 

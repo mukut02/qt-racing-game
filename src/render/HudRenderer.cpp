@@ -1331,10 +1331,10 @@ void RasterRenderer::renderThirdPersonHUD(QPainter& p, const GameEngine& engine,
     p.setFont(QFont("Arial", 30, QFont::Bold));
     p.setPen(Qt::white);
     p.drawText(QRect(rightX, podRect.top() + 14, 100, 44), Qt::AlignRight | Qt::AlignVCenter,
-               QString::number((int)player.speed));
+               QString::number(shownSpeed(player.speed)));
     p.setFont(QFont("Arial", 8, QFont::Bold));
     p.setPen(QColor(228, 182, 86));
-    p.drawText(QRect(rightX + 104, podRect.top() + 30, 38, 20), Qt::AlignLeft | Qt::AlignVCenter, "KM/H");
+    p.drawText(QRect(rightX + 104, podRect.top() + 30, 38, 20), Qt::AlignLeft | Qt::AlignVCenter, speedUnit());
 
     // 10-Stage LED Shift Light Bar
     for (int i = 0; i < 10; ++i) {

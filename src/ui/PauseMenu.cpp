@@ -2,12 +2,14 @@
 #include <QFont>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QSettings>
 
 // Pause menu (plan G5): Esc during a race. Resume / Restart / Controls / Settings / Quit to menu.
 // In an online race the simulation keeps running (others are still racing); the menu says so.
 namespace {
 const char* kPauseItems[] = {"RESUME", "RESTART", "CONTROLS", "SETTINGS", "QUIT TO MENU"};
 constexpr int kPauseItemCount = 5;
+constexpr int kSettingsRows = 7; // four sliders, mute, speed units, post effects
 } // namespace
 
 bool GameWindow::pauseStopsTheSimulation() const {
@@ -72,9 +74,9 @@ bool GameWindow::handlePauseKey(QKeyEvent* e) {
         }
         if (m_pausePage == 2) { // Settings: four volume sliders and mute
             if (k == Qt::Key_Up)
-                m_settingsIndex = (m_settingsIndex + 4) % 5;
+                m_settingsIndex = (m_settingsIndex + kSettingsRows - 1) % kSettingsRows;
             else if (k == Qt::Key_Down)
-                m_settingsIndex = (m_settingsIndex + 1) % 5;
+                m_settingsIndex = (m_settingsIndex + 1) % kSettingsRows;
             else if (k == Qt::Key_Left || k == Qt::Key_Right || k == Qt::Key_Return || k == Qt::Key_Enter) {
                 MixerSettings m = m_audio.volumes();
                 const qreal d = (k == Qt::Key_Left) ? -0.1 : 0.1;
@@ -93,6 +95,14 @@ bool GameWindow::handlePauseKey(QKeyEvent* e) {
                         break;
                     case 4:
                         m.muted = !m.muted;
+                        break;
+                    case 5:
+                        m_mph = !m_mph;
+                        QSettings().setValue("gameplay/mph", m_mph);
+                        break;
+                    case 6:
+                        m_postFx = !m_postFx;
+                        QSettings().setValue("graphics/postfx", m_postFx);
                         break;
                 }
                 m_audio.setVolumes(m);
@@ -183,11 +193,11 @@ void GameWindow::renderPauseOverlay(QPainter& p) {
         p.drawText(QRect(0, height() - 60, w, 30), Qt::AlignCenter, "ESC to go back");
     } else {
         const MixerSettings& m = m_audio.volumes();
-        const char* names[5] = {"MASTER VOLUME", "MUSIC", "ENGINE", "EFFECTS", "MUTE ALL"};
+        const char* names[kSettingsRows] = {"MASTER VOLUME", "MUSIC", "ENGINE", "EFFECTS", "MUTE ALL", "SPEED UNITS", "POST EFFECTS"};
         const qreal values[4] = {m.master, m.music, m.engine, m.sfx};
         p.setFont(QFont("Arial", 13, QFont::Bold));
-        for (int i = 0; i < 5; ++i) {
-            const QRect r(width() / 2 - 230, height() / 3 + i * 56, 460, 44);
+        for (int i = 0; i < kSettingsRows; ++i) {
+            const QRect r(width() / 2 - 230, height() / 4 + i * 54, 460, 44);
             const bool sel = (i == m_settingsIndex);
             p.setBrush(sel ? QColor(0, 200, 235, 60) : QColor(20, 28, 42, 220));
             p.setPen(QPen(sel ? QColor(0, 235, 255) : QColor(70, 86, 110), 1.6));
@@ -199,7 +209,8 @@ void GameWindow::renderPauseOverlay(QPainter& p) {
                 p.fillRect(bar, QColor(36, 44, 60));
                 p.fillRect(QRect(bar.left(), bar.top(), qRound(bar.width() * values[i]), bar.height()), QColor(0, 220, 255));
             } else {
-                p.drawText(r.adjusted(0, 0, -20, 0), Qt::AlignRight | Qt::AlignVCenter, m.muted ? "ON" : "OFF");
+                const QString v = i == 4 ? (m.muted ? "ON" : "OFF") : i == 5 ? (m_mph ? "MPH" : "KM/H") : (m_postFx ? "ON" : "OFF");
+                p.drawText(r.adjusted(0, 0, -20, 0), Qt::AlignRight | Qt::AlignVCenter, v);
             }
         }
         p.setPen(QColor(140, 160, 185));

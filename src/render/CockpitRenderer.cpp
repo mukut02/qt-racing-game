@@ -251,10 +251,10 @@ void RasterRenderer::renderSidewaysPOV(QPainter& p, const GameEngine& engine, in
 
     p.setFont(QFont("Arial", 20, QFont::Bold));
     p.setPen(Qt::white);
-    p.drawText(hudX + 12, hudY + 54, QString::number(qRound(player.speed)));
+    p.drawText(hudX + 12, hudY + 54, QString::number(shownSpeed(player.speed)));
     p.setFont(QFont("Arial", 10, QFont::Bold));
     p.setPen(QColor(180, 185, 195));
-    p.drawText(hudX + 75, hudY + 54, "KM/H");
+    p.drawText(hudX + 75, hudY + 54, speedUnit());
 
     p.setPen(QColor(255, 210, 30));
     p.drawText(hudX + 130, hudY + 54, QString("GEAR %1").arg(player.gear));
@@ -342,12 +342,12 @@ void RasterRenderer::renderWindshieldHolographicHUD(QPainter& p, const GameEngin
     QFont spdFont("Arial", 22, QFont::Bold);
     p.setFont(spdFont);
     p.setPen(QColor(0, 240, 255));
-    p.drawText(QRect(hudX - 90, hudY - 22, 110, 32), Qt::AlignRight | Qt::AlignVCenter, QString("%1").arg((int)player.speed));
+    p.drawText(QRect(hudX - 90, hudY - 22, 110, 32), Qt::AlignRight | Qt::AlignVCenter, QString("%1").arg(shownSpeed(player.speed)));
 
     QFont unitFont("Arial", 8, QFont::Bold);
     p.setFont(unitFont);
     p.setPen(QColor(0, 200, 230, 180));
-    p.drawText(QRect(hudX + 26, hudY - 8, 45, 16), Qt::AlignLeft, "KM/H");
+    p.drawText(QRect(hudX + 26, hudY - 8, 45, 16), Qt::AlignLeft, speedUnit());
 
     // 3. Glowing Race Gear Badge
     QString gearStr;
