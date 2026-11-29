@@ -123,6 +123,38 @@ private slots:
         QVERIFY2(edge.red() > edge.blue() + 25, qPrintable(edge.name()));
     }
 
+    // In the air the camera rises with the car, in both views, and the picture still holds together.
+    void airborneViewsRender() {
+        for (bool third : {false, true}) {
+            auto render = [third](qreal height) {
+                GameWindow w;
+                w.skipOnboarding();
+                w.resize(1280, 720);
+                w.setShowMainMenu(false);
+                GameEngine& e = w.getEngine();
+                e.setTrackTheme(THEME_SUNSET_COAST);
+                e.setTimeOfDay(TIME_DAY);
+                e.setRaceMode(RaceMode::TimeTrial);
+                PlayerCar& p = e.getPlayerMutable();
+                p.thirdPersonView = third;
+                p.worldZ = 11200.0;
+                p.speed = 190.0;
+                p.airborne = height > 0;
+                p.airHeight = height;
+                p.landingShake = 0.0;
+                QPixmap px(1280, 720);
+                w.render(&px);
+                if (height > 0 && qEnvironmentVariableIsSet("APEX_SHOT_DIR")) px.save(QString("%1/view_air_%2.png").arg(qEnvironmentVariable("APEX_SHOT_DIR"), third ? "chase" : "cockpit"));
+                return px.toImage();
+            };
+            const QImage ground = render(0.0), air = render(380.0);
+            int diff = 0;
+            for (int y = 100; y < 600; y += 3)
+                for (int x = 0; x < 1280; x += 3) diff += (ground.pixel(x, y) != air.pixel(x, y));
+            QVERIFY2(diff > 2000, qPrintable(QString("%1 view: %2").arg(third ? "chase" : "cockpit").arg(diff)));
+        }
+    }
+
     // D7: the ghost shows up in the chase view as a see-through car.
     void ghostIsDrawn() {
         auto render = [](bool ghost) {
