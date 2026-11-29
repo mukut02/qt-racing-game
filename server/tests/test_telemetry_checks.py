@@ -89,7 +89,10 @@ async def test_repeat_offenders_are_kicked_with_1008(server):
         await guest.send({"type": "WS_TELEM", "id": 1, "z": 100, "x": 0.0, "s": 999})
     while True:
         hdr = await asyncio.wait_for(guest.reader.readexactly(2), 5)
-        payload = await guest.reader.readexactly(hdr[1] & 0x7F)
+        length = hdr[1] & 0x7F
+        if length == 126:                       # the room list can be longer than 125 bytes
+            length = struct.unpack("!H", await guest.reader.readexactly(2))[0]
+        payload = await guest.reader.readexactly(length)
         if hdr[0] == 0x88:
             assert struct.unpack("!H", payload[:2])[0] == 1008
             break

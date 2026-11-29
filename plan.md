@@ -762,40 +762,40 @@ docs/
 
 ### M4 Reconnects and clean disconnects
 **Depends on:** M2, S3  **Size:** M
-- [ ] A 15 s reconnect grace using the session token. The car is ghosted while disconnected.
-- [ ] Host leaves mid-race: on the relay or web path the server keeps the room alive. On LAN, show "Host left — race ended" and record results up to that point.
+- [ ] A 15 s reconnect grace using the session token. The car is ghosted while disconnected. *(Server side done; desktop client part not done. The web client does not use it yet. Browser rooms take `WS_RESUME_ROOM` with the `resumeToken` from join, and the relay holds a host's room for 15 s.)*
+- [ ] Host leaves mid-race: on the relay or web path the server keeps the room alive. On LAN, show "Host left — race ended" and record results up to that point. *(Server side done for the relay and web paths; desktop client part not done, which includes the LAN message.)*
 
 ### M5 Server-authoritative start and finish
 **Depends on:** M2, E3, S9  **Size:** M
-- [ ] The server picks the seed and the start time (server clock plus countdown) and broadcasts both. Clients align with a ping-measured clock offset.
-- [ ] The finish order is decided by the server from validated progress reports. Rewards for multiplayer races are computed from the server's result, not the client's claim.
+- [ ] The server picks the seed and the start time (server clock plus countdown) and broadcasts both. Clients align with a ping-measured clock offset. *(Server side done; desktop client part not done. The server sends `seed`, `startAt` and `serverTime`, and answers `WS_PING`. The clients do not align yet.)*
+- [ ] The finish order is decided by the server from validated progress reports. Rewards for multiplayer races are computed from the server's result, not the client's claim. *(Server side done; desktop client part not done. Browser races take their order and rewards from the server, through a save that carries `raceRecord.raceId`. The web client does not send that yet, so its claims are bounded but not replaced.)*
 
 ### M6 Lobby features
 **Depends on:** M2, G3  **Size:** M
-- [ ] Ready checks: the race starts when everyone is ready or the host forces it after a timer.
-- [ ] Host can kick, and ban by account for the room's lifetime.
-- [ ] Lobby chat with 200 characters max, rate limiting and HTML escaping on the web.
-- [ ] Spectator slots.
+- [ ] Ready checks: the race starts when everyone is ready or the host forces it after a timer. *(Server side done; desktop client part not done. `WS_READY_CHECK`, auto-start and host force are tested. The web lobby UI is not built.)*
+- [ ] Host can kick, and ban by account for the room's lifetime. *(Server side done; desktop client part not done. Guests can be kicked but not banned, because a guest has no account to ban.)*
+- [ ] Lobby chat with 200 characters max, rate limiting and HTML escaping on the web. *(Server side done; desktop client part not done. The server cuts to 200, strips control characters and rate-limits. HTML escaping on the web is not done.)*
+- [ ] Spectator slots. *(Server side done; desktop client part not done. Four slots, no racing rights, and not counted against the eight racers. The web lobby UI is not built.)*
 
 ### M7 Public room list
 **Depends on:** M6  **Size:** S
-- [ ] `GET /api/rooms` lists name, players/max, track, a protected 🔒 flag (the field already exists) and region. Show ping per room in the client.
-- [ ] Never include passwords or member identities beyond counts.
+- [ ] `GET /api/rooms` lists name, players/max, track, a protected 🔒 flag (the field already exists) and region. Show ping per room in the client. *(Server side done; desktop client part not done. Ping per room is client work and is not built.)*
+- [x] Never include passwords or member identities beyond counts.
 
 ### M8 Ratings and leaderboard
 **Depends on:** M5, S3  **Size:** M
-- [ ] Use Glicko-2 (or Elo) per account for multiplayer races only, updated by the server from authoritative results.
-- [ ] Paginated `GET /api/leaderboard?mode=&track=`, plus best laps from **D7**. Add a leaderboard screen in the Profile area.
+- [ ] Use Glicko-2 (or Elo) per account for multiplayer races only, updated by the server from authoritative results. *(Server side done for browser races. Desktop races are peer to peer and never reach the server, so they are not rated. That needs a desktop client part, not done.)*
+- [ ] Paginated `GET /api/leaderboard?mode=&track=`, plus best laps from **D7**. Add a leaderboard screen in the Profile area. *(Server side done: pagination, and best laps from `POST /api/best_lap`. The leaderboard screen is not built.)*
 
 ### M9 Cross-play parity
 **Depends on:** M2, E9  **Size:** S
-- [ ] Write a parity checklist: car IDs, track IDs, message fields, units.
-- [ ] Add an integration test: a scripted desktop client and a scripted WebSocket client join the same room and exchange telemetry.
+- [x] Write a parity checklist: car IDs, track IDs, message fields, units. *(`docs/parity.md`, checked against the data files and the finish line in both clients by `server/tests/test_parity.py`.)*
+- [x] Add an integration test: a scripted desktop client and a scripted WebSocket client join the same room and exchange telemetry. *(`server/tests/test_crossplay.py` runs one full race. The desktop side is a scripted desktop-protocol client, not the C++ client. A server bridge lets desktop clients join browser rooms.)*
 
 ### M10 Load test the relay
 **Depends on:** M3  **Files:** new `tools/loadtest.py`  **Size:** S
-- [ ] Use asyncio clients: 50 rooms × 8 players at 30 Hz telemetry for 5 minutes. Record CPU, memory, p50/p95/p99 relay latency and dropped messages.
-- [ ] Write the results to `docs/loadtest.md`, set targets (for example p95 under 50 ms on the Render instance size) and fix hotspots.
+- [ ] Use asyncio clients: 50 rooms × 8 players at 30 Hz telemetry for 5 minutes. Record CPU, memory, p50/p95/p99 relay latency and dropped messages. *(`tools/loadtest.py` is done, with `--rooms`, `--players`, `--hz` and `--seconds`. Only short local runs were made (10 × 4 for 20 s, 50 × 8 for 10 s). The 5-minute run was not done.)*
+- [x] Write the results to `docs/loadtest.md`, set targets (for example p95 under 50 ms on the Render instance size) and fix hotspots. *(Local short runs only, not the Render instance. The 10 × 4 run meets the targets. One local process is saturated at 50 × 8, so that p95 target is not shown here. Hotspots fixed: fan-out, room-list scope, unmasking.)*
 
 ---
 

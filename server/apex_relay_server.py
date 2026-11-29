@@ -31,6 +31,7 @@ import sqlite3
 import struct
 import sys
 import time
+import urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -181,8 +182,9 @@ LOCKOUT = LoginLockout()
 
 
 def reset_rate_limits():
-    global IP_LIMITER, USER_LIMITER, LOCKOUT
+    global IP_LIMITER, USER_LIMITER, LOCKOUT, CHAT_LIMITER, BEST_LAP_LIMITER
     IP_LIMITER, USER_LIMITER, LOCKOUT = TokenBuckets(), TokenBuckets(), LoginLockout()
+    CHAT_LIMITER, BEST_LAP_LIMITER = TokenBuckets(per_minute=CHAT_PER_MINUTE), TokenBuckets(per_minute=30)
 
 
 def client_ip(writer, headers: dict) -> str:
@@ -297,6 +299,16 @@ def as_str(value, max_len: int, default: str = "") -> str:
     return value.strip()[:max_len]
 
 
+def query_int(query: dict, key: str, default, lo: int, hi: int):
+    """An integer from a parsed query string, clamped to [lo, hi]. Missing gives `default`; malformed gives None."""
+    raw = (query.get(key) or [""])[0].strip()
+    if raw == "":
+        return default
+    if not re.fullmatch(r"-?\d{1,9}", raw):
+        return None
+    return min(hi, max(lo, int(raw)))
+
+
 # ============================================================================
 #  1. SQLITE DATABASE (apex_accounts.db) FOR USER ACCOUNTS & COINS
 # ============================================================================
@@ -359,8 +371,52 @@ def _migration_4_race_history_index(conn):
     conn.execute("CREATE INDEX IF NOT EXISTS idx_race_history_user ON race_history (username, played_at)")
 
 
+def _migration_5_multiplayer(conn):
+    """Server-decided multiplayer placings (claimed once by save_profile), Glicko-2 ratings and best laps."""
+    conn.execute("""
+        CREATE TABLE mp_results (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            race_id TEXT NOT NULL,
+            username TEXT NOT NULL COLLATE NOCASE,
+            position INTEGER NOT NULL,
+            payout INTEGER NOT NULL,
+            mode TEXT NOT NULL,
+            track INTEGER NOT NULL,
+            car_id INTEGER NOT NULL,
+            claimed INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL,
+            UNIQUE (race_id, username)
+        );
+    """)
+    conn.execute("""
+        CREATE TABLE mp_ratings (
+            username TEXT NOT NULL COLLATE NOCASE,
+            mode TEXT NOT NULL,
+            rating REAL NOT NULL,
+            rd REAL NOT NULL,
+            volatility REAL NOT NULL,
+            races INTEGER NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (username, mode)
+        );
+    """)
+    conn.execute("""
+        CREATE TABLE best_laps (
+            username TEXT NOT NULL COLLATE NOCASE,
+            mode TEXT NOT NULL,
+            track INTEGER NOT NULL,
+            car_id INTEGER NOT NULL,
+            lap_ms INTEGER NOT NULL,
+            set_at TEXT NOT NULL,
+            PRIMARY KEY (username, mode, track, car_id)
+        );
+    """)
+    conn.execute("CREATE INDEX idx_best_laps_track ON best_laps (mode, track, lap_ms)")
+
+
 # Ordered list: MIGRATIONS[i] upgrades the schema from version i to i + 1. Append only, never edit.
-MIGRATIONS = [_migration_1_base_schema, _migration_2_sessions, _migration_3_recovery_codes, _migration_4_race_history_index]
+MIGRATIONS = [_migration_1_base_schema, _migration_2_sessions, _migration_3_recovery_codes,
+              _migration_4_race_history_index, _migration_5_multiplayer]
 _MIGRATED_PATHS = set()
 
 
@@ -629,13 +685,17 @@ def _valid_new_password(pw) -> bool:
 
 
 def db_delete_account(token: str, password: str) -> dict:
-    """Deletes the account, its sessions and its race history. Needs a valid token AND the current password."""
+    """Deletes the account, its sessions, race history, multiplayer results, ratings and best laps. Needs a valid
+    token AND the current password."""
     conn = get_db()
     try:
         row = authenticate_token(conn, token)
         if row is None or not isinstance(password, str) or not verify_password(row, password):
             return {"ok": False, "error": "Unauthorized"}
         conn.execute("DELETE FROM race_history WHERE username = ? COLLATE NOCASE", (row["username"],))
+        conn.execute("DELETE FROM mp_results WHERE username = ? COLLATE NOCASE", (row["username"],))
+        conn.execute("DELETE FROM mp_ratings WHERE username = ? COLLATE NOCASE", (row["username"],))
+        conn.execute("DELETE FROM best_laps WHERE username = ? COLLATE NOCASE", (row["username"],))
         conn.execute("DELETE FROM sessions WHERE username = ? COLLATE NOCASE", (row["username"],))
         conn.execute("DELETE FROM users WHERE id = ?", (row["id"],))
         conn.commit()
@@ -792,6 +852,100 @@ def db_login_user(username: str, password: str):
         conn.close()
 
 
+# ----------------------------------------------------------------------------
+#  Multiplayer results, ratings and best laps (plans M5, M8). All of this is written by the server only.
+# ----------------------------------------------------------------------------
+def db_username_for_token(token: str):
+    """The account behind a session token (sliding expiry applies, as for every other request), or None."""
+    conn = get_db()
+    try:
+        row = authenticate_token(conn, token)
+        conn.commit()
+        return row["username"] if row else None
+    finally:
+        conn.close()
+
+
+def claim_multiplayer_result(conn, race_id: str, username: str):
+    """Returns the server's placing for this account in that race, once. None if there is none or it was claimed."""
+    row = conn.execute("SELECT * FROM mp_results WHERE race_id = ? AND username = ? COLLATE NOCASE AND claimed = 0",
+                       (race_id, username)).fetchone()
+    if row is None:
+        return None
+    conn.execute("UPDATE mp_results SET claimed = 1 WHERE id = ?", (row["id"],))
+    return row
+
+
+def track_ids() -> set:
+    return {t["id"] for t in load_data("tracks")["tracks"]}
+
+
+def car_ids() -> set:
+    return {c["id"] for c in load_data("cars")["cars"]}
+
+
+def db_submit_best_lap(token: str, mode, track, car_id, lap_ms) -> dict:
+    """Best lap per account, track, mode and car. Checked like the other submissions: a session, an owned car, a known
+    mode and track, and a lap no faster than the physics allows (min_finish_ms) and no slower than 30 minutes."""
+    if mode not in ROOM_MODES:
+        return {"ok": False, "error": "Unknown mode"}
+    track = as_int(track, 0, 31, -1)
+    car = as_int(car_id, 0, 31, -1)
+    lap = as_int(lap_ms, min_finish_ms(), 1_800_000, -1)
+    if track not in track_ids() or car not in car_ids() or lap < 0:
+        return {"ok": False, "error": "Lap rejected: track, car or time is out of range"}
+    conn = get_db()
+    try:
+        row = authenticate_token(conn, token)
+        if row is None:
+            return {"ok": False, "error": "Unauthorized"}
+        if not (row["owned_cars"] >> car) & 1:
+            return {"ok": False, "error": "Car not owned"}
+        allowed, retry = BEST_LAP_LIMITER.allow("lap:" + row["username"].lower())
+        if not allowed:
+            return {"ok": False, "error": f"Too many laps. Try again in {retry} s.", "retryAfter": retry}
+        conn.execute("""
+            INSERT INTO best_laps (username, mode, track, car_id, lap_ms, set_at) VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(username, mode, track, car_id) DO UPDATE SET
+                set_at = CASE WHEN excluded.lap_ms < best_laps.lap_ms THEN excluded.set_at ELSE best_laps.set_at END,
+                lap_ms = MIN(excluded.lap_ms, best_laps.lap_ms)
+        """, (row["username"], mode, track, car, lap, _now().isoformat()))
+        best = conn.execute("SELECT lap_ms FROM best_laps WHERE username = ? COLLATE NOCASE AND mode = ? AND track = ? "
+                            "AND car_id = ?", (row["username"], mode, track, car)).fetchone()["lap_ms"]
+        conn.commit()
+        return {"ok": True, "bestMs": best, "submittedMs": lap}
+    finally:
+        conn.close()
+
+
+def db_leaderboard(mode: str, track, page: int, page_size: int) -> dict:
+    """Without a track: the Glicko-2 rating ladder for the mode. With a track: each account's best lap there."""
+    offset = (page - 1) * page_size
+    conn = get_db()
+    try:
+        if track is None:
+            total = conn.execute("SELECT COUNT(*) AS n FROM mp_ratings WHERE mode = ?", (mode,)).fetchone()["n"]
+            rows = conn.execute("SELECT username, rating, rd, races FROM mp_ratings WHERE mode = ? "
+                                "ORDER BY rating DESC, username COLLATE NOCASE ASC LIMIT ? OFFSET ?",
+                                (mode, page_size, offset)).fetchall()
+            entries = [{"rank": offset + i + 1, "username": r["username"], "rating": round(r["rating"]),
+                        "rd": round(r["rd"]), "races": r["races"]} for i, r in enumerate(rows)]
+            kind = "rating"
+        else:
+            total = conn.execute("SELECT COUNT(*) AS n FROM (SELECT username FROM best_laps WHERE mode = ? AND track = ? "
+                                 "GROUP BY username)", (mode, track)).fetchone()["n"]
+            rows = conn.execute("SELECT username, MIN(lap_ms) AS lap_ms FROM best_laps WHERE mode = ? AND track = ? "
+                                "GROUP BY username ORDER BY lap_ms ASC, username COLLATE NOCASE ASC LIMIT ? OFFSET ?",
+                                (mode, track, page_size, offset)).fetchall()
+            entries = [{"rank": offset + i + 1, "username": r["username"], "lapMs": r["lap_ms"]}
+                       for i, r in enumerate(rows)]
+            kind = "best_laps"
+    finally:
+        conn.close()
+    return {"ok": True, "kind": kind, "mode": mode, "track": track, "page": page, "pageSize": page_size,
+            "total": total, "entries": entries}
+
+
 # Prices and payouts come from data/*.json, the same files the desktop game embeds and the web client fetches.
 def data_dir() -> str:
     """APEX_DATA_DIR overrides it; the default is ../data next to the server folder."""
@@ -884,10 +1038,22 @@ def db_save_profile(data: dict, token: str = None):
 
         rr = data.get("raceRecord")
         has_race = isinstance(rr, dict)
-        position = as_int(rr.get("position"), 1, 99, 99) if has_race else 0
-        ceiling = race_reward_ceiling(position, row) if has_race else 0
-        if has_race and ceiling == 0:
-            has_race = False     # claimed too soon after the previous race: nothing about it is accepted (no coins, stats or history)
+        mp = None
+        if has_race and isinstance(rr.get("raceId"), str) and rr.get("raceId"):
+            # A multiplayer race: the placing and payout are the server's own, stored when the race ended (plan M5).
+            # The client's position and coins are ignored. An unknown, foreign or already claimed race is not accepted.
+            mp = claim_multiplayer_result(conn, rr["raceId"][:32], row["username"])
+            if mp is None:
+                has_race = False
+        if has_race and mp is None:
+            position = as_int(rr.get("position"), 1, 99, 99)
+            ceiling = race_reward_ceiling(position, row)
+            if ceiling == 0:
+                has_race = False     # claimed too soon after the previous race: nothing about it is accepted (no coins, stats or history)
+        elif mp is not None:
+            position, ceiling = mp["position"], mp["payout"]
+        else:
+            position, ceiling = 0, 0
 
         req_oc = as_int(data.get("ownedCars"), 0, 0xFFFFFFFF, row["owned_cars"]) | 1
         req_oe = as_int(data.get("ownedEngines"), 0, 0xFFFFFFFF, row["owned_engines"]) | 1
@@ -933,20 +1099,116 @@ def db_save_profile(data: dict, token: str = None):
             conn.execute("""
                 INSERT INTO race_history (username, position, coins_earned, car_id, engine_id, played_at)
                 VALUES (?, ?, ?, ?, ?, ?)
-            """, (row["username"], position, max(0, min(as_int(rr.get("coinsEarned"), 0, 2_000_000_000, 0), ceiling)),
-                  as_int(rr.get("carId"), 0, 31, sc), as_int(rr.get("engineId"), 0, 31, se), now))
+            """, (row["username"], position,
+                  ceiling if mp is not None else max(0, min(as_int(rr.get("coinsEarned"), 0, 2_000_000_000, 0), ceiling)),
+                  mp["car_id"] if mp is not None else as_int(rr.get("carId"), 0, 31, sc),
+                  as_int(rr.get("engineId"), 0, 31, se), now))
         conn.commit()
         return {"ok": True}
     finally:
         conn.close()
 
 
+# ----------------------------------------------------------------------------
+#  Glicko-2 ratings (plan M8). Multiplayer only; the rating update uses the server's finishing order.
+#  Reference: Glickman (2013), http://www.glicko.net/glicko/glicko2.pdf
+# ----------------------------------------------------------------------------
+GLICKO_DEFAULT_RATING = 1500.0
+GLICKO_DEFAULT_RD = 350.0
+GLICKO_DEFAULT_VOL = 0.06
+GLICKO_TAU = 0.5                 # system constant: how fast volatility may change (0.3 to 1.2 is the usual range)
+GLICKO_SCALE = 173.7178          # Glicko-2 scale factor
+_GLICKO_EPS = 1e-6
+
+
+def _glicko_g(phi: float) -> float:
+    return 1.0 / math.sqrt(1.0 + 3.0 * phi * phi / (math.pi * math.pi))
+
+
+def _glicko_e(mu: float, mu_j: float, phi_j: float) -> float:
+    return 1.0 / (1.0 + math.exp(-_glicko_g(phi_j) * (mu - mu_j)))
+
+
+def glicko_update(rating: float, rd: float, volatility: float, results) -> tuple:
+    """One rating period. `results` is a list of (opponent_rating, opponent_rd, score) with score 1, 0.5 or 0.
+    Returns the new (rating, rd, volatility). An empty list only grows the RD (time passed without games)."""
+    mu = (rating - GLICKO_DEFAULT_RATING) / GLICKO_SCALE
+    phi = rd / GLICKO_SCALE
+    if not results:
+        phi_star = math.sqrt(phi * phi + volatility * volatility)
+        return GLICKO_DEFAULT_RATING + GLICKO_SCALE * mu, GLICKO_SCALE * phi_star, volatility
+
+    v_inv = 0.0
+    delta_sum = 0.0
+    for opp_rating, opp_rd, score in results:
+        mu_j = (opp_rating - GLICKO_DEFAULT_RATING) / GLICKO_SCALE
+        phi_j = opp_rd / GLICKO_SCALE
+        g = _glicko_g(phi_j)
+        e = _glicko_e(mu, mu_j, phi_j)
+        v_inv += g * g * e * (1.0 - e)
+        delta_sum += g * (score - e)
+    v = 1.0 / v_inv
+    delta = v * delta_sum
+
+    # Step 5: find the new volatility with the Illinois method (Glickman's algorithm).
+    a = math.log(volatility * volatility)
+
+    def f(x: float) -> float:
+        ex = math.exp(x)
+        num = ex * (delta * delta - phi * phi - v - ex)
+        den = 2.0 * (phi * phi + v + ex) ** 2
+        return num / den - (x - a) / (GLICKO_TAU * GLICKO_TAU)
+
+    big_a = a
+    if delta * delta > phi * phi + v:
+        big_b = math.log(delta * delta - phi * phi - v)
+    else:
+        k = 1
+        while f(a - k * GLICKO_TAU) < 0:
+            k += 1
+        big_b = a - k * GLICKO_TAU
+    f_a, f_b = f(big_a), f(big_b)
+    while abs(big_b - big_a) > _GLICKO_EPS:
+        big_c = big_a + (big_a - big_b) * f_a / (f_b - f_a)
+        f_c = f(big_c)
+        if f_c * f_b <= 0:
+            big_a, f_a = big_b, f_b
+        else:
+            f_a = f_a / 2.0
+        big_b, f_b = big_c, f_c
+    new_volatility = math.exp(big_a / 2.0)
+
+    phi_star = math.sqrt(phi * phi + new_volatility * new_volatility)
+    new_phi = 1.0 / math.sqrt(1.0 / (phi_star * phi_star) + 1.0 / v)
+    new_mu = mu + new_phi * new_phi * delta_sum
+    return GLICKO_DEFAULT_RATING + GLICKO_SCALE * new_mu, GLICKO_SCALE * new_phi, new_volatility
+
+
+def rate_race(entries: list) -> dict:
+    """Pairwise scoring for one finished race. `entries` is a list of dicts with keys
+    'key' (any hashable), 'position' (1 = winner), 'rating', 'rd', 'volatility'. Every pair of entries is one game:
+    the better finisher scores 1, the worse 0. Returns {key: (rating, rd, volatility)} for every entry.
+    All opponents use their ratings from before the race, so the order of entries does not matter."""
+    out = {}
+    for me in entries:
+        results = []
+        for other in entries:
+            if other is me:
+                continue
+            if me["position"] < other["position"]:
+                score = 1.0
+            elif me["position"] > other["position"]:
+                score = 0.0
+            else:
+                score = 0.5
+            results.append((other["rating"], other["rd"], score))
+        out[me["key"]] = glicko_update(me["rating"], me["rd"], me["volatility"], results)
+    return out
+
+
 # ============================================================================
 #  2. RFC-6455 BROWSER WEBSOCKET FRAME HELPERS & MULTIPLAYER ROOM MANAGER
 # ============================================================================
-WS_ROOMS = {}        # roomId -> {"password": str, "theme": int, "tod": int, "members": {peerId: {"writer": w, "name": str, "car": int, "ready": bool}}}
-WS_CLIENTS = set()   # all connected browser WS writers
-WS_CLIENT_ROOM = {}  # writer -> (roomId, peerId)
 
 
 def ws_encode_text(text: str) -> bytes:
@@ -1002,10 +1264,13 @@ async def ws_read_frame(reader: asyncio.StreamReader):
     if length > MAX_WS_FRAME:
         raise WsProtocolError(1009, "frame too large")
     mask_key = await reader.readexactly(4) if masked else None
-    data = bytearray(await reader.readexactly(length))
-    if masked and mask_key:
-        for i in range(length):
-            data[i] ^= mask_key[i & 3]
+    data = await reader.readexactly(length)
+    if masked and mask_key and length:
+        # XOR the whole payload at once. A per-byte Python loop here was the hottest code in the relay (plan M10).
+        keystream = (mask_key * (length // 4 + 1))[:length]
+        data = (int.from_bytes(data, "big") ^ int.from_bytes(keystream, "big")).to_bytes(length, "big")
+    else:
+        data = bytes(data)
     if opcode == 0x8:  # Close
         return None
     if opcode == 0x9:  # Ping
@@ -1015,50 +1280,596 @@ async def ws_read_frame(reader: asyncio.StreamReader):
     return ("OTHER", bytes(data))
 
 
+# ----------------------------------------------------------------------------
+#  Multiplayer rooms (plans M4 to M8)
+#  Racer ids are 0 (the host, until it migrates) to 7. Spectators use ids 100 to 103.
+#  Reconnects: a member whose socket drops keeps its seat for RECONNECT_GRACE_SECONDS. Its car is ghosted
+#  (WS_PEER_STATE connected=false) and it can come back with the resume token it was given (WS_RESUME_ROOM).
+#  Race authority: the server picks the seed and the start time, measures each finish with its own clock, and
+#  sends the results. Rewards and ratings come only from those results.
+# ----------------------------------------------------------------------------
+RECONNECT_GRACE_SECONDS = 15.0
+RACERS_MAX = 8
+SPECTATOR_IDS = (100, 101, 102, 103)
+ROOM_MODES = ("classic", "timeTrial", "elimination")
+FINISH_Z = 48000                 # finishLineZ in src/engine/GameEngine.h and totalTrackZ in web/index.html
+COUNTDOWN_SECONDS = 3.5
+RACE_MAX_SECONDS = 1800          # a race nobody finishes is ended after this long (checked by race_sweep_loop)
+READY_CHECK_RANGE = (5.0, 120.0)
+CHAT_MAX_CHARS = 200
+CHAT_PER_MINUTE = 20
+WALL = time.time                 # epoch seconds; tests replace this with a fake clock
+CHAT_LIMITER = TokenBuckets(per_minute=CHAT_PER_MINUTE)
+BEST_LAP_LIMITER = TokenBuckets(per_minute=30)
+
+WS_ROOMS = {}        # roomId -> room dict (see new_ws_room)
+WS_CLIENTS = set()   # all connected browser WS writers
+WS_CLIENT_ROOM = {}  # writer -> (roomId, peerId)
+
+
+def region_name() -> str:
+    return os.environ.get("APEX_REGION", "global")[:16] or "global"
+
+
+def as_float(value, lo: float, hi: float, default: float) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value or value < lo or value > hi:
+        return default
+    return float(value)
+
+
+def epoch_ms(seconds: float) -> int:
+    return int(round(seconds * 1000))
+
+
+def min_finish_ms() -> int:
+    """Quickest legal lap: the fastest car at the telemetry tolerance covering FINISH_Z (same formula as S9)."""
+    return int(math.ceil(FINISH_Z / max_world_units_per_second(max_car_speed_kmh() * SPEED_TOLERANCE) * 1000))
+
+
+def new_member(writer, name: str, car: int, role: str, username=None, ready: bool = False) -> dict:
+    return {"writer": writer, "name": name, "car": car, "ready": ready, "role": role, "username": username,
+            "connected": True, "resume_hash": "", "grace_gen": 0, "strikes": 0, "last_strike": -1e9, "telem": None}
+
+
+def new_ws_room(password_hash: str, name: str, theme: int, tod: int, mode: str, difficulty: int) -> dict:
+    return {"password": password_hash, "name": name, "theme": theme, "tod": tod, "mode": mode,
+            "difficulty": difficulty, "host": 0, "members": {}, "bans": set(), "race": None, "ready_check": None}
+
+
+def issue_resume_token(member: dict) -> str:
+    token = secrets.token_urlsafe(24)
+    member["resume_hash"] = hash_token(token)      # only the hash is kept, like account session tokens
+    return token
+
+
+def room_racers(room: dict) -> list:
+    return [pid for pid, m in room["members"].items() if m["role"] == "player"]
+
+
+def roster_of(room: dict) -> list:
+    return [{"id": pid, "name": m["name"], "car": m["car"], "ready": m["ready"], "role": m["role"],
+             "connected": m["connected"]} for pid, m in room["members"].items()]
+
+
+WS_MAX_BACKLOG = 1 << 20      # bytes a browser may fall behind before it is dropped (a slow reader must not stall the room)
+
+
+async def ws_fanout(writers: list, obj: dict):
+    """Sends one message to many sockets. The JSON and the frame are built once, and no send waits on a slow reader:
+    a socket more than WS_MAX_BACKLOG behind is dropped, the way a dead socket is."""
+    if not writers:
+        return
+    frame = ws_encode_text(json.dumps(obj, separators=(",", ":")))
+    for w in writers:
+        try:
+            w.write(frame)
+            transport = getattr(w, "transport", None)
+            if transport is not None and transport.get_write_buffer_size() > WS_MAX_BACKLOG:
+                log_event("slow_client_dropped", level=logging.WARNING)
+                transport.abort()
+        except Exception:
+            pass
+
+
+async def room_send(room: dict, obj: dict, exclude=None):
+    # A ghost (writer None) has no socket to write to.
+    await ws_fanout([m["writer"] for pid, m in list(room["members"].items())
+                     if pid != exclude and m["writer"] is not None], obj)
+
+
+def all_connected_racers_ready(room: dict) -> bool:
+    racers = [m for m in room["members"].values() if m["role"] == "player" and m["connected"]]
+    return bool(racers) and all(m["ready"] for m in racers)
+
+
+async def username_for(token):
+    """Account behind a session token, or None for guests and for tokens that are not valid."""
+    if not isinstance(token, str) or not token:
+        return None
+    return await asyncio.to_thread(db_username_for_token, token)
+
+
+def ws_room_entry(rid: str, room: dict) -> dict:
+    """What the public lobby may show: counts, the track and the lock. No identities and never the password hash."""
+    racers = len(room_racers(room))
+    return {"roomId": rid, "name": room.get("name") or rid, "players": racers, "max": RACERS_MAX,
+            "spectators": len(room["members"]) - racers, "track": room["theme"], "locked": bool(room["password"]),
+            "protected": bool(room["password"]), "region": region_name()}
+
+
+def public_room_list() -> list:
+    rooms = []
+    for rid, room in WS_ROOMS.items():
+        host = room["members"].get(room["host"])
+        if host is not None and host["connected"]:
+            rooms.append(ws_room_entry(rid, room))
+    for rid, r in ROOMS.items():                      # desktop rooms (relay); the beacon holds only public fields
+        if rid in WS_ROOMS or r.get("writer") is None:
+            continue
+        beacon = r.get("beacon") or {}
+        locked = bool(beacon.get("protected"))
+        rooms.append({"roomId": rid, "name": rid, "players": as_int(beacon.get("players"), 0, RACERS_MAX, 1),
+                      "max": RACERS_MAX, "spectators": 0, "track": as_int(beacon.get("track"), 0, 31, 0),
+                      "locked": locked, "protected": locked, "region": region_name()})
+    return rooms
+
+
+async def send_room_snapshot(writer):
+    """One copy of the room list to a single connection (a lobby subscriber, or a player who has just joined)."""
+    await ws_fanout([writer], {"type": "WS_ROOM_LIST", "rooms": public_room_list()})
+
+
 async def broadcast_ws_room_list():
-    room_list = []
-    for rid, r in list(WS_ROOMS.items()):
-        room_list.append({
-            "roomId": rid,
-            "players": len(r["members"]),
-            "max": 8,
-            "protected": bool(r["password"])
-        })
-    # Also include any desktop TCP rooms
-    for rid, r in list(ROOMS.items()):
-        if rid not in WS_ROOMS:
-            room_list.append({
-                "roomId": rid,
-                "players": r.get("beacon", {}).get("players", 1),
-                "max": 8,
-                "protected": bool(r.get("beacon", {}).get("protected", False))
-            })
-    msg = {"type": "WS_ROOM_LIST", "rooms": room_list}
-    for w in list(WS_CLIENTS):
-        await ws_send_json(w, msg)
+    """The lobby list goes to connections that are not in a room. Players in a room do not need it, and sending it to
+    them makes the cost grow with rooms times connections."""
+    lobby = [w for w in WS_CLIENTS if w not in WS_CLIENT_ROOM]
+    await ws_fanout(lobby, {"type": "WS_ROOM_LIST", "rooms": public_room_list()})
 
 
-async def cleanup_ws_client(writer: asyncio.StreamWriter):
+async def remove_ws_member(rid: str, room: dict, pid: int, reason: str = "left"):
+    member = room["members"].pop(pid, None)
+    if member is None:
+        return
+    if member["writer"] is not None and WS_CLIENT_ROOM.get(member["writer"]) == (rid, pid):
+        WS_CLIENT_ROOM.pop(member["writer"], None)
+    if not room["members"]:
+        if WS_ROOMS.get(rid) is room:
+            WS_ROOMS.pop(rid, None)
+        log_event("room_closed", room=rid)
+        await broadcast_ws_room_list()
+        return
+    await room_send(room, {"type": "WS_PEER_LEFT", "id": pid, "name": member["name"], "reason": reason})
+    if pid == room["host"]:
+        connected = [p for p, m in room["members"].items() if m["connected"]]
+        room["host"] = min(connected or list(room["members"]))
+        log_event("host_migrated", room=rid, host=room["host"])
+        await room_send(room, {"type": "WS_HOST_CHANGED", "id": room["host"]})
+    await finish_race_if_done(rid, room)
+    await broadcast_ws_room_list()
+
+
+async def hold_ws_member(rid: str, room: dict, pid: int):
+    member = room["members"][pid]
+    member["writer"] = None
+    member["connected"] = False
+    member["grace_gen"] += 1
+    await room_send(room, {"type": "WS_PEER_STATE", "id": pid, "connected": False,
+                           "graceSeconds": RECONNECT_GRACE_SECONDS})
+    log_event("member_ghosted", room=rid, peer=pid, grace_s=RECONNECT_GRACE_SECONDS)
+    asyncio.get_running_loop().create_task(_grace_expiry(rid, room, pid, member["grace_gen"]))
+    await broadcast_ws_room_list()
+
+
+async def _grace_expiry(rid: str, room: dict, pid: int, gen: int):
+    await asyncio.sleep(RECONNECT_GRACE_SECONDS)
+    member = room["members"].get(pid)
+    if member is None or member["connected"] or member["grace_gen"] != gen or WS_ROOMS.get(rid) is not room:
+        return                                       # came back, or the room has gone
+    log_event("reconnect_expired", room=rid, peer=pid)
+    try:
+        await remove_ws_member(rid, room, pid, reason="timeout")
+    except Exception as exc:                         # a failed send must not leave the task dangling
+        log_event("grace_expiry_failed", level=logging.ERROR, error=type(exc).__name__)
+
+
+async def cleanup_ws_client(writer, hold: bool = False):
+    """Forget a browser socket. With hold=True (the socket dropped) the seat is kept for the grace period."""
     WS_CLIENTS.discard(writer)
     info = WS_CLIENT_ROOM.pop(writer, None)
+    if info:
+        rid, pid = info
+        room = WS_ROOMS.get(rid)
+        member = room["members"].get(pid) if room else None
+        if member is not None and member["writer"] is writer:
+            if hold and any(p != pid for p in room["members"]):
+                await hold_ws_member(rid, room, pid)
+                return
+            await remove_ws_member(rid, room, pid, reason="left")
+    await broadcast_ws_room_list()
+
+
+# ---- race authority (M5) ---------------------------------------------------
+async def start_ws_race(rid: str, room: dict, duration: float):
+    now = WALL()
+    racers = room_racers(room)
+    race = {
+        "id": secrets.token_hex(8),
+        "seed": secrets.randbelow(2 ** 31 - 1) + 1,          # the server picks the seed
+        "start_at": now + duration,
+        "started": now,
+        "racers": set(racers),
+        "names": {p: room["members"][p]["name"] for p in racers},
+        "usernames": {p: room["members"][p]["username"] for p in racers},
+        "cars": {p: room["members"][p]["car"] for p in racers},
+        "progress": {},
+        "finish": {},
+        "done": False,
+    }
+    room["race"] = race
+    room["ready_check"] = None
+    log_event("race_start", room=rid, race=race["id"], racers=len(racers))
+    await room_send(room, {"type": "WS_COUNTDOWN", "duration": duration, "raceId": race["id"],
+                           "seed": race["seed"], "serverTime": epoch_ms(now),
+                           "startAt": epoch_ms(race["start_at"]), "theme": room["theme"], "tod": room["tod"],
+                           "mode": room["mode"]})
+
+
+async def record_progress(rid: str, room: dict, pid: int, obj: dict):
+    race = room.get("race")
+    if race is None or race["done"] or pid not in race["racers"]:
+        return
+    now = WALL()
+    if now < race["start_at"] - 0.25:                     # a claim before the green light is not progress
+        return
+    z = float(obj["z"])
+    race["progress"][pid] = max(race["progress"].get(pid, 0.0), z)
+    if z >= FINISH_Z and pid not in race["finish"]:
+        elapsed_ms = (now - race["start_at"]) * 1000.0
+        if elapsed_ms < min_finish_ms():
+            log_event("cheat_flag", level=logging.WARNING, room=rid, peer=pid, reason="finish_too_fast")
+            return
+        race["finish"][pid] = elapsed_ms                  # the server's own clock decides the finish order
+        await room_send(room, {"type": "WS_FINISH", "id": pid, "timeMs": round(elapsed_ms)})
+    await finish_race_if_done(rid, room)
+
+
+async def finish_race_if_done(rid: str, room: dict):
+    race = room.get("race")
+    if race is None or race["done"]:
+        return
+    pending = [p for p in race["racers"] if p in room["members"] and p not in race["finish"]]
+    if pending and WALL() - race["started"] < RACE_MAX_SECONDS:
+        return
+    await end_race(rid, room)
+
+
+def mp_payout(position: int, mode: str, difficulty: int, eco: dict) -> int:
+    """Server-side payout for a multiplayer placing: the same table and multipliers as the economy file."""
+    pays = eco["basePayouts"]
+    base = pays[position - 1] if 1 <= position <= len(pays) else eco["defaultPayout"]
+    mults = eco["difficultyMultipliers"]
+    diff = mults[difficulty] if 0 <= difficulty < len(mults) else mults[0]
+    mode_mult = eco.get("modeMultipliers", {}).get(mode, 1.0)
+    return max(1, math.ceil((base + eco["cleanRaceBonus"]) * diff * eco["multiplayerMultiplier"] * mode_mult))
+
+
+def record_multiplayer_race(race_id: str, mode: str, track: int, difficulty: int, entries: list):
+    """Stores each account's placing and payout (claimed later by db_save_profile) and updates Glicko-2 ratings.
+    Each entry: key, username (or None for a guest), position, car, rating inputs come from the database."""
+    eco = economy()
+    conn = get_db()
+    try:
+        now = _now().isoformat()
+        accounts = [e for e in entries if e["username"]]
+        for e in accounts:
+            e["payout"] = mp_payout(e["position"], mode, difficulty, eco)
+            conn.execute("INSERT OR IGNORE INTO mp_results (race_id, username, position, payout, mode, track, car_id, "
+                         "claimed, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)",
+                         (race_id, e["username"], e["position"], e["payout"], mode, track, e["car"], now))
+        if len(entries) >= 2 and accounts:
+            inputs = []
+            for e in entries:
+                row = None
+                if e["username"]:
+                    row = conn.execute("SELECT rating, rd, volatility FROM mp_ratings WHERE username = ? COLLATE NOCASE "
+                                       "AND mode = ?", (e["username"], mode)).fetchone()
+                rating, rd, vol = ((row["rating"], row["rd"], row["volatility"]) if row
+                                   else (GLICKO_DEFAULT_RATING, GLICKO_DEFAULT_RD, GLICKO_DEFAULT_VOL))
+                inputs.append({"key": e["key"], "position": e["position"], "rating": rating, "rd": rd,
+                               "volatility": vol})
+            updated = rate_race(inputs)                    # every opponent is read before the race, not after
+            for e in accounts:
+                r, rd, vol = updated[e["key"]]
+                conn.execute("INSERT INTO mp_ratings (username, mode, rating, rd, volatility, races, updated_at) "
+                             "VALUES (?, ?, ?, ?, ?, 1, ?) ON CONFLICT(username, mode) DO UPDATE SET "
+                             "rating = excluded.rating, rd = excluded.rd, volatility = excluded.volatility, "
+                             "races = mp_ratings.races + 1, updated_at = excluded.updated_at",
+                             (e["username"], mode, r, rd, vol, now))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+async def end_race(rid: str, room: dict):
+    race = room["race"]
+    race["done"] = True
+    room["race"] = None
+    finished = sorted(race["finish"], key=lambda p: (race["finish"][p], p))
+    dnf = sorted((p for p in race["racers"] if p not in race["finish"]),
+                 key=lambda p: (-race["progress"].get(p, 0.0), p))
+    results, entries = [], []
+    for place, pid in enumerate(finished + dnf, start=1):
+        results.append({"id": pid, "name": race["names"][pid], "position": place,
+                        "timeMs": round(race["finish"][pid]) if pid in race["finish"] else None})
+        entries.append({"key": pid, "username": race["usernames"][pid], "position": place, "car": race["cars"][pid]})
+    log_event("race_end", room=rid, race=race["id"], finishers=len(finished), racers=len(race["racers"]))
+    await room_send(room, {"type": "WS_RACE_RESULT", "raceId": race["id"], "mode": room["mode"],
+                           "track": room["theme"], "results": results})
+    try:
+        await asyncio.to_thread(record_multiplayer_race, race["id"], room["mode"], room["theme"],
+                                room["difficulty"], entries)
+    except Exception as exc:
+        log_event("race_record_failed", level=logging.ERROR, race=race["id"], error=type(exc).__name__)
+
+
+async def race_sweep_loop(interval: float = 5.0):
+    """Ends races that are stuck (for example, a racer who stays connected but never finishes)."""
+    while True:
+        await asyncio.sleep(interval)
+        for rid, room in list(WS_ROOMS.items()):
+            try:
+                await finish_race_if_done(rid, room)
+            except Exception as exc:
+                log_event("race_sweep_failed", level=logging.ERROR, error=type(exc).__name__)
+
+
+# ---- lobby (M6) --------------------------------------------------------------
+def clean_chat_text(text) -> str:
+    """Plain text only: control characters become spaces and the text is cut to CHAT_MAX_CHARS. The web client must
+    still escape it before inserting it into the DOM (plan M6)."""
+    if not isinstance(text, str):
+        return ""
+    return re.sub(r"[\x00-\x1f\x7f]", " ", text).strip()[:CHAT_MAX_CHARS]
+
+
+async def handle_ws_message(writer, obj: dict):
+    """Applies one browser message. Raises WsProtocolError to close the socket."""
+    mtype = obj.get("type", "")
+    if mtype == "WS_SUBSCRIBE_LOBBY":
+        await send_room_snapshot(writer)
+        return
+
+    if mtype == "WS_PING":                                       # clock alignment (plan M5)
+        t = obj.get("t") if isinstance(obj.get("t"), (int, float)) and not isinstance(obj.get("t"), bool) else None
+        await ws_send_json(writer, {"type": "WS_PONG", "t": t, "serverTime": epoch_ms(WALL())})
+        return
+
+    if mtype == "WS_HOST_ROOM":
+        if as_int(obj.get("v"), 0, 1000, 0) != PROTOCOL_VERSION:
+            await ws_send_json(writer, version_mismatch_reply("WS_", as_int(obj.get("v"), 0, 1000, 0)))
+            return
+        rid = as_str(obj.get("roomId"), 24, "APEX-101").upper() or "APEX-101"
+        pwd = as_str(obj.get("password"), 28)
+        name = as_str(obj.get("name"), 22, "HostDriver") or "HostDriver"
+        car = as_int(obj.get("car"), 0, 31, 0)
+        theme = as_int(obj.get("theme"), 0, 31, 0)
+        tod = as_int(obj.get("tod"), 0, 31, 1)
+        mode = obj.get("mode") if obj.get("mode") in ROOM_MODES else "classic"
+        difficulty = as_int(obj.get("difficulty"), 0, 2, 0)
+        display = as_str(obj.get("roomName"), 24) or rid
+        username = await username_for(obj.get("token"))         # awaits happen before the checks below
+        pw_hash = await asyncio.to_thread(hash_room_password, rid, pwd)
+        existing = WS_ROOMS.get(rid)
+        if existing is not None and existing["members"]:          # hosted, or held for its host during the grace period
+            await ws_send_json(writer, {"type": "WS_AUTH_FAILED", "reason": f"Room '{rid}' is already hosted"})
+            return
+        await cleanup_ws_client(writer)
+        host = new_member(writer, name, car, "player", username, ready=True)
+        room = new_ws_room(pw_hash, display, theme, tod, mode, difficulty)
+        room["members"][0] = host
+        WS_ROOMS[rid] = room
+        WS_CLIENT_ROOM[writer] = (rid, 0)
+        WS_CLIENTS.add(writer)
+        log_event("room_create", room=rid, protected=bool(pwd))
+        await ws_send_json(writer, {"type": "WS_HOST_OK", "roomId": rid, "resumeToken": issue_resume_token(host)})
+        await send_room_snapshot(writer)
+        await broadcast_ws_room_list()
+        return
+
+    if mtype == "WS_JOIN_ROOM":
+        if as_int(obj.get("v"), 0, 1000, 0) != PROTOCOL_VERSION:
+            await ws_send_json(writer, version_mismatch_reply("WS_", as_int(obj.get("v"), 0, 1000, 0)))
+            return
+        rid = as_str(obj.get("roomId"), 24, "APEX-101").upper() or "APEX-101"
+        pwd = as_str(obj.get("password"), 28)
+        name = as_str(obj.get("name"), 22, "Driver") or "Driver"
+        car = as_int(obj.get("car"), 0, 31, 0)
+        spectator = obj.get("spectator") is True
+        username = await username_for(obj.get("token"))
+        room = WS_ROOMS.get(rid)
+        if not room:
+            await ws_send_json(writer, {"type": "WS_AUTH_FAILED", "reason": f"Room '{rid}' does not exist"})
+            return
+        if not await asyncio.to_thread(room_password_ok, room["password"], rid, pwd):
+            await ws_send_json(writer, {"type": "WS_AUTH_FAILED", "reason": "Incorrect Room Passkey"})
+            return
+        if username and username.lower() in room["bans"]:
+            await ws_send_json(writer, {"type": "WS_AUTH_FAILED", "reason": "You are banned from this room"})
+            return
+        if spectator:
+            free = [i for i in SPECTATOR_IDS if i not in room["members"]]
+            if not free:
+                await ws_send_json(writer, {"type": "WS_AUTH_FAILED", "reason": "No spectator slots left (4/4)"})
+                return
+            pid, role = free[0], "spectator"
+        else:
+            if len(room_racers(room)) >= RACERS_MAX:
+                await ws_send_json(writer, {"type": "WS_AUTH_FAILED", "reason": "Room is full (8/8 drivers)"})
+                return
+            pid, role = next(i for i in range(0, RACERS_MAX) if i not in room["members"]), "player"
+        await cleanup_ws_client(writer)
+        member = new_member(writer, name, car, role, username)
+        resume = issue_resume_token(member)
+        room["members"][pid] = member
+        WS_CLIENT_ROOM[writer] = (rid, pid)
+        WS_CLIENTS.add(writer)
+        log_event("room_join", room=rid, peer=pid, role=role)
+        await ws_send_json(writer, {
+            "type": "WS_WELCOME", "roomId": rid, "assignedId": pid, "role": role, "theme": room["theme"],
+            "tod": room["tod"], "mode": room["mode"], "host": room["host"], "resumeToken": resume,
+            "roster": roster_of(room)})
+        await room_send(room, {"type": "WS_PEER_JOINED", "id": pid, "name": name, "car": car, "role": role},
+                        exclude=pid)
+        await send_room_snapshot(writer)
+        await broadcast_ws_room_list()
+        return
+
+    if mtype == "WS_RESUME_ROOM":
+        if as_int(obj.get("v"), 0, 1000, 0) != PROTOCOL_VERSION:
+            await ws_send_json(writer, version_mismatch_reply("WS_", as_int(obj.get("v"), 0, 1000, 0)))
+            return
+        rid = as_str(obj.get("roomId"), 24).upper()
+        token = obj.get("resumeToken")
+        room = WS_ROOMS.get(rid)
+        match = None
+        if room and isinstance(token, str) and token:
+            want = hash_token(token)
+            for pid, m in room["members"].items():
+                if not m["connected"] and m["resume_hash"] and hmac.compare_digest(m["resume_hash"], want):
+                    match = pid
+                    break
+        if match is None:
+            await ws_send_json(writer, {"type": "WS_RESUME_FAILED", "reason": "Session expired: the seat was released"})
+            return
+        await cleanup_ws_client(writer)
+        member = room["members"][match]
+        member["writer"] = writer
+        member["connected"] = True
+        member["grace_gen"] += 1                          # cancels the pending expiry
+        WS_CLIENT_ROOM[writer] = (rid, match)
+        WS_CLIENTS.add(writer)
+        log_event("member_resumed", room=rid, peer=match)
+        await ws_send_json(writer, {"type": "WS_RESUMED", "roomId": rid, "assignedId": match,
+                                    "role": member["role"], "theme": room["theme"], "tod": room["tod"],
+                                    "mode": room["mode"], "host": room["host"], "roster": roster_of(room)})
+        await room_send(room, {"type": "WS_PEER_STATE", "id": match, "connected": True}, exclude=match)
+        await broadcast_ws_room_list()
+        return
+
+    if mtype == "WS_LEAVE_ROOM":
+        await cleanup_ws_client(writer)
+        WS_CLIENTS.add(writer)
+        return
+
+    info = WS_CLIENT_ROOM.get(writer)
     if not info:
         return
     rid, pid = info
     room = WS_ROOMS.get(rid)
-    if not room:
+    member = room["members"].get(pid) if room else None
+    if member is None or member["writer"] is not writer:
         return
-    member = room["members"].pop(pid, None)
-    if not room["members"] or pid == 0:
-        WS_ROOMS.pop(rid, None)
-    else:
-        for m in list(room["members"].values()):
-            await ws_send_json(m["writer"], {"type": "WS_PEER_LEFT", "id": pid, "name": member["name"] if member else ""})
-    await broadcast_ws_room_list()
+    is_host = pid == room["host"]
+
+    if mtype == "WS_READY" and member["role"] == "player":
+        member["ready"] = bool(obj.get("ready", False))
+        await room_send(room, {"type": "WS_READY", "id": pid, "ready": member["ready"]})
+        if room["ready_check"] and room["race"] is None and all_connected_racers_ready(room):
+            await start_ws_race(rid, room, COUNTDOWN_SECONDS)
+        return
+
+    if mtype == "WS_CAR_SYNC" and member["role"] == "player":
+        member["car"] = as_int(obj.get("car"), 0, 31, 0)
+        await room_send(room, {"type": "WS_CAR_SYNC", "id": pid, "car": member["car"]})
+        return
+
+    if mtype == "WS_TRACK_SYNC" and is_host:
+        room["theme"] = as_int(obj.get("theme"), 0, 31, room["theme"])
+        room["tod"] = as_int(obj.get("tod"), 0, 31, room["tod"])
+        await room_send(room, {"type": "WS_TRACK_SYNC", "theme": room["theme"], "tod": room["tod"]})
+        return
+
+    if mtype == "WS_READY_CHECK" and is_host:
+        seconds = as_float(obj.get("timeout"), READY_CHECK_RANGE[0], READY_CHECK_RANGE[1], 30.0)
+        deadline = WALL() + seconds
+        room["ready_check"] = {"deadline": deadline}
+        for p, m in room["members"].items():
+            m["ready"] = p == pid
+        await room_send(room, {"type": "WS_READY_CHECK", "timeout": seconds, "deadline": epoch_ms(deadline)})
+        for p, m in room["members"].items():
+            await room_send(room, {"type": "WS_READY", "id": p, "ready": m["ready"]})
+        return
+
+    if mtype == "WS_START_RACE" and is_host:
+        if room["race"] is not None:
+            await ws_send_json(writer, {"type": "WS_RACE_REFUSED", "reason": "race_in_progress"})
+            return
+        rc = room["ready_check"]
+        if rc and not all_connected_racers_ready(room) and WALL() < rc["deadline"]:
+            await ws_send_json(writer, {"type": "WS_RACE_REFUSED", "reason": "not_everyone_ready",
+                                        "deadline": epoch_ms(rc["deadline"])})
+            return
+        await start_ws_race(rid, room, as_float(obj.get("duration"), 0.0, 10.0, COUNTDOWN_SECONDS))
+        return
+
+    if mtype in ("WS_KICK", "WS_BAN") and is_host:
+        target = as_int(obj.get("id"), 1, 999, -1)
+        victim = room["members"].get(target)
+        if victim is None or target == pid:
+            return
+        reason = "kicked"
+        if mtype == "WS_BAN":
+            if victim["username"]:
+                room["bans"].add(victim["username"].lower())
+                reason = "banned"
+            else:
+                await ws_send_json(writer, {"type": "WS_NOTICE", "reason": "guest_cannot_be_banned"})
+        log_event("member_removed", room=rid, peer=target, reason=reason)
+        if victim["writer"] is not None:
+            await ws_send_json(victim["writer"], {"type": "WS_KICKED", "reason": reason})
+            victim_writer = victim["writer"]
+            victim["writer"] = None
+            WS_CLIENT_ROOM.pop(victim_writer, None)
+            victim_writer.close()
+        await remove_ws_member(rid, room, target, reason=reason)
+        return
+
+    if mtype == "WS_CHAT":
+        text = clean_chat_text(obj.get("text"))
+        if not text:
+            return
+        ok, retry = CHAT_LIMITER.allow(f"chat:{rid}:{pid}:{id(writer)}")
+        if not ok:
+            await ws_send_json(writer, {"type": "WS_CHAT_REJECTED", "reason": "rate_limited", "retryAfter": retry})
+            return
+        await room_send(room, {"type": "WS_CHAT", "id": pid, "name": member["name"], "text": text})
+        return
+
+    if mtype == "WS_TELEM" and member["role"] == "player":
+        obj = {**obj, "id": pid}                         # the server, not the client, says whose car this is
+        reason = check_telemetry(member, obj)
+        if reason:
+            now = CLOCK()
+            if now - member.get("last_strike", -1e9) > STRIKE_FORGIVE_SECONDS:
+                member["strikes"] = 0
+            member["strikes"] = member.get("strikes", 0) + 1
+            member["last_strike"] = now
+            log_event("cheat_flag", level=logging.WARNING, room=rid, peer=pid, reason=reason, strikes=member["strikes"])
+            if member["strikes"] >= MAX_STRIKES:
+                raise WsProtocolError(1008, "implausible telemetry")
+            return                                        # drop the packet
+        await record_progress(rid, room, pid, obj)
+        await room_send(room, obj, exclude=pid)
+        return
+
+    if mtype in ("WS_READY", "WS_CAR_SYNC", "WS_TRACK_SYNC", "WS_START_RACE", "WS_READY_CHECK", "WS_KICK", "WS_BAN"):
+        return                                            # a spectator, or not the host: nothing to do
 
 
 async def handle_browser_websocket(reader: asyncio.StreamReader, writer: asyncio.StreamWriter):
     WS_CLIENTS.add(writer)
     await broadcast_ws_room_list()
+    hold = True                                           # a dropped socket keeps its seat for the grace period
     try:
         while True:
             frame = await ws_read_frame(reader)
@@ -1066,124 +1877,20 @@ async def handle_browser_websocket(reader: asyncio.StreamReader, writer: asyncio
                 break
             ftype, payload = frame
             if ftype == "PING":
-                # Send Pong
                 pong = bytearray([0x8A, len(payload)]) + payload
                 writer.write(bytes(pong))
                 await writer.drain()
                 continue
             if ftype != "TEXT":
                 continue
-
             try:
                 obj = json.loads(payload)
             except Exception:
                 continue
-
-            mtype = obj.get("type", "")
-            if mtype == "WS_SUBSCRIBE_LOBBY":
-                await broadcast_ws_room_list()
-
-            elif mtype == "WS_HOST_ROOM":
-                if as_int(obj.get("v"), 0, 1000, 0) != PROTOCOL_VERSION:
-                    await ws_send_json(writer, version_mismatch_reply("WS_", as_int(obj.get("v"), 0, 1000, 0)))
-                    continue
-                await cleanup_ws_client(writer)
-                WS_CLIENTS.add(writer)
-                rid = as_str(obj.get("roomId"), 24, "APEX-101").upper() or "APEX-101"
-                pwd = as_str(obj.get("password"), 28)
-                name = as_str(obj.get("name"), 22, "HostDriver") or "HostDriver"
-                car = as_int(obj.get("car"), 0, 31, 0)
-                WS_ROOMS[rid] = {
-                    "password": await asyncio.to_thread(hash_room_password, rid, pwd),
-                    "theme": as_int(obj.get("theme"), 0, 31, 0),
-                    "tod": as_int(obj.get("tod"), 0, 31, 1),
-                    "members": {
-                        0: {"writer": writer, "name": name, "car": car, "ready": True}
-                    }
-                }
-                WS_CLIENT_ROOM[writer] = (rid, 0)
-                log_event("room_create", room=rid, protected=bool(pwd))
-                await ws_send_json(writer, {"type": "WS_HOST_OK", "roomId": rid})
-                await broadcast_ws_room_list()
-
-            elif mtype == "WS_JOIN_ROOM":
-                if as_int(obj.get("v"), 0, 1000, 0) != PROTOCOL_VERSION:
-                    await ws_send_json(writer, version_mismatch_reply("WS_", as_int(obj.get("v"), 0, 1000, 0)))
-                    continue
-                rid = as_str(obj.get("roomId"), 24, "APEX-101").upper() or "APEX-101"
-                pwd = as_str(obj.get("password"), 28)
-                name = as_str(obj.get("name"), 22, "Driver") or "Driver"
-                car = as_int(obj.get("car"), 0, 31, 0)
-                room = WS_ROOMS.get(rid)
-                if not room:
-                    await ws_send_json(writer, {"type": "WS_AUTH_FAILED", "reason": f"Room '{rid}' does not exist"})
-                    continue
-                if not await asyncio.to_thread(room_password_ok, room["password"], rid, pwd):
-                    await ws_send_json(writer, {"type": "WS_AUTH_FAILED", "reason": "Incorrect Room Passkey"})
-                    continue
-                if len(room["members"]) >= 8:
-                    await ws_send_json(writer, {"type": "WS_AUTH_FAILED", "reason": "Room is full (8/8 drivers)"})
-                    continue
-
-                pid = 1
-                while pid in room["members"]:
-                    pid += 1
-                room["members"][pid] = {"writer": writer, "name": name, "car": car, "ready": False}
-                WS_CLIENT_ROOM[writer] = (rid, pid)
-                log_event("room_join", room=rid, peer=pid)
-
-                roster = [{"id": k, "name": v["name"], "car": v["car"], "ready": v["ready"]} for k, v in room["members"].items()]
-                await ws_send_json(writer, {
-                    "type": "WS_WELCOME",
-                    "roomId": rid,
-                    "assignedId": pid,
-                    "theme": room["theme"],
-                    "tod": room["tod"],
-                    "roster": roster
-                })
-                for k, v in list(room["members"].items()):
-                    if k != pid:
-                        await ws_send_json(v["writer"], {"type": "WS_PEER_JOINED", "id": pid, "name": name, "car": car})
-                await broadcast_ws_room_list()
-
-            elif mtype == "WS_LEAVE_ROOM":
-                await cleanup_ws_client(writer)
-                WS_CLIENTS.add(writer)
-
-            elif mtype in ("WS_READY", "WS_CAR_SYNC", "WS_TRACK_SYNC", "WS_START_RACE", "WS_TELEM"):
-                info = WS_CLIENT_ROOM.get(writer)
-                if not info:
-                    continue
-                rid, pid = info
-                room = WS_ROOMS.get(rid)
-                if not room:
-                    continue
-                if mtype == "WS_READY" and pid in room["members"]:
-                    room["members"][pid]["ready"] = bool(obj.get("ready", False))
-                elif mtype == "WS_CAR_SYNC" and pid in room["members"]:
-                    room["members"][pid]["car"] = as_int(obj.get("car"), 0, 31, 0)
-                elif mtype == "WS_START_RACE" and pid == 0:
-                    obj = {"type": "WS_COUNTDOWN", "duration": obj.get("duration", 3.5)}
-
-                if mtype == "WS_TELEM" and pid in room["members"]:
-                    member = room["members"][pid]
-                    reason = check_telemetry(member, obj)
-                    if reason:
-                        now = CLOCK()
-                        if now - member.get("last_strike", -1e9) > STRIKE_FORGIVE_SECONDS:
-                            member["strikes"] = 0
-                        member["strikes"] = member.get("strikes", 0) + 1
-                        member["last_strike"] = now
-                        log_event("cheat_flag", level=logging.WARNING, room=rid, peer=pid, reason=reason, strikes=member["strikes"])
-                        if member["strikes"] >= MAX_STRIKES:
-                            raise WsProtocolError(1008, "implausible telemetry")
-                        continue                                  # drop the packet
-
-                for k, v in list(room["members"].items()):
-                    if mtype == "WS_TELEM" and k == pid:
-                        continue
-                    await ws_send_json(v["writer"], obj)
+            if isinstance(obj, dict):
+                await handle_ws_message(writer, obj)
     except WsProtocolError as exc:
+        hold = False                                      # a cheater's seat is not held
         try:
             writer.write(ws_close_frame(exc.code, exc.reason))
             await writer.drain()
@@ -1192,7 +1899,121 @@ async def handle_browser_websocket(reader: asyncio.StreamReader, writer: asyncio
     except Exception:
         pass
     finally:
-        await cleanup_ws_client(writer)
+        await cleanup_ws_client(writer, hold=hold)
+
+
+# ---- desktop clients in a browser room (plan M9 cross-play) ------------------------------------------
+# A desktop client that sends AUTH for a room hosted by a browser is served as a room member. The room code writes
+# WS frames to a bridge object, which turns each one into a desktop JSON line, and the desktop's lines become WS
+# messages. Only joining is bridged: the desktop cannot host a browser room.
+DESKTOP_LINE_TYPES = {
+    "WS_WELCOME": "WELCOME", "WS_PEER_JOINED": "PEER_JOINED", "WS_PEER_LEFT": "PEER_LEFT", "WS_READY": "READY",
+    "WS_CAR_SYNC": "CAR_SYNC", "WS_TRACK_SYNC": "TRACK_SYNC", "WS_COUNTDOWN": "COUNTDOWN_START", "WS_TELEM": "TELEM",
+    "WS_CHAT": "CHAT", "WS_AUTH_FAILED": "AUTH_FAILED", "WS_RACE_RESULT": "RACE_RESULT", "WS_FINISH": "FINISH",
+}
+
+
+def ws_frame_payload(frame: bytes) -> bytes:
+    """The JSON payload of one server-to-client frame built by ws_encode_text."""
+    n, start = frame[1] & 0x7F, 2
+    if n == 126:
+        n, start = struct.unpack("!H", frame[2:4])[0], 4
+    elif n == 127:
+        n, start = struct.unpack("!Q", frame[2:10])[0], 10
+    return frame[start:start + n]
+
+
+def ws_to_desktop(obj: dict):
+    """The desktop line for one browser message, or None when the desktop does not use it."""
+    mtype = obj.get("type", "")
+    if mtype in ("WS_ROOM_LIST", "WS_PONG", "WS_NOTICE"):
+        return None
+    line = {k: v for k, v in obj.items() if k != "type"}
+    line["type"] = DESKTOP_LINE_TYPES.get(mtype, mtype[3:] if mtype.startswith("WS_") else mtype)
+    if mtype == "WS_WELCOME":
+        line["peerId"], line["trackTheme"], line["timeOfDay"] = obj["assignedId"], obj["theme"], obj["tod"]
+    if mtype == "WS_CHAT":
+        line = {"type": "CHAT", "id": obj.get("id"), "sender": obj.get("name", ""), "text": obj.get("text", "")}
+    return line
+
+
+def desktop_to_ws(msg: dict):
+    """The browser message for one desktop line, or None when it is not part of the room protocol."""
+    t = msg.get("type", "")
+    if t == "TELEM":
+        return {"type": "WS_TELEM", "z": msg.get("z"), "x": msg.get("x"), "s": msg.get("s"),
+                "c": msg.get("c", 0), "ft": msg.get("ft", 0), "fin": bool(msg.get("fin", False))}
+    if t == "READY":
+        return {"type": "WS_READY", "ready": bool(msg.get("ready", False))}
+    if t == "CAR_SYNC":
+        return {"type": "WS_CAR_SYNC", "car": msg.get("car", 0)}
+    if t == "CHAT":
+        return {"type": "WS_CHAT", "text": msg.get("text", "")}
+    if t in ("LEAVE", "BYE"):
+        return {"type": "WS_LEAVE_ROOM"}
+    return None
+
+
+class DesktopLineBridge:
+    """Stands in for a browser socket: the room writes WS frames here, and they go out as desktop lines."""
+
+    def __init__(self, writer: asyncio.StreamWriter):
+        self.writer = writer
+
+    def write(self, data: bytes):
+        try:
+            obj = json.loads(ws_frame_payload(data).decode("utf-8", errors="ignore"))
+        except Exception:
+            return
+        line = ws_to_desktop(obj) if isinstance(obj, dict) else None
+        if line is not None:
+            self.writer.write((json.dumps(line, separators=(",", ":")) + "\n").encode("utf-8"))
+
+    async def drain(self):
+        await self.writer.drain()
+
+    @property
+    def transport(self):
+        return self.writer.transport
+
+    def is_closing(self) -> bool:
+        return self.writer.is_closing()
+
+    def close(self):
+        self.writer.close()
+
+
+async def serve_desktop_in_ws_room(obj: dict, reader: asyncio.StreamReader, writer: asyncio.StreamWriter, room_id: str):
+    bridge = DesktopLineBridge(writer)
+    join = {"type": "WS_JOIN_ROOM", "v": PROTOCOL_VERSION, "roomId": room_id,
+            "password": as_str(obj.get("password"), 28), "name": as_str(obj.get("name"), 22, "Driver") or "Driver",
+            "car": as_int(obj.get("carModel", obj.get("car")), 0, 31, 0)}
+    await handle_ws_message(bridge, join)
+    if WS_CLIENT_ROOM.get(bridge) is None:                  # refused: the refusal has already been written as a line
+        await writer.drain()
+        writer.close()
+        return
+    WS_CLIENTS.discard(bridge)                              # the lobby list is for browsers, not desktop lines
+    log_event("desktop_joined_browser_room", room=room_id)
+    hold = True
+    try:
+        while True:
+            line = await reader.readline()
+            if not line:
+                break
+            try:
+                msg = json.loads(line.decode("utf-8", errors="ignore"))
+            except Exception:
+                continue
+            ws_msg = desktop_to_ws(msg) if isinstance(msg, dict) else None
+            if ws_msg is not None:
+                await handle_ws_message(bridge, ws_msg)
+    except WsProtocolError:
+        hold = False                                        # a cheater's seat is not held
+    except Exception:
+        pass
+    finally:
+        await cleanup_ws_client(bridge, hold=hold)
 
 
 # ============================================================================
@@ -1265,7 +2086,9 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
     """
     parts = first_line.decode("utf-8", errors="ignore").split()
     method = parts[0].upper() if len(parts) > 0 else "GET"
-    path = parts[1].split("?")[0] if len(parts) > 1 else "/"
+    target = parts[1] if len(parts) > 1 else "/"
+    path = target.split("?")[0]
+    query = urllib.parse.parse_qs(target.partition("?")[2], keep_blank_values=True)
 
     headers = {}
     header_bytes = len(first_line)
@@ -1500,6 +2323,38 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
         await send_http_response(writer, "404 Not Found", "text/plain; charset=utf-8", b"Asset Not Found")
         return "CLOSED"
 
+    if path == "/api/rooms" and method == "GET":                 # public room list (plan M7): counts only
+        body = json.dumps({"ok": True, "rooms": public_room_list()}).encode("utf-8")
+        await send_http_response(writer, "200 OK", "application/json; charset=utf-8", body)
+        return "CLOSED"
+
+    if path == "/api/leaderboard" and method == "GET":           # plan M8
+        mode = (query.get("mode") or ["classic"])[0] or "classic"
+        raw_track = (query.get("track") or [""])[0].strip()
+        track = query_int(query, "track", None, 0, 31) if raw_track else None
+        page = query_int(query, "page", 1, 1, 100_000)
+        page_size = query_int(query, "pageSize", 20, 1, 100)
+        bad_track = bool(raw_track) and (track is None or track not in track_ids())
+        if mode not in ROOM_MODES or page is None or page_size is None or bad_track:
+            res = {"ok": False, "error": "Bad leaderboard query: mode, track, page or pageSize"}
+        else:
+            res = await asyncio.to_thread(db_leaderboard, mode, track, page, page_size)
+        await send_http_response(writer, "200 OK", "application/json; charset=utf-8", json.dumps(res).encode("utf-8"))
+        return "CLOSED"
+
+    if path == "/api/best_lap" and method == "POST":            # plan D7 / M8: validated like the other submissions
+        try:
+            payload = json.loads(body_bytes.decode("utf-8", errors="ignore"))
+        except Exception:
+            payload = {}
+        if not isinstance(payload, dict):
+            payload = {}
+        res = await asyncio.to_thread(db_submit_best_lap, bearer_token(headers, payload), payload.get("mode"),
+                                      payload.get("track"), payload.get("carId"), payload.get("lapMs"))
+        log_event("best_lap" if res.get("ok") else "best_lap_denied", ip=client_ip(writer, headers))
+        await send_http_response(writer, "200 OK", "application/json; charset=utf-8", json.dumps(res).encode("utf-8"))
+        return "CLOSED"
+
     if path == "/health":
         try:
             await asyncio.to_thread(db_healthcheck)
@@ -1574,15 +2429,39 @@ async def handle_client(reader: asyncio.StreamReader, writer: asyncio.StreamWrit
             if msg_type == "RELAY_SUBSCRIBE_LOBBY":
                 SUBSCRIBERS.add(writer)
                 for room in list(ROOMS.values()):
-                    if room.get("beacon"):
+                    if room.get("beacon") and room.get("writer") is not None:    # a held room is not listed
                         send_json(writer, room["beacon"])
                 await writer.drain()
 
             elif msg_type == "RELAY_REGISTER_HOST":
                 room_id = str(obj.get("roomId", "APEX-101")).strip().upper()
-                beacon = dict(obj)
+                held = ROOMS.get(room_id)
+                host_token = obj.get("hostToken")
+                if held is not None and held.get("writer") is not None and not held["writer"].is_closing():
+                    send_json(writer, {"type": "RELAY_REGISTER_REFUSED", "roomId": room_id,
+                                       "reason": "Room is already hosted"})
+                    await writer.drain()
+                    writer.close()
+                    return
+                beacon = {k: v for k, v in obj.items() if k != "hostToken"}   # the token never goes to the lobby
                 beacon["type"] = "APEX_BEACON"
-                ROOMS[room_id] = {"writer": writer, "beacon": beacon}
+                token_ok = (held is not None and isinstance(host_token, str) and bool(host_token)
+                            and hmac.compare_digest(held["token_hash"], hash_token(host_token)))
+                if held is not None and not token_ok:
+                    send_json(writer, {"type": "RELAY_REGISTER_REFUSED", "roomId": room_id,
+                                       "reason": "Room is held for its host"})
+                    await writer.drain()
+                    writer.close()
+                    return
+                if token_ok:                                  # the host came back within the grace period
+                    held.update(writer=writer, beacon=beacon)
+                    held["ghost_gen"] += 1
+                    log_event("relay_host_reclaimed", room=room_id)
+                else:
+                    new_token = secrets.token_urlsafe(24)
+                    ROOMS[room_id] = {"writer": writer, "beacon": beacon, "token_hash": hash_token(new_token),
+                                      "ghost_gen": 0}
+                    send_json(writer, {"type": "RELAY_REGISTERED", "roomId": room_id, "hostToken": new_token})
                 WRITER_TO_ROOM[writer] = room_id
                 log_event("relay_host_registered", room=room_id, peer=str(peer))
                 for sub in list(SUBSCRIBERS):
@@ -1603,8 +2482,11 @@ async def handle_client(reader: asyncio.StreamReader, writer: asyncio.StreamWrit
                     writer.close()
                     return
                 room_id = str(obj.get("roomId", "APEX-101")).strip().upper()
+                if room_id not in ROOMS and room_id in WS_ROOMS:      # a browser room: join it as a desktop client
+                    await serve_desktop_in_ws_room(obj, reader, writer, room_id)
+                    return
                 room = ROOMS.get(room_id)
-                if not room or room["writer"].is_closing():
+                if not room or room.get("writer") is None or room["writer"].is_closing():
                     send_json(writer, {
                         "type": "AUTH_FAILED",
                         "code": "WRONG_ROOM",
@@ -1663,13 +2545,27 @@ async def handle_client(reader: asyncio.StreamReader, writer: asyncio.StreamWrit
         SUBSCRIBERS.discard(writer)
         if writer in WRITER_TO_ROOM:
             rid = WRITER_TO_ROOM.pop(writer)
-            ROOMS.pop(rid, None)
-            log_event("relay_room_closed", room=rid)
+            held = ROOMS.get(rid)
+            if held is not None and held.get("writer") is writer:
+                # The host is away (plan M4): the room is kept for the grace period, unlisted, and the host can
+                # re-register with its hostToken. If it does not, the room is dropped.
+                held["writer"] = None
+                held["ghost_gen"] += 1
+                asyncio.get_running_loop().create_task(_relay_grace_expiry(rid, held, held["ghost_gen"]))
+                log_event("relay_host_away", room=rid, grace_s=RECONNECT_GRACE_SECONDS)
             await broadcast_ws_room_list()
         try:
             writer.close()
         except Exception:
             pass
+
+
+async def _relay_grace_expiry(rid: str, held: dict, gen: int):
+    await asyncio.sleep(RECONNECT_GRACE_SECONDS)
+    if ROOMS.get(rid) is held and held.get("writer") is None and held.get("ghost_gen") == gen:
+        ROOMS.pop(rid, None)
+        log_event("relay_room_closed", room=rid)
+        await broadcast_ws_room_list()
 
 
 async def main():
@@ -1680,6 +2576,7 @@ async def main():
         interval = float(os.environ.get("APEX_BACKUP_INTERVAL_SECONDS", "21600"))
         asyncio.get_running_loop().create_task(backup_loop(backup_dir, interval))
         log_event("backup_enabled", dir=backup_dir, interval_s=interval)
+    asyncio.get_running_loop().create_task(race_sweep_loop())
     port = int(os.environ.get("PORT", sys.argv[1] if len(sys.argv) > 1 else "7779"))
     server = await asyncio.start_server(handle_client, "0.0.0.0", port)
     print("=================================================================", flush=True)

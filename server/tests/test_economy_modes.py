@@ -17,7 +17,7 @@ def payout(eco, position, mult):
 
 def test_every_mode_multiplier_is_at_most_one():
     modes = load()["modeMultipliers"]
-    assert set(modes) == {"classic", "timeTrial", "elimination"}
+    assert set(modes) == {"classic", "timeTrial", "elimination", "drift", "endurance", "championship"}
     assert modes["classic"] == 1.0
     assert all(0.0 <= v <= 1.0 for v in modes.values())
 

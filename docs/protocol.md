@@ -61,3 +61,5 @@ Framing: desktop messages are one JSON object per line over TCP (`\n` terminated
 | `WS_LEAVE_ROOM` | client → server | none | n/a |
 
 Limits (plan S1): WebSocket frames up to 64 KB and always masked by the client; HTTP headers up to 8 KB, bodies up to 16 KB.
+
+- Wire additions from M4-M10 (reconnect, ready checks, kick/ban, room list, leaderboard) are described in `docs/protocol-additions-m4-m10.md`.
