@@ -578,7 +578,7 @@ docs/
 - [ ] **Graphics:** window mode, resolution and render scale, pixel preset, CRT, post-effects, draw distance (**R9**).
 - [ ] *(Partly: speed units km/h or mph and a post-effects switch are on the pause-menu Settings page and persist in `QSettings`. Assists, default difficulty and HUD scale are left.)* **Gameplay:** units (km/h or mph), assists, difficulty default, HUD scale.
 - [ ] **Accessibility:** see **G15**.
-- [ ] Language: a placeholder until **G16**.
+- [x] *(Owner, 2026-11-29: the game stays in English; no translation work is wanted. Not applicable.)* Language: a placeholder until **G16**.
 
 ### G11 Web: replace `prompt()` with on-canvas fields
 **Depends on:** none (priority lane)  **Files:** `relay_server/web_game.html`  **Size:** M
@@ -617,10 +617,10 @@ docs/
 
 ### G16 Localisation
 **Depends on:** G3, G10  **Size:** M
-- [ ] Wrap user-facing C++ strings in `tr()` / `QT_TR_NOOP`. Set up `qt_add_translations` in CMake with `i18n/apex_en.ts` as the source.
-- [ ] Web: `web/i18n/en.json`, with a `t("key")` helper.
-- [ ] Don't build strings by concatenation. Use `%1` placeholders.
-- [ ] Add one sample language to prove the pipeline works (**👤 HUMAN** chooses).
+- [x] *(Owner, 2026-11-29: the game stays in English; no translation work is wanted. Not applicable.)* Wrap user-facing C++ strings in `tr()` / `QT_TR_NOOP`. Set up `qt_add_translations` in CMake with `i18n/apex_en.ts` as the source.
+- [x] *(Owner, 2026-11-29: the game stays in English; no translation work is wanted. Not applicable.)* Web: `web/i18n/en.json`, with a `t("key")` helper.
+- [x] *(Owner, 2026-11-29: the game stays in English; no translation work is wanted. Not applicable.)* Don't build strings by concatenation. Use `%1` placeholders.
+- [x] *(Owner, 2026-11-29: the game stays in English; no translation work is wanted. Not applicable.)* Add one sample language to prove the pipeline works (**👤 HUMAN** chooses).
 
 ### G17 Consistent keybindings and documentation
 **Depends on:** G4, G10  **Size:** S
