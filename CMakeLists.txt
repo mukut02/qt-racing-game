@@ -91,6 +91,7 @@ add_library(apex_ui STATIC
     src/ui/PauseMenu.cpp
     src/ui/Widgets.cpp
     src/ui/HomeMenu.cpp
+    src/ui/Onboarding.cpp
     src/ui/ResultsScreen.cpp
     src/ui/Benchmark.cpp
     src/render/FrameProfiler.h

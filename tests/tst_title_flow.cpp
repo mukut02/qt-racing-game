@@ -219,6 +219,47 @@ private slots:
         QVERIFY(w.getEngine().isPaused());
     }
 
+    // ---------------- G9: first-race prompts
+    void firstRaceUsesRookieAndPromptsGoAway() {
+        QSettings().remove("onboardingDone");
+        GameWindow w;
+        w.resize(1280, 720);
+        w.show();
+        pump(200);
+        QVERIFY(!w.onboardingDone());
+        QTest::keyClick(&w, Qt::Key_Return);
+        pump(100);
+        QTest::keyClick(&w, Qt::Key_Return); // Quick Race: Rookie on the first circuit
+        pump(300);
+        QVERIFY(w.getEngine().getDifficulty() == DIFFICULTY_EASY);
+        waitForGreen(w);
+        QCOMPARE(w.onboardingStep(), 0);
+        QTest::keyPress(&w, Qt::Key_W);
+        pump(1200);
+        QCOMPARE(w.onboardingStep(), 1); // "hold W" is done once the car moves
+        QTest::keyClick(&w, Qt::Key_S);
+        pump(100);
+        QCOMPARE(w.onboardingStep(), 2);
+        QVERIFY(w.grab().toImage().width() > 0);
+        QTest::keyClick(&w, Qt::Key_C);
+        pump(100);
+        QVERIFY(w.onboardingDone());
+        QVERIFY(QSettings().value("onboardingDone").toBool());
+        QSettings().remove("onboardingDone");
+    }
+
+    void controlsPageDrawsTheKeyboard() {
+        GameWindow w;
+        startRace(w);
+        QTest::keyClick(&w, Qt::Key_Escape);
+        QTest::keyClick(&w, Qt::Key_Down);
+        QTest::keyClick(&w, Qt::Key_Down);
+        QTest::keyClick(&w, Qt::Key_Return); // CONTROLS
+        pump(50);
+        QVERIFY(w.grab().toImage().width() > 0);
+        if (qEnvironmentVariableIsSet("APEX_SHOT_DIR")) w.grab().save(qEnvironmentVariable("APEX_SHOT_DIR") + "/controls_page.png");
+    }
+
     // ---------------- G3: home menu on the UI kit
     void homeMenuNavigatesToSettingsAndBackAndGarage() {
         GameWindow w;

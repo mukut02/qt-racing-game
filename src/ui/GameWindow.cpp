@@ -21,6 +21,7 @@ GameWindow::GameWindow(QWidget* parent)
     setMouseTracking(true);
     setAttribute(Qt::WA_OpaquePaintEvent, true);
     setAttribute(Qt::WA_NoSystemBackground, true);
+    m_onboardingDone = QSettings().value("onboardingDone", false).toBool();
     m_mph = QSettings().value("gameplay/mph", false).toBool();
     m_postFx = QSettings().value("graphics/postfx", true).toBool();
 
@@ -147,6 +148,7 @@ GameWindow::GameWindow(QWidget* parent)
 }
 
 void GameWindow::startTransitionToRace(bool resetPlayerFirst) {
+    prepareFirstRace();
     if (resetPlayerFirst) {
         m_engine.resetPlayer();
         if (NetworkManager::instance().isConnected()) {
@@ -214,6 +216,7 @@ void GameWindow::onGameLoop() {
 
     NetworkManager& net = NetworkManager::instance();
     updateResults(dt);
+    updateOnboarding();
     if (m_showTitle) {
         m_titleTime += dt;
         driveAttractMode();
@@ -330,6 +333,7 @@ void GameWindow::paintEvent(QPaintEvent* event) {
         renderTitleOverlay(painter);
     }
     renderStartLights(painter);
+    renderOnboarding(painter);
     if (m_resultsOpen) {
         renderResultsOverlay(painter);
     }

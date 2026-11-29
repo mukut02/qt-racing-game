@@ -824,7 +824,12 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
             if (!txt.isEmpty()) {
                 p.setFont(QFont("Arial", 8, QFont::Bold));
                 p.setPen(QColor(235, 242, 255));
-                p.drawText(QRect(cx - 160, 31, 320, 16), Qt::AlignCenter, txt);
+                const QRect gapRect(cx - 130, 30, 260, 17); // takes the key-hint slot in the top bar, so nothing covers the road
+                p.setBrush(QColor(14, 20, 30, 235));
+                p.setPen(QPen(QColor(55, 75, 105, 180), 1));
+                p.drawRoundedRect(gapRect, 4, 4);
+                p.setPen(QColor(235, 242, 255));
+                p.drawText(gapRect, Qt::AlignCenter, txt);
             }
         }
     }

@@ -35,6 +35,7 @@ bool GameWindow::isDeveloperKey(int key) {
 
 void GameWindow::keyPressEvent(QKeyEvent* event) {
     if (m_resultsOpen && handleResultsKey(event)) return;
+    noteOnboardingKey(event->key());
     if (m_pauseOpen && handlePauseKey(event)) return;
     if (event->key() == Qt::Key_F12 && m_devMode) { // developer overlay
         m_devOverlay = !m_devOverlay;

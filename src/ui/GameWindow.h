@@ -36,6 +36,8 @@ public:
     }
     bool usesMph() const { return m_mph; }
     bool postFxOn() const { return m_postFx; }
+    bool onboardingDone() const { return m_onboardingDone; }
+    int onboardingStep() const { return m_obStep; }
     bool isHomeOpen() const { return m_homeOpen; }
     bool isResultsOpen() const { return m_resultsOpen; }
     bool isPauseOpen() const { return m_pauseOpen; }
@@ -90,6 +92,15 @@ private:
     double m_benchSeconds = 0, m_benchElapsed = 0;
     QString m_benchPath;
     void benchmarkTick(double frameSeconds);
+    // First-race coaching (plan G9)
+    bool m_onboardingDone = false, m_onboardingPrepared = false, m_obBraked = false, m_obCamera = false;
+    int m_obStep = 0;
+    bool onboardingActive() const;
+    void prepareFirstRace();
+    void finishOnboarding();
+    void noteOnboardingKey(int key);
+    void updateOnboarding();
+    void renderOnboarding(QPainter& p);
     // Home menu on the UI kit (plan G3)
     UiStack m_ui;
     bool m_homeOpen = false;

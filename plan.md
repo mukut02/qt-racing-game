@@ -567,9 +567,9 @@ docs/
 
 ### G9 Onboarding
 **Depends on:** G2, G6  **Size:** S
-- [ ] On the first race, show contextual prompts ("Hold W / ↑ to accelerate", "Brake before corners: S / ↓", "Press C to change camera") that disappear once the player does the action.
-- [ ] Add a **Controls** page in the pause menu with a visual keyboard and gamepad layout.
-- [ ] Make the first race Rookie on the easiest track, and store `onboardingDone` in `QSettings`.
+- [x] *(Three prompts in order, each gone once done; tested in `tst_title_flow`.)* On the first race, show contextual prompts ("Hold W / ↑ to accelerate", "Brake before corners: S / ↓", "Press C to change camera") that disappear once the player does the action.
+- [ ] *(Partly: the page now draws a keyboard picture. The gamepad half waits for G13.)* Add a **Controls** page in the pause menu with a visual keyboard and gamepad layout.
+- [x] *(First offline Quick Race sets Easy on the Sunset Coast circuit; `onboardingDone` is stored in `QSettings` when the prompts are done or the race ends.)* Make the first race Rookie on the easiest track, and store `onboardingDone` in `QSettings`.
 
 ### G10 Settings screen
 **Depends on:** G3  **Size:** M

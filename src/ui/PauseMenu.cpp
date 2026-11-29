@@ -179,17 +179,41 @@ void GameWindow::renderPauseOverlay(QPainter& p) {
             p.drawText(r, Qt::AlignCenter, kPauseItems[i]);
         }
     } else if (m_pausePage == 1) {
+        // A picture of the keyboard: each key is a cap with the action under the letter.
+        const int u = qBound(54, width() / 17, 84);
+        const int x0 = width() / 2 - 4 * u - 20, y0 = height() / 5;
+        auto cap = [&](int gx, int gy, int gw, const QString& key, const QString& what, const QColor& c) {
+            const QRect r(x0 + gx * u / 2, y0 + gy * u, gw * u / 2 - 6, u - 6);
+            p.setBrush(QColor(c.red() / 4, c.green() / 4, c.blue() / 4, 230));
+            p.setPen(QPen(c, 1.8));
+            p.drawRoundedRect(r, 8, 8);
+            p.setPen(Qt::white);
+            p.setFont(QFont("Arial", qMax(11, u / 4), QFont::Bold));
+            p.drawText(r.adjusted(0, 4, 0, -r.height() / 2), Qt::AlignCenter, key);
+            p.setPen(c.lighter(150));
+            p.setFont(QFont("Arial", qMax(8, u / 7), QFont::Bold));
+            p.drawText(r.adjusted(2, r.height() / 2 - 4, -2, 0), Qt::AlignHCenter | Qt::AlignTop, what);
+        };
+        const QColor drive(0, 220, 255), look(255, 200, 70), extra(150, 170, 200);
+        cap(2, 0, 2, "W", "GAS", drive);
+        cap(0, 1, 2, "A", "LEFT", drive);
+        cap(2, 1, 2, "S", "BRAKE", drive);
+        cap(4, 1, 2, "D", "RIGHT", drive);
+        cap(0, 0, 2, "Q", "LOOK L", look);
+        cap(4, 0, 2, "E", "LOOK R", look);
+        cap(0, 2, 8, "SPACE", "HANDBRAKE / DRIFT", drive);
+        cap(8, 0, 2, "C", "CAMERA", look);
+        cap(8, 1, 2, "B", "BACK", look);
+        cap(10, 0, 2, "H", "HORN", extra);
+        cap(10, 1, 2, "G", "ASSIST", extra);
+        cap(12, 0, 2, "F", "LINE", extra);
+        cap(12, 1, 2, "Y", "REPAIR", extra);
+        cap(8, 2, 2, "U", "PANELS", extra);
+        cap(10, 2, 2, "ESC", "PAUSE", extra);
+        cap(12, 2, 2, "F8", "MUTE", extra);
         p.setFont(QFont("Arial", 12));
         p.setPen(QColor(210, 222, 240));
-        const char* lines[] = {"W / UP        Throttle", "S / DOWN      Brake / reverse", "A D / LEFT RIGHT    Steer", "SPACE         Handbrake (hold while steering to drift)",
-                               "C or V        Change camera", "B             Look back", "Q / E         Look left / right", "H             Horn",
-                               "G             Steering assist on / off", "F             Racing line on / off", "Y             Field repair", "R             Restart race",
-                               "ESC           Pause", "F8            Mute all sound", "ENTER         Confirm in menus"};
-        int y = height() / 4 + 20;
-        for (const char* l : lines) {
-            p.drawText(QRect(width() / 2 - 260, y, 520, 24), Qt::AlignLeft | Qt::AlignVCenter, QString::fromLatin1(l));
-            y += 26;
-        }
+        p.drawText(QRect(0, y0 + 3 * u + 10, w, 26), Qt::AlignCenter, "The arrow keys do the same as W A S D.   Gamepad layout: coming with controller support.");
         p.setPen(QColor(140, 160, 185));
         p.drawText(QRect(0, height() - 60, w, 30), Qt::AlignCenter, "ESC to go back");
     } else {
