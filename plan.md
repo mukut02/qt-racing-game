@@ -649,7 +649,7 @@ docs/
 ### D3 World-space collision
 **Depends on:** E6  **Size:** M
 - [x] Replace the screen-space bumper check (which depends on screen Y, camera and pixel preset) with lane-x/world-z rectangles: car length and width in world units, from `cars.json`.
-- [ ] *(Partly done: the `Collision` event now carries a severity (closing speed / 200 km/h, 0 to 1). The response itself is still the old three-case reaction (head-on, rear-end, sideswipe) rather than separation along the shortest axis with momentum transfer.)* Response: separate the cars along the shortest axis, transfer speed by relative velocity, and emit a `Collision{severity}` event.
+- [x] *(Done in `applyContactResponse`: the shortest overlap picks the axis. Rear-end contact separates the cars along the road and exchanges speed by an impulse (masses, restitution 0.25); sideswipe pushes them apart across the lanes split by mass. Head-on keeps its old scripted crash. The `Collision` event carries severity. Six tests in `tst_collision`; sim hashes changed on purpose.)* Response: separate the cars along the shortest axis, transfer speed by relative velocity, and emit a `Collision{severity}` event.
 - [x] Add the `tst_collision` cases from **T3**.
 
 ### D4 Slipstream balance and gauge

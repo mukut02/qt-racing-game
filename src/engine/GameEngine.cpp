@@ -1485,6 +1485,42 @@ void GameEngine::updateTraffic(qreal dt) {
     announceRaceProgress(prevPlayerPos);
 }
 
+// Contact response for two cars travelling the same way (plan D3). The shortest overlap decides the axis:
+//  - along the road (one car runs into the back of the other): push the cars apart along z and exchange speed with an
+//    impulse that depends on the closing speed, the masses and a small restitution;
+//  - across the lanes (a sideswipe): push them apart sideways, split by mass, and scrub a little speed from both.
+// Overlap is compared as a fraction of the contact size, so the long road axis and the narrow lane axis are comparable.
+void GameEngine::applyContactResponse(NPCCar& npc, qreal relZ, qreal lateralOffset, qreal halfLen, qreal halfWidth, qreal mass) {
+    const qreal mp = 1.0; // the player's car
+    const qreal total = mp + mass;
+    const int trackLen = m_track.trackLength();
+    const qreal penZ = (halfLen - qAbs(relZ)) / halfLen;
+    const qreal penX = (halfWidth - qAbs(lateralOffset)) / halfWidth;
+    const qreal oldSpeed = m_player.speed;
+
+    if (penZ <= penX) {
+        const bool playerBehind = relZ > 0; // the rival is ahead of the player
+        const qreal gap = (halfLen - qAbs(relZ)) + 4.0;
+        npc.worldZ = fmod(npc.worldZ + (playerBehind ? gap : -gap) + trackLen, static_cast<qreal>(trackLen));
+        const qreal vp = m_player.speed, vn = npc.speed;
+        const qreal d = vp - vn; // positive when the player is the faster car
+        const bool closing = playerBehind ? d > 0 : d < 0;
+        if (closing) {
+            const qreal e = 0.25; // restitution: the cars part, they do not bounce
+            m_player.speed = qMax(qMin(oldSpeed, 30.0), (mp * vp + mass * vn - mass * e * d) / total);
+            npc.speed = qMax(0.0, (mp * vp + mass * vn + mp * e * d) / total);
+        }
+    } else {
+        const qreal push = (halfWidth - qAbs(lateralOffset)) + 0.01;
+        const qreal side = lateralOffset >= 0 ? 1.0 : -1.0; // the player is on this side of the rival
+        m_player.x += side * push * mass / total;
+        npc.x -= side * push * mp / total;
+        npc.targetX = npc.x;
+        m_player.speed = qMax(qMin(oldSpeed, 25.0), m_player.speed * (1.0 - 0.16 / total * 2.0));
+        npc.speed *= 1.0 - 0.16 / total * 2.0 * mp / mass;
+    }
+}
+
 void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
     if (m_player.collisionCooldown > 0) {
         m_player.collisionCooldown -= dt;
@@ -1514,14 +1550,13 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
         const qreal hitLateralWidth = halfWidth; // a near miss is "close, but outside the contact width"
 
         if (m_player.collisionCooldown <= 0 && carsTouchingOnScreen) {
-            // Rebound the collided vehicle slightly forward from the exact bumper contact point so both cars remain clearly visible!
-            npc.worldZ = fmod(npc.worldZ + 45.0, (qreal)totalTrackLen);
             qreal deltaV = npc.isOncoming ? (m_player.speed + npc.speed) : qAbs(m_player.speed - npc.speed);
             qreal mass = (npc.type == VEHICLE_TRUCK_SEMI) ? 2.8 : ((npc.type == VEHICLE_COMPACT_BLUE) ? 0.75 : 1.0);
             int damageTaken = 0;
 
             if (npc.isOncoming) {
                 // 1. Violent Head-On Crash (Delta V > 200 km/h)
+                npc.worldZ = fmod(npc.worldZ + 45.0, (qreal)totalTrackLen); // kick the wreck clear so both cars stay visible
                 damageTaken = 48 + (m_rng.generate() % 14);
                 m_player.speed = qMin(30.0, m_player.speed * 0.20);
                 m_player.impactCameraShake = 1.0;
@@ -1542,18 +1577,16 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
             } else if (deltaV > 110) {
                 // 2. High-Speed Rear-End Collision
                 damageTaken = 28 + (m_rng.generate() % 10);
-                m_player.speed = qMax(35.0, m_player.speed * 0.42);
+                applyContactResponse(npc, relZ, lateralOffset, halfLen, halfWidth, mass); // separate and exchange momentum
                 m_player.impactCameraShake = 0.80;
                 m_player.pitchG = -0.65;
                 m_player.rollG = (lateralOffset >= 0 ? 0.60 : -0.60);
                 m_player.steerAngle += (lateralOffset >= 0 ? 0.35 : -0.35);
                 m_player.lateralRecoil = (lateralOffset >= 0 ? 0.25 : -0.25) / mass;
 
-                // NPC shoved forward by impact momentum
+                // NPC shoved by impact momentum (speeds were set by the contact response above)
                 npc.isCrashing = true;
-                npc.speed = qMax(npc.speed, m_player.speed + 28.0);
                 npc.crashRecoveryTimer = 2.6;
-                npc.speed = qMin(185.0, npc.speed + 38.0 / mass);
                 npc.lateralVelocity = (lateralOffset >= 0 ? -1.8 : 1.8) / mass;
                 npc.skidAngle = (lateralOffset >= 0 ? -0.35 : 0.35);
 
@@ -1561,7 +1594,7 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
             } else {
                 // 3. Glancing Sideswipe Scrape
                 damageTaken = 9 + (m_rng.generate() % 6);
-                m_player.speed = qMax(25.0, m_player.speed * 0.84);
+                applyContactResponse(npc, relZ, lateralOffset, halfLen, halfWidth, mass);
                 m_player.impactCameraShake = 0.45;
                 m_player.rollG = (lateralOffset >= 0 ? 0.35 : -0.35);
                 m_player.steerAngle += (lateralOffset >= 0 ? 0.22 : -0.22);
@@ -1569,7 +1602,6 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
 
                 // NPC fishtails from lateral glance
                 npc.isCrashing = true;
-                npc.speed = qMax(npc.speed, m_player.speed + 28.0);
                 npc.crashRecoveryTimer = 1.8;
                 npc.lateralVelocity = (lateralOffset >= 0 ? -1.2 : 1.2);
                 npc.skidAngle = (lateralOffset >= 0 ? -0.22 : 0.22);

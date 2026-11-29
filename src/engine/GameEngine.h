@@ -397,6 +397,7 @@ private:
     // Pieces of updatePlayerPhysics (E6)
     void applySteering(qreal dt);
     void addCollisionDamage(qreal amount, qreal relZ, qreal lateralOffset);
+    void applyContactResponse(NPCCar& npc, qreal relZ, qreal lateralOffset, qreal halfLen, qreal halfWidth, qreal mass);
     void updateDamageEffects(qreal dt);
     void updateSlipstream(qreal dt);
     void updateDrift(qreal dt);

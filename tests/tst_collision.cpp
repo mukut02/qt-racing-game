@@ -1,6 +1,7 @@
 #include <QtTest>
 
 #include "GameEngine.h"
+#include "Tuning.h"
 
 // D3: contact is decided from world positions only, so it cannot depend on camera mode or pixel preset.
 class TstCollision : public QObject {
@@ -38,7 +39,82 @@ class TstCollision : public QObject {
         return hits;
     }
 
+    // ---------------- D3 response: separation along the shortest axis and momentum exchange
+    struct Outcome {
+        qreal playerSpeed, npcSpeed, dz, dx;
+        int hits;
+    };
+    static Outcome crash(qreal dz, qreal dx, qreal playerSpeed, qreal npcSpeed, VehicleType type = VEHICLE_SEDAN_SILVER) {
+        GameEngine e;
+        e.setSeed(1);
+        e.resetPlayer();
+        PlayerCar& p = e.getPlayerMutable();
+        p.speed = playerSpeed;
+        p.worldZ = 5000.0;
+        p.x = 0.0;
+        e.getTrafficMutable().resize(1);
+        NPCCar& n = e.getTrafficMutable()[0];
+        n.type = type;
+        n.worldZ = p.worldZ + dz;
+        n.x = n.targetX = dx;
+        n.speed = n.maxSpeed = npcSpeed;
+        Outcome o{};
+        e.setEventListener([&](const EngineEvent& ev) {
+            if (ev.type == EngineEvent::Collision) ++o.hits;
+        });
+        e.update(GameEngine::kSimDt);
+        o.playerSpeed = e.getPlayer().speed;
+        o.npcSpeed = e.getTraffic()[0].speed;
+        o.dz = e.getTraffic()[0].worldZ - e.getPlayer().worldZ;
+        o.dx = e.getTraffic()[0].x - e.getPlayer().x;
+        return o;
+    }
+
 private slots:
+    void rearEndSeparatesTheCarsAndSharesSpeed() {
+        const Outcome o = crash(150.0, 0.0, 160.0, 60.0);
+        QCOMPARE(o.hits, 1);
+        QVERIFY2(o.dz > 0.5 * (tuning::kCarLengthUnits + tuning::kCarLengthUnits), qPrintable(QString::number(o.dz))); // no longer overlapping along the road
+        QVERIFY(o.playerSpeed < 160.0 && o.playerSpeed > 60.0); // slowed, but not stopped dead
+        QVERIFY(o.npcSpeed > 60.0);                             // shoved forward
+        QVERIFY(o.npcSpeed >= o.playerSpeed);                   // they part: the car in front is not slower than the one behind
+    }
+
+    void rearEndConservesMomentum() {
+        const Outcome o = crash(150.0, 0.0, 160.0, 60.0); // equal masses (sedan 1.0)
+        QVERIFY2(qAbs((o.playerSpeed + o.npcSpeed) - (160.0 + 60.0)) < 1.0, qPrintable(QString::number(o.playerSpeed + o.npcSpeed)));
+    }
+
+    void aHeavierCarTakesMoreSpeedFromTheStrikerThanALightOne() {
+        const Outcome truck = crash(300.0, 0.0, 160.0, 60.0, VEHICLE_TRUCK_SEMI);
+        const Outcome compact = crash(150.0, 0.0, 160.0, 60.0, VEHICLE_COMPACT_BLUE);
+        QCOMPARE(truck.hits, 1);
+        QCOMPARE(compact.hits, 1);
+        QVERIFY2(truck.playerSpeed < compact.playerSpeed, qPrintable(QString("truck %1 compact %2").arg(truck.playerSpeed).arg(compact.playerSpeed)));
+    }
+
+    void beingHitFromBehindSpeedsUpTheVictim() {
+        // the rival is behind the player and faster
+        const Outcome o = crash(-150.0, 0.0, 60.0, 160.0);
+        QCOMPARE(o.hits, 1);
+        QVERIFY(o.playerSpeed > 60.0); // pushed forward
+        QVERIFY(o.npcSpeed < 160.0);   // the striker slows
+    }
+
+    void aSideswipePushesTheCarsApartAcrossTheRoad() {
+        const Outcome o = crash(-20.0, 0.10, 120.0, 100.0); // alongside, overlapping by a little in width
+        QCOMPARE(o.hits, 1);
+        QVERIFY2(qAbs(o.dx) >= 2.0 * tuning::kCarHalfWidthLane, qPrintable(QString::number(o.dx))); // lane gap is closed no more
+        QVERIFY(o.dx > 0.10);                                                                       // pushed further the way it was already offset
+    }
+
+    void carsNotTouchingAreUntouched() {
+        const Outcome o = crash(900.0, 0.0, 160.0, 60.0);
+        QCOMPARE(o.hits, 0);
+        QVERIFY(o.playerSpeed > 150.0);
+    }
+
+    // ---------------- D3 detection
     void overlappingCarsCollide() {
         QCOMPARE(collide(150.0, 0.05, false, 0), 1);
         QCOMPARE(collide(-100.0, 0.0, false, 0), 1); // side by side counts too
