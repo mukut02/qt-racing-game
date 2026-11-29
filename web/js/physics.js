@@ -10,12 +10,18 @@ export const TUNING = Object.freeze({
   kLowSpeedBlendKmh: 22.0,
   kSimDt: 1 / 120,
   kDriftMinSlipRad: 0.12,
+  // Airborne hills (src/engine/Tuning.h)
+  kAirGravity: 6000.0,
+  kAirMinKmh: 110.0,
+  kAirMaxHeight: 450.0,
+  kAirMaxRiseSpeed: 1100.0,
 });
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 export function createState() {
-  return { worldZ: 0, x: 0, speed: 0, steerAngle: 0, steerKey: 0, slipAngle: 0, isHandbraking: false, isOffroad: false };
+  return { worldZ: 0, x: 0, speed: 0, steerAngle: 0, steerKey: 0, slipAngle: 0, isHandbraking: false, isOffroad: false,
+    airborne: false, airHeight: 0, airVy: 0, airTime: 0, prevRoadVy: 0, roadVyKnown: false };
 }
 
 // Track as the physics sees it: segment length and per-segment curve and elevation.
@@ -29,6 +35,9 @@ export function makeTrack(segLen, segments, { wrap = true } = {}) {
       let idx = Math.trunc(worldZ / segLen) % n;   // same truncation as Track::findSegment
       if (idx < 0) idx += n;
       return segments[idx];
+    },
+    at(index) { // like Track::getSegment: any index, wrapped
+      return segments[((index % n) + n) % n];
     },
   };
 }
@@ -48,9 +57,12 @@ export function step(s, input, track, params, dt = TUNING.kSimDt) {
   s.steerAngle += (steerTarget - s.steerAngle) * steerInterp * dt;
   const veff = Math.max(45.0, s.speed);
   const lateralGain = 3.0 * veff / (veff + 50.0);
-  s.x += s.steerAngle * params.gripMultiplier * lateralGain * dt;
+  let lateral = s.steerAngle * params.gripMultiplier * lateralGain * dt;
+  if (s.airborne) lateral *= 0.35; // almost no steering with the wheels in the air
+  s.x += lateral;
 
-  // --- updateDrift (uses last tick's handbrake flag, as the desktop engine does)
+  // --- updateDrift (uses last tick's handbrake flag, as the desktop engine does); frozen while airborne
+  if (!s.airborne) {
   const hand = s.isHandbraking && s.speed > 40.0;
   const speedNorm = s.speed / 150.0;
   const forcing = s.steerAngle * speedNorm * (hand ? 3.0 : 0.12);
@@ -62,12 +74,13 @@ export function step(s, input, track, params, dt = TUNING.kSimDt) {
   if (s.speed < 10.0) s.slipAngle *= 0.9;
   s.x += s.slipAngle * (s.speed / 125.0) * 1.6 * dt;
   s.speed = Math.max(0.0, s.speed - Math.abs(s.slipAngle) * s.speed * 0.30 * dt);
+  }
 
   // --- applyCurveForce (ADAS off) and the soft road-edge assist
   const cur = track.find(s.worldZ);
   const next = track.find(s.worldZ + track.segLen);
   s.x -= cur.curve * (s.speed / 300.0) * 0.48 * dt;
-  if (Math.abs(s.x) > 0.98) s.x += (s.x > 0 ? -1.0 : 1.0) * 0.6 * dt;
+  if (!s.airborne && Math.abs(s.x) > 0.98) s.x += (s.x > 0 ? -1.0 : 1.0) * 0.6 * dt;
   s.isOffroad = Math.abs(s.x) > 1.02;
 
   // --- computeAcceleration
@@ -84,10 +97,15 @@ export function step(s, input, track, params, dt = TUNING.kSimDt) {
   accel += -slope * 35.0;
   if (input.brake) accel -= s.speed > 5 ? params.brakeRate : 25.0;
   if (input.handbrake) accel -= params.brakeRate * 1.6;
-  accel -= 0.00018 * s.speed * s.speed + 4.0;
-  if (s.isOffroad) {
-    accel -= 65.0;
-    if (s.speed > 110) s.speed -= 85.0 * dt;
+  const dragAndRolling = 0.00018 * s.speed * s.speed + 4.0;
+  if (s.airborne) {
+    accel = -dragAndRolling; // no engine, brakes or slope force with the wheels off the ground
+  } else {
+    accel -= dragAndRolling;
+    if (s.isOffroad) {
+      accel -= 65.0;
+      if (s.speed > 110) s.speed -= 85.0 * dt;
+    }
   }
 
   // --- integrateMotion
@@ -104,5 +122,48 @@ export function step(s, input, track, params, dt = TUNING.kSimDt) {
     if (s.worldZ >= track.length) s.worldZ -= track.length;
     else if (s.worldZ < 0) { s.worldZ = 0; if (s.speed < 0) s.speed = 0; } // cannot reverse behind the start line
   }
+  updateAirborne(s, track, worldSpeed, dt);
   return worldSpeed;
+}
+
+// Mirrors GameEngine::smoothRoadSlope and updateAirborne (the vertical state; events, damage and shake stay in the engine).
+function smoothRoadSlope(track, z) {
+  const t = z / track.segLen - 0.5;
+  const i = Math.floor(t);
+  const f = t - i;
+  const slopeAt = (k) => (track.at(k + 1).elevation - track.at(k).elevation) / track.segLen;
+  return slopeAt(i) * (1.0 - f) + slopeAt(i + 1) * f;
+}
+
+function updateAirborne(s, track, worldSpeed, dt) {
+  if (dt <= 0.0) return;
+  const roadVy = smoothRoadSlope(track, s.worldZ) * worldSpeed / dt;
+  const roadAcc = s.roadVyKnown ? (roadVy - s.prevRoadVy) / dt : 0.0;
+  s.prevRoadVy = roadVy;
+  s.roadVyKnown = true;
+  if (!s.airborne) {
+    if (s.speed >= TUNING.kAirMinKmh && roadAcc < -TUNING.kAirGravity) {
+      s.airborne = true;
+      s.airHeight = 0.0;
+      s.airVy = 0.0;
+      s.airTime = 0.0;
+    }
+    return;
+  }
+  s.airTime += dt;
+  const g = TUNING.kAirGravity * (s.airTime > 1.0 ? 3.0 : 1.0);
+  s.airVy += (-g - roadAcc) * dt;
+  s.airVy = Math.min(s.airVy, TUNING.kAirMaxRiseSpeed);
+  s.airHeight += s.airVy * dt;
+  if (s.airHeight > TUNING.kAirMaxHeight) {
+    s.airHeight = TUNING.kAirMaxHeight;
+    s.airVy = Math.min(s.airVy, 0.0);
+  }
+  if (s.airHeight > 0.0) return;
+  const landVy = s.airVy;
+  s.airborne = false;
+  s.airHeight = 0.0;
+  s.airVy = 0.0;
+  const sev = clamp((Math.abs(landVy) - 1200.0) / 2400.0, 0.0, 1.0);
+  s.speed *= 1.0 - 0.03 * sev;
 }

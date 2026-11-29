@@ -45,3 +45,35 @@ test('basic behaviour: throttle accelerates, brake slows, the car stays on its s
   for (let i = 0; i < 60; i++) step(s, { brake: true }, flat, p);
   assert.ok(s.speed < fast);
 });
+
+test('the golden lap includes airborne frames, so the replay above checks the air physics too', () => {
+  const s = createState();
+  let airFrames = 0, takeoffs = 0, wasAir = false, maxHeight = 0;
+  for (const [, thr, brk, left, right, hand] of rows) {
+    step(s, { throttle: !!thr, brake: !!brk, left: !!left, right: !!right, handbrake: !!hand }, track, params);
+    if (s.airborne) airFrames++;
+    if (s.airborne && !wasAir) takeoffs++;
+    wasAir = s.airborne;
+    maxHeight = Math.max(maxHeight, s.airHeight);
+  }
+  assert.ok(takeoffs >= 1, 'the lap should take off at least once');
+  assert.ok(airFrames > 10, 'and stay up for a while');
+  assert.ok(maxHeight <= 450 + 1e-9, 'within the height cap');
+});
+
+test('slow driving never takes off, and the air removes traction and most steering', () => {
+  const p = { accelRate: 58, maxSpeed: 200, gripMultiplier: 1, lowSpeedTorqueBonus: 0, highSpeedBoostBonus: 0, brakeRate: 95 };
+  const slow = createState();
+  slow.worldZ = 4000;
+  for (let i = 0; i < 12000 && slow.worldZ < track.length - 3000; i++) {
+    slow.speed = 90; // pinned
+    step(slow, { throttle: true }, track, p);
+    assert.ok(!slow.airborne, 'no take-off at 90 km/h');
+  }
+  const flat = makeTrack(200, [{ curve: 0, elevation: 0 }]);
+  const air = createState();
+  Object.assign(air, { airborne: true, airHeight: 100, airVy: 0, airTime: 0.2, speed: 150, roadVyKnown: true });
+  const before = air.speed;
+  for (let i = 0; i < 10 && air.airborne; i++) step(air, { throttle: true, brake: false, right: true }, flat, p);
+  assert.ok(air.speed <= before, 'throttle does nothing in the air');
+});

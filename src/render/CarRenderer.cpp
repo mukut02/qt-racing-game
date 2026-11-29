@@ -165,7 +165,8 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
     qreal bumpUpwardPx = qBound(-4.5, player.verticalOffset, 14.0); // Subtle upward bump/crest hop
     qreal groundContactY = h - 34.0 + player.pitchG * 20.0;
     qreal carCenterX = w * 0.5 + player.steerAngle * 52.0 - player.rollG * 28.0 + vibX;
-    qreal carBottomY = groundContactY - bumpUpwardPx + vibY;
+    // In the air the car rises a little on screen (the camera rises with it too), so a jump reads clearly in the chase view.
+    qreal carBottomY = groundContactY - bumpUpwardPx + vibY - qBound(0.0, player.airHeight * 0.06, 28.0);
     qreal bodyRollDeg = player.steerAngle * 4.2 + player.rollG * 8.0;
     qreal yawShift = player.steerAngle * 14.0; // Subtle 3D cornering perspective shift
 

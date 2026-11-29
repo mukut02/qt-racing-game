@@ -625,6 +625,7 @@ void GameEngine::applySteering(qreal dt) {
     const qreal veff = qMax(45.0, m_player.speed);
     const qreal lateralGain = 3.0 * veff / (veff + 50.0);
     qreal lateralSpeed = m_player.steerAngle * m_player.gripMultiplier * weatherGrip() * lateralGain * dt;
+    if (m_player.airborne) lateralSpeed *= 0.35; // almost no steering with the wheels in the air (mirrored in web/js/physics.js)
     m_player.x += lateralSpeed;
 
     // Damage pulls the car sideways: a bent steering arm drifts one way, and the more damaged side drags.
@@ -671,7 +672,7 @@ void GameEngine::applyAssists(qreal dt) {
     }
     m_player.adasBestLaneX = kLaneCenters[bestLane];
 
-    if (m_player.adasEnabled) {
+    if (m_player.adasEnabled && !m_player.airborne) { // no steering help in the air
         // Active lane-keep shoulder recovery (prevents accidental off-road drift)
         if (qAbs(m_player.x) > 0.88 && m_player.steerTarget == 0) {
             m_player.x += (m_player.x > 0 ? -1.0 : 1.0) * 0.55 * dt;
@@ -689,7 +690,7 @@ void GameEngine::applyAssists(qreal dt) {
     }
 
     // Soft asphalt edge stabilization to prevent sudden spins
-    if (qAbs(m_player.x) > 0.98) {
+    if (!m_player.airborne && qAbs(m_player.x) > 0.98) {
         qreal assist = (m_player.x > 0 ? -1.0 : 1.0) * 0.6 * dt;
         m_player.x += assist;
     }
@@ -766,6 +767,7 @@ qreal GameEngine::computeAcceleration(qreal slope, qreal dt) {
     qreal drag = 0.00018 * m_player.speed * m_player.speed *
                  (1.0 + tuning::kAeroDragLoss * 0.5 * (m_player.damage[PlayerCar::PartFront] + m_player.damage[PlayerCar::PartRear]));
     qreal rollingResistance = 4.0;
+    if (m_player.airborne) return -(drag + rollingResistance); // no engine, brakes or slope force with the wheels off the ground
     accel -= (drag + rollingResistance);
 
     if (m_player.isOffroad) {
@@ -887,6 +889,7 @@ void GameEngine::updateAirborne(qreal worldSpeed, qreal dt) {
     p.verticalVelocity = -qMin(65.0, qAbs(landVy) * 0.025); // the suspension squats
     p.pitchG -= 0.02 * sev;
     p.landingShake = sev;
+    p.speed *= 1.0 - 0.03 * sev; // a heavy landing scrubs a little speed (mirrored in web/js/physics.js)
     bool hard = false;
     if (qAbs(landVy) > tuning::kHardLandingVy) {
         hard = true;
@@ -1013,6 +1016,7 @@ void GameEngine::updateSlipstream(qreal dt) {
 // sideways. Counter-steering brings it back. Time spent sliding scores points that chain between drifts.
 void GameEngine::updateDrift(qreal dt) {
     PlayerCar& p = m_player;
+    if (p.airborne) return; // the slide is frozen in the air; it carries on when the tyres touch down
     const bool hand = p.isHandbraking && p.speed > 40.0;
     const qreal speedNorm = p.speed / 150.0;
     // Handbrake: strong forcing and little recovery. Normal driving: gentle forcing, quick recovery.
