@@ -241,7 +241,7 @@ docs/
 **Done when:** a push to a branch runs all jobs and they pass. (**👤 HUMAN** pushes; you don't.)
 
 ### A9 👤 HUMAN — License
-- [x] **❓DECIDE / 👤 HUMAN:** choose a license *(MIT, the plan default. Reversible: it's one file.)* (MIT, Apache-2.0, GPL-3.0…). Note that Qt is used under the LGPL, so dynamic linking is fine, and deployment tools must ship Qt as shared libraries.
+- [x] **❓DECIDE / 👤 HUMAN:** choose a license *(Owner, 2026-11-29: no licence decision needed now. The MIT file stays as a placeholder and is one file to change or remove.)* (MIT, Apache-2.0, GPL-3.0…). Note that Qt is used under the LGPL, so dynamic linking is fine, and deployment tools must ship Qt as shared libraries.
 - [x] Agent adds `LICENSE`, plus `THIRD_PARTY_NOTICES.md` listing Qt (LGPLv3) and any later dependencies.
 
 ### A10 README build section
@@ -389,7 +389,7 @@ docs/
 **Depends on:** S0  **Files:** server, `render.yaml`, docs  **Size:** S (code) + 👤 decision
 - [x] On connect, set `PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;`.
 - [x] Add a periodic backup task using `sqlite3.Connection.backup()` to `${APEX_BACKUP_DIR}`, keeping the last 7.
-- [ ] **👤 HUMAN / ❓DECIDE:** the free Render disk is wiped on redeploy, so accounts are lost today. The options are (a) a Render persistent disk (paid) mounted at `/data` with `APEX_DB_PATH=/data/apex_accounts.db`, (b) managed Postgres (the code would need an abstraction layer), or (c) accept the risk for now and say so in the README.
+- [x] *(Owner, 2026-11-29: no persistent server is needed for now. Accounts staying wiped on redeploy is accepted; the deploy-docs note below stays. Revisit if a real deployment is planned.)* **👤 HUMAN / ❓DECIDE:** the free Render disk is wiped on redeploy, so accounts are lost today. The options are (a) a Render persistent disk (paid) mounted at `/data` with `APEX_DB_PATH=/data/apex_accounts.db`, (b) managed Postgres (the code would need an abstraction layer), or (c) accept the risk for now and say so in the README.
 - [x] Until that's decided, add a prominent note in the deploy docs.
 
 ### S11 Structured logging
@@ -673,6 +673,7 @@ docs/
   - **Endurance** (uses **D8**).
   - **Championship**: 4 tracks with points 25-18-15-12-10-8-6-4-2-1, saved between races.
 - [ ] Mode select in Play, rewards per mode in `economy.json`, and the server ceiling updated per mode (**👤 HUMAN** for the ceiling policy).
+  - *(Owner confirmed 2026-11-29: no mode may pay more than today's Classic worst case per position, with mode multipliers at most 1.0. T5 tests get one case per mode.)*
 
 ### D7 Ghosts, replays and best laps
 **Depends on:** E5, D6  **Size:** L
