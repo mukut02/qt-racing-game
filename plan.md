@@ -220,7 +220,7 @@ docs/
 **Depends on:** P0.1  **Files:** `apex_relay_server.cpp`, `relay_server/apex_relay_server.py`  **Size:** S
 - [x] List every message type and endpoint the C++ relay handles, and check that the Python server handles each one.
 - [x] If the Python server covers everything: **👤 HUMAN** confirms, then remove the file and its CMake target. *(Removed, using the plan default as you asked. It stays in git history.)*
-- [ ] If not, write `docs/servers.md` explaining why both exist and which deployment uses which.
+- [x] *(N/A: the Python server covered everything, so the C++ relay was removed. `docs/servers.md` exists anyway and describes the single server.)* If not, write `docs/servers.md` explaining why both exist and which deployment uses which.
 
 ### A7 Formatting and lint config
 **Depends on:** A4  **Files:** new `.clang-format`, `.clang-tidy`, `.editorconfig`, `.git-blame-ignore-revs`  **Size:** S
