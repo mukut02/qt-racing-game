@@ -200,6 +200,50 @@ public:
     int m_resultsTicks = 0;
     bool promotionEarned() const;
     void updateResults(qreal dt);
+    // Race-flow ceremony (plan G6, src/ui/Ceremony.cpp). Presentation only: the simulation still steps in kSimDt units,
+    // and slow motion only changes how much real time is fed to the stepper.
+    bool m_ceremonyOn = true;     // APEX_CEREMONY=0 turns off the fly-by, slow motion and orbit (splits stay on)
+    qreal m_sinceFinish = -1.0;   // real seconds since the finish line was crossed, -1 while racing
+    qreal m_timeScale = 1.0;      // presentation time scale for this frame (1 = normal)
+    void updateCeremonyClock(qreal rawDt);
+    bool slowMotionAllowed() const;
+    // Sector splits (plan G6): three presentation-only splits at finishLineZ * k / 3; the finish is split 3. Times are
+    // race time (penalties not added), stored per track, mode, difficulty and car in QSettings, offline only.
+    int m_splitNext = 1;                // 1..3 the next split to cross; 4 once the finish is in
+    qreal m_splitTimes[3] = {0, 0, 0};  // this run
+    qreal m_splitBest[3] = {0, 0, 0};   // stored bests when the race started, 0 = none yet
+    bool m_splitBestLoaded = false;
+    struct SplitPop {
+        QString text;
+        int kind = 0;   // 0 no comparison, 1 faster than the best (green), 2 slower (red)
+        qreal age = 0;  // real seconds since it appeared
+        bool live = false;
+    } m_splitPop;
+    qreal m_bannerAge = 0;              // real seconds since the FINAL SECTOR banner appeared
+    bool m_bannerLive = false;
+    bool splitsLive() const;
+    void resetSplits();
+    // Pre-race fly-by (plan G6): a crane shot down from behind the grid with the track card. Any key or click skips it.
+    bool m_flybyActive = false;
+    bool m_flybyEnabled = true;   // QSettings "ceremony/flyby"
+    qreal m_flybyT = 0.0;         // real seconds into the fly-by
+    qreal m_flybyDur = 0.0;       // its length (reduced motion: the short static card)
+    bool flybyAllowed() const;
+    void beginFlyby();
+    void endFlyby();
+    void renderFlybyCard(QPainter& p);
+    RasterRenderer::CameraRig cameraRigNow() const;
+    void loadSplitBests();
+    void checkSplitCrossing(qreal z0, qreal z1, qreal t0);
+    void renderCeremonyOverlays(QPainter& p);
+public:
+    qreal timeScale() const { return m_timeScale; }
+    bool ceremonyOn() const { return m_ceremonyOn; }
+    int splitsCrossed() const { return m_splitNext - 1; }
+    qreal splitTime(int k) const { return (k >= 1 && k <= 3) ? m_splitTimes[k - 1] : 0.0; }
+    bool finalSectorBannerShown() const { return m_bannerLive; }
+    bool flybyActive() const { return m_flybyActive; }
+private:
     void resultsAction(int action);
     bool handleResultsKey(QKeyEvent* e);
     void renderResultsOverlay(QPainter& p);

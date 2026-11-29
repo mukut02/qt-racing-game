@@ -43,6 +43,8 @@ GameWindow::GameWindow(QWidget* parent)
     m_reducedMotion = QSettings().value("access/reducedMotion", false).toBool();
     m_mph = QSettings().value("gameplay/mph", false).toBool();
     m_postFx = QSettings().value("graphics/postfx", true).toBool();
+    m_ceremonyOn = qEnvironmentVariable("APEX_CEREMONY") != QStringLiteral("0"); // plan G6
+    m_flybyEnabled = QSettings().value("ceremony/flyby", true).toBool();
     applyGraphicsFromSettings(); // pixel size, CRT and window mode (plan G10)
     {
         // The infotainment tab the player last chose by hand; absent means the GPS default.
@@ -185,6 +187,7 @@ void GameWindow::startTransitionToRace(bool resetPlayerFirst) {
     if (m_showMainMenu && !NetworkManager::instance().isConnected() && !m_showTitle) {
         prepareGhost();
         m_engine.beginStartSequence(); // offline: the five-lights start
+        if (flybyAllowed()) beginFlyby(); // the fly-by runs before the lights (plan G6)
     }
     if (m_showMainMenu) {
         m_isTransitioningToRace = true;
@@ -246,6 +249,11 @@ void GameWindow::onGameLoop() {
     NetworkManager& net = NetworkManager::instance();
     updateResults(dt);
     updateOnboarding();
+    if (m_flybyActive) {
+        if (m_showMainMenu && !m_isTransitioningToRace) endFlyby(); // the menu came back: the fly-by is over
+        else if (!m_showMainMenu && !m_pauseOpen) m_flybyT += dt;  // the clock waits for the menu fade and for pause
+        if (m_flybyActive && m_flybyT >= m_flybyDur) endFlyby();
+    }
     if (m_showTitle) {
         m_titleTime += dt;
         driveAttractMode();
@@ -269,14 +277,19 @@ void GameWindow::onGameLoop() {
         net.sendTelemetry(m_engine.getPlayer());
     }
 
+    updateCeremonyClock(rawDt);
     if (activeGameplay) {
-        if (m_engine.isPaused()) {
-            m_stepper.reset(); // paused: no stepping and no banked time
+        if (m_engine.isPaused() || m_flybyActive) {
+            m_stepper.reset(); // paused, or the fly-by is running: no stepping and no banked time (the lights wait too)
         } else if (!countdownLocked) {
             APEX_PROFILE(Sim);
-            const int steps = m_stepper.advance(rawDt);
+            const int steps = m_stepper.advance(rawDt * m_timeScale); // slow motion after the finish (plan G6)
+            const bool timeSplits = splitsLive();
             for (int i = 0; i < steps; ++i) {
+                const PlayerCar& before = m_engine.getPlayer();
+                const qreal z0 = before.worldZ, t0 = before.raceTime;
                 m_engine.update(GameEngine::kSimDt);
+                if (timeSplits) checkSplitCrossing(z0, m_engine.getPlayer().worldZ, t0); // reads only (plan G6)
             }
         }
         m_engine.updateRenderState(m_stepper.alpha());
@@ -338,11 +351,12 @@ void GameWindow::paintEvent(QPaintEvent* event) {
         ho.postFx = m_postFx;
         ho.hudScale = m_hudScale;
         ho.cockpitPitch = m_cockpitPitch;
-        ho.hideHud = m_showTitle || m_homeOpen;
+        ho.hideHud = m_showTitle || m_homeOpen || m_flybyActive;
         ho.highContrast = m_highContrast;
         ho.colorBlind = m_colorBlind;
         ho.reducedMotion = m_reducedMotion;
         m_renderer.setHudOptions(ho);
+        m_renderer.setCameraRig(cameraRigNow()); // the fly-by and orbit cameras (plan G6); inactive otherwise
     }
     if (pSize > 1 && (!m_showMainMenu || m_isTransitioningToRace)) {
         static QImage s_fullImg;
@@ -369,6 +383,7 @@ void GameWindow::paintEvent(QPaintEvent* event) {
     }
     renderStartLights(painter);
     renderOnboarding(painter);
+    renderCeremonyOverlays(painter); // split pop-ups and the FINAL SECTOR banner (plan G6)
     if (m_resultsOpen) {
         renderResultsOverlay(painter);
     }

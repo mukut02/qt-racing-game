@@ -119,12 +119,15 @@ void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int scr
 
         painter.restore(); // Restore frame for interior cockpit
 
-        if (player.thirdPersonView) {
-            bool updateRear = (!m_mirrorsInitialized || (m_frameCounter % 2 == 0));
-            renderRearviewMirror(painter, engine, screenWidth, screenHeight, updateRear);
-            m_mirrorsInitialized = true;
+        if (player.thirdPersonView || m_rig.active) {
+            // The race-flow camera (plan G6) is a chase view: the car from behind, with no mirror and no chase HUD.
+            if (!m_rig.active) {
+                bool updateRear = (!m_mirrorsInitialized || (m_frameCounter % 2 == 0));
+                renderRearviewMirror(painter, engine, screenWidth, screenHeight, updateRear);
+                m_mirrorsInitialized = true;
+            }
             renderThirdPersonPlayerCar(painter, engine, screenWidth, screenHeight);
-            renderThirdPersonHUD(painter, engine, screenWidth, screenHeight);
+            if (!m_rig.active) renderThirdPersonHUD(painter, engine, screenWidth, screenHeight);
         } else {
             // Side window glass tint & diagonal reflection highlights
             painter.drawImage(QRect(0, 0, screenWidth, screenHeight), RasterAssets::instance().getSideGlassOverlay());

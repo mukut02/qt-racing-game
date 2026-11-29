@@ -23,6 +23,11 @@ shake and flash effects live in `data/feel.json` (loaded by `feel()` in `src/eng
 | Announcements | `lastAnnouncement` with `announcementTimer` | Text banners, several can overlap | HUD centre | no |
 | Race-start lights | `StartLight`, `GreenFlag` | Five lamps, beep per lamp | HUD panel and audio | no |
 | Finish standings | `Finish` | Full-screen results | HUD and results screen | no |
+| Pre-race fly-by (G6) | Start of an offline race from the menu or Next race (not Retry); skipped by any key or click | `flybySeconds` 2.6 s, crane from 1800 behind, 900 up, 0.35 road widths to the side; reduced motion: static card for 1.2 s | camera and track card | yes (`ceremony`) |
+| Finish slow motion (G6) | Race finished, offline, ceremony on | Simulation at `finishSlowScale` 0.3 for 1.0 s, then eases to 1.0 over 0.5 s | time scale only (the sim still steps in `kSimDt`) | yes (`ceremony`) |
+| Finish orbit camera (G6) | 1.5 s after the finish, until the menu returns; not in reduced motion | Sways 0.3 road widths, rises 700, pulls back 1500, eased in over 3 s | camera | yes (`ceremony`) |
+| Sector split pop-ups (G6) | Crossing 1/3, 2/3 and the finish line (presentation splits, offline) | Green if faster than the stored best, red if slower, white on the first run; 2.5 s | top-centre pop-up | yes (`ceremony`) |
+| FINAL SECTOR banner (G6) | Crossing the 2/3 split | 2.0 s centre banner | centre banner | yes (`ceremony`) |
 
 ## Known gaps (still open under G7)
 

@@ -19,6 +19,7 @@ const char* weatherName(Weather w) {
 } // namespace
 
 void GameWindow::openHome() {
+    endFlyby(); // Home open clears the ceremony (plan G6)
     m_ui = UiStack();
     m_ui.sound = [this](UiSound s) {
         switch (s) {

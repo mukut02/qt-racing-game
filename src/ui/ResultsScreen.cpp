@@ -42,6 +42,7 @@ void GameWindow::resultsAction(int action) { // 0 next race, 1 retry, 2 garage
     const bool promoted = promotionEarned();
     m_resultsOpen = false;
     m_finishedFor = 0;
+    endFlyby(); // a new race or the garage clears the ceremony state (plan G6)
     if (action == 0 && promoted) {
         m_engine.setDifficulty(m_engine.getDifficulty() == DIFFICULTY_EASY ? DIFFICULTY_NORMAL : DIFFICULTY_PRO);
     }
@@ -60,6 +61,8 @@ void GameWindow::resultsAction(int action) { // 0 next race, 1 retry, 2 garage
         prepareGhost();
         if (m_engine.dailyActive()) m_engine.setSeed(m_engine.daily().seed); // a retry of the daily is the same race
         m_engine.beginStartSequence();
+        // Next race gets the fly-by; Retry (action 1) does not (plan G6).
+        if (action == 0 && flybyAllowed()) beginFlyby();
     }
     update();
 }

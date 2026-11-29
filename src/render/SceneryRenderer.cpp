@@ -149,10 +149,10 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
     QVector<NPCCar> traffic = engine.getRenderTraffic(); // a copy of a few small structs; the ghost is appended
     if (!isMirror && engine.hasGhost()) traffic.append(engine.ghostCar());
     int totalTrackLen = track.trackLength();
-    qreal camZ = player.worldZ;
+    qreal camZ = cameraZ(player, isMirror); // the race-flow camera (plan G6) may stand behind the car
 
-    int baseIndex = (int)(player.worldZ / segLen);
-    qreal playerSubOffset = player.worldZ - (baseIndex * (qreal)segLen);
+    int baseIndex = (int)std::floor(camZ / segLen);
+    qreal playerSubOffset = camZ - (baseIndex * (qreal)segLen);
 
     for (const NPCCar& npc : traffic) {
         qreal relZ = npc.worldZ - camZ;

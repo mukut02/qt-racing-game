@@ -196,6 +196,23 @@ void RasterRenderer::renderBlindSpotWarnings(QPainter& p, const GameEngine& engi
     p.restore();
 }
 
+// The projected road surface at `depth` units ahead of the race-flow camera: the centre line x, the surface y and the road
+// width on screen, from the segments renderRoad just projected. False when the depth is beyond what was drawn.
+bool RasterRenderer::roadAtDepth(const PlayerCar& player, qreal segLen, qreal depth, qreal& screenX, qreal& screenY, qreal& screenW) const {
+    if (m_forwardSegments.isEmpty() || segLen <= 0.0) return false;
+    const qreal camZ = player.worldZ + m_rig.zOffset;
+    const qreal sub = camZ - std::floor(camZ / segLen) * segLen;
+    const qreal segPos = (sub + depth) / segLen;
+    const int idx = static_cast<int>(std::floor(segPos));
+    if (idx < 0 || idx >= m_forwardSegments.size() - 1) return false;
+    const qreal f = qBound(0.0, segPos - idx, 1.0);
+    const RoadSegment& s = m_forwardSegments[idx];
+    screenX = s.p1.screenX + (s.p2.screenX - s.p1.screenX) * f;
+    screenY = s.p1.screenY + (s.p2.screenY - s.p1.screenY) * f;
+    screenW = s.p1.screenW + (s.p2.screenW - s.p1.screenW) * f;
+    return true;
+}
+
 void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& engine, int w, int h) {
     APEX_PROFILE(Cars);
     const PlayerCar& player = engine.getRenderPlayer();
@@ -212,6 +229,23 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
     qreal carCenterX = w * 0.5 + player.steerAngle * 52.0 - player.rollG * 28.0 + vibX;
     // In the air the car rises a little on screen (the camera rises with it too), so a jump reads clearly in the chase view.
     qreal carBottomY = groundContactY - bumpUpwardPx + vibY - qBound(0.0, player.airHeight * 0.06, 28.0);
+    // Race-flow camera (plan G6): the car stays on the road the camera sees. Its ground point is the road surface at its
+    // distance from the camera, clamped to the bottom edge (a car close to the camera sits there, as in the chase view),
+    // and it is drawn at the size a car that far away would be (760 / distance: 1.0 at 760 units, 0.42 at 1800).
+    const bool rigged = m_rig.active;
+    qreal rigScale = 1.0;
+    if (rigged) {
+        const qreal depth = qMax(1.0, -m_rig.zOffset);
+        rigScale = qBound(0.3, 760.0 / depth, 1.0);
+        qreal roadX = 0.0, roadY = 0.0, roadW = 0.0;
+        if (roadAtDepth(player, engine.getTrack().getInfo().segmentLength, depth, roadX, roadY, roadW)) {
+            carCenterX = roadX + player.x * roadW + (carCenterX - w * 0.5) * rigScale;
+            carBottomY = qMin(roadY, h - 36.0) - (bumpUpwardPx + qBound(0.0, player.airHeight * 0.06, 28.0)) * rigScale;
+        } else {
+            carCenterX = w * 0.5 + (carCenterX - w * 0.5) * rigScale;
+            carBottomY = (h - 36.0) - (bumpUpwardPx + qBound(0.0, player.airHeight * 0.06, 28.0)) * rigScale;
+        }
+    }
     qreal bodyRollDeg = player.steerAngle * 4.2 + player.rollG * 8.0;
     qreal yawShift = player.steerAngle * 14.0; // Subtle 3D cornering perspective shift
 
@@ -227,6 +261,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
     }
 
     p.translate(carCenterX, carBottomY);
+    if (rigged) p.scale(rigScale, rigScale);
 
     // Deep multi-layer ground contact AO shadow stays anchored on the road surface (+bumpUpwardPx below car)
     {

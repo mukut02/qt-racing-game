@@ -8,5 +8,22 @@
   "impactShakeDecayPerSecond": 2.4,
   "shakeGain": 12.0,
   "shakeMagnitudeMax": 10.0,
-  "damageFlashSeconds": 1.2
+  "damageFlashSeconds": 1.2,
+  "ceremony": {
+    "flybySeconds": 2.6,
+    "flybyReducedSeconds": 1.2,
+    "flybyStartBehind": 1800,
+    "flybyStartHeight": 900,
+    "flybyStartSide": 0.35,
+    "finishSlowScale": 0.3,
+    "finishSlowHoldSeconds": 1.0,
+    "finishSlowEaseSeconds": 0.5,
+    "orbitPeriodSeconds": 12,
+    "orbitSide": 0.3,
+    "orbitHeight": 700,
+    "orbitPullBack": 1500,
+    "orbitRampSeconds": 3.0,
+    "splitPopSeconds": 2.5,
+    "finalSectorBannerSeconds": 2.0
+  }
 }

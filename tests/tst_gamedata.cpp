@@ -47,6 +47,18 @@ private slots:
         QVERIFY(f.damageFlashSeconds > 0.2); // the white flash window is the last 0.2 s
     }
 
+    void ceremonyStrengthsLoadAndStayInRange() {
+        const FeelData::Ceremony& c = feel().ceremony;
+        QCOMPARE(c.flybySeconds, 2.6);
+        QCOMPARE(c.finishSlowScale, 0.3);
+        QCOMPARE(c.orbitPeriodSeconds, 12.0);
+        QCOMPARE(c.splitPopSeconds, 2.5);
+        QVERIFY(c.flybyReducedSeconds < c.flybySeconds);
+        QVERIFY(c.finishSlowScale > 0.0 && c.finishSlowScale < 1.0);
+        QVERIFY(c.orbitSide >= 0.0 && c.orbitHeight >= 0.0 && c.orbitPullBack >= 0.0);
+        QVERIFY(c.orbitRampSeconds > 0.0 && c.finalSectorBannerSeconds > 0.0);
+    }
+
     void tyreAndFuelDataLoad() {
         const TyreFuelData& t = tyreFuel();
         QCOMPARE(t.compounds.size(), 3);

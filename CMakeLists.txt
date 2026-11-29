@@ -105,6 +105,7 @@ add_library(apex_ui STATIC
     src/ui/HomeMenu.cpp
     src/ui/Onboarding.cpp
     src/ui/ResultsScreen.cpp
+    src/ui/Ceremony.cpp
     src/ui/Benchmark.cpp
     src/render/FrameProfiler.h
     src/net/SnapshotBuffer.h

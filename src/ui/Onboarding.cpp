@@ -50,7 +50,7 @@ void GameWindow::updateOnboarding() {
 }
 
 void GameWindow::renderOnboarding(QPainter& p) {
-    if (!onboardingActive() || m_engine.getPlayer().startActive || m_obStep > 2) return;
+    if (!onboardingActive() || m_engine.getPlayer().startActive || m_obStep > 2 || m_flybyActive) return;
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
     p.setFont(QFont("Arial", qMax(12, height() / 40), QFont::Bold));

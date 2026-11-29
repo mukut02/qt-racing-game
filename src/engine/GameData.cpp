@@ -126,6 +126,25 @@ struct Store {
         feel.shakeGain = f["shakeGain"].toDouble(feel.shakeGain);
         feel.shakeMagnitudeMax = f["shakeMagnitudeMax"].toDouble(feel.shakeMagnitudeMax);
         feel.damageFlashSeconds = f["damageFlashSeconds"].toDouble(feel.damageFlashSeconds);
+        {
+            const QJsonObject c = f["ceremony"].toObject();
+            FeelData::Ceremony& k = feel.ceremony;
+            k.flybySeconds = c["flybySeconds"].toDouble(k.flybySeconds);
+            k.flybyReducedSeconds = c["flybyReducedSeconds"].toDouble(k.flybyReducedSeconds);
+            k.flybyStartBehind = c["flybyStartBehind"].toDouble(k.flybyStartBehind);
+            k.flybyStartHeight = c["flybyStartHeight"].toDouble(k.flybyStartHeight);
+            k.flybyStartSide = c["flybyStartSide"].toDouble(k.flybyStartSide);
+            k.finishSlowScale = c["finishSlowScale"].toDouble(k.finishSlowScale);
+            k.finishSlowHoldSeconds = c["finishSlowHoldSeconds"].toDouble(k.finishSlowHoldSeconds);
+            k.finishSlowEaseSeconds = c["finishSlowEaseSeconds"].toDouble(k.finishSlowEaseSeconds);
+            k.orbitPeriodSeconds = c["orbitPeriodSeconds"].toDouble(k.orbitPeriodSeconds);
+            k.orbitSide = c["orbitSide"].toDouble(k.orbitSide);
+            k.orbitHeight = c["orbitHeight"].toDouble(k.orbitHeight);
+            k.orbitPullBack = c["orbitPullBack"].toDouble(k.orbitPullBack);
+            k.orbitRampSeconds = c["orbitRampSeconds"].toDouble(k.orbitRampSeconds);
+            k.splitPopSeconds = c["splitPopSeconds"].toDouble(k.splitPopSeconds);
+            k.finalSectorBannerSeconds = c["finalSectorBannerSeconds"].toDouble(k.finalSectorBannerSeconds);
+        }
 
         const QJsonObject tj = readJson("tyres");
         for (const QJsonValue v : tj["compounds"].toArray()) {

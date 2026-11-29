@@ -29,6 +29,17 @@ public:
     };
     void setHudOptions(const HudOptions& o) { m_hud = o; }
 
+    // Race-flow camera (plan G6): offsets from the chase camera, set by the window during the fly-by and the orbit.
+    // Presentation only: the simulation never reads it. While active the view is drawn as the chase view.
+    struct CameraRig {
+        bool active = false;
+        qreal xOffsetNorm = 0.0;  // road widths to the side (+ right)
+        qreal zOffset = 0.0;      // world units along the track; negative = behind the car
+        qreal heightOffset = 0.0; // world units up
+    };
+    void setCameraRig(const CameraRig& r) { m_rig = r; }
+    const CameraRig& cameraRig() const { return m_rig; }
+
     // Text of the camera button in the top bar for this player's view ("" when none is shown). Exposed for tests.
     static QString cameraHintText(const PlayerCar& player);
 
@@ -38,12 +49,17 @@ public:
     // Main render call
     void render(QPainter& painter, const GameEngine& engine, int screenWidth, int screenHeight, qreal dt = 0.016);
     void renderThirdPersonPlayerCar(QPainter& p, const GameEngine& engine, int w, int h);
+    // The projected road surface at a distance ahead of the race-flow camera (plan G6). False when that depth is not drawn.
+    bool roadAtDepth(const PlayerCar& player, qreal segLen, qreal depth, qreal& screenX, qreal& screenY, qreal& screenW) const;
     // Glass tint and the cars seen through the side windows, alone (exposed for tests: the mirrors and blind-spot warning
     // are drawn over the same glass and would hide the car's own pixels).
     void renderSideWindowsAndAdjacentCars(QPainter& p, const GameEngine& engine, int w, int h);
 
 private:
     HudOptions m_hud;
+    CameraRig m_rig;
+    // The camera's position along the track: the player's, moved by the rig for the road, scenery and traffic (not mirrors).
+    qreal cameraZ(const PlayerCar& player, bool isMirror) const { return (m_rig.active && !isMirror) ? player.worldZ + m_rig.zOffset : player.worldZ; }
     mutable QHash<quint64, QImage> m_glowCache;
     // Where the horizon sits on screen. In the cockpit view it follows the player's view tilt and looks down a little on
     // descents, so the road dropping away below the dash stays visible. Stateless: it depends only on the options and the

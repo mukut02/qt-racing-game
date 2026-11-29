@@ -31,7 +31,7 @@ struct RenderableSprite {
 qreal RasterRenderer::cameraHorizon(const GameEngine& engine, int h) const {
     const PlayerCar& pl = engine.getRenderPlayer();
     qreal horizon = h * 0.42 + pl.pitchG * 140.0;
-    if (pl.thirdPersonView || pl.lookingBack) return horizon;
+    if (pl.thirdPersonView || pl.lookingBack || m_rig.active) return horizon;
     horizon -= m_hud.cockpitPitch * h;
 
     // Look down on descents: a road that falls away appears lower on screen by slope * camDepth * h / 2, so shift the
@@ -421,22 +421,28 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
     qreal speedFovBoost = 1.0 + (player.speed / 400.0) * 0.15;
     qreal camDepth = (isMirror && m_sideMirrorDepth > 0.0) ? m_sideMirrorDepth : 0.80 * speedFovBoost;
     qreal camHeight = 950;
-    qreal camX = player.x * roadWidth + mirrorOffsetAngle;
+    // The race-flow camera (plan G6) moves the road's viewpoint: sideways, up and along the track. Without a rig these
+    // offsets are zero and the camera sits on the car, exactly as before.
+    const bool rigged = m_rig.active && !isMirror;
+    qreal camX = player.x * roadWidth + mirrorOffsetAngle + (rigged ? m_rig.xOffsetNorm * roadWidth : 0.0);
+    const qreal camZBase = cameraZ(player, isMirror);
 
-    int baseIndex = (int)(player.worldZ / segLen);
-    qreal basePercent = fmod(player.worldZ, (qreal)segLen) / (qreal)segLen;
+    int baseIndex = (int)std::floor(camZBase / segLen); // floor, not truncation: the race-flow camera can be behind Z = 0
+    qreal basePercent = fmod(camZBase, (qreal)segLen) / (qreal)segLen;
     if (basePercent < 0) basePercent += 1.0;
     const RoadSegment& baseSeg0 = track.getSegment(baseIndex);
     const RoadSegment& baseSeg1 = track.getSegment(baseIndex + 1);
     qreal baseElevation = baseSeg0.elevation + (baseSeg1.elevation - baseSeg0.elevation) * basePercent;
     // In the air the camera rises with the car (all of it in the chase view, up to 300 units in the cockpit so the road
     // does not vanish), which is what makes a jump feel like a jump.
-    const qreal airLift = isMirror ? 0.0 : (player.thirdPersonView ? 0.65 * player.airHeight : qMin(player.airHeight, 300.0));
-    qreal eyeHeight = baseElevation + camHeight + (player.verticalOffset * 12.5) + airLift;
-    qreal camZ = player.worldZ;
+    const qreal airLift = isMirror ? 0.0 : ((player.thirdPersonView || rigged) ? 0.65 * player.airHeight : qMin(player.airHeight, 300.0));
+    qreal eyeHeight = baseElevation + camHeight + (player.verticalOffset * 12.5) + airLift + (rigged ? m_rig.heightOffset : 0.0);
+    qreal camZ = camZBase;
 
     const bool foggy = engine.weather() == WEATHER_FOG;
-    int drawDistance = isMirror ? 16 : (foggy ? 36 : 80); // fog shortens the view
+    // Fog shortens the view. A camera pulled back behind the car needs the road between it and the car too.
+    const int behindSegs = rigged ? qCeil(qMax(0.0, -m_rig.zOffset) / segLen) : 0;
+    int drawDistance = (isMirror ? 16 : (foggy ? 36 : 80)) + behindSegs;
 
     // Atmospheric perspective: distant road, terrain & markings blend into the horizon haze
     TrackTheme theme = engine.getCurrentTheme();
@@ -451,7 +457,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
             fogCol = (theme == THEME_RED_ROCK) ? QColor(222, 196, 168) : QColor(176, 200, 226);
         }
     }
-    const qreal fogFar = drawDistance * (qreal)segLen;
+    const qreal fogFar = (drawDistance - behindSegs) * (qreal)segLen; // fog is measured from the camera, as before
     const qreal fogNear = fogFar * (foggy ? 0.01 : 0.06);
     auto fogAmount = [&](qreal z) {
         qreal t = qBound(0.0, (z - fogNear) / (fogFar - fogNear), 1.0);

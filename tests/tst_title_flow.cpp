@@ -484,6 +484,78 @@ private slots:
         QVERIFY(w.getEngine().getDifficulty() == DIFFICULTY_NORMAL);
     }
 
+    // G6: the pre-race fly-by runs before the lights, the lights wait for it, and a key skips it. The window reads
+    // APEX_CEREMONY when it is built, so the case sets it first (the suite runs with it at 0).
+    void preRaceFlybyRunsBeforeTheLightsAndAKeySkipsIt() {
+        qputenv("APEX_CEREMONY", "1");
+        {
+            GameWindow w;
+            w.resize(1280, 720);
+            w.show();
+            pump(200);
+            QVERIFY(w.ceremonyOn());
+            QTest::keyClick(&w, Qt::Key_Return); // title -> menu
+            pump(200);
+            QTest::keyClick(&w, Qt::Key_Return); // Quick Race
+            pump(500);
+            QVERIFY(w.flybyActive());
+            QCOMPARE(w.getEngine().getPlayer().startTimer, 0.0);
+            QCOMPARE(w.getEngine().getPlayer().startLights, 0);
+            QTest::keyClick(&w, Qt::Key_Space); // any key skips; the key is used up
+            QVERIFY(!w.flybyActive());
+            QCOMPARE(w.getEngine().getPlayer().startLights, 0);
+            for (int i = 0; i < 40 && w.getEngine().getPlayer().startLights == 0; ++i) pump(50);
+            QVERIFY2(w.getEngine().getPlayer().startLights > 0, "the lights advance once the fly-by is over");
+            QVERIFY(!w.getEngine().getPlayer().raceGo);
+        }
+        qunsetenv("APEX_CEREMONY");
+    }
+
+    // G6: a race with the ceremony on (the fly-by skipped with a key). Checks slow motion after the finish, and the splits
+    // at a third and two thirds of the line, with the FINAL SECTOR banner at the second.
+    void slowMotionAfterTheFinishAndSectorSplits() {
+        qputenv("APEX_CEREMONY", "1");
+        {
+            GameWindow w;
+            w.resize(1280, 720);
+            w.show();
+            pump(200);
+            QTest::keyClick(&w, Qt::Key_Return);
+            pump(100);
+            QTest::keyClick(&w, Qt::Key_Return);
+            pump(300);
+            QTest::keyClick(&w, Qt::Key_Space); // skip the fly-by
+            waitForGreen(w);
+            QTest::keyPress(&w, Qt::Key_W);
+            pump(800);
+            QCOMPARE(w.timeScale(), 1.0); // racing: full speed
+
+            PlayerCar& p = w.getEngine().getPlayerMutable();
+            const qreal third = p.finishLineZ / 3.0;
+            p.worldZ = third - 2.0;
+            pump(300);
+            QCOMPARE(w.splitsCrossed(), 1);
+            QVERIFY(w.splitTime(1) > 0.0);
+            QVERIFY(!w.finalSectorBannerShown());
+
+            p.worldZ = 2.0 * third - 2.0;
+            pump(300);
+            QCOMPARE(w.splitsCrossed(), 2);
+            QVERIFY(w.finalSectorBannerShown());
+            QVERIFY(w.splitTime(2) > w.splitTime(1));
+
+            p.worldZ = p.finishLineZ - 2.0;
+            pump(300);
+            QVERIFY(w.getEngine().getPlayer().raceFinished);
+            QCOMPARE(w.splitsCrossed(), 3);
+            QVERIFY(w.splitTime(3) > w.splitTime(2));
+            QCOMPARE(w.timeScale(), 0.3); // slow motion starts the frame after the finish
+            pump(1600);
+            QCOMPARE(w.timeScale(), 1.0); // the slow motion has eased back to full speed
+        }
+        qunsetenv("APEX_CEREMONY");
+    }
+
     void twoEnterPressesThenGasMeansDriving() {
         GameWindow w;
         w.resize(1280, 720);

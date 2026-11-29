@@ -54,6 +54,11 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
         update();
         return;
     }
+    if (m_flybyActive) { // any key skips the fly-by, and the key is used up: no throttle, no false start (plan G6)
+        if (!event->isAutoRepeat()) endFlyby();
+        update();
+        return;
+    }
     if (m_resultsOpen && handleResultsKey(event)) return;
     noteOnboardingKey(event->key());
     if (m_pauseOpen && handlePauseKey(event)) return;
@@ -403,6 +408,7 @@ void GameWindow::keyReleaseEvent(QKeyEvent* event) {
 
 void GameWindow::focusOutEvent(QFocusEvent* event) {
     Q_UNUSED(event);
+    endFlyby(); // losing focus ends the fly-by first, then pauses as usual
     if (!m_showMainMenu && !m_showTitle && !m_pauseOpen && !m_isTransitioningToRace) openPauseMenu(); // losing focus pauses
     m_keyGas = false;
     m_keyBrake = false;
@@ -421,6 +427,11 @@ void GameWindow::focusOutEvent(QFocusEvent* event) {
 }
 
 void GameWindow::mousePressEvent(QMouseEvent* event) {
+    if (m_flybyActive) { // a click skips the fly-by too (plan G6)
+        endFlyby();
+        update();
+        return;
+    }
     if (m_pauseOpen) {
         handlePauseMouse(event->pos());
         return;

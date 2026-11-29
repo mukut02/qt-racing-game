@@ -143,6 +143,14 @@ struct FeelData {
     qreal shakeGain = 12.0;        // renderer: shake value -> pixels
     qreal shakeMagnitudeMax = 10.0; // renderer: cap on the shake offset in pixels
     qreal damageFlashSeconds = 1.2;
+    // Race-flow ceremony (plan G6): fly-by, finish slow motion, orbit and split pop-ups. Presentation only.
+    struct Ceremony {
+        qreal flybySeconds = 2.6, flybyReducedSeconds = 1.2;
+        qreal flybyStartBehind = 1800, flybyStartHeight = 2400, flybyStartSide = 0.9;
+        qreal finishSlowScale = 0.3, finishSlowHoldSeconds = 1.0, finishSlowEaseSeconds = 0.5;
+        qreal orbitPeriodSeconds = 12, orbitSide = 0.85, orbitHeight = 700, orbitPullBack = 900, orbitRampSeconds = 3.0;
+        qreal splitPopSeconds = 2.5, finalSectorBannerSeconds = 2.0;
+    } ceremony;
 };
 const FeelData& feel();
 
