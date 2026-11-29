@@ -32,7 +32,7 @@ private slots:
         QScopedPointer<GameEngine> e(freshEngine());
         drive(*e, 6, false, true, 125.0); // 0.05 s
         const qreal early = e->getPlayer().steerKey;
-        QVERIFY2(early > 0.2 && early < 0.5, qPrintable(QString::number(early)));
+        QVERIFY2(early > 0.12 && early < 0.25, qPrintable(QString::number(early))); // 3.5/s near centre
         drive(*e, 24, false, true, 125.0); // 0.25 s in total
         QCOMPARE(e->getPlayer().steerKey, 1.0);
     }
@@ -50,7 +50,7 @@ private slots:
         drive(*e, 9, true, false, 125.0);  // 0.075 s of left: at 12/s it is almost at centre (building up would be at 0.55)
         QVERIFY(e->getPlayer().steerKey > 0.0 && e->getPlayer().steerKey < 0.15);
         drive(*e, 2, true, false, 125.0);
-        QVERIFY(e->getPlayer().steerKey < 0.0); // across centre after 11 ticks; then it builds up at the normal 6/s
+        QVERIFY(e->getPlayer().steerKey < 0.0); // across centre after 11 ticks; then it builds up at the slow 3.5/s
     }
 
     void aShortTapMovesTheCarOnlyALittle() {
@@ -60,6 +60,25 @@ private slots:
         drive(*e, 30, false, false, 125.0); // let it settle
         const qreal moved = e->getPlayer().x - x0;
         QVERIFY2(moved > 0.0 && moved < 0.12, qPrintable(QString::number(moved)));
+    }
+
+    // A 0.2 s tap at city speed is a gentle nudge, not a lane change: measured as the car moves while the key is held
+    // (the car keeps drifting for about 0.1 s after release, which is not part of the tap).
+    void fineControlNearCentre() {
+        QScopedPointer<GameEngine> e(freshEngine());
+        const qreal x0 = e->getPlayer().x;
+        drive(*e, 24, false, true, 100.0);  // a 0.2 s tap
+        const qreal moved = e->getPlayer().x - x0;
+        QVERIFY2(moved > 0.02 && moved < 0.12, qPrintable(QString::number(moved)));
+    }
+
+    // Full lock must still change lane: holding it for half a second at 100 km/h moves the car by more than one lane.
+    void fullLockStillChangesLane() {
+        QScopedPointer<GameEngine> e(freshEngine());
+        const qreal x0 = e->getPlayer().x;
+        drive(*e, 60, false, true, 100.0); // 0.5 s
+        const qreal moved = e->getPlayer().x - x0;
+        QVERIFY2(moved > 0.5, qPrintable(QString::number(moved)));
     }
 
     void sidewaysSpeedIsCalmAtHighSpeed() {

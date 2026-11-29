@@ -46,18 +46,19 @@ export function makeTrack(segLen, segments, { wrap = true } = {}) {
 // input:  { throttle, brake, left, right, handbrake } (booleans)
 export function step(s, input, track, params, dt = TUNING.kSimDt) {
   // --- applySteering
-  // Keys ramp: about 0.17 s to full lock when held, twice as fast when reversing, 0.1 s back to centre (as GameEngine::applySteering).
+  // Keys ramp: 3.5/s while |steerKey| < 0.35, then 7/s; reversing and releasing 12/s (as GameEngine::applySteering).
   const keyDir = (input.right ? 1.0 : 0.0) - (input.left ? 1.0 : 0.0);
-  const keyRate = keyDir !== 0.0 ? (s.steerKey * keyDir < 0.0 ? 12.0 : 6.0) : 10.0;
+  const keyRate = keyDir !== 0.0 ? (s.steerKey * keyDir < 0.0 ? 12.0 : (Math.abs(s.steerKey) < 0.35 ? 3.5 : 7.0)) : 12.0;
   const keyStep = keyRate * dt;
   s.steerKey = Math.abs(keyDir - s.steerKey) <= keyStep ? keyDir : s.steerKey + (keyDir > s.steerKey ? keyStep : -keyStep);
   const steerTarget = clamp(s.steerKey + 0.0, -1.0, 1.0);
   const steerSpeedFactor = clamp(1.0 - s.speed / 480.0, 0.60, 1.0);
-  const steerInterp = steerTarget === 0 ? 18.0 : 15.0 * steerSpeedFactor;
+  const steerInterp = steerTarget === 0 ? 22.0 : 20.0 * steerSpeedFactor;
   s.steerAngle += (steerTarget - s.steerAngle) * steerInterp * dt;
   const veff = Math.max(45.0, s.speed);
-  const lateralGain = 3.0 * veff / (veff + 50.0);
-  let lateral = s.steerAngle * params.gripMultiplier * lateralGain * dt;
+  const lateralGain = Math.min(2.7 * veff / (veff + 40.0), 2.25);
+  const shaped = s.steerAngle * (0.40 + 0.60 * Math.abs(s.steerAngle));
+  let lateral = shaped * params.gripMultiplier * lateralGain * dt;
   if (s.airborne) lateral *= 0.35; // almost no steering with the wheels in the air
   s.x += lateral;
 

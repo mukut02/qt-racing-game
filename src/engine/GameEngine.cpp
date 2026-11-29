@@ -606,25 +606,29 @@ void GameEngine::setWebPage(int page) {
 // 1. Steering dynamics: responsive turn-in, smooth auto-centering, lateral movement.
 void GameEngine::applySteering(qreal dt) {
     // 1. Steering dynamics (easier, highly responsive, smooth, and natural)
-    // Keys ramp: about 0.17 s to full lock when held, twice as fast when reversing, 0.1 s back to centre. The analog
-    // axis (gamepad, wheel) is added on top and is not ramped. Mirrored in web/js/physics.js.
+    // Keys ramp: slow build-up through the centre (3.5/s while |steerKey| < 0.35, for fine control), then 7/s to full lock.
+    // Reversing and releasing both take 12/s. The analog axis (gamepad, wheel) is added on top and is not ramped.
+    // Mirrored in web/js/physics.js.
     const qreal keyDir = (m_input.has(InputFrame::SteerRight) ? 1.0 : 0.0) - (m_input.has(InputFrame::SteerLeft) ? 1.0 : 0.0);
-    const qreal keyRate = (keyDir != 0.0) ? ((m_player.steerKey * keyDir < 0.0) ? 12.0 : 6.0) : 10.0;
+    const qreal keyRate = (keyDir != 0.0) ? ((m_player.steerKey * keyDir < 0.0) ? 12.0
+                                                : (qAbs(m_player.steerKey) < 0.35 ? 3.5 : 7.0))
+                                          : 12.0;
     const qreal keyStep = keyRate * dt;
     m_player.steerKey = (qAbs(keyDir - m_player.steerKey) <= keyStep) ? keyDir : m_player.steerKey + (keyDir > m_player.steerKey ? keyStep : -keyStep);
     m_player.steerTarget = qBound(-1.0, m_player.steerKey + m_input.steer / 127.0, 1.0);
 
     // Fast turn-in response with smooth, confident auto-centering
     qreal steerSpeedFactor = qBound(0.60, 1.0 - (m_player.speed / 480.0), 1.0);
-    qreal steerInterpolationSpeed = (m_player.steerTarget == 0) ? 18.0 : (15.0 * steerSpeedFactor);
+    qreal steerInterpolationSpeed = (m_player.steerTarget == 0) ? 22.0 : (20.0 * steerSpeedFactor);
     m_player.steerAngle += (m_player.steerTarget - m_player.steerAngle) * steerInterpolationSpeed * dt;
 
-    // Agile and effortless lateral maneuverability for dodging traffic smoothly
-    // Gain rises with speed but levels off at 3 lane-units per second, so the car is calm at 250 km/h (it used to be
-    // twice as twitchy as at 125). Mirrored in web/js/physics.js.
+    // Lateral response: a soft curve gives finer control near centre (0.40 + 0.60 * |steer|), and the gain rises with
+    // speed but is capped at 2.25 lane-units per second, so the car stays calm at high speed. steerAngle itself stays
+    // raw (drift, ADAS and wheel drawing use it). Mirrored in web/js/physics.js.
     const qreal veff = qMax(45.0, m_player.speed);
-    const qreal lateralGain = 3.0 * veff / (veff + 50.0);
-    qreal lateralSpeed = m_player.steerAngle * m_player.gripMultiplier * weatherGrip() * lateralGain * dt;
+    const qreal lateralGain = qMin(2.7 * veff / (veff + 40.0), 2.25);
+    const qreal shaped = m_player.steerAngle * (0.40 + 0.60 * qAbs(m_player.steerAngle));
+    qreal lateralSpeed = shaped * m_player.gripMultiplier * weatherGrip() * lateralGain * dt;
     if (m_player.airborne) lateralSpeed *= 0.35; // almost no steering with the wheels in the air (mirrored in web/js/physics.js)
     m_player.x += lateralSpeed;
 
