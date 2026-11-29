@@ -31,6 +31,7 @@ struct Store {
     TrackMeta tracks[4];
     DriverData drivers;
     EconomyData economy;
+    QVector<AchievementDefData> achievements;
 
     const char* keep(const QString& s) {
         text.push_back(s.toUtf8());
@@ -101,6 +102,11 @@ struct Store {
         drivers.minSpeed = d["minSpeed"].toDouble();
         drivers.maxSpeed = d["maxSpeed"].toDouble();
 
+        for (const QJsonValue v : readJson("achievements")["achievements"].toArray()) {
+            const QJsonObject o = v.toObject();
+            achievements.append({o["id"].toString(), o["name"].toString(), o["description"].toString(), o["stat"].toString(), o["target"].toInt(1)});
+        }
+
         const QJsonObject e = readJson("economy");
         economy.startingCoins = e["startingCoins"].toInt();
         economy.basePayouts.clear();
@@ -134,3 +140,4 @@ int IntTable::operator[](int i) const { return store().displayOrder[i]; }
 const TrackMeta& trackMeta(TrackTheme theme) { return store().tracks[qBound(0, int(theme), 3)]; }
 const DriverData& driverData() { return store().drivers; }
 const EconomyData& economy() { return store().economy; }
+const QVector<AchievementDefData>& achievementData() { return store().achievements; }

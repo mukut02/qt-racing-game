@@ -116,6 +116,13 @@ struct EconomyData {
 };
 const EconomyData& economy();
 
+// data/achievements.json (plan D15). The tracker that uses it is in Achievements.h.
+struct AchievementDefData {
+    QString id, name, description, stat;
+    int target = 1;
+};
+const QVector<AchievementDefData>& achievementData();
+
 // ---------------------------------------------------------------------
 //  Race coin rewards
 //  Base by finishing position, multiplied by difficulty, +clean bonus,

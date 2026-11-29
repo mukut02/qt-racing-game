@@ -307,6 +307,25 @@ private slots:
         for (const char* k : {"access/hudScale", "access/highContrast", "access/colorBlind", "access/reducedMotion"}) QSettings().remove(k);
     }
 
+    // ---------------- D15: the daily challenge button sets up today's race
+    void dailyChallengeButtonStartsTodaysRace() {
+        GameWindow w;
+        w.skipOnboarding();
+        w.resize(1280, 720);
+        w.show();
+        pump(200);
+        QTest::keyClick(&w, Qt::Key_Return); // home
+        focusHome(w, "DAILY");
+        QTest::keyClick(&w, Qt::Key_Return);
+        pump(300);
+        const DailyChallenge c = todaysChallenge();
+        QVERIFY(w.getEngine().dailyActive());
+        QCOMPARE(int(w.getEngine().getCurrentTheme()), int(c.theme));
+        QCOMPARE(int(w.getEngine().raceMode()), int(c.mode));
+        QCOMPARE(int(w.getEngine().weather()), int(c.weather));
+        QCOMPARE(w.getEngine().seed(), c.seed); // the same race for everybody today
+    }
+
     // ---------------- D6: mode selector on the home menu
     void modeButtonCyclesTheRaceMode() {
         QSettings().remove("game/raceMode");
@@ -316,7 +335,7 @@ private slots:
         pump(200);
         QTest::keyClick(&w, Qt::Key_Return); // home
         QVERIFY(w.getEngine().raceMode() == RaceMode::Classic);
-        QTest::keyClick(&w, Qt::Key_Down);   // MODE
+        focusHome(w, "MODE");
         QTest::keyClick(&w, Qt::Key_Return);
         QVERIFY(w.getEngine().raceMode() == RaceMode::TimeTrial);
         QCOMPARE(w.getEngine().rivalCount(), 0);

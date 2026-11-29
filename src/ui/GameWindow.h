@@ -117,6 +117,7 @@ private:
     bool m_homeOpen = false;
     void openHome();
     void cycleRaceMode();
+    void startDaily();
     void cycleWeather();
 public:
     // The label of the focused home-menu button (for tests).

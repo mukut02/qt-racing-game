@@ -1,0 +1,19 @@
+{
+  "achievements": [
+    {"id": "first_race", "name": "On the Grid", "description": "Finish your first race.", "stat": "races", "target": 1},
+    {"id": "ten_races", "name": "Regular", "description": "Finish 10 races.", "stat": "races", "target": 10},
+    {"id": "fifty_races", "name": "Veteran", "description": "Finish 50 races.", "stat": "races", "target": 50},
+    {"id": "first_win", "name": "Winner", "description": "Win a race.", "stat": "wins", "target": 1},
+    {"id": "ten_wins", "name": "Champion", "description": "Win 10 races.", "stat": "wins", "target": 10},
+    {"id": "podium_five", "name": "Podium Habit", "description": "Finish on the podium 5 times.", "stat": "podiums", "target": 5},
+    {"id": "clean_finish", "name": "Clean Hands", "description": "Finish a race without a single crash.", "stat": "cleanRaces", "target": 1},
+    {"id": "clean_five", "name": "Spotless", "description": "Finish 5 races without a crash.", "stat": "cleanRaces", "target": 5},
+    {"id": "rain_finisher", "name": "Singing in the Rain", "description": "Finish a race in the rain.", "stat": "rainFinishes", "target": 1},
+    {"id": "fog_finisher", "name": "Into the Mist", "description": "Finish a race in fog.", "stat": "fogFinishes", "target": 1},
+    {"id": "time_trialist", "name": "Against the Clock", "description": "Finish a Time Trial.", "stat": "timeTrialFinishes", "target": 1},
+    {"id": "survivor", "name": "Survivor", "description": "Win an Elimination race.", "stat": "eliminationWins", "target": 1},
+    {"id": "pro_win", "name": "Pro Winner", "description": "Win a race on the Pro tier.", "stat": "proWins", "target": 1},
+    {"id": "daily_done", "name": "Daily Driver", "description": "Complete a daily challenge.", "stat": "dailyCompleted", "target": 1},
+    {"id": "daily_week", "name": "Creature of Habit", "description": "Complete 7 daily challenges.", "stat": "dailyCompleted", "target": 7}
+  ]
+}

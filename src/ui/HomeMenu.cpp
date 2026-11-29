@@ -31,8 +31,13 @@ void GameWindow::openHome() {
     home->title = "APEX VELOCITY";
     home->onBack = [] {}; // Esc at the top level does nothing
     home->add<UiButton>("QUICK RACE", [this] {
+        m_engine.clearDaily();
         m_homeOpen = false;
         startTransitionToRace(false);
+        update();
+    });
+    home->add<UiButton>("DAILY CHALLENGE", [this] {
+        startDaily();
         update();
     });
     auto* modeBtn = home->add<UiButton>("MODE: " + m_engine.rules().name());
@@ -139,6 +144,21 @@ void GameWindow::cycleWeather() {
     QSettings().setValue("game/weather", next);
 }
 
+// Today's challenge: the same track, conditions and seed for everybody on this UTC date.
+void GameWindow::startDaily() {
+    const DailyChallenge c = todaysChallenge();
+    m_engine.setTrackTheme(c.theme);
+    m_engine.setTimeOfDay(c.timeOfDay);
+    m_engine.setWeather(c.weather);
+    m_engine.setRaceMode(c.mode);
+    m_engine.setDifficulty(DIFFICULTY_NORMAL);
+    m_engine.setDaily(c);
+    m_engine.setSeed(c.seed); // last, so nothing above consumes the pinned seed
+    m_onboardingPrepared = true; // the first-race setup must not overwrite the challenge
+    m_homeOpen = false;
+    startTransitionToRace(false);
+}
+
 void GameWindow::cycleRaceMode() {
     const int next = (static_cast<int>(m_engine.raceMode()) + 1) % kRaceModeCount;
     m_engine.setRaceMode(static_cast<RaceMode>(next)); // rebuilds the grid; fine while a menu is up
@@ -171,10 +191,16 @@ void GameWindow::renderHome(QPainter& p) {
         p.drawText(QRect(0, h / 4 + 2 * (itemH + itemH / 4) + 34, w, 30), Qt::AlignCenter,
                    QString("%1 coins   %2 races   %3 wins   %4 podiums").arg(pr.coins).arg(pr.racesCompleted).arg(pr.wins).arg(pr.podiums));
     }
-    if (top->title == "APEX VELOCITY") { // the current mode's rule, under the buttons
+    if (top->title == "APEX VELOCITY") { // a line under the buttons about the focused one
         p.setFont(QFont("Arial", 12));
         p.setPen(QColor(190, 205, 225));
-        p.drawText(QRect(0, h - 84, w, 26), Qt::AlignCenter, m_engine.rules().summary());
+        QString line = m_engine.rules().summary();
+        if (homeFocusLabel().startsWith("DAILY")) {
+            const DailyChallenge c = todaysChallenge();
+            const bool done = dailyRewardClaimed(m_engine.getProfile().username, c.date);
+            line = QString("%1 \u2014 %2 \u2014 %3").arg(c.title(), c.goal(), done ? QString("done today") : QString("+%1 coins").arg(c.rewardCoins));
+        }
+        p.drawText(QRect(0, h - 84, w, 26), Qt::AlignCenter, line);
     }
     p.setFont(QFont("Arial", 11));
     p.setPen(QColor(140, 160, 185));

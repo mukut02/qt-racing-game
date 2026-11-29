@@ -58,6 +58,7 @@ void GameWindow::resultsAction(int action) { // 0 next race, 1 retry, 2 garage
         NetworkManager::instance().resetPeersToStartingGrid(m_engine);
     } else {
         prepareGhost();
+        if (m_engine.dailyActive()) m_engine.setSeed(m_engine.daily().seed); // a retry of the daily is the same race
         m_engine.beginStartSequence();
     }
     update();
@@ -141,6 +142,20 @@ void GameWindow::renderResultsOverlay(QPainter& p) {
     p.setPen(QColor(255, 210, 60));
     p.drawText(QRect(0, y + 6, w, 44), Qt::AlignCenter, QString("+%1 COINS").arg(shown));
     y += 50;
+
+    // Daily bonus and anything unlocked (plan D15)
+    if (m_engine.lastDailyBonus() > 0) {
+        p.setFont(QFont("Arial", qMax(11, h / 50), QFont::Bold));
+        p.setPen(QColor(90, 255, 170));
+        p.drawText(QRect(0, y, w, 26), Qt::AlignCenter, QString("DAILY CHALLENGE COMPLETE  +%1 COINS").arg(m_engine.lastDailyBonus()));
+        y += 28;
+    }
+    for (const AchievementDef& d : m_engine.lastUnlocked()) {
+        p.setFont(QFont("Arial", qMax(11, h / 50), QFont::Bold));
+        p.setPen(QColor(255, 210, 60));
+        p.drawText(QRect(0, y, w, 26), Qt::AlignCenter, QString("ACHIEVEMENT UNLOCKED: %1 \u2014 %2").arg(d.name, d.description));
+        y += 28;
+    }
 
     // Hints once the count finishes
     if (progress >= 1.0) {

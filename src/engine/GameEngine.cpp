@@ -228,6 +228,8 @@ void GameEngine::resetPlayer() {
     m_player.finishTime = 0.0;
     m_player.raceFinished = false;
     m_player.raceRewardClaimed = false;
+    m_lastDailyBonus = 0;
+    m_lastUnlocked.clear();
     m_forceFinish = false;
     m_player.lastRaceCoinsEarned = 0;
     qreal fullTrackZ = qMax(240000.0, (qreal)m_track.trackLength() - 16000.0);
@@ -1529,11 +1531,35 @@ void GameEngine::awardRaceReward() {
     m_player.lastRaceCleanBonus = reward.cleanBonus;
     m_player.lastRaceCoinMult = reward.difficultyMult * reward.multiplayerMult * reward.modeMult;
     m_profile.recordRace(m_player.currentPosition, reward.total);
+
+    // Daily challenge (one reward per day per player) and achievements (plan D15)
+    RaceOutcome outcome;
+    outcome.position = m_player.currentPosition;
+    outcome.crashes = m_player.crashCount;
+    outcome.mode = m_rules->mode();
+    outcome.weather = m_weather;
+    outcome.difficulty = static_cast<int>(m_difficulty);
+    m_lastDailyBonus = 0;
+    if (m_dailyActive && m_daily.met(outcome.position, outcome.crashes) && !dailyRewardClaimed(m_profile.username, m_daily.date)) {
+        markDailyRewardClaimed(m_profile.username, m_daily.date);
+        m_profile.addCoins(m_daily.rewardCoins);
+        m_profile.save();
+        m_lastDailyBonus = m_daily.rewardCoins;
+        outcome.dailyMet = true;
+    }
+    m_lastUnlocked = AchievementTracker(m_profile.username).record(outcome, m_profile.racesCompleted, m_profile.wins, m_profile.podiums);
+    for (const AchievementDef& d : m_lastUnlocked) {
+        const auto& defs = achievementDefs();
+        for (int i = 0; i < defs.size(); ++i)
+            if (defs[i].id == d.id) notify({EngineEvent::Achievement, i, 0, 0});
+    }
     m_player.lastAnnouncement = QString("CHECKERED FLAG P%1/%2!  +%3 COINS EARNED (WALLET: %4 COINS)")
                                     .arg(m_player.currentPosition)
                                     .arg(m_player.totalRacers)
                                     .arg(reward.total)
                                     .arg(m_profile.coins);
+    if (!m_lastUnlocked.isEmpty()) m_player.lastAnnouncement += QString("  \u2022 ACHIEVEMENT: %1").arg(m_lastUnlocked.first().name.toUpper());
+    if (m_lastDailyBonus > 0) m_player.lastAnnouncement += QString("  \u2022 DAILY +%1").arg(m_lastDailyBonus);
     m_player.announcementTimer = 4.5;
     emit raceFinishedWithReward(m_player.currentPosition, reward.total);
     notify({EngineEvent::Finish, m_player.currentPosition, reward.total, 0});

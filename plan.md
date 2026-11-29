@@ -730,9 +730,9 @@ docs/
 
 ### D15 Daily challenges and achievements
 **Depends on:** D6, S3  **Size:** M
-- [ ] Daily challenge: seed equals a hash of the UTC date, which picks the track, mode, conditions and target, the same for everyone. Rewards are capped server-side once per day per account.
-- [ ] Achievements: definitions in `data/achievements.json`, progress on the server where it can be validated (races, wins) and on the client for cosmetic ones.
-- [ ] Unlock toast through the **G7** event system.
+- [ ] *(Done locally: `dailyChallengeFor(date)` hashes the UTC date (FNV-1a) to pick track, time of day, weather, mode and target; a DAILY CHALLENGE button on the Home menu starts it with that seed; the 300-coin reward is paid once per day per player. Not done: the server-side once-per-day cap and a server copy of the challenge.)* Daily challenge: seed equals a hash of the UTC date, which picks the track, mode, conditions and target, the same for everyone. Rewards are capped server-side once per day per account.
+- [ ] *(Done locally: 15 achievements in `data/achievements.json` with a schema, progress kept per player in QSettings, shown on the results screen. Server-side validated progress is not done.)* Achievements: definitions in `data/achievements.json`, progress on the server where it can be validated (races, wins) and on the client for cosmetic ones.
+- [ ] *(Partly: an `Achievement` engine event fires and the finish banner and results screen show the unlock. The G7 toast queue does not exist yet.)* Unlock toast through the **G7** event system.
 
 ---
 

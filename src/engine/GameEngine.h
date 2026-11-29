@@ -10,6 +10,7 @@
 #include "PlayerProfile.h"
 #include "RaceRules.h"
 #include "Replay.h"
+#include "Achievements.h"
 #include <QMap>
 #include <QObject>
 #include <QRandomGenerator>
@@ -268,6 +269,14 @@ public:
     bool hasGhost() const { return !m_ghost.isEmpty(); }
     const NPCCar& ghostCar() const { return m_ghostCar; }
 
+    // Daily challenge and achievements (plan D15)
+    void setDaily(const DailyChallenge& c) { m_daily = c; m_dailyActive = true; }
+    void clearDaily() { m_dailyActive = false; }
+    bool dailyActive() const { return m_dailyActive; }
+    const DailyChallenge& daily() const { return m_daily; }
+    int lastDailyBonus() const { return m_lastDailyBonus; }                         // coins the finished race earned from the daily
+    const QVector<AchievementDef>& lastUnlocked() const { return m_lastUnlocked; } // what the finished race unlocked
+
     // Race modes (plan D6)
     RaceMode raceMode() const { return m_rules->mode(); }
     const RaceRules& rules() const { return *m_rules; }
@@ -476,6 +485,10 @@ private:
     }
     std::function<void(const EngineEvent&)> m_eventListener;
     std::unique_ptr<RaceRules> m_rules;
+    DailyChallenge m_daily;
+    bool m_dailyActive = false;
+    int m_lastDailyBonus = 0;
+    QVector<AchievementDef> m_lastUnlocked;
     Replay m_replay;
     bool m_recording = false;
     quint32 m_recTick = 0;
