@@ -19,6 +19,7 @@ void GameWindow::updateResults(qreal dt) {
         return;
     }
     m_finishedFor += dt;
+    saveFinishedRun();
     if (!m_resultsOpen && m_finishedFor > 1.8 && !m_showMainMenu && !m_showTitle && !m_pauseOpen) { // let the finish breathe first
         m_resultsOpen = true;
         m_resultsT = 0;
@@ -56,6 +57,7 @@ void GameWindow::resultsAction(int action) { // 0 next race, 1 retry, 2 garage
         m_engine.resetPlayer();
         NetworkManager::instance().resetPeersToStartingGrid(m_engine);
     } else {
+        prepareGhost();
         m_engine.beginStartSequence();
     }
     update();
@@ -102,6 +104,15 @@ void GameWindow::renderResultsOverlay(QPainter& p) {
     p.setFont(QFont("Arial", qMax(11, h / 50)));
     p.setPen(QColor(190, 205, 225));
     p.drawText(QRect(0, h / 7 + h / 5, w, 26), Qt::AlignCenter, QString("of %1 drivers").arg(pl.totalRacers));
+
+    // Best run (plan D7)
+    if (m_newBest || m_previousBest > 0.0) {
+        p.setFont(QFont("Arial", qMax(11, h / 50), QFont::Bold));
+        p.setPen(m_newBest ? QColor(255, 210, 60) : QColor(170, 185, 210));
+        p.drawText(QRect(0, h / 7 + h / 5 + 26, w, 24), Qt::AlignCenter,
+                   m_newBest ? (m_previousBest > 0.0 ? QString("NEW BEST RUN!  (%1 s faster)").arg(m_previousBest - pl.finishTime, 0, 'f', 2) : QString("NEW BEST RUN!"))
+                             : QString("Best on this track and car: %1 s").arg(m_previousBest, 0, 'f', 2));
+    }
 
     // Time and penalties
     const qreal raw = pl.finishTime - pl.penaltySeconds;

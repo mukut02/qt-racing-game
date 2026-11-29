@@ -73,6 +73,21 @@ private slots:
         QVERIFY2(fastMove < slowMove * 1.35, qPrintable(QString("slow %1 fast %2").arg(slowMove).arg(fastMove))); // used to be about 2x
     }
 
+    // Found by the replay tests: holding brake at the start line reversed the car behind it, the position wrapped to the far
+    // end of the track and the race "finished" at once.
+    void reversingBehindTheStartLineStopsAtTheLine() {
+        QScopedPointer<GameEngine> e(freshEngine());
+        for (int i = 0; i < 120 * 6; ++i) {
+            InputFrame f;
+            f.set(InputFrame::Brake, true);
+            e->setInput(f);
+            e->update(GameEngine::kSimDt);
+        }
+        QVERIFY2(e->getPlayer().worldZ >= 0.0 && e->getPlayer().worldZ < 100.0, qPrintable(QString::number(e->getPlayer().worldZ)));
+        QVERIFY(!e->getPlayer().raceFinished);
+        QVERIFY(e->getPlayer().speed >= 0.0);
+    }
+
     void leftAndRightAreSymmetric() {
         QScopedPointer<GameEngine> l(freshEngine());
         QScopedPointer<GameEngine> r(freshEngine());

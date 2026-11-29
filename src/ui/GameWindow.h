@@ -107,6 +107,11 @@ private:
     void noteOnboardingKey(int key);
     void updateOnboarding();
     void renderOnboarding(QPainter& p);
+    // Best runs and ghost (plan D7)
+    bool m_replaySaved = false, m_newBest = false;
+    double m_previousBest = 0.0;
+    void prepareGhost();
+    void saveFinishedRun();
     // Home menu on the UI kit (plan G3)
     UiStack m_ui;
     bool m_homeOpen = false;

@@ -1,4 +1,5 @@
 #include "GameWindow.h"
+#include "ReplayStore.h"
 #include <QSettings>
 #include <QCoreApplication>
 #include "Tuning.h"
@@ -170,6 +171,7 @@ void GameWindow::startTransitionToRace(bool resetPlayerFirst) {
         }
     }
     if (m_showMainMenu && !NetworkManager::instance().isConnected() && !m_showTitle) {
+        prepareGhost();
         m_engine.beginStartSequence(); // offline: the five-lights start
     }
     if (m_showMainMenu) {
@@ -474,4 +476,28 @@ void GameWindow::renderRaceTransitionOverlay(QPainter& p) {
     }
 
     p.restore();
+}
+
+// Time Trial races the best run on this track and car as a ghost; other modes have none.
+void GameWindow::prepareGhost() {
+    m_replaySaved = false;
+    m_newBest = false;
+    m_previousBest = 0.0;
+    if (m_engine.raceMode() == RaceMode::TimeTrial) {
+        const auto best = ReplayStore::loadBest(m_engine.currentSetup());
+        if (best) {
+            m_engine.setGhost(best->ghost);
+            return;
+        }
+    }
+    m_engine.clearGhost();
+}
+
+// Called once when the race ends: keep the run if it is the best one for this track and car.
+void GameWindow::saveFinishedRun() {
+    if (m_replaySaved) return;
+    const Replay& r = m_engine.lastReplay();
+    if (!r.isValid()) return;
+    m_replaySaved = true;
+    m_newBest = ReplayStore::saveIfBest(r, &m_previousBest);
 }

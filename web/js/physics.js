@@ -102,7 +102,7 @@ export function step(s, input, track, params, dt = TUNING.kSimDt) {
   s.worldZ += worldSpeed;
   if (track.wrap) {
     if (s.worldZ >= track.length) s.worldZ -= track.length;
-    else if (s.worldZ < 0) s.worldZ += track.length;
+    else if (s.worldZ < 0) { s.worldZ = 0; if (s.speed < 0) s.speed = 0; } // cannot reverse behind the start line
   }
   return worldSpeed;
 }

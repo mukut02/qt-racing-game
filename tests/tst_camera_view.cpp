@@ -46,6 +46,35 @@ private slots:
             if (qEnvironmentVariableIsSet("APEX_SHOT_DIR")) shot.save(QString("%1/view_%2.png").arg(qEnvironmentVariable("APEX_SHOT_DIR"), names[k]));
         }
     }
+
+    // D7: the ghost shows up in the chase view as a see-through car.
+    void ghostIsDrawn() {
+        auto render = [](bool ghost) {
+            GameWindow w;
+            w.skipOnboarding();
+            w.resize(1280, 720);
+            w.setShowMainMenu(false);
+            GameEngine& e = w.getEngine();
+            e.setTrackTheme(THEME_SUNSET_COAST);
+            e.setTimeOfDay(TIME_DAY);
+            e.setRaceMode(RaceMode::TimeTrial); // an empty road, so any difference is the ghost
+            PlayerCar& p = e.getPlayerMutable();
+            p.thirdPersonView = true;
+            p.worldZ = 9000.0;
+            p.speed = 100.0;
+            if (ghost) e.setGhost(QVector<GhostSample>(40, GhostSample{11500.0f, -0.25f}));
+            QPixmap px(1280, 720);
+            w.render(&px);
+            if (ghost && qEnvironmentVariableIsSet("APEX_SHOT_DIR")) px.save(qEnvironmentVariable("APEX_SHOT_DIR") + "/ghost_view.png");
+            return px.toImage();
+        };
+        const QImage with = render(true), without = render(false);
+        int diff = 0;
+        for (int y = 100; y < 600; y += 2)
+            for (int x = 0; x < 1280; x += 2)
+                if (with.pixel(x, y) != without.pixel(x, y)) ++diff;
+        QVERIFY2(diff > 40, qPrintable(QString::number(diff)));
+    }
 };
 
 QTEST_MAIN(TstCameraView)

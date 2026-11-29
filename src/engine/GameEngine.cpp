@@ -29,6 +29,65 @@ GameEngine::GameEngine(QObject* parent)
 
 GameEngine::~GameEngine() = default; // here, where RaceRules is a complete type
 
+ReplaySetup GameEngine::currentSetup(bool withStartSequence) const {
+    ReplaySetup s;
+    s.seed = m_seed;
+    s.theme = static_cast<qint32>(m_track.getInfo().theme);
+    s.timeOfDay = static_cast<qint32>(m_timeOfDay);
+    s.difficulty = static_cast<qint32>(m_difficulty);
+    s.mode = static_cast<qint32>(m_rules->mode());
+    s.weather = static_cast<qint32>(m_weather);
+    s.car = m_player.selectedCar;
+    s.engine = m_player.selectedEngine;
+    s.startSequence = withStartSequence;
+    return s;
+}
+
+void GameEngine::beginRecording(bool withStartSequence) {
+    m_replay = Replay();
+    m_replay.setup = currentSetup(withStartSequence);
+    m_recording = true;
+    m_recTick = 0;
+    m_recLast = InputFrame();
+}
+
+// Called at the start of every simulation step: note an input change, and sample the car's position for the ghost.
+void GameEngine::recordTick() {
+    if (m_recTick == 0 || m_input != m_recLast) {
+        m_replay.changes.append({m_recTick, m_input.buttons, m_input.steer});
+        m_recLast = m_input;
+    }
+    if (m_recTick % kGhostEvery == 0) m_replay.ghost.append({float(m_player.worldZ), float(m_player.x)});
+    ++m_recTick;
+}
+
+// Places the ghost where the recorded car was at the current race time (samples are 12 ticks apart; positions in between
+// are interpolated).
+void GameEngine::updateGhost() {
+    if (m_ghost.isEmpty()) return;
+    const qreal t = qMax(0.0, m_player.raceTime) * 120.0 / kGhostEvery;
+    const int i = qMin(int(t), int(m_ghost.size()) - 1);
+    const int j = qMin(i + 1, int(m_ghost.size()) - 1);
+    const qreal f = qBound(0.0, t - i, 1.0);
+    m_ghostCar.isGhost = true;
+    m_ghostCar.currentPosition = 0; // no position tag: the see-through car says what it is
+    m_ghostCar.id = 9999;
+    m_ghostCar.racerName = QStringLiteral("GHOST");
+    m_ghostCar.type = VEHICLE_SPORTS_RED;
+    m_ghostCar.worldZ = m_ghost[i].z + (m_ghost[j].z - m_ghost[i].z) * f;
+    m_ghostCar.x = m_ghostCar.targetX = m_ghost[i].x + (m_ghost[j].x - m_ghost[i].x) * f;
+    m_ghostCar.speed = qMax(0.0, (m_ghost[j].z - m_ghost[i].z) * 120.0 / kGhostEvery) / tuning::kWorldUnitsPerMps * 3.6;
+}
+
+void GameEngine::finishRecording() {
+    m_recording = false;
+    m_replay.ticks = m_recTick;
+    m_replay.finalHash = stateHash();
+    m_replay.finishTime = m_player.finishTime;
+    m_replay.position = m_player.currentPosition;
+    m_replay.finished = true;
+}
+
 void GameEngine::setRaceMode(RaceMode mode) {
     m_rules = RaceRules::make(mode);
     resetPlayer(); // rebuilds the grid, which calls the new rules' onStart
@@ -424,6 +483,7 @@ void GameEngine::updateRenderState(qreal alpha) {
 
 void GameEngine::update(qreal dt) {
     if (m_paused) return;
+    if (m_recording) recordTick();
 
     // Keep the state before this step so the renderer can interpolate between steps.
     m_prevPlayer = m_player;
@@ -751,7 +811,10 @@ qreal GameEngine::integrateMotion(const RoadSegment& currentSeg, qreal accel, qr
     if (m_player.worldZ >= totalTrackLength) {
         m_player.worldZ -= totalTrackLength;
     } else if (m_player.worldZ < 0) {
-        m_player.worldZ += totalTrackLength;
+        // Reversing behind the start line used to wrap to the far end of the track, which counted as crossing the finish
+        // line. The car now stops at the line. (Mirrored in web/js/physics.js.)
+        m_player.worldZ = 0;
+        if (m_player.speed < 0) m_player.speed = 0;
     }
     return worldSpeed;
 }
@@ -945,6 +1008,7 @@ void GameEngine::beginStartSequence() {
     p.startTimer = 0;
     p.jumpedStart = false;
     p.startHold = tuning::kStartHoldMinS + m_rng.generateDouble() * (tuning::kStartHoldMaxS - tuning::kStartHoldMinS); // from the seeded RNG
+    beginRecording(true); // every race with the lights can be replayed from here (plan D7)
 }
 
 // Runs the lights. Returns after changing state; update() strips the throttle while the sequence is active.
@@ -1526,6 +1590,8 @@ void GameEngine::updateTraffic(qreal dt) {
     m_rules->onTick(*this, dt);
     if (justFinishedNow) awardRaceReward();
     announceRaceProgress(prevPlayerPos);
+    updateGhost();
+    if (m_recording && m_player.raceFinished) finishRecording();
 }
 
 // Contact response for two cars travelling the same way (plan D3). The shortest overlap decides the axis:

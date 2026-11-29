@@ -9,6 +9,7 @@
 #include "GameData.h"
 #include "PlayerProfile.h"
 #include "RaceRules.h"
+#include "Replay.h"
 #include <QMap>
 #include <QObject>
 #include <QRandomGenerator>
@@ -62,6 +63,7 @@ struct NPCCar {
     qreal finishTime = 0.0;
     qreal accelRate = 48.0;
     bool isRemotePlayer = false;
+    bool isGhost = false; // a replayed car: drawn translucent, no collision, not in the standings (plan D7)
 
     // Rival driving state (plan D1/D2)
     int aiState = 0;   // RivalState
@@ -251,6 +253,20 @@ class GameEngine : public QObject {
 public:
     explicit GameEngine(QObject* parent = nullptr);
     ~GameEngine() override;
+
+    // Recording (plan D7). Call right after the race has been set up (and beginStartSequence() when the race has the
+    // lights). The recording ends by itself when the player finishes.
+    void beginRecording(bool withStartSequence);
+    void cancelRecording() { m_recording = false; }
+    bool isRecording() const { return m_recording; }
+    const Replay& lastReplay() const { return m_replay; }
+    ReplaySetup currentSetup(bool withStartSequence = true) const; // the setup a race started now would record (seed not set)
+
+    // Ghost (plan D7): the best run replayed beside you. It is drawn but never touches the race.
+    void setGhost(const QVector<GhostSample>& samples) { m_ghost = samples; m_ghostCar = NPCCar(); updateGhost(); }
+    void clearGhost() { m_ghost.clear(); }
+    bool hasGhost() const { return !m_ghost.isEmpty(); }
+    const NPCCar& ghostCar() const { return m_ghostCar; }
 
     // Race modes (plan D6)
     RaceMode raceMode() const { return m_rules->mode(); }
@@ -460,6 +476,15 @@ private:
     }
     std::function<void(const EngineEvent&)> m_eventListener;
     std::unique_ptr<RaceRules> m_rules;
+    Replay m_replay;
+    bool m_recording = false;
+    quint32 m_recTick = 0;
+    InputFrame m_recLast;
+    void recordTick();
+    QVector<GhostSample> m_ghost;
+    NPCCar m_ghostCar;
+    void updateGhost();
+    void finishRecording();
     Weather m_weather = WEATHER_CLEAR;
     bool m_forceFinish = false;
 

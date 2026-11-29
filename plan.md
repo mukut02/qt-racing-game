@@ -677,10 +677,10 @@ docs/
 
 ### D7 Ghosts, replays and best laps
 **Depends on:** E5, D6  **Size:** L
-- [ ] Record the `InputFrame` stream plus seed and car setup (a few KB per race). A replay re-simulates from that record.
-- [ ] A ghost car in Time Trial is the best run's replay, drawn semi-transparent and without collision.
-- [ ] A replay viewer with play, pause, 0.25–4× speed, and a choice of TV camera (fixed camera points along the track) or chase camera.
-- [ ] Save the best lap per track and car locally and, when signed in, on the server (`best_laps` table, validated with the **S9** checks).
+- [x] *(`Replay`: setup + seed + input changes + a 10 Hz ghost track, about 150 bytes per second; every race with the lights is recorded automatically and ends when the player finishes. `Replay::verify()` re-simulates it and checks the final state hash. Found and fixed on the way: reversing behind the start line wrapped to the end of the track and instantly finished the race, in C++ and web. Tests in `tst_replay`.)* Record the `InputFrame` stream plus seed and car setup (a few KB per race). A replay re-simulates from that record.
+- [x] *(The best run for the track, mode, difficulty and car is the ghost in Time Trial: drawn at 40% opacity, never in the standings or collisions. Tested.)* A ghost car in Time Trial is the best run's replay, drawn semi-transparent and without collision.
+- [ ] *(Not started: needs a playback screen, speed control and a TV camera.)* A replay viewer with play, pause, 0.25–4× speed, and a choice of TV camera (fixed camera points along the track) or chase camera.
+- [ ] *(Local part done: `ReplayStore` keeps the best finished run per track, mode, difficulty and car, written atomically; the results screen says "NEW BEST RUN!" with the gain. The server `best_laps` table and S9 checks are not done.)* Save the best lap per track and car locally and, when signed in, on the server (`best_laps` table, validated with the **S9** checks).
 
 ### D8 Tyres, fuel and pit stops
 **Depends on:** D6  **Size:** L

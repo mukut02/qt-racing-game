@@ -118,7 +118,8 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
     }
 
     // 2. Traffic Vehicles positioned strictly on the curved road surface
-    const QVector<NPCCar>& traffic = engine.getRenderTraffic();
+    QVector<NPCCar> traffic = engine.getRenderTraffic(); // a copy of a few small structs; the ghost is appended
+    if (!isMirror && engine.hasGhost()) traffic.append(engine.ghostCar());
     int totalTrackLen = track.trackLength();
     qreal camZ = player.worldZ;
 
@@ -201,7 +202,7 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
             } else if (isMirror && relCamZ > 3000.0) {
                 distFade = qBound(0.0, (5500.0 - relCamZ) / 2000.0, 1.0);
             }
-            rs.opacity = distFade;
+            rs.opacity = npc.isGhost ? distFade * 0.4 : distFade; // the ghost is see-through
             rs.isCar = true;
             rs.showRear = showRear;
             rs.isBraking = npc.isBraking;
