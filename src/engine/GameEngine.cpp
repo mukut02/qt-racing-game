@@ -1332,6 +1332,15 @@ void GameEngine::findLeadCar(int rivalIndex, qreal& minLeadDist, qreal& leadSpee
             }
         }
     }
+    // The player is a car on the road too. Rivals used to ignore it and drove straight into its back whenever it was
+    // slower (on every climb, for example), which looked like the player crashing by itself.
+    if (qAbs(m_player.x - npc.x) < 0.22) {
+        const qreal dist = m_player.worldZ - npc.worldZ;
+        if (dist > 0 && dist < minLeadDist) {
+            minLeadDist = dist;
+            leadSpeed = qMax(0.0, m_player.speed);
+        }
+    }
 }
 
 // Rival speed control (plan D1/D2): carry speed through bends by braking early enough, follow slower cars, accelerate
@@ -1377,11 +1386,23 @@ void GameEngine::updateRivalSpeed(NPCCar& npc, qreal minLeadDist, qreal leadSpee
         if (npc.aiState != RIVAL_RECOVER) npc.aiState = RIVAL_BRAKE_FOR_CORNER;
         npc.isBraking = true;
         npc.speed -= 55.0 * dt;
-    } else if (minLeadDist < 220.0 && npc.laneChangeTimer <= 1.2) {
+    } else if (minLeadDist < 430.0 + 0.16 * qMax(0.0, npc.speed - leadSpeed) * qMax(0.0, npc.speed - leadSpeed) &&
+               (npc.laneChangeTimer <= 1.2 || npc.speed - leadSpeed > 12.0)) { // closing on it: brake whatever the lane timer says
+        // Following a slower car (the player included): start braking early enough to stop in time. Braking at 70 km/h per
+        // second from a closing speed c km/h takes about 0.15 * c^2 world units, plus a car length. The old fixed 220 unit gap
+        // and 140 km/h floor made rivals ram slow cars.
         if (npc.aiState != RIVAL_RECOVER) npc.aiState = RIVAL_FOLLOW;
         npc.isBraking = (npc.speed > leadSpeed + 8.0);
-        qreal followSpd = qMax(140.0, leadSpeed - 3.0);
-        npc.speed += (followSpd - npc.speed) * 3.5 * dt;
+        const qreal followSpd = (leadSpeed >= 140.0) ? qMax(140.0, leadSpeed - 3.0) : qMax(0.0, leadSpeed - 3.0);
+        if (npc.speed > followSpd) {
+            // Firm braking (70 km/h per second), harder (up to 140) when there is not enough room left to stop gently.
+            const qreal c = npc.speed - followSpd;
+            const qreal room = qMax(1.0, minLeadDist - 330.0);
+            const qreal decel = qBound(70.0, 70.0 * (0.15 * c * c) / room, 140.0);
+            npc.speed = qMax(followSpd, npc.speed - decel * dt);
+        } else {
+            npc.speed += (followSpd - npc.speed) * 3.5 * dt;
+        }
     } else {
         if (npc.aiState == RIVAL_BRAKE_FOR_CORNER || npc.aiState == RIVAL_FOLLOW) npc.aiState = RIVAL_CRUISE;
         npc.isBraking = false;
