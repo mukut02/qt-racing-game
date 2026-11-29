@@ -978,6 +978,38 @@ docs/
 
 ---
 
+# Part 12 — First-person cockpit polish (owner request, 2026-11-30)
+
+The owner called the first-person view the most important part of the game. These are the cockpit items that remain after play-test round 3. Each is local only (no push) and gets a test or a screenshot check.
+
+### K1 Windshield glass: reflections and dirt
+- [ ] A faint reflection of the dash top and a sky gradient on the lower and upper windshield, stronger at night with the cabin lights and weaker in rain. Cached sprite, no per-frame allocation.
+- [ ] A dirt and bug layer that grows slowly with distance and wipes clean when the wipers run, and is washed by rain.
+- [ ] Test: the layer changes the frame when on and leaves it unchanged when switched off.
+
+### K2 Windshield cracks by health
+- [ ] Three crack stages: light (health under 70%), medium (under 40%), heavy (under 15%), from fixed seeded shapes so they never flicker. A hard hit adds a star crack at the impact side.
+- [ ] Test: each stage draws more crack pixels than the one before.
+
+### K3 Dashboard warning lights
+- [ ] Icons for check-engine (engine damage), oil or temperature (overheating), brake, battery and low health, lit from the damage model, with a short self-test flash at race start.
+- [ ] Respect the colour-blind and high-contrast options.
+
+### K4 Pedals
+- [ ] Replace the button-looking pedals with proper pedals: metal pads with a rubber grip pattern, pressed in perspective when throttle or brake is held, no click-prompt text in cockpit view.
+
+### K5 Mirrors
+- [ ] Side mirrors: fix the sky panorama stretch at the edges, refresh the right mirror on its own buffer, and make the text readable (larger, with a dark plate).
+- [ ] Rear-view mirror: a mild speed blur and a vignette that grow with speed. Off with reduced motion.
+
+### K6 Cockpit label and infotainment
+- [ ] Remove the "3RD PERSON VIEW [C]" label while in cockpit view (it names the camera you are not using).
+- [ ] During a race the infotainment starts on GPS or telemetry instead of the web feed, and the player's choice is remembered.
+
+### K7 Air and jump visuals
+- [ ] A shadow on the road under the car (and under rivals) that shrinks and fades with height.
+- [ ] A render-only hop for rival cars over crests so they do not stick to the road while the player flies. (Display only: it must not change rival physics or `stateHash()`.)
+
 ## Progress log
 
 | Date | Chunk | Branch | Result | Notes (timings, unverified items, follow-ups) |
