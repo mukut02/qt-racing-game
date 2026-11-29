@@ -133,6 +133,7 @@ private:
     // Results screen (plan G6)
     bool m_resultsOpen = false;
     qreal m_cockpitPitch = 0.06; // first-person view tilt, saved in QSettings ("camera/cockpitPitch")
+    QElapsedTimer m_pitchRepeat;  // time since the last tilt step, so held PageUp/PageDown repeat slowly
     void nudgeCockpitPitch(qreal delta, bool reset);
     qreal m_hudScale = 1.0;
     bool m_highContrast = false, m_colorBlind = false, m_reducedMotion = false; // Accessibility (plan G15)

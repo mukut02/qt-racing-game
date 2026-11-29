@@ -48,6 +48,8 @@ qreal RasterRenderer::cameraHorizon(const GameEngine& engine, int h) const {
     const qreal slope = (elevAt(pl.worldZ + lookAhead) - elevAt(pl.worldZ)) / lookAhead;
     const qreal camDepth = 0.80 * (1.0 + (pl.speed / 400.0) * 0.15);
     horizon += qBound(-0.10 * h, 0.6 * qMin(0.0, slope) * camDepth * h * 0.5, 0.0);
+    // Keep the horizon at least 8% down the screen at the top tilt, so the backdrop never runs into the top edge.
+    horizon = qMax(horizon, 0.08 * h);
     return horizon;
 }
 

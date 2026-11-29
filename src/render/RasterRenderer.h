@@ -24,9 +24,12 @@ public:
         bool colorBlind = false;    // blue / yellow / orange instead of green / amber / red, plus shapes
         bool reducedMotion = false; // no camera shake, speed streaks or flashes
         bool hideHud = false;       // title and menus: the game world behind them has no HUD text
-        qreal cockpitPitch = 0.06;  // first-person view tilt in screen heights: + looks down (horizon moves up). -0.04 .. 0.16
+        qreal cockpitPitch = 0.06;  // first-person view tilt in screen heights: + looks down (horizon moves up). -0.12 .. 0.27, steps of 0.03
     };
     void setHudOptions(const HudOptions& o) { m_hud = o; }
+
+    // Horizon row in screen pixels for the current options and render player (exposed for tests).
+    qreal cameraHorizon(const GameEngine& engine, int h) const;
 
     // Main render call
     void render(QPainter& painter, const GameEngine& engine, int screenWidth, int screenHeight, qreal dt = 0.016);
@@ -38,7 +41,6 @@ private:
     // Where the horizon sits on screen. In the cockpit view it follows the player's view tilt and looks down a little on
     // descents, so the road dropping away below the dash stays visible. Stateless: it depends only on the options and the
     // render player, so physics and determinism are untouched.
-    qreal cameraHorizon(const GameEngine& engine, int h) const;
     // One offset for the whole cockpit (dash, wheel, wipers, head-up readout) so they move together as a rigid body:
     // body roll and pitch, bumps and engine vibration, kept small. Deterministic, no random numbers.
     QPoint cockpitOffset(const PlayerCar& player) const;

@@ -103,6 +103,24 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
         return;
     }
 
+    // First-person tilt keys: held keys repeat, so an auto-repeat is accepted only 60 ms after the last step.
+    // A fresh press always applies. Handled before the auto-repeat filter below, which drops every other repeat.
+    switch (event->key()) {
+        case Qt::Key_PageDown: // look down / up, Home resets (saved)
+        case Qt::Key_Equal:
+        case Qt::Key_Plus:
+        case Qt::Key_PageUp:
+        case Qt::Key_Minus: {
+            if (event->isAutoRepeat() && m_pitchRepeat.isValid() && m_pitchRepeat.elapsed() < 60) return;
+            const bool down = event->key() == Qt::Key_PageDown || event->key() == Qt::Key_Equal || event->key() == Qt::Key_Plus;
+            m_pitchRepeat.restart();
+            nudgeCockpitPitch(down ? +0.03 : -0.03, false);
+            return;
+        }
+        default:
+            break;
+    }
+
     if (event->isAutoRepeat()) {
         QWidget::keyPressEvent(event);
         return;
@@ -222,15 +240,6 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
             break;
         case Qt::Key_F7:
             NetworkManager::instance().sendQuickChat("See you at the finish line!");
-            break;
-        case Qt::Key_PageDown: // first-person view: look down / up, Home resets (saved)
-        case Qt::Key_Equal:
-        case Qt::Key_Plus:
-            nudgeCockpitPitch(+0.02, false);
-            break;
-        case Qt::Key_PageUp:
-        case Qt::Key_Minus:
-            nudgeCockpitPitch(-0.02, false);
             break;
         case Qt::Key_Home:
             nudgeCockpitPitch(0.0, true);
@@ -1014,10 +1023,14 @@ void GameWindow::mouseMoveEvent(QMouseEvent* event) {
 }
 
 void GameWindow::nudgeCockpitPitch(qreal delta, bool reset) {
-    m_cockpitPitch = reset ? 0.06 : qBound(-0.04, qRound((m_cockpitPitch + delta) * 100.0) / 100.0, 0.16);
+    m_cockpitPitch = reset ? 0.06 : qBound(-0.12, qRound((m_cockpitPitch + delta) * 100.0) / 100.0, 0.27);
     QSettings().setValue("camera/cockpitPitch", m_cockpitPitch);
     PlayerCar& p = m_engine.getPlayerMutable();
-    p.lastAnnouncement = QString("COCKPIT VIEW %1").arg(qRound((m_cockpitPitch - 0.06) * 50.0), 0, 10);
+    const int steps = qRound((m_cockpitPitch - 0.06) / 0.03);
+    QString text = QString::asprintf("COCKPIT TILT %+d / +7", steps);
+    if (qAbs(m_cockpitPitch - 0.27) < 1e-9) text += " (MAX)";
+    if (qAbs(m_cockpitPitch + 0.12) < 1e-9) text += " (MIN)";
+    p.lastAnnouncement = text + "  HOME RESETS";
     p.announcementTimer = 1.2;
     update();
 }

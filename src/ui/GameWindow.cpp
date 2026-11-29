@@ -23,7 +23,12 @@ GameWindow::GameWindow(QWidget* parent)
     setAttribute(Qt::WA_OpaquePaintEvent, true);
     setAttribute(Qt::WA_NoSystemBackground, true);
     m_onboardingDone = QSettings().value("onboardingDone", false).toBool();
-    m_cockpitPitch = qBound(-0.04, QSettings().value("camera/cockpitPitch", 0.06).toDouble(), 0.16);
+    {
+        // Older saves used 0.02 steps: snap to the current 0.03 grid, then clamp to the range.
+        const qreal saved = QSettings().value("camera/cockpitPitch", 0.06).toDouble();
+        const qreal snapped = qRound((0.06 + qRound((saved - 0.06) / 0.03) * 0.03) * 100.0) / 100.0;
+        m_cockpitPitch = qBound(-0.12, snapped, 0.27);
+    }
     {
         const int savedMode = QSettings().value("game/raceMode", 0).toInt();
         if (savedMode > 0 && savedMode < kRaceModeCount) m_engine.setRaceMode(static_cast<RaceMode>(savedMode));

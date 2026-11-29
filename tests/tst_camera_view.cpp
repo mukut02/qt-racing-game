@@ -1,5 +1,6 @@
 #include <QDir>
 #include <QPixmap>
+#include <QSettings>
 #include <QtTest>
 
 #include "GameWindow.h"
@@ -182,6 +183,64 @@ private slots:
             for (int x = 0; x < 1280; x += 2)
                 if (with.pixel(x, y) != without.pixel(x, y)) ++diff;
         QVERIFY2(diff > 40, qPrintable(QString::number(diff)));
+    }
+
+    // The tilt range -0.12 .. 0.27 renders at day and night on a crest that drops away: no crash, the horizon stays at
+    // least 8% down the screen, the extremes look different, and the day frames are saved when APEX_SCREENSHOT_DIR is set.
+    void cockpitTiltExtremesRender() {
+        const int h = 720;
+        const double pitches[3] = {-0.12, 0.06, 0.27};
+        const char* names[3] = {"cockpit_tilt_min.png", "cockpit_tilt_default.png", "cockpit_tilt_max.png"};
+        // The saved tilt is read by GameWindow's constructor, so set it in QSettings for each frame and restore it after.
+        QSettings settings;
+        const QVariant previous = settings.value("camera/cockpitPitch");
+        auto render = [&](double pitch, TimeOfDay tod, QImage& out) {
+            QSettings().setValue("camera/cockpitPitch", pitch);
+            GameWindow w;
+            w.skipOnboarding();
+            w.resize(1280, 720);
+            w.setShowMainMenu(false);
+            GameEngine& e = w.getEngine();
+            e.setTrackTheme(THEME_ALPINE_CLIMB);
+            e.setTimeOfDay(tod);
+            int crest = 0, dip = 0;
+            findHills(e.getTrack(), crest, dip);
+            PlayerCar& p = e.getPlayerMutable();
+            p.thirdPersonView = false;
+            p.worldZ = crest - 900; // approaching the steepest drop: the horizon is pushed up by the descent
+            p.speed = 120;
+            QPixmap px(1280, 720);
+            w.render(&px);
+            QVERIFY(!px.isNull());
+            out = px.toImage();
+            // The horizon row the renderer uses for this tilt, with the same options the window hands it.
+            RasterRenderer r;
+            RasterRenderer::HudOptions ho;
+            ho.cockpitPitch = pitch;
+            r.setHudOptions(ho);
+            const qreal horizon = r.cameraHorizon(e, h);
+            QVERIFY2(horizon >= 0.08 * h, qPrintable(QString("pitch %1 horizon %2").arg(pitch).arg(horizon)));
+        };
+        QImage minDay, maxDay;
+        for (TimeOfDay tod : {TIME_DAY, TIME_NIGHT}) {
+            for (int k = 0; k < 3; ++k) {
+                QImage img;
+                render(pitches[k], tod, img);
+                QVERIFY(!img.isNull());
+                if (tod == TIME_DAY) {
+                    if (k == 0) minDay = img;
+                    if (k == 2) maxDay = img;
+                    if (qEnvironmentVariableIsSet("APEX_SCREENSHOT_DIR"))
+                        img.save(qEnvironmentVariable("APEX_SCREENSHOT_DIR") + "/" + names[k]);
+                }
+            }
+        }
+        if (previous.isValid()) settings.setValue("camera/cockpitPitch", previous);
+        else settings.remove("camera/cockpitPitch");
+        int diff = 0;
+        for (int y = 0; y < h; y += 3)
+            for (int x = 0; x < 1280; x += 3) diff += (minDay.pixel(x, y) != maxDay.pixel(x, y));
+        QVERIFY2(diff > 2000, qPrintable(QString("min vs max tilt differ by %1 samples").arg(diff)));
     }
 };
 
