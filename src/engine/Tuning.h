@@ -17,6 +17,13 @@ constexpr double kSlipstreamAccelKmhPerS = 22.0;   // extra player acceleration,
 constexpr double kRivalRecoverAccelKmhPerS = 22.0; // rival acceleration back to its cruise speed, km/h per second
 
 // --- Collision footprints (world space, so contact never depends on the camera or pixel size) ---
+// Airborne hills (plan: hill physics). Gravity is an arcade value: real gravity in these world units (62 per metre) would
+// throw the car 400 m high, because elevation and distance share units and the hills are steep.
+constexpr double kAirGravity = 6000.0;      // world units per second squared, about 10 g of real scale
+constexpr double kAirMinKmh = 110.0;        // slower than this the car stays on the road over any crest
+constexpr double kAirMaxHeight = 450.0;     // world units above the road, a hard cap
+constexpr double kAirMaxRiseSpeed = 1100.0; // world units per second, upwards, relative to the road
+constexpr double kHardLandingVy = 2600.0;   // landing faster than this hurts the car
 constexpr double kCarLengthUnits = 280.0;    // about 4.5 m at 62 world units per metre
 constexpr double kTruckLengthUnits = 740.0;  // semi truck, about 12 m
 constexpr double kCarHalfWidthLane = 0.0825; // half the width of a car, in lane units (road runs -1..+1)

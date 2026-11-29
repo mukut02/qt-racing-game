@@ -746,6 +746,10 @@ QPoint RasterRenderer::cockpitOffset(const PlayerCar& pl) const {
         dx += std::sin(m_rainAnimTime * 61.0) * 1.5;
         dy += std::sin(m_rainAnimTime * 47.0 + 0.7) * 1.5;
     }
+    if (pl.landingShake > 0 && !m_hud.reducedMotion) { // the thump of a landing: time-driven, decays with the shake
+        dx += pl.landingShake * 4.0 * std::sin(m_rainAnimTime * 53.0);
+        dy += pl.landingShake * 7.0 * std::sin(m_rainAnimTime * 38.0);
+    }
     return QPoint(qRound(qBound(-12.0, dx, 12.0)), qRound(qBound(-16.0, dy, 16.0)));
 }
 

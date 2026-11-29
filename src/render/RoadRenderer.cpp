@@ -427,7 +427,10 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
     const RoadSegment& baseSeg0 = track.getSegment(baseIndex);
     const RoadSegment& baseSeg1 = track.getSegment(baseIndex + 1);
     qreal baseElevation = baseSeg0.elevation + (baseSeg1.elevation - baseSeg0.elevation) * basePercent;
-    qreal eyeHeight = baseElevation + camHeight + (player.verticalOffset * 12.5);
+    // In the air the camera rises with the car (all of it in the chase view, up to 300 units in the cockpit so the road
+    // does not vanish), which is what makes a jump feel like a jump.
+    const qreal airLift = isMirror ? 0.0 : (player.thirdPersonView ? 0.65 * player.airHeight : qMin(player.airHeight, 300.0));
+    qreal eyeHeight = baseElevation + camHeight + (player.verticalOffset * 12.5) + airLift;
     qreal camZ = player.worldZ;
 
     const bool foggy = engine.weather() == WEATHER_FOG;

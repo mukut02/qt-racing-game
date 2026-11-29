@@ -170,6 +170,14 @@ void GameEngine::resetPlayer() {
     m_player.suspensionRebound = 0;
     m_player.verticalOffset = 0;
     m_player.verticalVelocity = 0;
+    m_player.airborne = false;
+    m_player.airHeight = 0;
+    m_player.airVy = 0;
+    m_player.airTime = 0;
+    m_player.prevRoadVy = 0;
+    m_player.roadVyKnown = false;
+    m_player.landingShake = 0;
+    m_player.lastLandVy = 0;
     m_player.prevRoadSlope = 0;
     m_player.lookingLeft = false;
     m_player.lookingRight = false;
@@ -469,6 +477,8 @@ void GameEngine::updateRenderState(qreal alpha) {
         m_renderPlayer.pitchG = lerp(m_prevPlayer.pitchG, m_player.pitchG);
         m_renderPlayer.rollG = lerp(m_prevPlayer.rollG, m_player.rollG);
         m_renderPlayer.verticalOffset = lerp(m_prevPlayer.verticalOffset, m_player.verticalOffset);
+        m_renderPlayer.airHeight = lerp(m_prevPlayer.airHeight, m_player.airHeight);
+        m_renderPlayer.landingShake = lerp(m_prevPlayer.landingShake, m_player.landingShake);
         m_renderPlayer.vibration = lerp(m_prevPlayer.vibration, m_player.vibration);
     }
     if (m_prevTraffic.size() == m_traffic.size()) {
@@ -822,6 +832,73 @@ qreal GameEngine::integrateMotion(const RoadSegment& currentSeg, qreal accel, qr
 }
 
 // 3. Vertical bump / crest hop suspension, then pitch, roll, banking, glare and vibration.
+// The road slope at a world z, blended between the slopes at the centres of neighbouring segments so that the steps where
+// track sections join (the slope can jump by up to 1.9 between adjacent segments) do not look like sudden launches.
+qreal GameEngine::smoothRoadSlope(qreal z) const {
+    const qreal segLen = static_cast<qreal>(m_track.getInfo().segmentLength);
+    const qreal t = z / segLen - 0.5;
+    const int i = static_cast<int>(std::floor(t));
+    const qreal f = t - i;
+    auto slopeAt = [&](int k) { return (m_track.getSegment(k + 1).elevation - m_track.getSegment(k).elevation) / segLen; };
+    return slopeAt(i) * (1.0 - f) + slopeAt(i + 1) * f;
+}
+
+// Crest jumps. The car follows the road while the road curves away slower than gravity pulls; at speed over a sharp crest
+// the road drops away faster than that and the car leaves it, flies on a ballistic arc relative to the road and lands
+// with a thump (and damage when hard). Height is relative to the road so the arc is bounded whatever the hill does.
+void GameEngine::updateAirborne(qreal worldSpeed, qreal dt) {
+    PlayerCar& p = m_player;
+    if (dt <= 0.0) return;
+    p.landingShake = qMax(0.0, p.landingShake - 4.0 * dt);
+    const qreal roadVy = smoothRoadSlope(p.worldZ) * worldSpeed / dt; // how fast the road surface rises under the car
+    const qreal roadAcc = p.roadVyKnown ? (roadVy - p.prevRoadVy) / dt : 0.0;
+    p.prevRoadVy = roadVy;
+    p.roadVyKnown = true;
+
+    if (!p.airborne) {
+        if (p.speed >= tuning::kAirMinKmh && !p.isWrecked && p.crashTimer <= 0.0 && roadAcc < -tuning::kAirGravity) {
+            p.airborne = true;
+            p.airHeight = 0.0;
+            p.airVy = 0.0;
+            p.airTime = 0.0;
+            notify({EngineEvent::Takeoff, 0, 0, 0});
+        }
+        return;
+    }
+
+    p.airTime += dt;
+    const qreal g = tuning::kAirGravity * (p.airTime > 1.0 ? 3.0 : 1.0); // a long flight is cut short
+    p.airVy += (-g - roadAcc) * dt;
+    p.airVy = qMin(p.airVy, tuning::kAirMaxRiseSpeed);
+    p.airHeight += p.airVy * dt;
+    if (p.airHeight > tuning::kAirMaxHeight) {
+        p.airHeight = tuning::kAirMaxHeight;
+        p.airVy = qMin(p.airVy, 0.0);
+    }
+    if (p.airHeight > 0.0) return;
+
+    // Touch down.
+    const qreal landVy = p.airVy;
+    p.airborne = false;
+    p.airHeight = 0.0;
+    p.airVy = 0.0;
+    p.lastLandVy = landVy;
+    const qreal sev = qBound(0.0, (qAbs(landVy) - 1200.0) / 2400.0, 1.0);
+    p.verticalVelocity = -qMin(65.0, qAbs(landVy) * 0.025); // the suspension squats
+    p.pitchG -= 0.02 * sev;
+    p.landingShake = sev;
+    bool hard = false;
+    if (qAbs(landVy) > tuning::kHardLandingVy) {
+        hard = true;
+        const int dmg = qMin(15, qRound(4.0 + (qAbs(landVy) - tuning::kHardLandingVy) / 150.0));
+        p.health = qMax(1, p.health - dmg); // a hard landing hurts but never wrecks the car
+        p.lastAnnouncement = QString("HARD LANDING! -%1% HEALTH").arg(dmg);
+        p.announcementTimer = 1.8;
+        p.impactCameraShake = qMax(p.impactCameraShake, 0.35);
+    }
+    notify({EngineEvent::Landing, qRound(sev * 100.0), hard ? 1 : 0, 0});
+}
+
 void GameEngine::updateSuspensionAndG(const RoadSegment& currentSeg, qreal slope, qreal worldSpeed, qreal dt) {
     // 3. Dynamic Vertical Bump / Hill-Crest Hop & Coilover Suspension Physics
     {
@@ -830,6 +907,9 @@ void GameEngine::updateSuspensionAndG(const RoadSegment& currentSeg, qreal slope
         // A. Detect hill crest / valley dip transition from road slope change
         qreal slopeDelta = (m_player.prevRoadSlope - slope);
         m_player.prevRoadSlope = slope;
+        if (m_player.airborne) { // wheels hang loose: no crest kick, no bumps; the body relaxes to a slight droop
+            slopeDelta = 0.0;
+        }
         // Positive slopeDelta means cresting a hill (uphill -> flat/downhill): subtle upward lift impulse
         qreal crestImpulse = qBound(-32.0, slopeDelta * speedNorm * 420.0, 46.0);
         if (qAbs(crestImpulse) > 1.2 && speedNorm > 0.15) {
@@ -846,6 +926,7 @@ void GameEngine::updateSuspensionAndG(const RoadSegment& currentSeg, qreal slope
         qreal roadWave = qSin(m_player.worldZ * 0.011) * 0.55 + qSin(m_player.worldZ * 0.029) * 0.35 + (onKerb ? qSin(m_player.worldZ * 0.14) * 0.65 : 0.0);
         // Bias slightly upward on sharp bumps so the car visibly hops up a few pixels over uneven crests
         qreal bumpExcitation = (roadWave + 0.22 * qMax(0.0, roadWave)) * unevenness * speedNorm * 58.0;
+        if (m_player.airborne) bumpExcitation = 0.0; // nothing is touching the road
 
         // C. Spring-Mass-Damper Vertical Solver (subtle range: -4.5px squat to +14.0px upward bump/hop)
         qreal prevOffset = m_player.verticalOffset;
@@ -879,6 +960,9 @@ void GameEngine::updateSuspensionAndG(const RoadSegment& currentSeg, qreal slope
         targetPitch = 0.035;
     }
     targetPitch += (slope * 0.08) + (m_player.verticalOffset * 0.0022);
+    if (m_player.airborne) { // nose follows the flight path, kept small so the horizon does not leap
+        targetPitch = qBound(-0.05, 0.08 * (slope + m_player.airVy / qMax(500.0, worldSpeed / dt)), 0.04);
+    }
     m_player.pitchG += (targetPitch - m_player.pitchG) * 6.0 * dt;
 
     qreal targetRoll = -m_player.steerAngle * (m_player.speed / 200.0) * 0.05;
@@ -1051,6 +1135,7 @@ void GameEngine::updatePlayerPhysics(qreal dt) {
     const qreal slope = updateRoadTelemetry(currentSeg, nextSeg);
     const qreal accel = computeAcceleration(slope, dt);
     const qreal worldSpeed = integrateMotion(currentSeg, accel, dt);
+    updateAirborne(worldSpeed, dt);
     updateSuspensionAndG(currentSeg, slope, worldSpeed, dt);
 }
 
@@ -1705,7 +1790,9 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
         const bool carsTouchingOnScreen = qAbs(relZ) < halfLen && lateralDist < halfWidth;
         const qreal hitLateralWidth = halfWidth; // a near miss is "close, but outside the contact width"
 
-        if (m_player.collisionCooldown <= 0 && carsTouchingOnScreen) {
+        // In the air the car passes over traffic: a landing on top of a car is an ordinary hit, a flight over it is not.
+        const bool flyingOver = m_player.airborne && m_player.airHeight > (isTruck ? 220.0 : 90.0);
+        if (m_player.collisionCooldown <= 0 && carsTouchingOnScreen && !flyingOver) {
             qreal deltaV = npc.isOncoming ? (m_player.speed + npc.speed) : qAbs(m_player.speed - npc.speed);
             qreal mass = (npc.type == VEHICLE_TRUCK_SEMI) ? 2.8 : ((npc.type == VEHICLE_COMPACT_BLUE) ? 0.75 : 1.0);
             int damageTaken = 0;
@@ -1847,7 +1934,7 @@ quint64 GameEngine::stateHash() const {
     StateHasher h;
     const PlayerCar& p = m_player;
     for (qreal v : {p.worldZ, p.x, p.speed, p.steerAngle, p.steerTarget, p.steerKey, p.rpm, p.boostBar, p.pitchG, p.rollG, p.roadBanking,
-                    p.vibration, p.verticalOffset, p.verticalVelocity, p.comboTimer, p.distanceTraveled, p.raceTime, p.finishTime}) {
+                    p.vibration, p.verticalOffset, p.verticalVelocity, p.airHeight, p.airVy, p.airTime, p.landingShake, p.comboTimer, p.distanceTraveled, p.raceTime, p.finishTime}) {
         h.add(v);
     }
     for (qreal d : p.damage) h.add(d);

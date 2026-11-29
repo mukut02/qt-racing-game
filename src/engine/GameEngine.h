@@ -125,6 +125,15 @@ struct PlayerCar {
     qreal vibration = 0;   // Road and engine vibration
     qreal suspensionRebound = 0;
     qreal verticalOffset = 0;   // Subtle upward/downward car body & suspension bump motion (px)
+    // Airborne (plan: hill physics). Height is relative to the road surface, in world units.
+    bool airborne = false;
+    qreal airHeight = 0;      // above the road
+    qreal airVy = 0;          // vertical speed relative to the road (up is positive)
+    qreal airTime = 0;        // seconds since take-off
+    qreal prevRoadVy = 0;     // how fast the road surface rose under the car on the previous step
+    bool roadVyKnown = false; // false until the first step after a reset
+    qreal landingShake = 0;   // 0..1, decays after a hard landing
+    qreal lastLandVy = 0;
     qreal verticalVelocity = 0; // Vertical spring-damper velocity
     qreal prevRoadSlope = 0;    // Previous segment slope for hill-crest impulse detection
 
@@ -451,6 +460,8 @@ private:
     qreal updateRoadTelemetry(const RoadSegment& currentSeg, const RoadSegment& nextSeg);
     qreal computeAcceleration(qreal slope, qreal dt);
     qreal integrateMotion(const RoadSegment& currentSeg, qreal accel, qreal dt);
+    void updateAirborne(qreal worldSpeed, qreal dt);
+    qreal smoothRoadSlope(qreal z) const;
     void updateSuspensionAndG(const RoadSegment& currentSeg, qreal slope, qreal worldSpeed, qreal dt);
     void updateGearAndRpm(qreal dt);
     void updateTraffic(qreal dt);

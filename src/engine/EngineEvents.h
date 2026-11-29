@@ -17,7 +17,9 @@ struct EngineEvent {
                 Warning /* b = reason as for Penalty */,
                 StartLight /* a = lights lit so far */,
                 GreenFlag,
-                Achievement /* a = index into achievementDefs() */ };
+                Achievement /* a = index into achievementDefs() */,
+                Takeoff /* the car left the road over a crest */,
+                Landing /* a = landing severity 0..100, b = 1 when it was a hard landing (health lost) */ };
     Type type = Collision;
     int a = 0;       // NearMiss: points. Overtake: positions gained. Finish: final position. GearChange: new gear. SectorComplete: sector.
     int b = 0;       // NearMiss: combo. Overtake: new position. Finish: coins earned.
