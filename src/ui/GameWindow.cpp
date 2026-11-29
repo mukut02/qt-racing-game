@@ -369,6 +369,13 @@ void GameWindow::paintEvent(QPaintEvent* event) {
                     .arg(prof.average(FrameProfiler::Cockpit), 0, 'f', 1)
                     .arg(prof.average(FrameProfiler::Hud), 0, 'f', 1)
                     .arg(prof.average(FrameProfiler::PostFx), 0, 'f', 1);
+        // Rubber-banding per rival (plan D2): the current top-speed scale, 1.00 = no adjustment.
+        QString rubber;
+        for (const NPCCar& n : m_engine.getTraffic()) {
+            if (n.racerName.isEmpty() || n.isRemotePlayer) continue;
+            rubber += QString("%1 x%2  ").arg(n.racerName.left(8)).arg(n.rubberFactor, 0, 'f', 3);
+        }
+        if (!rubber.isEmpty()) text += "rubber: " + rubber + "\n";
         // Rolling 120-frame graph: one bar per frame, full height = 33 ms, the green line is 16.7 ms (60 fps).
         const QRect graph(10, height() - 190, 360, 60);
         painter.fillRect(graph, QColor(0, 0, 0, 140));

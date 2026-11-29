@@ -644,7 +644,7 @@ docs/
 ### D2 Bounded rubber-banding
 **Depends on:** D1  **Size:** S
 - [x] Adjust rival top speed by ±5–8 % depending on the gap to the player, with smoothing. Turn it off in the last 10 % of a race, in Pro difficulty, in Time Trial and in multiplayer.
-- [ ] Add a developer overlay readout of the current adjustment per rival for tuning. *(Each rival exposes `rubberFactor`; the overlay itself waits on G4.)*
+- [x] Add a developer overlay readout of the current adjustment per rival for tuning. *(F12 overlay in dev mode now lists `rubber: name xN.NNN` per rival. Visual only; not covered by an automated test.)*
 
 ### D3 World-space collision
 **Depends on:** E6  **Size:** M
