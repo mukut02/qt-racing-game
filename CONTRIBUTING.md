@@ -89,4 +89,4 @@ clang-format -i path/to/File.cpp
 ## More documentation
 
 - [Feature and controls guide](docs/feature-guide.md) (the original integration guide)
-- [UX audit](docs/ux-audit.md), [security notes](docs/security.md), [deployment](docs/deploy.md), [servers](docs/servers.md), [baseline](docs/baseline.md)
+- [UX audit](docs/ux-audit.md), [security notes](docs/security.md), [deployment](docs/deploy.md), [servers](docs/servers.md), [baseline](docs/baseline.md), [test list](docs/tests.md)
