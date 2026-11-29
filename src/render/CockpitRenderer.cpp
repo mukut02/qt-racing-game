@@ -295,24 +295,23 @@ void RasterRenderer::renderDynamicGlassReflections(QPainter& p, const GameEngine
 }
 
 void RasterRenderer::renderAnimatedWipers(QPainter& p, const GameEngine& engine, int w, int h, int dashX, int dashY) {
-    Q_UNUSED(w);
-    Q_UNUSED(h);
     const PlayerCar& player = engine.getRenderPlayer();
     const QImage& wiper = RasterAssets::instance().getWiperBlade();
 
-    // Left Driver Wiper Arm
-    p.save();
-    p.translate(dashX + 380, dashY + 465);
-    p.rotate(-80.0 + player.wiperAngle);
-    p.drawImage(-wiper.width() / 2, -wiper.height() + 10, wiper);
-    p.restore();
-
-    // Right Passenger Wiper Arm
-    p.save();
-    p.translate(dashX + 740, dashY + 465);
-    p.rotate(-80.0 + player.wiperAngle);
-    p.drawImage(-wiper.width() / 2, -wiper.height() + 10, wiper);
-    p.restore();
+    // Both arms pivot on the lower edge of the windshield (the dash top, measured on the 1280 x 720 dash image: about
+    // y = 438 at x = 600 and y = 462 at x = 930) and rest pointing left along it. Positions and size scale with the
+    // window, because the dash image does. They sweep up by wiperAngle (0 to 72 degrees).
+    const qreal sx = w / 1280.0, sy = h / 720.0;
+    struct Arm { qreal x, y, restDeg; };
+    static const Arm arms[2] = {{600.0, 438.0, -90.0}, {930.0, 462.0, -86.0}};
+    for (const Arm& a : arms) {
+        p.save();
+        p.translate(dashX + a.x * sx, dashY + a.y * sy);
+        p.scale(sx, sx);
+        p.rotate(a.restDeg + player.wiperAngle);
+        p.drawImage(-wiper.width() / 2, -wiper.height() + 10, wiper);
+        p.restore();
+    }
 }
 
 void RasterRenderer::renderWindshieldHolographicHUD(QPainter& p, const GameEngine& engine, int w, int h, int dashX, int dashY) {

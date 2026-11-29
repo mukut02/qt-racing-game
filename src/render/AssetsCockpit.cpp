@@ -862,17 +862,17 @@ void RasterAssets::generateWiperAndGlare() {
         QPainter p(&m_wiperBlade);
         p.setRenderHint(QPainter::Antialiasing, true);
 
-        // Metal arm
-        p.setPen(QPen(QColor(18, 20, 24), 6, Qt::SolidLine, Qt::RoundCap));
-        p.drawLine(WW / 2, WH - 10, WW / 2, 70);
+        // Metal arm from the pivot (bottom of the image) to the joint
+        p.setPen(QPen(QColor(18, 20, 24), 5, Qt::SolidLine, Qt::RoundCap));
+        p.drawLine(WW / 2, WH - 10, WW / 2, 150);
 
         // Articulated joint
         p.setBrush(QColor(35, 38, 45));
-        p.drawEllipse(WW / 2 - 6, 64, 12, 12);
+        p.drawEllipse(WW / 2 - 6, 144, 12, 12);
 
-        // Rubber squeegee blade
+        // Rubber squeegee blade: the long part that actually sweeps the glass
         p.setPen(QPen(QColor(12, 14, 16), 4, Qt::SolidLine, Qt::RoundCap));
-        p.drawLine(WW / 2, 64, WW / 2, 10);
+        p.drawLine(WW / 2, 150, WW / 2, 10);
     }
 
     // 2. Anamorphic Sun Glare Streak (sweeps across windshield on curves)
