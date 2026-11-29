@@ -140,6 +140,7 @@ void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int scr
 
             renderRearviewMirror(painter, engine, screenWidth, screenHeight, updateRear);
             renderSideMirrors(painter, engine, screenWidth, screenHeight, updateLeft, updateRight);
+            renderBlindSpotWarnings(painter, engine, screenWidth, screenHeight); // on top of the mirrors
             m_mirrorsInitialized = true;
 
             // Dynamic Front Windshield Glass Scene (Sun glare, reflections, HUD)

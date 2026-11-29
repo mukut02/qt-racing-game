@@ -572,8 +572,10 @@ void RasterRenderer::renderSideMirrors(QPainter& p, const GameEngine& engine, in
             lmp.drawImage(QRect(0, 0, mw, (int)(mh * 0.55)), bg, QRect(bgOffset, 0, bgW - bgOffset, bgH));
 
             // Real-time Road and Receding Traffic in Left Lanes
+            m_sideMirrorDepth = 0.46; // a wide-angle mirror: more of the lanes beside and behind fits in
             renderRoad(lmp, engine, mw, mh, true, -roadWidth * 0.45);
             renderSceneryAndCars(lmp, engine, mw, mh, true, -roadWidth * 0.45);
+            m_sideMirrorDepth = 0.0;
 
             // REALISTIC CAR FLANK REFLECTION:
             // The rightmost 20% reflects your own sports car's red door flank and rear fender!
@@ -668,8 +670,10 @@ void RasterRenderer::renderSideMirrors(QPainter& p, const GameEngine& engine, in
             rmp.drawImage(QRect(0, 0, mw, (int)(mh * 0.55)), bg, QRect(bgOffset, 0, bgW - bgOffset, bgH));
 
             // Real-time Road and Receding Traffic in Right Lanes
+            m_sideMirrorDepth = 0.46; // wide-angle, as the left mirror
             renderRoad(rmp, engine, mw, mh, true, roadWidth * 0.45);
             renderSceneryAndCars(rmp, engine, mw, mh, true, roadWidth * 0.45);
+            m_sideMirrorDepth = 0.0;
 
             // REALISTIC CAR FLANK REFLECTION:
             // The leftmost 20% reflects your own sports car's right door flank and rear fender!

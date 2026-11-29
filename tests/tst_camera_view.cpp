@@ -76,6 +76,53 @@ private slots:
         QVERIFY2(lum(night) < lum(day), qPrintable(QString("night %1 day %2").arg(lum(night)).arg(lum(day))));
     }
 
+    // Blind spots: a car beside or just behind you must show in the side glass, and an amber warning must light the mirror.
+    void carsBesideAreSeenAndWarned() {
+        auto render = [](bool cars) {
+            GameWindow w;
+            w.skipOnboarding();
+            w.resize(1280, 720);
+            w.setShowMainMenu(false);
+            GameEngine& e = w.getEngine();
+            e.setTrackTheme(THEME_SUNSET_COAST);
+            e.setTimeOfDay(TIME_DAY);
+            e.setRaceMode(RaceMode::TimeTrial); // an empty road: the only cars are the ones placed here
+            PlayerCar& p = e.getPlayerMutable();
+            p.thirdPersonView = false;
+            p.worldZ = 9000.0;
+            p.x = 0.05;
+            p.speed = 120.0;
+            if (cars) {
+                auto& t = e.getTrafficMutable();
+                t.resize(3);
+                for (NPCCar& n : t) {
+                    n.speed = n.maxSpeed = 120.0;
+                    n.type = VEHICLE_SPORTS_RED;
+                    n.racerName = "R"; // a rival, so the cars are drawn like the others
+                }
+                t[0].worldZ = 9000.0 - 80.0;  t[0].x = t[0].targetX = -0.55; // alongside on the left
+                t[1].worldZ = 9000.0 - 420.0; t[1].x = t[1].targetX = 0.55;  // behind on the right
+                t[2].worldZ = 9000.0 + 200.0; t[2].x = t[2].targetX = -0.55; // just ahead on the left
+            }
+            QPixmap px(1280, 720);
+            w.render(&px);
+            if (cars && qEnvironmentVariableIsSet("APEX_SHOT_DIR")) px.save(qEnvironmentVariable("APEX_SHOT_DIR") + "/view_blindspot.png");
+            return px.toImage();
+        };
+        const QImage with = render(true), without = render(false);
+        // left side glass (x 0..180, y 100..440) differs when a car is beside you
+        int diffLeft = 0, diffRight = 0;
+        for (int y = 100; y < 440; y += 2) {
+            for (int x = 0; x < 180; x += 2) diffLeft += (with.pixel(x, y) != without.pixel(x, y));
+            for (int x = 1100; x < 1280; x += 2) diffRight += (with.pixel(x, y) != without.pixel(x, y));
+        }
+        QVERIFY2(diffLeft > 300, qPrintable(QString::number(diffLeft)));
+        QVERIFY2(diffRight > 100, qPrintable(QString::number(diffRight)));
+        // the amber warning edge glow appears on the left screen edge
+        const QColor edge(with.pixel(8, 250));
+        QVERIFY2(edge.red() > edge.blue() + 25, qPrintable(edge.name()));
+    }
+
     // D7: the ghost shows up in the chase view as a see-through car.
     void ghostIsDrawn() {
         auto render = [](bool ghost) {

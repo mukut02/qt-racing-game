@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "RasterRenderer.h"
 #include "FrameProfiler.h"
 #include "FxRandom.h"
@@ -68,47 +69,86 @@ void RasterRenderer::renderSideWindowsAndAdjacentCars(QPainter& p, const GameEng
     p.drawLine(w - 160, sRefY + 80, w, sRefY);
     p.restore();
 
-    // Vehicles actively pulling alongside or passing right outside driver & passenger side glass
+    // Cars beside and just behind or ahead of you are seen through the side glass (plan: blind spots). A car slides across
+    // the window as it passes: from the rear edge while it is behind, across the middle when it is alongside, toward the
+    // pillar as it pulls ahead, and it shrinks with distance. The zone runs from 700 units behind to 420 ahead.
+    struct SideCar {
+        const NPCCar* npc;
+        qreal relZ, lat;
+    };
+    QVector<SideCar> sideCars;
     const QVector<NPCCar>& traffic = engine.getRenderTraffic();
-    int totalTrackLen = engine.getTrack().trackLength();
-
+    const int totalTrackLen = engine.getTrack().trackLength();
     for (const NPCCar& npc : traffic) {
+        if (npc.isGhost) continue;
         qreal relZ = npc.worldZ - player.worldZ;
         if (relZ < -totalTrackLen / 2) relZ += totalTrackLen;
         if (relZ > totalTrackLen / 2) relZ -= totalTrackLen;
-
-        // Passing alongside window (-140 to +140 units)
-        if (qAbs(relZ) > 140.0) continue;
-
-        qreal latDiff = npc.x - player.x;
-
-        // Passing on left side (Driver side window)
-        if (latDiff < -0.22) {
-            p.save();
-            p.setClipPath(leftPath);
-            const QImage& sideCar = RasterAssets::instance().getVehicleSide(npc.type, false);
-            qreal t = (relZ + 140.0) / 280.0; // 1.0 when ahead, 0.0 when behind
-            int carW = 270;
-            int carH = qRound(carW * ((qreal)sideCar.height() / sideCar.width()));
-            int carX = qRound(-70 + t * 140);
-            int carY = qRound(260 - t * 40);
-            p.drawImage(QRect(carX, carY, carW, carH), sideCar);
-            p.restore();
-        }
-        // Passing on right side (Passenger side window)
-        else if (latDiff > 0.22) {
-            p.save();
-            p.setClipPath(rightPath);
-            const QImage& sideCar = RasterAssets::instance().getVehicleSide(npc.type, true);
-            qreal t = (relZ + 140.0) / 280.0;
-            int carW = 270;
-            int carH = qRound(carW * ((qreal)sideCar.height() / sideCar.width()));
-            int carX = qRound(w - carW + 70 - t * 140);
-            int carY = qRound(260 - t * 40);
-            p.drawImage(QRect(carX, carY, carW, carH), sideCar);
-            p.restore();
-        }
+        if (relZ < -700.0 || relZ > 420.0) continue;
+        const qreal lat = npc.x - player.x;
+        if (qAbs(lat) < 0.22) continue; // same lane: seen in the windshield or the rear-view mirror
+        sideCars.append({&npc, relZ, lat});
     }
+    std::sort(sideCars.begin(), sideCars.end(), [](const SideCar& a, const SideCar& b) { return qAbs(a.relZ) > qAbs(b.relZ); }); // far first
+    for (const SideCar& sc : sideCars) {
+        const bool left = sc.lat < 0;
+        const qreal u = (sc.relZ + 700.0) / 1120.0; // 0 far behind, 1 far ahead
+        qreal scale = 1.0 / (1.0 + qAbs(sc.relZ) / 420.0);
+        scale /= 1.0 + qMax(0.0, qAbs(sc.lat) - 0.5) * 0.9; // a car two lanes over is further away
+        scale = qMax(0.22, scale);
+        const QImage& sideCar = RasterAssets::instance().getVehicleSide(sc.npc->type, !left);
+        const int carW = qRound(310.0 * scale);
+        const int carH = qRound(carW * (qreal(sideCar.height()) / sideCar.width()));
+        const int carY = qRound(272.0 - (1.0 - scale) * 70.0 - carH * 0.5 + carH * 0.5);
+        const int cx = left ? qRound(-60.0 + u * 260.0) : qRound(w + 60.0 - u * 260.0);
+        p.save();
+        p.setClipPath(left ? leftPath : rightPath);
+        p.drawImage(QRect(cx - carW / 2, carY, carW, carH), sideCar);
+        p.restore();
+    }
+}
+
+// Amber warning in the side mirror (and a soft glow on the screen edge) when a car is in the blind spot: from about 900
+// units behind the door to 260 ahead, one lane over. It pulses unless reduced motion is on.
+void RasterRenderer::renderBlindSpotWarnings(QPainter& p, const GameEngine& engine, int w, int /*h*/) {
+    const PlayerCar& player = engine.getRenderPlayer();
+    const int totalTrackLen = engine.getTrack().trackLength();
+    bool left = false, right = false;
+    for (const NPCCar& npc : engine.getRenderTraffic()) {
+        if (npc.isGhost) continue;
+        qreal relZ = npc.worldZ - player.worldZ;
+        if (relZ < -totalTrackLen / 2) relZ += totalTrackLen;
+        if (relZ > totalTrackLen / 2) relZ -= totalTrackLen;
+        if (relZ < -900.0 || relZ > 260.0) continue;
+        const qreal lat = npc.x - player.x;
+        if (qAbs(lat) < 0.2 || qAbs(lat) > 1.1) continue;
+        (lat < 0 ? left : right) = true;
+    }
+    if (!left && !right) return;
+    const qreal pulse = m_hud.reducedMotion ? 1.0 : 0.65 + 0.35 * std::sin(m_rainAnimTime * 9.0);
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing, true);
+    auto warn = [&](bool isLeft) {
+        const int edgeX = isLeft ? 0 : w;
+        QLinearGradient edge(edgeX, 0, isLeft ? 70 : w - 70, 0);
+        edge.setColorAt(0.0, QColor(255, 170, 20, qRound(110 * pulse)));
+        edge.setColorAt(1.0, QColor(255, 170, 20, 0));
+        p.fillRect(isLeft ? QRect(0, 60, 70, 400) : QRect(w - 70, 60, 70, 400), edge);
+        // the triangle sits in the mirror glass, near the car-side corner
+        const QPointF c(isLeft ? 148.0 : w - 148.0, 346.0);
+        QPolygonF tri;
+        tri << QPointF(c.x(), c.y() - 13) << QPointF(c.x() + 13, c.y() + 10) << QPointF(c.x() - 13, c.y() + 10);
+        drawGlow(p, c, QColor(255, 170, 20), 26, 0.9 * pulse, false);
+        p.setBrush(QColor(255, 176, 24, qRound(240 * pulse)));
+        p.setPen(QPen(QColor(60, 30, 0), 1.2));
+        p.drawPolygon(tri);
+        p.setPen(QColor(40, 20, 0));
+        p.setFont(QFont("Arial", 9, QFont::Black));
+        p.drawText(QRectF(c.x() - 8, c.y() - 4, 16, 16), Qt::AlignCenter, "!");
+    };
+    if (left) warn(true);
+    if (right) warn(false);
+    p.restore();
 }
 
 void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& engine, int w, int h) {

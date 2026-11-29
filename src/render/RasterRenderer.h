@@ -64,6 +64,7 @@ private:
     void renderRearviewMirror(QPainter& p, const GameEngine& engine, int w, int h, bool updateContent = true);
     void renderSideMirrors(QPainter& p, const GameEngine& engine, int w, int h, bool updateLeft = true, bool updateRight = true);
     void renderSideWindowsAndAdjacentCars(QPainter& p, const GameEngine& engine, int w, int h);
+    void renderBlindSpotWarnings(QPainter& p, const GameEngine& engine, int w, int h); // amber lights in the mirrors
     void renderSidewaysPOV(QPainter& p, const GameEngine& engine, int w, int h, bool lookLeft);
     void renderCockpit(QPainter& p, const GameEngine& engine, int w, int h);
     void renderRearCockpitView(QPainter& p, const GameEngine& engine, int w, int h);
@@ -82,6 +83,7 @@ private:
 
     qreal m_cameraHeading = 0;
     qreal m_rainAnimTime = 0;
+    qreal m_sideMirrorDepth = 0.0; // > 0 while a side mirror is drawn: a wider view than the rear-view mirror
     qreal m_frameDt = 0.016;  // the last frame time, for render-side smoothing
     qreal m_wheelAngle = 0.0; // the wheel as drawn: it follows the steering a moment late, like a real one
     quint64 m_frameCounter = 0;

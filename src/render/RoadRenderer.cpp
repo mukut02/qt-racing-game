@@ -417,7 +417,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
     qreal currentHorizon = isMirror ? horizonY + (player.pitchG * 140.0) : cameraHorizon(engine, h);
 
     qreal speedFovBoost = 1.0 + (player.speed / 400.0) * 0.15;
-    qreal camDepth = 0.80 * speedFovBoost;
+    qreal camDepth = (isMirror && m_sideMirrorDepth > 0.0) ? m_sideMirrorDepth : 0.80 * speedFovBoost;
     qreal camHeight = 950;
     qreal camX = player.x * roadWidth + mirrorOffsetAngle;
 
