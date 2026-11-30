@@ -56,6 +56,7 @@ public:
     bool onboardingDone() const { return m_onboardingDone; }
     int onboardingStep() const { return m_obStep; }
     bool isHomeOpen() const { return m_homeOpen; }
+    void startNetworkRace(); // host: countdown for everybody, with this screen's track, tier and weather
     bool isResultsOpen() const { return m_resultsOpen; }
     bool isPauseOpen() const { return m_pauseOpen; }
     bool isPauseSettingsShown() const { return m_pauseOpen && m_pausePage == 2 && !m_ui.empty(); }
@@ -79,6 +80,7 @@ private:
     void renderAccountLoginOverlay(QPainter& p, int w, int h);
     void renderRaceTransitionOverlay(QPainter& p);
     void startTransitionToRace(bool resetPlayerFirst = false);
+    void networkRematch();   // restart or next race while connected
     void selectTrack(TrackTheme theme);
     void handleCarSelectionOrPurchase(int carIdx);
     void handleEngineSelectionOrPurchase(int engineIdx);

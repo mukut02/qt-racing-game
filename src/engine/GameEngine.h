@@ -405,6 +405,15 @@ public:
     }
     // Tyres lose grip on a wet road: steering authority and braking are both scaled by this.
     qreal weatherGrip() const { return m_weather == WEATHER_RAIN ? 0.8 : 1.0; }
+    // A LAN or relay race: the field is the human players only, nobody is promoted between rounds, and the clock
+    // starts for everybody on the shared green light instead of on the first throttle.
+    bool networkRace() const { return m_networkRace; }
+    void setNetworkRace(bool on) {
+        m_networkRace = on;
+        if (!on && !m_player.startActive) m_player.raceGo = true;
+    }
+    void holdForNetworkStart() { m_player.raceGo = false; }
+    void greenForNetworkStart() { m_player.raceGo = true; }
     void toggleCameraView() { m_player.thirdPersonView = !m_player.thirdPersonView; }
     void setThirdPersonView(bool active) { m_player.thirdPersonView = active; }
     bool isThirdPersonView() const { return m_player.thirdPersonView; }
@@ -575,6 +584,7 @@ private:
     std::unique_ptr<RaceRules> m_rules;
     DailyChallenge m_daily;
     bool m_dailyActive = false;
+    bool m_networkRace = false;
     int m_lastDailyBonus = 0;
     QVector<AchievementDef> m_lastUnlocked;
     ChampionshipSeries m_series;

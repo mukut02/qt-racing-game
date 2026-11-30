@@ -1312,9 +1312,10 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
     // Synchronized 3-2-1 Arcade Countdown Overlay
     qreal cd = NetworkManager::instance().getCountdownTimer();
     if (cd > 0) {
-        int cdNum = (int)cd;
-        QString cdText = (cdNum >= 1) ? QString::number(cdNum) : "GO!";
-        QColor cdCol = (cdNum >= 2) ? QColor(255, 65, 65) : (cdNum == 1 ? QColor(255, 205, 45) : QColor(45, 240, 110));
+        // The cars are held until the countdown reaches zero, so no "GO!" here: the green-light banner says it.
+        const int cdNum = qMin(3, qCeil(cd));
+        const QString cdText = QString::number(cdNum);
+        const QColor cdCol = (cdNum >= 3) ? QColor(255, 65, 65) : (cdNum == 2 ? QColor(255, 205, 45) : QColor(45, 240, 110));
 
         // Dark frosted backdrop pill
         QRect cdBox(w / 2 - 160, h / 2 - 130, 320, 140);

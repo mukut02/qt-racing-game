@@ -215,23 +215,7 @@ void NetworkManager::resetPeersToStartingGrid(GameEngine& engine) {
         remoteCar.targetX = tgt.targetX;
         remoteCar.speed = 0.0;
         remoteCar.maxSpeed = 200.0;
-        switch (it.value().carModel) {
-            case 0:
-                remoteCar.type = VEHICLE_SEDAN_SILVER;
-                break;
-            case 1:
-                remoteCar.type = VEHICLE_SPORTS_RED;
-                break;
-            case 2:
-                remoteCar.type = VEHICLE_COMPACT_BLUE;
-                break;
-            case 3:
-                remoteCar.type = VEHICLE_SUV_BLACK;
-                break;
-            default:
-                remoteCar.type = VEHICLE_SEDAN_SILVER;
-                break;
-        }
+        remoteCar.type = kCars[qBound(0, it.value().carModel, kCarCount - 1)].sprite;
         engine.setRemotePlayerCar(pid, remoteCar);
     }
 }
@@ -1133,6 +1117,10 @@ void NetworkManager::processTcpMessage(const QJsonObject& json, QTcpSocket* send
             }
         }
     } else if (type == "COUNTDOWN_START") {
+        m_snapshots.clear();
+        if (json.contains("difficulty") && json.contains("weather")) {
+            emit raceRulesReceived(json["difficulty"].toInt(1), json["weather"].toInt(0));
+        }
         if (json.contains("theme") && json.contains("tod")) {
             emit trackSyncRequested(json["theme"].toInt(0), json["tod"].toInt(1));
         }
@@ -1385,8 +1373,9 @@ void NetworkManager::notifyCarChange(int carModel) {
     }
 }
 
-void NetworkManager::startRaceCountdown() {
+void NetworkManager::startRaceCountdown(int difficulty, int weather) {
     if (!isHost()) return;
+    m_snapshots.clear(); // positions from the last race must not be interpolated into this one
     m_countdownTimer = 3.5;
     m_state = MP_STATE_COUNTDOWN;
 
@@ -1395,6 +1384,8 @@ void NetworkManager::startRaceCountdown() {
     obj["duration"] = 3.5;
     obj["theme"] = m_hostTrackTheme;
     obj["tod"] = m_hostTimeOfDay;
+    obj["difficulty"] = difficulty;
+    obj["weather"] = weather;
     broadcastTcpJson(obj);
 
     emit countdownStarted(3.5);
@@ -1605,24 +1596,7 @@ void NetworkManager::update(qreal dt, GameEngine& engine) {
             remoteCar.hasFinished = tgt.hasFinished;
             remoteCar.finishTime = tgt.finishTime;
 
-            int carIdx = tgt.carModel;
-            switch (carIdx) {
-                case 0:
-                    remoteCar.type = VEHICLE_SEDAN_SILVER;
-                    break;
-                case 1:
-                    remoteCar.type = VEHICLE_SPORTS_RED;
-                    break;
-                case 2:
-                    remoteCar.type = VEHICLE_COMPACT_BLUE;
-                    break;
-                case 3:
-                    remoteCar.type = VEHICLE_SUV_BLACK;
-                    break;
-                default:
-                    remoteCar.type = VEHICLE_SEDAN_SILVER;
-                    break;
-            }
+            remoteCar.type = kCars[qBound(0, tgt.carModel, kCarCount - 1)].sprite;
 
             engine.setRemotePlayerCar(pid, remoteCar);
         }

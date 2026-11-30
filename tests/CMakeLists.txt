@@ -18,6 +18,9 @@ function(apex_add_test name)
 endfunction()
 
 apex_add_test(tst_network_auth SOURCES tst_network_auth.cpp)
+# Two game windows in two processes race each other (host and joiner); tools/lan_check.sh runs them on separate network stacks.
+apex_add_test(tst_lan_race SOURCES tst_lan_race.cpp)
+set_tests_properties(tst_lan_race PROPERTIES TIMEOUT 120)
 apex_add_test(tst_profile SOURCES tst_profile.cpp)
 apex_add_test(tst_fixed_timestep SOURCES tst_fixed_timestep.cpp)
 apex_add_test(tst_track SOURCES tst_track.cpp)

@@ -227,7 +227,7 @@ void GameEngine::resetPlayer() {
     m_player.lastSectorAnnounced = 1;
     m_player.x = 0.25;
     setSelectedCar(m_player.selectedCar);
-    if (m_player.raceFinished && m_player.currentPosition <= 3 && m_rules->promotes()) {
+    if (m_player.raceFinished && m_player.currentPosition <= 3 && m_rules->promotes() && !m_networkRace) {
         if (m_difficulty == DIFFICULTY_EASY) {
             m_difficulty = DIFFICULTY_NORMAL;
         } else if (m_difficulty == DIFFICULTY_NORMAL) {
@@ -962,7 +962,8 @@ qreal GameEngine::integrateMotion(const RoadSegment& currentSeg, qreal accel, qr
     qreal worldSpeed = (absSpd > 0.2)
                            ? signSpd * ((absSpd / 3.6) * tuning::kWorldUnitsPerMps + tuning::kLowSpeedFlowBoost * qMin(1.0, absSpd / tuning::kLowSpeedBlendKmh)) * dt
                            : 0.0;
-    if ((m_player.isAccelerating || absSpd > 0.5 || m_player.worldZ > 15.0) && !m_player.raceFinished) {
+    const bool clockRunning = m_networkRace ? m_player.raceGo : (m_player.isAccelerating || absSpd > 0.5 || m_player.worldZ > 15.0);
+    if (clockRunning && !m_player.raceFinished) {
         m_player.raceTime += dt;
     }
     m_player.worldZ += worldSpeed;
@@ -1506,7 +1507,7 @@ GameEngine::GridPlan GameEngine::buildGrid() const {
     const DriverData& dd = driverData();
     const DifficultySpec& diff = dd.difficulties[qBound(0, int(m_difficulty), 2)];
     GridPlan plan;
-    plan.rivalCount = qMin(dd.drivers.size(), diff.rivalCount + m_rules->extraRivals());
+    plan.rivalCount = m_networkRace ? 0 : qMin(dd.drivers.size(), diff.rivalCount + m_rules->extraRivals()); // AI would differ on each screen
     plan.aheadCount = (plan.rivalCount + 1) / 2; // Player starts in the middle of the pack!
     qreal trackDiffBonus = (m_track.getInfo().difficulty - 2) * dd.trackDifficultySpeedStep;
     plan.diffBoost = diff.speedBoost + trackDiffBonus;
@@ -1999,6 +2000,7 @@ bool GameEngine::checkPlayerFinish() {
     const qreal playerDistance = playerDistanceZ();
     for (int i = 0; i < m_traffic.size(); ++i) {
         NPCCar& npc = m_traffic[i];
+        if (npc.isRemotePlayer) continue; // another player's result comes from their own game, never a projection
         if (!npc.hasFinished && !m_rules->endsAtFinishLine()) {
             // Clock race: whoever covered more road is ahead. The gap in road units becomes a gap in seconds.
             const qreal unitsPerSec = (qMax(165.0, npc.speed) / 3.6) * tuning::kWorldUnitsPerMps + tuning::kLowSpeedFlowBoost;

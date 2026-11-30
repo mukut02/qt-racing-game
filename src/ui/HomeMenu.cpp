@@ -57,6 +57,11 @@ void GameWindow::openHome() {
         modeBtn->label = "MODE: " + m_engine.rules().name();
         update();
     };
+    home->add<UiButton>("LAN MULTIPLAYER", [this] {
+        m_homeOpen = false;
+        showMenuTab(2);
+        update();
+    });
     home->add<UiButton>("RANKED ONLINE", [this] {
         if (m_ranked) m_ranked->open();
         update();
