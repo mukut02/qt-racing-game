@@ -12,10 +12,15 @@ bool GameWindow::promotionEarned() const {
 }
 
 void GameWindow::updateResults(qreal dt) {
-    if (m_viewer.active()) return; // a replay ending is not a race ending
+    if (m_viewer.active()) {
+        return; // a replay ending is not a race ending
+    }
     if (m_qualifying.active()) { // the qualifying lap has its own result card, and pays and saves nothing
-        if (m_showMainMenu && !m_isTransitioningToRace) m_qualifying.cancel(m_engine);
-        else m_qualifying.update(m_engine);
+        if (m_showMainMenu && !m_isTransitioningToRace) {
+            m_qualifying.cancel(m_engine);
+        } else {
+            m_qualifying.update(m_engine);
+        }
         m_finishedFor = 0;
         m_resultsOpen = false;
         return;

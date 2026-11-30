@@ -125,13 +125,19 @@ QImage RasterAssets::recolourBody(const QImage& src, VehicleType type, QRgb targ
         QRgb* line = reinterpret_cast<QRgb*>(img.scanLine(y));
         for (int x = 0; x < img.width(); ++x) {
             const QRgb px = line[x];
-            if (qAlpha(px) == 0) continue;
+            if (qAlpha(px) == 0) {
+                continue;
+            }
             const QColor c = QColor::fromRgb(px);
             const qreal s = c.hsvSaturationF(), v = c.valueF();
             if (coloured) {
-                if (s < bs * 0.45 || hueDistance(c.hsvHueF() * 360.0, bh) > 18.0) continue;
+                if (s < bs * 0.45 || hueDistance(c.hsvHueF() * 360.0, bh) > 18.0) {
+                    continue;
+                }
             } else {
-                if (s > 0.28 || v < bv * 0.55 || v > std::min(1.0, bv * 1.45) || (c.hsvHueF() >= 0 && hueDistance(c.hsvHueF() * 360.0, bh) > 40.0 && s > 0.12)) continue;
+                if (s > 0.28 || v < bv * 0.55 || v > std::min(1.0, bv * 1.45) || (c.hsvHueF() >= 0 && hueDistance(c.hsvHueF() * 360.0, bh) > 40.0 && s > 0.12)) {
+                    continue;
+                }
             }
             // Brightness: the body's own range maps onto the target's, so highlights and shade survive.
             const qreal nv = v <= bv ? (bv > 0.0 ? v * tv / bv : tv) : tv + (v - bv) * (1.0 - tv) / qMax(0.01, 1.0 - bv);
@@ -150,10 +156,14 @@ const QImage& RasterAssets::getLiveryVehicle(int carIdx, int livery, bool rearVi
     const QImage& base = getVehicle(type, rearView, brakeLights, turnLeft, turnRight);
     livery = qBound(0, livery, kLiveriesPerCar - 1);
     const LiverySpec& l = kCars[carIdx].liveries[livery];
-    if (!l.recolour) return base;
+    if (!l.recolour) {
+        return base;
+    }
     const quint64 key = quint64(carIdx * kLiveriesPerCar + livery) * 100000ull + quint64((int)type * 1000 + (rearView ? 100 : 0) + (brakeLights ? 10 : 0) + (turnLeft ? 1 : (turnRight ? 2 : 0)));
     auto it = m_liverySprites.constFind(key);
-    if (it != m_liverySprites.constEnd()) return it.value();
+    if (it != m_liverySprites.constEnd()) {
+        return it.value();
+    }
     return m_liverySprites.insert(key, recolourBody(base, type, l.bodyRgb | 0xFF000000u)).value();
 }
 
@@ -163,10 +173,14 @@ const QImage& RasterAssets::getLiverySide(int carIdx, int livery, bool facingLef
     const QImage& base = getVehicleSide(type, facingLeft);
     livery = qBound(0, livery, kLiveriesPerCar - 1);
     const LiverySpec& l = kCars[carIdx].liveries[livery];
-    if (!l.recolour) return base;
+    if (!l.recolour) {
+        return base;
+    }
     const quint64 key = quint64(carIdx * kLiveriesPerCar + livery) * 100000ull + 50000ull + quint64((int)type * 10 + (facingLeft ? 1 : 0));
     auto it = m_liverySprites.constFind(key);
-    if (it != m_liverySprites.constEnd()) return it.value();
+    if (it != m_liverySprites.constEnd()) {
+        return it.value();
+    }
     return m_liverySprites.insert(key, recolourBody(base, type, l.bodyRgb | 0xFF000000u)).value();
 }
 
@@ -290,10 +304,14 @@ void paintCrackLines(QImage& img, const QVector<CrackLine>& lines, int maxTier) 
     QPainter p(&img);
     p.setRenderHint(QPainter::Antialiasing, true);
     for (const CrackLine& c : lines) {
-        if (c.tier > maxTier || c.pts.size() < 2) continue;
+        if (c.tier > maxTier || c.pts.size() < 2) {
+            continue;
+        }
         QPainterPath path;
         path.moveTo(c.pts[0]);
-        for (int k = 1; k < c.pts.size(); ++k) path.lineTo(c.pts[k]);
+        for (int k = 1; k < c.pts.size(); ++k) {
+            path.lineTo(c.pts[k]);
+        }
         // dark shadow under the glass edge, then the bright crack line itself
         p.setPen(QPen(QColor(10, 14, 22, 120), c.width + 1.2, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.save();

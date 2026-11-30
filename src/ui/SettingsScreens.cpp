@@ -68,9 +68,13 @@ void GameWindow::openPauseSettings() {
 
 QString GameWindow::controlsRowLabel(int i) const {
     const KeyAction& a = m_keys.actions()[i];
-    if (m_rebindIndex == i) return a.label + "   -   press a key";
+    if (m_rebindIndex == i) {
+        return a.label + "   -   press a key";
+    }
     QString s = QStringLiteral("%1   -   %2").arg(a.label, KeyBindings::keyName(a.primary));
-    if (a.primary != a.defaultPrimary) s += QStringLiteral("   (changed)");
+    if (a.primary != a.defaultPrimary) {
+        s += QStringLiteral("   (changed)");
+    }
     return s;
 }
 
@@ -78,8 +82,12 @@ QString GameWindow::controlsRowLabel(int i) const {
 void GameWindow::syncControlsScreen(UiScreen* top) {
     int row = 0;
     for (int i = 0; i < m_keys.actions().size() && row < top->count(); ++i) {
-        if (!m_keys.actions()[i].rebindable) continue;
-        if (auto* b = dynamic_cast<UiButton*>(top->widget(row))) b->label = controlsRowLabel(i);
+        if (!m_keys.actions()[i].rebindable) {
+            continue;
+        }
+        if (auto* b = dynamic_cast<UiButton*>(top->widget(row))) {
+            b->label = controlsRowLabel(i);
+        }
         ++row;
     }
 }
@@ -88,7 +96,9 @@ std::unique_ptr<UiScreen> GameWindow::buildControlsScreen() {
     auto s = std::make_unique<UiScreen>();
     s->title = "CONTROLS";
     for (int i = 0; i < m_keys.actions().size(); ++i) {
-        if (!m_keys.actions()[i].rebindable) continue;
+        if (!m_keys.actions()[i].rebindable) {
+            continue;
+        }
         s->add<UiButton>(controlsRowLabel(i), [this, i] {
             beginRebind(i);
             update();
@@ -126,7 +136,9 @@ bool GameWindow::handleRebindKey(QKeyEvent* e) {
         m_rebindNote = QStringLiteral("Cancelled.");
         return true;
     }
-    if (k == Qt::Key_Shift || k == Qt::Key_Control || k == Qt::Key_Alt || k == Qt::Key_Meta || k == Qt::Key_AltGr) return true;
+    if (k == Qt::Key_Shift || k == Qt::Key_Control || k == Qt::Key_Alt || k == Qt::Key_Meta || k == Qt::Key_AltGr) {
+        return true;
+    }
     const QString label = m_keys.actions()[m_rebindIndex].label;
     if (m_rebindSwapIndex >= 0 && (k == Qt::Key_Return || k == Qt::Key_Enter)) {
         const int taken = m_rebindSwapKey;
@@ -190,15 +202,21 @@ std::unique_ptr<UiScreen> GameWindow::buildAudioScreen() {
 
 void GameWindow::applyWindowMode(int mode) {
     m_windowMode = qBound(0, mode, 2);
-    if (m_windowMode != 2) m_lastWindowedMode = m_windowMode;
+    if (m_windowMode != 2) {
+        m_lastWindowedMode = m_windowMode;
+    }
     QWidget* w = window();
     const bool frameless = (m_windowMode == 1);
-    if (w->windowFlags().testFlag(Qt::FramelessWindowHint) != frameless) w->setWindowFlag(Qt::FramelessWindowHint, frameless);
+    if (w->windowFlags().testFlag(Qt::FramelessWindowHint) != frameless) {
+        w->setWindowFlag(Qt::FramelessWindowHint, frameless);
+    }
     if (m_windowMode == 2) {
         w->showFullScreen();
     } else if (frameless) {
         w->setWindowState(Qt::WindowNoState);
-        if (QScreen* s = w->screen()) w->setGeometry(s->geometry());
+        if (QScreen* s = w->screen()) {
+            w->setGeometry(s->geometry());
+        }
         w->show();
     } else {
         w->setWindowState(Qt::WindowNoState);
@@ -212,21 +230,29 @@ void GameWindow::applyGraphicsFromSettings() {
     QSettings q;
     const int px = q.value("graphics/pixelSize", 1).toInt();
     bool known = false;
-    for (int v : kPixelSizes) known = known || (v == px);
+    for (int v : kPixelSizes) {
+        known = known || (v == px);
+    }
     m_engine.getPlayerMutable().pixelSize = known ? px : 1;
     m_engine.getPlayerMutable().crtScanlines = q.value("graphics/crt", false).toBool();
     m_windowMode = qBound(0, q.value("graphics/windowMode", 0).toInt(), 2);
     m_scaleMode = qBound(0, q.value("graphics/scaleMode", 0).toInt(), 1);
     const int seg = q.value("graphics/drawSegments", 80).toInt();
     bool segKnown = false;
-    for (int v : kDrawSegments) segKnown = segKnown || (v == seg);
+    for (int v : kDrawSegments) {
+        segKnown = segKnown || (v == seg);
+    }
     m_renderer.setDrawSegments(segKnown ? seg : 80);
     m_renderer.setSceneryDensity(q.value("graphics/sceneryDensity", 0).toInt());
     const int fps = q.value("graphics/frameCap", 120).toInt();
     bool fpsKnown = false;
-    for (int v : kFrameCapFps) fpsKnown = fpsKnown || (v == fps);
+    for (int v : kFrameCapFps) {
+        fpsKnown = fpsKnown || (v == fps);
+    }
     m_frameCapFps = fpsKnown ? fps : 120; // plan R9: the loop timer starts at this rate
-    if (m_windowMode != 0) QTimer::singleShot(0, this, [this] { applyWindowMode(m_windowMode); }); // once the window exists
+    if (m_windowMode != 0) {
+        QTimer::singleShot(0, this, [this] { applyWindowMode(m_windowMode); }); // once the window exists
+    }
 }
 
 std::unique_ptr<UiScreen> GameWindow::buildGraphicsScreen() {
@@ -242,8 +268,11 @@ std::unique_ptr<UiScreen> GameWindow::buildGraphicsScreen() {
     scale->onActivate = [this, scale] {
         const int cur = m_engine.getPlayer().pixelSize;
         int idx = 0;
-        for (int i = 0; i < 5; ++i)
-            if (kPixelSizes[i] == cur) idx = i;
+        for (int i = 0; i < 5; ++i) {
+            if (kPixelSizes[i] == cur) {
+                idx = i;
+            }
+        }
         const int next = kPixelSizes[(idx + 1) % 5];
         m_engine.getPlayerMutable().pixelSize = next;
         QSettings().setValue("graphics/pixelSize", next);
@@ -261,8 +290,11 @@ std::unique_ptr<UiScreen> GameWindow::buildGraphicsScreen() {
     drawBtn->onActivate = [this, drawBtn] {
         const int cur = m_renderer.drawSegments();
         int idx = 2;
-        for (int i = 0; i < 3; ++i)
-            if (kDrawSegments[i] == cur) idx = i;
+        for (int i = 0; i < 3; ++i) {
+            if (kDrawSegments[i] == cur) {
+                idx = i;
+            }
+        }
         const int next = kDrawSegments[(idx + 1) % 3];
         m_renderer.setDrawSegments(next);
         QSettings().setValue("graphics/drawSegments", next);
@@ -280,8 +312,11 @@ std::unique_ptr<UiScreen> GameWindow::buildGraphicsScreen() {
     auto* cap = s->add<UiButton>(QString("FRAME CAP: %1 FPS").arg(m_frameCapFps));
     cap->onActivate = [this, cap] {
         int idx = 0;
-        for (int i = 0; i < 3; ++i)
-            if (kFrameCapFps[i] == m_frameCapFps) idx = i;
+        for (int i = 0; i < 3; ++i) {
+            if (kFrameCapFps[i] == m_frameCapFps) {
+                idx = i;
+            }
+        }
         const int next = kFrameCapFps[(idx + 1) % 3];
         m_frameCapFps = next;
         m_loopTimer.setInterval(1000 / next);
@@ -393,7 +428,9 @@ std::unique_ptr<UiScreen> GameWindow::buildAccessibilityScreen() {
 // Lays the page out in one column from topY and paints it. Returns the row height so callers can place text below.
 int GameWindow::paintUiPage(QPainter& p, UiScreen* top, int topY) {
     const int w = width(), h = height();
-    if (top->title == "CONTROLS") syncControlsScreen(top);
+    if (top->title == "CONTROLS") {
+        syncControlsScreen(top);
+    }
     const int itemH = qBound(18, (h - topY - 70) * 4 / (5 * qMax(1, top->count())), 60); // long lists shrink to fit
     const int colW = qMin(420, w - 80);
     top->layoutColumn(QRect((w - colW) / 2, topY, colW, itemH), itemH, qMax(3, itemH / 4));

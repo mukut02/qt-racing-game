@@ -80,11 +80,19 @@ void PlayerProfile::ensureDatabaseInitialized() {
     // Garage columns (plan D13), added to databases made before them. Empty text means stock and factory paint.
     QSet<QString> have;
     if (q.exec(QStringLiteral("PRAGMA table_info(users)"))) {
-        while (q.next()) have.insert(q.value(1).toString());
+        while (q.next()) {
+            have.insert(q.value(1).toString());
+        }
     }
-    if (!have.contains(QStringLiteral("car_upgrades"))) q.exec(QStringLiteral("ALTER TABLE users ADD COLUMN car_upgrades TEXT NOT NULL DEFAULT ''"));
-    if (!have.contains(QStringLiteral("owned_liveries"))) q.exec(QStringLiteral("ALTER TABLE users ADD COLUMN owned_liveries INTEGER NOT NULL DEFAULT 0"));
-    if (!have.contains(QStringLiteral("car_liveries"))) q.exec(QStringLiteral("ALTER TABLE users ADD COLUMN car_liveries TEXT NOT NULL DEFAULT ''"));
+    if (!have.contains(QStringLiteral("car_upgrades"))) {
+        q.exec(QStringLiteral("ALTER TABLE users ADD COLUMN car_upgrades TEXT NOT NULL DEFAULT ''"));
+    }
+    if (!have.contains(QStringLiteral("owned_liveries"))) {
+        q.exec(QStringLiteral("ALTER TABLE users ADD COLUMN owned_liveries INTEGER NOT NULL DEFAULT 0"));
+    }
+    if (!have.contains(QStringLiteral("car_liveries"))) {
+        q.exec(QStringLiteral("ALTER TABLE users ADD COLUMN car_liveries TEXT NOT NULL DEFAULT ''"));
+    }
 }
 
 namespace {
@@ -92,19 +100,25 @@ namespace {
 QVector<int> parseIntList(const QString& text, int count, int hi) {
     QVector<int> out(count, 0);
     const QStringList parts = text.split(QLatin1Char(','), Qt::SkipEmptyParts);
-    if (parts.size() != count) return out;
+    if (parts.size() != count) {
+        return out;
+    }
     QVector<int> vals;
     for (const QString& p : parts) {
         bool ok = false;
         const int v = p.toInt(&ok);
-        if (!ok || v < 0 || v > hi) return out;
+        if (!ok || v < 0 || v > hi) {
+            return out;
+        }
         vals.append(v);
     }
     return vals;
 }
 QString joinInts(const int* v, int n) {
     QStringList parts;
-    for (int i = 0; i < n; ++i) parts << QString::number(v[i]);
+    for (int i = 0; i < n; ++i) {
+        parts << QString::number(v[i]);
+    }
     return parts.join(QLatin1Char(','));
 }
 } // namespace
@@ -123,12 +137,17 @@ void PlayerProfile::loadGarage(const QString& user) {
         eq = q.value(2).toString();
     }
     const QVector<int> levels = parseIntList(up, kCarCount * kUpgradePartCount, kUpgradeLevels);
-    for (int car = 0; car < kCarCount; ++car)
-        for (int part = 0; part < kUpgradePartCount; ++part) carUpgradeLevel[car][part] = levels[car * kUpgradePartCount + part];
+    for (int car = 0; car < kCarCount; ++car) {
+        for (int part = 0; part < kUpgradePartCount; ++part) {
+            carUpgradeLevel[car][part] = levels[car * kUpgradePartCount + part];
+        }
+    }
     const quint64 limit = (kCarCount * kLiveriesPerCar >= 64) ? ~quint64(0) : ((quint64(1) << (kCarCount * kLiveriesPerCar)) - 1u);
     ownedLiveries = (owned | factoryLiveryMask()) & limit;
     const QVector<int> equipped = parseIntList(eq, kCarCount, kLiveriesPerCar - 1);
-    for (int car = 0; car < kCarCount; ++car) carLivery[car] = ownsLivery(car, equipped[car]) ? equipped[car] : 0;
+    for (int car = 0; car < kCarCount; ++car) {
+        carLivery[car] = ownsLivery(car, equipped[car]) ? equipped[car] : 0;
+    }
 }
 
 QString PlayerProfile::hashPasswordWithSalt(const QString& salt, const QString& password) {
@@ -204,10 +223,15 @@ void PlayerProfile::resetToDefaults() {
     wins = 0;
     podiums = 0;
     totalEarned = kStartingCoins;
-    for (auto& car : carUpgradeLevel)
-        for (int& lv : car) lv = 0;
+    for (auto& car : carUpgradeLevel) {
+        for (int& lv : car) {
+            lv = 0;
+        }
+    }
     ownedLiveries = factoryLiveryMask();
-    for (int& l : carLivery) l = 0;
+    for (int& l : carLivery) {
+        l = 0;
+    }
 }
 
 void PlayerProfile::load() {
@@ -505,13 +529,17 @@ bool PlayerProfile::buyEngine(int idx) {
 }
 
 int PlayerProfile::upgradeLevel(int car, int part) const {
-    if (car < 0 || car >= kCarCount || part < 0 || part >= kUpgradePartCount) return 0;
+    if (car < 0 || car >= kCarCount || part < 0 || part >= kUpgradePartCount) {
+        return 0;
+    }
     return carUpgradeLevel[car][part];
 }
 
 CarUpgrades PlayerProfile::upgradesFor(int car) const {
     CarUpgrades u;
-    for (int part = 0; part < kUpgradePartCount; ++part) u.levels[part] = upgradeLevel(car, part);
+    for (int part = 0; part < kUpgradePartCount; ++part) {
+        u.levels[part] = upgradeLevel(car, part);
+    }
     return u;
 }
 
@@ -521,9 +549,13 @@ int PlayerProfile::nextUpgradePrice(int car, int part) const {
 }
 
 bool PlayerProfile::buyUpgrade(int car, int part) {
-    if (car < 0 || car >= kCarCount || part < 0 || part >= kUpgradePartCount || !ownsCar(car)) return false;
+    if (car < 0 || car >= kCarCount || part < 0 || part >= kUpgradePartCount || !ownsCar(car)) {
+        return false;
+    }
     const int price = nextUpgradePrice(car, part);
-    if (price <= 0 || coins < price) return false;
+    if (price <= 0 || coins < price) {
+        return false;
+    }
     coins -= price;
     ++carUpgradeLevel[car][part];
     save();
@@ -531,21 +563,31 @@ bool PlayerProfile::buyUpgrade(int car, int part) {
 }
 
 bool PlayerProfile::ownsLivery(int car, int idx) const {
-    if (car < 0 || car >= kCarCount || idx < 0 || idx >= kLiveriesPerCar) return false;
+    if (car < 0 || car >= kCarCount || idx < 0 || idx >= kLiveriesPerCar) {
+        return false;
+    }
     return (ownedLiveries >> (car * kLiveriesPerCar + idx)) & 1u;
 }
 
 bool PlayerProfile::liveryUnlocked(int car, int idx) const {
-    if (ownsLivery(car, idx)) return true;
-    if (car < 0 || car >= kCarCount || idx < 0 || idx >= kLiveriesPerCar) return false;
+    if (ownsLivery(car, idx)) {
+        return true;
+    }
+    if (car < 0 || car >= kCarCount || idx < 0 || idx >= kLiveriesPerCar) {
+        return false;
+    }
     const LiverySpec& l = kCars[car].liveries[idx];
     return ownsCar(car) && l.price == 0 && wins >= l.unlockWins;
 }
 
 bool PlayerProfile::buyLivery(int car, int idx) {
-    if (car < 0 || car >= kCarCount || idx < 0 || idx >= kLiveriesPerCar || ownsLivery(car, idx) || !ownsCar(car)) return false;
+    if (car < 0 || car >= kCarCount || idx < 0 || idx >= kLiveriesPerCar || ownsLivery(car, idx) || !ownsCar(car)) {
+        return false;
+    }
     const LiverySpec& l = kCars[car].liveries[idx];
-    if (wins < l.unlockWins || coins < l.price) return false;
+    if (wins < l.unlockWins || coins < l.price) {
+        return false;
+    }
     coins -= l.price;
     ownedLiveries |= quint64(1) << (car * kLiveriesPerCar + idx);
     save();
@@ -553,7 +595,9 @@ bool PlayerProfile::buyLivery(int car, int idx) {
 }
 
 bool PlayerProfile::equipLivery(int car, int idx) {
-    if (!ownsLivery(car, idx)) return false;
+    if (!ownsLivery(car, idx)) {
+        return false;
+    }
     carLivery[car] = idx;
     save();
     return true;

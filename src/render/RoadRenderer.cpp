@@ -31,7 +31,9 @@ struct RenderableSprite {
 qreal RasterRenderer::cameraHorizon(const GameEngine& engine, int h) const {
     const PlayerCar& pl = engine.getRenderPlayer();
     qreal horizon = h * 0.42 + pl.pitchG * 140.0;
-    if (pl.thirdPersonView || pl.lookingBack || m_rig.active) return horizon;
+    if (pl.thirdPersonView || pl.lookingBack || m_rig.active) {
+        return horizon;
+    }
     horizon -= m_hud.cockpitPitch * h;
 
     // Look down on descents: a road that falls away appears lower on screen by slope * camDepth * h / 2, so shift the
@@ -75,7 +77,9 @@ void RasterRenderer::renderBackdrop(QPainter& p, const GameEngine& engine, int w
 
         // Smooth camera heading panning without stretching or wrapping artifacts
         qreal panX = -fmod(m_cameraHeading * 420.0, destW);
-        if (panX > 0) panX -= destW;
+        if (panX > 0) {
+            panX -= destW;
+        }
 
         for (qreal x = panX; x < w; x += destW) {
             p.drawImage(QRectF(x, 0, destW + 0.5, destH), bg);
@@ -432,7 +436,9 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
 
     int baseIndex = (int)std::floor(camZBase / segLen); // floor, not truncation: the race-flow camera can be behind Z = 0
     qreal basePercent = fmod(camZBase, (qreal)segLen) / (qreal)segLen;
-    if (basePercent < 0) basePercent += 1.0;
+    if (basePercent < 0) {
+        basePercent += 1.0;
+    }
     const RoadSegment& baseSeg0 = track.getSegment(baseIndex);
     const RoadSegment& baseSeg1 = track.getSegment(baseIndex + 1);
     qreal baseElevation = baseSeg0.elevation + (baseSeg1.elevation - baseSeg0.elevation) * basePercent;
@@ -502,8 +508,12 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
         qreal p1CamZ = isMirror ? (camZ - seg.p1.worldZ) : (seg.p1.worldZ - camZ);
         qreal p2CamZ = isMirror ? (camZ - seg.p2.worldZ) : (seg.p2.worldZ - camZ);
 
-        if (p1CamZ <= 1.0) p1CamZ = 1.0;
-        if (p2CamZ <= 1.0) p2CamZ = 1.0;
+        if (p1CamZ <= 1.0) {
+            p1CamZ = 1.0;
+        }
+        if (p2CamZ <= 1.0) {
+            p2CamZ = 1.0;
+        }
 
         seg.p1.camZ = p1CamZ;
         seg.p2.camZ = p2CamZ;
@@ -619,7 +629,9 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
                                                                              : (theme == THEME_ALPINE_CLIMB ? QColor(175, 192, 212)
                                                                                                             : (theme == THEME_NEON_METROPOLIS ? QColor(34, 38, 52)
                                                                                                                                               : QColor(58, 78, 48))));
-            if (s.index % 2) baseBerm = baseBerm.darker(107);
+            if (s.index % 2) {
+                baseBerm = baseBerm.darker(107);
+            }
 
             // Evaluate 3D surface normal N of left & right inner embankment slopes for Gouraud + Phong
             // Left embankment faces right (+X) and up (+Y); Right embankment faces left (-X) and up (+Y)
@@ -697,7 +709,9 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
         {
             QColor shoulderCol = (tod == TIME_NIGHT) ? QColor(22, 22, 26)
                                                      : (theme == THEME_RED_ROCK ? QColor(120, 74, 44) : QColor(86, 80, 66));
-            if (s.index % 2) shoulderCol = shoulderCol.darker(108);
+            if (s.index % 2) {
+                shoulderCol = shoulderCol.darker(108);
+            }
             qreal o1 = s.p1.screenW * 1.32;
             qreal o2 = s.p2.screenW * 1.32;
             QPointF shoulderPts[4] = {
@@ -1013,7 +1027,9 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
             // Painted White Motorsport Starting Grid Launch Brackets
             p.setBrush(fogMix(QColor(240, 244, 250, 210), fog * 0.5));
             for (int l = 0; l < 4; ++l) {
-                if ((s.index + l) % 2 != 0) continue;
+                if ((s.index + l) % 2 != 0) {
+                    continue;
+                }
                 qreal lc = -0.75 + l * 0.50;
                 QPointF frontBar[4] = {
                     QPointF(s.p2.screenX + s.p2.screenW * (lc - 0.16), s.p2.screenY),

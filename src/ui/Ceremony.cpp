@@ -232,7 +232,9 @@ void GameWindow::endFlyby() {
 // The camera for this frame. Reduced motion keeps the static card and the normal camera.
 RasterRenderer::CameraRig GameWindow::cameraRigNow() const {
     RasterRenderer::CameraRig rig;
-    if (m_viewer.active()) return m_viewer.cameraRig(m_engine); // the replay's TV camera; no fly-by or orbit over a replay
+    if (m_viewer.active()) {
+        return m_viewer.cameraRig(m_engine); // the replay's TV camera; no fly-by or orbit over a replay
+    }
     if (!m_ceremonyOn || m_reducedMotion) {
         return rig;
     }

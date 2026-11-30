@@ -48,7 +48,9 @@ void GameWindow::submitAccountLoginOrRegister() {
                              .arg(prof.wins);
     m_garageBannerIsError = false;
     m_garageBannerTimer = 5.0;
-    if (m_menuTab != 2) showMenuTab(m_menuTab); // the menu screen comes back once the overlay closes
+    if (m_menuTab != 2) {
+        showMenuTab(m_menuTab); // the menu screen comes back once the overlay closes
+    }
 }
 
 void GameWindow::renderAccountLoginOverlay(QPainter& p, int w, int h) {
@@ -318,7 +320,9 @@ void GameWindow::renderAccountLoginOverlay(QPainter& p, int w, int h) {
         int curChipX = chipBar.x() + 12;
         for (const QString& uName : savedUsers) {
             int cw = qMax(74, int(uName.length()) * 7 + 26);
-            if (curChipX + cw > chipBar.right() - 8) break;
+            if (curChipX + cw > chipBar.right() - 8) {
+                break;
+            }
             QRect cr(curChipX, chipBar.y() + 20, cw, 21);
             bool sel = (m_loginUsername.compare(uName, Qt::CaseInsensitive) == 0);
             bool chHov = cr.contains(m_mousePos);

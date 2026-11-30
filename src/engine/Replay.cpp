@@ -17,9 +17,13 @@ QByteArray Replay::toBytes() const {
       << setup.engine << setup.startSequence << ticks << finalHash << finishTime << position << finished;
     s << setup.startStyle << setup.qualifyingLap << setup.upgrades;
     s << quint32(changes.size());
-    for (const ReplayInputChange& c : changes) s << c.tick << c.buttons << c.steer;
+    for (const ReplayInputChange& c : changes) {
+        s << c.tick << c.buttons << c.steer;
+    }
     s << quint32(ghost.size());
-    for (const GhostSample& g : ghost) s << g.z << g.x;
+    for (const GhostSample& g : ghost) {
+        s << g.z << g.x;
+    }
     return out;
 }
 
@@ -29,17 +33,23 @@ bool Replay::fromBytes(const QByteArray& data, Replay& out) {
     quint32 magic = 0;
     quint16 version = 0;
     s >> magic >> version;
-    if (s.status() != QDataStream::Ok || magic != kMagic || version < 1 || version > kVersion) return false;
+    if (s.status() != QDataStream::Ok || magic != kMagic || version < 1 || version > kVersion) {
+        return false;
+    }
     Replay r;
     s >> r.setup.seed >> r.setup.theme >> r.setup.timeOfDay >> r.setup.difficulty >> r.setup.mode >> r.setup.weather >> r.setup.car >> r.setup.engine >>
         r.setup.startSequence >> r.ticks >> r.finalHash >> r.finishTime >> r.position >> r.finished;
     if (version >= 2) {
         s >> r.setup.startStyle >> r.setup.qualifyingLap >> r.setup.upgrades;
-        if (s.status() != QDataStream::Ok || r.setup.upgrades.size() > 64) return false;
+        if (s.status() != QDataStream::Ok || r.setup.upgrades.size() > 64) {
+            return false;
+        }
     }
     quint32 n = 0;
     s >> n;
-    if (s.status() != QDataStream::Ok || n > 4000000) return false; // a damaged or hostile file must not allocate gigabytes
+    if (s.status() != QDataStream::Ok || n > 4000000) {
+        return false; // a damaged or hostile file must not allocate gigabytes
+    }
     r.changes.reserve(int(n));
     for (quint32 i = 0; i < n; ++i) {
         ReplayInputChange c;
@@ -47,14 +57,18 @@ bool Replay::fromBytes(const QByteArray& data, Replay& out) {
         r.changes.append(c);
     }
     s >> n;
-    if (s.status() != QDataStream::Ok || n > 4000000) return false;
+    if (s.status() != QDataStream::Ok || n > 4000000) {
+        return false;
+    }
     r.ghost.reserve(int(n));
     for (quint32 i = 0; i < n; ++i) {
         GhostSample g;
         s >> g.z >> g.x;
         r.ghost.append(g);
     }
-    if (s.status() != QDataStream::Ok) return false;
+    if (s.status() != QDataStream::Ok) {
+        return false;
+    }
     out = r;
     return true;
 }
@@ -81,12 +95,17 @@ void Replay::configure(GameEngine& e, const ReplaySetup& s) {
     e.setSelectedCar(s.car);
     e.setSelectedEngine(s.engine);
     e.setSeed(s.seed); // the next reset uses exactly this seed
-    if (s.startSequence) e.beginStartSequence();
-    else e.resetPlayer();
+    if (s.startSequence) {
+        e.beginStartSequence();
+    } else {
+        e.resetPlayer();
+    }
 }
 
 bool Replay::verify() const {
-    if (!isValid()) return false;
+    if (!isValid()) {
+        return false;
+    }
     GameEngine e;
     configure(e, setup);
     ReplayPlayer player(*this);
@@ -100,8 +119,11 @@ bool Replay::verify() const {
 void ReplayPlayback::start(GameEngine& e) {
     if (!m_hasSaved) {
         m_savedUpgrades.clear();
-        for (int car = 0; car < kCarCount; ++car)
-            for (int part = 0; part < kUpgradePartCount; ++part) m_savedUpgrades.append(char(e.carUpgrades(car).levels[part]));
+        for (int car = 0; car < kCarCount; ++car) {
+            for (int part = 0; part < kUpgradePartCount; ++part) {
+                m_savedUpgrades.append(char(e.carUpgrades(car).levels[part]));
+            }
+        }
         m_hasSaved = true;
     }
     Replay::configure(e, m_replay.setup);
@@ -115,10 +137,14 @@ void ReplayPlayback::start(GameEngine& e) {
 void ReplayPlayback::stop(GameEngine& e) {
     m_playing = false;
     e.setPlaybackMode(false);
-    if (!m_hasSaved) return;
+    if (!m_hasSaved) {
+        return;
+    }
     for (int car = 0; car < kCarCount; ++car) {
         CarUpgrades u;
-        for (int part = 0; part < kUpgradePartCount; ++part) u.levels[part] = int(m_savedUpgrades[car * kUpgradePartCount + part]);
+        for (int part = 0; part < kUpgradePartCount; ++part) {
+            u.levels[part] = int(m_savedUpgrades[car * kUpgradePartCount + part]);
+        }
         e.setCarUpgrades(car, u);
     }
     m_hasSaved = false;
@@ -140,14 +166,18 @@ void ReplayPlayback::seek(GameEngine& e, qreal fraction) {
 }
 
 void ReplayPlayback::advance(GameEngine& e, qreal realDt) {
-    if (!m_playing) return;
+    if (!m_playing) {
+        return;
+    }
     m_owed += realDt * m_speed;
     while (m_owed >= GameEngine::kSimDt && !finished()) {
         e.setInput(m_player.next());
         e.update(GameEngine::kSimDt);
         m_owed -= GameEngine::kSimDt;
     }
-    if (finished()) m_playing = false;
+    if (finished()) {
+        m_playing = false;
+    }
 }
 
 QString Replay::describe() const {

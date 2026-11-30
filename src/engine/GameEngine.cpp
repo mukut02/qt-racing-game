@@ -49,8 +49,11 @@ ReplaySetup GameEngine::currentSetup(bool withStartSequence) const {
     s.startStyle = static_cast<qint32>(m_startStyle);
     s.qualifyingLap = m_qualifyingLap;
     if (hasAnyUpgrades()) {
-        for (int car = 0; car < kCarCount; ++car)
-            for (int part = 0; part < kUpgradePartCount; ++part) s.upgrades.append(char(m_upgrades[car].levels[part]));
+        for (int car = 0; car < kCarCount; ++car) {
+            for (int part = 0; part < kUpgradePartCount; ++part) {
+                s.upgrades.append(char(m_upgrades[car].levels[part]));
+            }
+        }
     }
     return s;
 }
@@ -69,14 +72,18 @@ void GameEngine::recordTick() {
         m_replay.changes.append({m_recTick, m_input.buttons, m_input.steer});
         m_recLast = m_input;
     }
-    if (m_recTick % kGhostEvery == 0) m_replay.ghost.append({float(m_player.worldZ), float(m_player.x)});
+    if (m_recTick % kGhostEvery == 0) {
+        m_replay.ghost.append({float(m_player.worldZ), float(m_player.x)});
+    }
     ++m_recTick;
 }
 
 // Places the ghost where the recorded car was at the current race time (samples are 12 ticks apart; positions in between
 // are interpolated).
 void GameEngine::updateGhost() {
-    if (m_ghost.isEmpty()) return;
+    if (m_ghost.isEmpty()) {
+        return;
+    }
     const qreal t = qMax(0.0, m_player.raceTime) * 120.0 / kGhostEvery;
     const int i = qMin(int(t), int(m_ghost.size()) - 1);
     const int j = qMin(i + 1, int(m_ghost.size()) - 1);
@@ -110,13 +117,20 @@ void GameEngine::setRaceMode(RaceMode mode) {
 
 int GameEngine::rivalCount() const {
     int n = 0;
-    for (const NPCCar& c : m_traffic) if (!c.racerName.isEmpty() && !c.isRemotePlayer) ++n;
+    for (const NPCCar& c : m_traffic) {
+        if (!c.racerName.isEmpty() && !c.isRemotePlayer) {
+            ++n;
+        }
+    }
     return n;
 }
 
 void GameEngine::removeRivals() {
-    for (int i = m_traffic.size() - 1; i >= 0; --i)
-        if (!m_traffic[i].racerName.isEmpty() && !m_traffic[i].isRemotePlayer) m_traffic.removeAt(i);
+    for (int i = m_traffic.size() - 1; i >= 0; --i) {
+        if (!m_traffic[i].racerName.isEmpty() && !m_traffic[i].isRemotePlayer) {
+            m_traffic.removeAt(i);
+        }
+    }
     m_player.totalRacers = m_traffic.size() + 1;
     m_player.currentPosition = 1;
 }
@@ -125,10 +139,16 @@ void GameEngine::eliminateLastRival() {
     int worst = -1;
     for (int i = 0; i < m_traffic.size(); ++i) {
         const NPCCar& c = m_traffic[i];
-        if (c.racerName.isEmpty() || c.isRemotePlayer) continue;
-        if (worst < 0 || c.currentPosition > m_traffic[worst].currentPosition) worst = i;
+        if (c.racerName.isEmpty() || c.isRemotePlayer) {
+            continue;
+        }
+        if (worst < 0 || c.currentPosition > m_traffic[worst].currentPosition) {
+            worst = i;
+        }
     }
-    if (worst < 0) return;
+    if (worst < 0) {
+        return;
+    }
     const QString name = m_traffic[worst].racerName;
     m_traffic.removeAt(worst);
     m_player.totalRacers = m_traffic.size() + 1;
@@ -244,7 +264,9 @@ void GameEngine::resetPlayer() {
     m_player.blameWarnings = 0;
     m_player.offTrackTimer = 0;
     m_player.warnedThisExcursion = false;
-    for (qreal& d : m_player.damage) d = 0.0;
+    for (qreal& d : m_player.damage) {
+        d = 0.0;
+    }
     m_player.slipAngle = 0;
     m_player.driftScore = 0;
     m_player.driftChain = 0;
@@ -346,17 +368,23 @@ void GameEngine::setSelectedCar(int carIdx) {
 
 void GameEngine::setCarUpgrades(int car, const CarUpgrades& u) {
     CarUpgrades clean = u;
-    for (int& lv : clean.levels) lv = qBound(0, lv, kUpgradeLevels);
+    for (int& lv : clean.levels) {
+        lv = qBound(0, lv, kUpgradeLevels);
+    }
     m_upgrades[qBound(0, car, kCarCount - 1)] = clean;
     applyCarAndEngineSpecs();
 }
 
 void GameEngine::syncGarageFromProfile() {
-    for (int car = 0; car < kCarCount; ++car) setCarUpgrades(car, m_profile.upgradesFor(car));
+    for (int car = 0; car < kCarCount; ++car) {
+        setCarUpgrades(car, m_profile.upgradesFor(car));
+    }
 }
 
 void GameEngine::applyRaceSetup(const RaceSetup& s) {
-    if (!s.isValid()) return;
+    if (!s.isValid()) {
+        return;
+    }
     m_startStyle = s.start;
     m_timeOfDay = s.timeOfDay;
     setWeather(s.weather);
@@ -374,9 +402,14 @@ RaceSetup GameEngine::raceSetup() const {
 
 QString GameEngine::championshipPath() const {
     QString who;
-    for (const QChar c : m_profile.username)
-        if (c.isLetterOrNumber() || c == '_' || c == '-') who.append(c);
-    if (who.isEmpty()) who = QStringLiteral("guest");
+    for (const QChar c : m_profile.username) {
+        if (c.isLetterOrNumber() || c == '_' || c == '-') {
+            who.append(c);
+        }
+    }
+    if (who.isEmpty()) {
+        who = QStringLiteral("guest");
+    }
     return QFileInfo(PlayerProfile::databaseFilePath()).absoluteDir().filePath(QStringLiteral("championship-%1.json").arg(who));
 }
 
@@ -488,12 +521,18 @@ void GameEngine::updateDamageEffects(qreal dt) {
         m_sparks.append(puff);
     }
     const qreal worstBody = qMax(qMax(p.damage[PlayerCar::PartFront], p.damage[PlayerCar::PartRear]), qMax(p.damage[PlayerCar::PartLeft], p.damage[PlayerCar::PartRight]));
-    if (worstBody > 0.5 && p.speed > 80.0 && m_fxRng.generateDouble() < 10.0 * dt) spawnCrashSparks(p.worldZ + 100.0, p.x, 3, false, 0.25);
-    if (m_sparks.size() > 400) m_sparks.remove(0, m_sparks.size() - 400);
+    if (worstBody > 0.5 && p.speed > 80.0 && m_fxRng.generateDouble() < 10.0 * dt) {
+        spawnCrashSparks(p.worldZ + 100.0, p.x, 3, false, 0.25);
+    }
+    if (m_sparks.size() > 400) {
+        m_sparks.remove(0, m_sparks.size() - 400);
+    }
 }
 
 void GameEngine::fieldRepair() {
-    for (qreal& d : m_player.damage) d = qMax(0.0, d - 0.5); // field repair restores half of every part
+    for (qreal& d : m_player.damage) {
+        d = qMax(0.0, d - 0.5); // field repair restores half of every part
+    }
     m_player.health = qMin(100, m_player.health + 50);
     m_player.isWrecked = false;
     m_player.crashTimer = 0;
@@ -569,7 +608,9 @@ void GameEngine::updateRenderState(qreal alpha) {
         for (int i = 0; i < m_traffic.size(); ++i) {
             const NPCCar& prev = m_prevTraffic[i];
             const NPCCar& cur = m_traffic[i];
-            if (prev.id != cur.id || qAbs(cur.worldZ - prev.worldZ) >= kTeleportZ) continue;
+            if (prev.id != cur.id || qAbs(cur.worldZ - prev.worldZ) >= kTeleportZ) {
+                continue;
+            }
             m_renderTraffic[i].worldZ = lerp(prev.worldZ, cur.worldZ);
             m_renderTraffic[i].x = lerp(prev.x, cur.x);
         }
@@ -578,8 +619,12 @@ void GameEngine::updateRenderState(qreal alpha) {
 }
 
 void GameEngine::update(qreal dt) {
-    if (m_paused) return;
-    if (m_recording) recordTick();
+    if (m_paused) {
+        return;
+    }
+    if (m_recording) {
+        recordTick();
+    }
 
     // Keep the state before this step so the renderer can interpolate between steps.
     m_prevPlayer = m_player;
@@ -588,7 +633,9 @@ void GameEngine::update(qreal dt) {
     InputFrame heldInput = m_input;
     if (m_player.startActive) {
         updateStartSequence(dt);
-        if (m_player.startActive) m_input.buttons &= ~quint16(InputFrame::Throttle | InputFrame::Handbrake); // locked on the grid
+        if (m_player.startActive) {
+            m_input.buttons &= ~quint16(InputFrame::Throttle | InputFrame::Handbrake); // locked on the grid
+        }
         if (m_player.startActive && m_startStyle == StartStyle::Rolling) { // the pace lap: the field rolls together at pace speed
             m_player.speed = kPaceKmh;
             const int left = qMax(0, int(std::ceil(m_player.startHold - m_player.startTimer)));
@@ -600,8 +647,12 @@ void GameEngine::update(qreal dt) {
         }
     }
     if (m_tyresFuel) { // Endurance (plan D8): no drive with a dry tank, and the car is held still during a stop
-        if (m_player.pitStopTimer > 0.0 || m_player.fuel <= 0.0) m_input.buttons &= ~quint16(InputFrame::Throttle);
-        if (m_player.pitStopTimer > 0.0) m_input.buttons &= ~quint16(InputFrame::Handbrake);
+        if (m_player.pitStopTimer > 0.0 || m_player.fuel <= 0.0) {
+            m_input.buttons &= ~quint16(InputFrame::Throttle);
+        }
+        if (m_player.pitStopTimer > 0.0) {
+            m_input.buttons &= ~quint16(InputFrame::Handbrake);
+        }
     }
 
     m_player.lookingBack = m_input.has(InputFrame::LookBack);
@@ -611,10 +662,11 @@ void GameEngine::update(qreal dt) {
 
     // Smooth Sideways POV camera pan (-1.0 for look left, +1.0 for look right)
     qreal targetPan = 0;
-    if (m_input.has(InputFrame::LookLeft))
+    if (m_input.has(InputFrame::LookLeft)) {
         targetPan = -1.0;
-    else if (m_input.has(InputFrame::LookRight))
+    } else if (m_input.has(InputFrame::LookRight)) {
         targetPan = 1.0;
+    }
     m_player.povPan += (targetPan - m_player.povPan) * 14.0 * dt;
 
     // Dynamic Windshield Wipers sweep animation
@@ -726,8 +778,12 @@ void GameEngine::applySteering(qreal dt) {
     const qreal lateralGain = qMin(2.7 * veff / (veff + 40.0), 2.25);
     const qreal shaped = m_player.steerAngle * (0.40 + 0.60 * qAbs(m_player.steerAngle));
     qreal lateralSpeed = shaped * m_player.gripMultiplier * weatherGrip() * lateralGain * dt;
-    if (m_player.airborne) lateralSpeed *= 0.35; // almost no steering with the wheels in the air (mirrored in web/js/physics.js)
-    if (m_tyresFuel) lateralSpeed *= m_player.tyreGrip;
+    if (m_player.airborne) {
+        lateralSpeed *= 0.35; // almost no steering with the wheels in the air (mirrored in web/js/physics.js)
+    }
+    if (m_tyresFuel) {
+        lateralSpeed *= m_player.tyreGrip;
+    }
     m_player.x += lateralSpeed;
 
     // Damage pulls the car sideways: a bent steering arm drifts one way, and the more damaged side drags.
@@ -831,7 +887,9 @@ qreal GameEngine::updateRoadTelemetry(const RoadSegment& currentSeg, const RoadS
 qreal GameEngine::nitroAcceleration(qreal dt) {
     const FeelData::Nitro& n = feel().nitro;
     PlayerCar& p = m_player;
-    if (p.nitroLocked && p.nitroBar >= n.relockBar) p.nitroLocked = false;
+    if (p.nitroLocked && p.nitroBar >= n.relockBar) {
+        p.nitroLocked = false;
+    }
     const bool want = m_input.has(InputFrame::Nitro) && !p.airborne && !p.isOffroad && !p.nitroLocked && p.nitroBar > 0.0;
     if (!want) {
         if (p.nitroActive) {
@@ -857,7 +915,9 @@ qreal GameEngine::nitroAcceleration(qreal dt) {
     const qreal nitroCap = baseCap * (1.0 + n.topSpeedBonus);
     const qreal taper = qBound(0.0, (nitroCap - p.speed) / (0.5 * nitroCap), 1.0);
     qreal grip = weatherGrip();
-    if (m_tyresFuel) grip *= p.tyreGrip;
+    if (m_tyresFuel) {
+        grip *= p.tyreGrip;
+    }
     const qreal traction = qBound(0.25, 1.0 - n.steerPenalty * qAbs(p.steerAngle) - n.slipPenalty * qAbs(p.slipAngle), 1.0) * qMin(1.0, grip);
     return n.accelKmhPerS * taper * traction * (1.0 - tuning::kEnginePowerLoss * p.damage[PlayerCar::PartEngine]);
 }
@@ -870,7 +930,9 @@ void GameEngine::nitroIdle(qreal dt) {
         p.nitroActive = false;
         notify({EngineEvent::NitroEnd, 0, 0, 0});
     }
-    if (p.nitroLocked && p.nitroBar >= n.relockBar) p.nitroLocked = false;
+    if (p.nitroLocked && p.nitroBar >= n.relockBar) {
+        p.nitroLocked = false;
+    }
     p.nitroBar = qMin(1.0, p.nitroBar + dt / n.fillSeconds);
 }
 
@@ -892,13 +954,17 @@ qreal GameEngine::computeAcceleration(qreal slope, qreal dt) {
                                     : ((m_player.speed > 130.0) ? m_player.highSpeedBoostBonus : (m_player.lowSpeedTorqueBonus * 0.35));
         accel = ((m_player.accelRate + engineBandBonus) * powerFactor + (m_player.slipstreamStrength * tuning::kSlipstreamAccelKmhPerS)) *
                 (1.0 - tuning::kEnginePowerLoss * m_player.damage[PlayerCar::PartEngine]);
-        if (m_tyresFuel) accel *= tyrefuel::fuelMassFactor(m_player.fuel);
+        if (m_tyresFuel) {
+            accel *= tyrefuel::fuelMassFactor(m_player.fuel);
+        }
         m_player.boostBar = qMin(1.0, m_player.boostBar + 1.2 * dt);
         accel += nitroAcceleration(dt); // 0 unless the Alt boost is burning, so everything else is as it was
     } else {
         m_player.boostBar = qMax(0.0, m_player.boostBar - 2.5 * dt);
     }
-    if (!m_player.isAccelerating || m_player.isWrecked) nitroIdle(dt);
+    if (!m_player.isAccelerating || m_player.isWrecked) {
+        nitroIdle(dt);
+    }
 
     qreal gravityForce = -slope * 35.0;
     accel += gravityForce;
@@ -909,23 +975,31 @@ qreal GameEngine::computeAcceleration(qreal slope, qreal dt) {
 
     if (m_player.isBraking) {
         if (m_player.speed > 5) {
-            if (m_tyresFuel) accel -= m_player.brakeRate * weatherGrip() * m_player.tyreGrip;
-            else accel -= m_player.brakeRate * weatherGrip();
+            if (m_tyresFuel) {
+                accel -= m_player.brakeRate * weatherGrip() * m_player.tyreGrip;
+            } else {
+                accel -= m_player.brakeRate * weatherGrip();
+            }
         } else {
             accel -= 25.0;
         }
     }
 
     if (m_player.isHandbraking) {
-        if (m_tyresFuel) accel -= m_player.brakeRate * 1.6 * weatherGrip() * m_player.tyreGrip;
-        else accel -= m_player.brakeRate * 1.6 * weatherGrip();
+        if (m_tyresFuel) {
+            accel -= m_player.brakeRate * 1.6 * weatherGrip() * m_player.tyreGrip;
+        } else {
+            accel -= m_player.brakeRate * 1.6 * weatherGrip();
+        }
     }
 
     // Aero loss: a damaged nose or tail adds drag.
     qreal drag = 0.00018 * m_player.speed * m_player.speed *
                  (1.0 + tuning::kAeroDragLoss * 0.5 * (m_player.damage[PlayerCar::PartFront] + m_player.damage[PlayerCar::PartRear]));
     qreal rollingResistance = 4.0;
-    if (m_player.airborne) return -(drag + rollingResistance); // no engine, brakes or slope force with the wheels off the ground
+    if (m_player.airborne) {
+        return -(drag + rollingResistance); // no engine, brakes or slope force with the wheels off the ground
+    }
     accel -= (drag + rollingResistance);
 
     if (m_player.isOffroad) {
@@ -951,8 +1025,11 @@ qreal GameEngine::integrateMotion(const RoadSegment& currentSeg, qreal accel, qr
             m_player.nitroOverCap = true;
             cap = baseCap * (1.0 + feel().nitro.topSpeedBonus);
         } else if (m_player.nitroOverCap) { // it stopped: the extra speed falls away instead of being cut off
-            if (m_player.speed > baseCap) cap = qMax(baseCap, m_player.speed - feel().nitro.bleedKmhPerS * dt);
-            else m_player.nitroOverCap = false;
+            if (m_player.speed > baseCap) {
+                cap = qMax(baseCap, m_player.speed - feel().nitro.bleedKmhPerS * dt);
+            } else {
+                m_player.nitroOverCap = false;
+            }
         }
         m_player.speed = qBound(0.0, m_player.speed, cap);
     }
@@ -996,7 +1073,9 @@ qreal GameEngine::integrateMotion(const RoadSegment& currentSeg, qreal accel, qr
         // Reversing behind the start line used to wrap to the far end of the track, which counted as crossing the finish
         // line. The car now stops at the line. (Mirrored in web/js/physics.js.)
         m_player.worldZ = 0;
-        if (m_player.speed < 0) m_player.speed = 0;
+        if (m_player.speed < 0) {
+            m_player.speed = 0;
+        }
     }
     return worldSpeed;
 }
@@ -1008,7 +1087,9 @@ void GameEngine::updateTyresAndFuel(qreal dt) {
     const TyreFuelData& d = tyreFuel();
     const qreal wearStep = tyrefuel::wearPerSecond(p.tyreCompound, p.speed, p.steerAngle, p.slipAngle, p.isBraking, p.isHandbraking, p.isOffroad) * dt;
     p.tyreWear = qBound(0.0, p.tyreWear + wearStep, 1.0);
-    if (p.isAccelerating) p.fuel = qMax(0.0, p.fuel - d.fuelBurnPerThrottleSecond * dt);
+    if (p.isAccelerating) {
+        p.fuel = qMax(0.0, p.fuel - d.fuelBurnPerThrottleSecond * dt);
+    }
 
     if (!p.tyresWornAnnounced && p.tyreWear > d.gripCliffStart) {
         p.tyresWornAnnounced = true;
@@ -1076,7 +1157,9 @@ void GameEngine::updatePitLane(qreal worldSpeed, qreal dt) {
     p.pitSpeedTimer = (p.speed > limit) ? p.pitSpeedTimer + dt : 0.0;
     if (!p.pitSpeedPenalised && p.pitSpeedTimer >= d.pitSpeedGraceSeconds) {
         p.pitSpeedPenalised = true;
-        if (penaltiesEnabled() && !p.raceFinished) addPenalty(3, QStringLiteral("PIT LANE SPEEDING: +%1 S PENALTY").arg(int(tuning::kPenaltySeconds)));
+        if (penaltiesEnabled() && !p.raceFinished) {
+            addPenalty(3, QStringLiteral("PIT LANE SPEEDING: +%1 S PENALTY").arg(int(tuning::kPenaltySeconds)));
+        }
     }
 
     const bool inBox = local >= lane.boxStartZ && local <= lane.boxEndZ;
@@ -1110,7 +1193,9 @@ qreal GameEngine::smoothRoadSlope(qreal z) const {
 // with a thump (and damage when hard). Height is relative to the road so the arc is bounded whatever the hill does.
 void GameEngine::updateAirborne(qreal worldSpeed, qreal dt) {
     PlayerCar& p = m_player;
-    if (dt <= 0.0) return;
+    if (dt <= 0.0) {
+        return;
+    }
     p.landingShake = qMax(0.0, p.landingShake - 4.0 * dt);
     const qreal roadVy = smoothRoadSlope(p.worldZ) * worldSpeed / dt; // how fast the road surface rises under the car
     const qreal roadAcc = p.roadVyKnown ? (roadVy - p.prevRoadVy) / dt : 0.0;
@@ -1137,7 +1222,9 @@ void GameEngine::updateAirborne(qreal worldSpeed, qreal dt) {
         p.airHeight = tuning::kAirMaxHeight;
         p.airVy = qMin(p.airVy, 0.0);
     }
-    if (p.airHeight > 0.0) return;
+    if (p.airHeight > 0.0) {
+        return;
+    }
 
     // Touch down.
     const qreal landVy = p.airVy;
@@ -1182,14 +1269,20 @@ void GameEngine::updateSuspensionAndG(const RoadSegment& currentSeg, qreal slope
         // B. Continuous uneven road surface micro-bumps, camber ripples & rumble-strip vibration
         qreal unevenness = 1.0 + qAbs(slope) * 8.5 + qAbs(currentSeg.roadBank) * 4.0;
         bool onKerb = (qAbs(m_player.x) > 0.88 && qAbs(m_player.x) <= 1.04);
-        if (onKerb) unevenness += 2.2;
-        if (m_player.isOffroad) unevenness += 3.2;
+        if (onKerb) {
+            unevenness += 2.2;
+        }
+        if (m_player.isOffroad) {
+            unevenness += 3.2;
+        }
 
         // Multi-frequency road wave excitation (triggers subtle upward & downward suspension motion)
         qreal roadWave = qSin(m_player.worldZ * 0.011) * 0.55 + qSin(m_player.worldZ * 0.029) * 0.35 + (onKerb ? qSin(m_player.worldZ * 0.14) * 0.65 : 0.0);
         // Bias slightly upward on sharp bumps so the car visibly hops up a few pixels over uneven crests
         qreal bumpExcitation = (roadWave + 0.22 * qMax(0.0, roadWave)) * unevenness * speedNorm * 58.0;
-        if (m_player.airborne) bumpExcitation = 0.0; // nothing is touching the road
+        if (m_player.airborne) {
+            bumpExcitation = 0.0; // nothing is touching the road
+        }
 
         // C. Spring-Mass-Damper Vertical Solver (subtle range: -4.5px squat to +14.0px upward bump/hop)
         qreal prevOffset = m_player.verticalOffset;
@@ -1259,8 +1352,12 @@ void GameEngine::updateSlipstream(qreal dt) {
         const qreal speedFactor = qBound(0.0, (m_player.speed - tuning::kSlipstreamMinKmh) / 100.0, 1.0);
         for (const NPCCar& npc : m_traffic) {
             const qreal gap = npc.worldZ - m_player.worldZ;
-            if (gap < tuning::kSlipstreamMinGapUnits || gap > tuning::kSlipstreamConeUnits) continue;
-            if (qAbs(npc.x - m_player.x) > tuning::kSlipstreamHalfWidthLane) continue;
+            if (gap < tuning::kSlipstreamMinGapUnits || gap > tuning::kSlipstreamConeUnits) {
+                continue;
+            }
+            if (qAbs(npc.x - m_player.x) > tuning::kSlipstreamHalfWidthLane) {
+                continue;
+            }
             const qreal closeness = 1.0 - gap / tuning::kSlipstreamConeUnits;
             target = qMax(target, closeness * (0.4 + 0.6 * speedFactor) * 1.5);
         }
@@ -1276,7 +1373,9 @@ void GameEngine::updateSlipstream(qreal dt) {
 // sideways. Counter-steering brings it back. Time spent sliding scores points that chain between drifts.
 void GameEngine::updateDrift(qreal dt) {
     PlayerCar& p = m_player;
-    if (p.airborne) return; // the slide is frozen in the air; it carries on when the tyres touch down
+    if (p.airborne) {
+        return; // the slide is frozen in the air; it carries on when the tyres touch down
+    }
     const bool hand = p.isHandbraking && p.speed > 40.0;
     const qreal speedNorm = p.speed / 150.0;
     // Handbrake: strong forcing and little recovery. Normal driving: gentle forcing, quick recovery.
@@ -1284,11 +1383,15 @@ void GameEngine::updateDrift(qreal dt) {
     // drift threshold, so steering alone never scores a drift. (Mirrored in web/js/physics.js.)
     qreal forcing = p.steerAngle * speedNorm * (hand ? 3.0 : 0.12);
     qreal damping = hand ? 0.8 : 2.2;
-    if (p.steerAngle * p.slipAngle < 0) damping *= 2.5; // counter-steer: the car straightens up fast
+    if (p.steerAngle * p.slipAngle < 0) {
+        damping *= 2.5; // counter-steer: the car straightens up fast
+    }
     p.slipAngle += forcing * dt;
     p.slipAngle *= qExp(-damping * dt);
     p.slipAngle = qBound(-0.9, p.slipAngle, 0.9);
-    if (p.speed < 10.0) p.slipAngle *= 0.9;
+    if (p.speed < 10.0) {
+        p.slipAngle *= 0.9;
+    }
 
     // A sliding car moves sideways and scrubs speed.
     p.x += p.slipAngle * (p.speed / 125.0) * 1.6 * dt;
@@ -1298,10 +1401,11 @@ void GameEngine::updateDrift(qreal dt) {
     if (sliding) {
         if (!p.isDrifting) { // a new drift: chain it if the last one was recent
             p.isDrifting = true;
-            if (p.driftIdleTimer > 0 && p.driftIdleTimer < tuning::kDriftChainWindowS)
+            if (p.driftIdleTimer > 0 && p.driftIdleTimer < tuning::kDriftChainWindowS) {
                 p.driftChain = qMin(int(tuning::kDriftMaxChain), p.driftChain + 1);
-            else if (p.driftScore <= 0)
+            } else if (p.driftScore <= 0) {
                 p.driftChain = 0;
+            }
         }
         p.driftIdleTimer = 0;
         const qreal degrees = qRadiansToDegrees(qAbs(p.slipAngle));
@@ -1315,14 +1419,18 @@ void GameEngine::updateDrift(qreal dt) {
             notify({EngineEvent::DriftBanked, points, p.driftChain, 0});
             p.driftScore = 0;
         }
-        if (p.driftIdleTimer > tuning::kDriftChainWindowS) p.driftChain = 0;
+        if (p.driftIdleTimer > tuning::kDriftChainWindowS) {
+            p.driftChain = 0;
+        }
     }
 }
 
 // Track limits: all wheels off the road for kTrackLimitSeconds is a warning, three warnings are a time penalty.
 void GameEngine::updatePenalties(qreal dt) {
     PlayerCar& p = m_player;
-    if (!penaltiesEnabled() || p.raceFinished) return;
+    if (!penaltiesEnabled() || p.raceFinished) {
+        return;
+    }
     if (p.isOffroad) {
         p.offTrackTimer += dt;
         if (p.offTrackTimer >= tuning::kTrackLimitSeconds && !p.warnedThisExcursion) {
@@ -1381,7 +1489,9 @@ void GameEngine::updateStartSequence(qreal dt) {
         }
         return;
     }
-    if (m_input.has(InputFrame::Throttle)) p.jumpedStart = true; // moving before the lights go out
+    if (m_input.has(InputFrame::Throttle)) {
+        p.jumpedStart = true; // moving before the lights go out
+    }
     p.startTimer += dt;
     const int lit = qMin(tuning::kStartLights, int(p.startTimer / tuning::kStartLightIntervalS) + 1);
     if (lit != p.startLights) {
@@ -1394,30 +1504,42 @@ void GameEngine::updateStartSequence(qreal dt) {
         p.raceGo = true;
         p.startLights = 0;
         notify({EngineEvent::GreenFlag, 0, 0, 0});
-        if (p.jumpedStart) registerFalseStart(); // +5 s (not in Rookie)
+        if (p.jumpedStart) {
+            registerFalseStart(); // +5 s (not in Rookie)
+        }
     }
 }
 
 bool GameEngine::hasAnyUpgrades() const {
-    for (int car = 0; car < kCarCount; ++car)
-        if (hasUpgrades(car)) return true;
+    for (int car = 0; car < kCarCount; ++car) {
+        if (hasUpgrades(car)) {
+            return true;
+        }
+    }
     return false;
 }
 
 bool GameEngine::hasUpgrades(int car) const {
     const CarUpgrades& u = m_upgrades[qBound(0, car, kCarCount - 1)];
-    for (int lv : u.levels)
-        if (lv != 0) return true;
+    for (int lv : u.levels) {
+        if (lv != 0) {
+            return true;
+        }
+    }
     return false;
 }
 
 void GameEngine::registerFalseStart() {
-    if (!penaltiesEnabled() || m_player.raceFinished) return;
+    if (!penaltiesEnabled() || m_player.raceFinished) {
+        return;
+    }
     addPenalty(2, QStringLiteral("FALSE START: +%1 S PENALTY").arg(int(tuning::kPenaltySeconds)));
 }
 
 void GameEngine::updatePlayerPhysics(qreal dt) {
-    if (m_tyresFuel) m_player.tyreGrip = tyrefuel::gripForWear(m_player.tyreCompound, m_player.tyreWear);
+    if (m_tyresFuel) {
+        m_player.tyreGrip = tyrefuel::gripForWear(m_player.tyreCompound, m_player.tyreWear);
+    }
     applySteering(dt);
     updateSlipstream(dt);
     updateDrift(dt);
@@ -1425,7 +1547,9 @@ void GameEngine::updatePlayerPhysics(qreal dt) {
     const RoadSegment& currentSeg = m_track.findSegment(m_player.worldZ);
     const RoadSegment& nextSeg = m_track.findSegment(m_player.worldZ + m_track.getInfo().segmentLength);
     applyCurveForce(currentSeg, dt);
-    if (m_tyresFuel && m_player.inPitLane) m_player.x = qBound(m_track.pitLane().minX, m_player.x, 1.0);
+    if (m_tyresFuel && m_player.inPitLane) {
+        m_player.x = qBound(m_track.pitLane().minX, m_player.x, 1.0);
+    }
     applyAssists(dt);
 
     const qreal slope = updateRoadTelemetry(currentSeg, nextSeg);
@@ -1565,11 +1689,15 @@ void GameEngine::spawnTraffic() {
     GridPlan plan = buildGrid();
     // Roster index for each grid slot. Standing and rolling starts keep the roster order.
     QVector<int> slotDriver(plan.rivalCount);
-    for (int i = 0; i < plan.rivalCount; ++i) slotDriver[i] = i;
+    for (int i = 0; i < plan.rivalCount; ++i) {
+        slotDriver[i] = i;
+    }
     if (m_startStyle == StartStyle::Qualifying) {
         const QVector<qreal> laps = qualifyingFieldFor(plan.rivalCount);
         slotDriver = qualifying::gridOrder(laps);
-        if (m_qualifyingLap > 0.0) plan.aheadCount = qualifying::fasterCount(laps, m_qualifyingLap);
+        if (m_qualifyingLap > 0.0) {
+            plan.aheadCount = qualifying::fasterCount(laps, m_qualifyingLap);
+        }
     }
     for (int i = 0; i < plan.rivalCount; ++i) {
         NPCCar npc = assignDriver(slotDriver[i], plan);
@@ -1700,7 +1828,9 @@ constexpr qreal kLaneCoords[4] = {-0.75, -0.25, 0.25, 0.75};
 void GameEngine::updateRemoteRival(NPCCar& npc) {
     if (!npc.hasFinished && npc.worldZ >= m_player.finishLineZ && m_rules->endsAtFinishLine()) {
         npc.hasFinished = true;
-        if (npc.finishTime <= 0) npc.finishTime = m_player.raceTime;
+        if (npc.finishTime <= 0) {
+            npc.finishTime = m_player.raceTime;
+        }
     }
 }
 
@@ -1730,7 +1860,9 @@ void GameEngine::findLeadCar(int rivalIndex, qreal& minLeadDist, qreal& leadSpee
     minLeadDist = 99999.0;
     leadSpeed = npc.maxSpeed;
     for (int j = 0; j < m_traffic.size(); ++j) {
-        if (rivalIndex == j) continue;
+        if (rivalIndex == j) {
+            continue;
+        }
         const NPCCar& other = m_traffic[j];
         if (qAbs(other.x - npc.x) < 0.22) {
             qreal dist = other.worldZ - npc.worldZ;
@@ -1790,7 +1922,9 @@ void GameEngine::updateRivalSpeed(NPCCar& npc, qreal minLeadDist, qreal leadSpee
             npc.x = qBound(-1.12, npc.x + ((npc.x >= 0) ? 0.25 : -0.25) * dt, 1.12);
             keepClearOfPlayer(npc, oldX);
         }
-        if (npc.aiTimer <= 0) npc.aiState = RIVAL_CRUISE;
+        if (npc.aiTimer <= 0) {
+            npc.aiState = RIVAL_CRUISE;
+        }
     }
 
     // Nitro for rivals (data/feel.json): only on difficulties with a non-zero rivalStrength. A rival that has fallen behind
@@ -1820,7 +1954,9 @@ void GameEngine::updateRivalSpeed(NPCCar& npc, qreal minLeadDist, qreal leadSpee
 
     if (npc.speed > npc.cornerTarget + 4.0) {
         // Brake early enough to hit the bend speed.
-        if (npc.aiState != RIVAL_RECOVER) npc.aiState = RIVAL_BRAKE_FOR_CORNER;
+        if (npc.aiState != RIVAL_RECOVER) {
+            npc.aiState = RIVAL_BRAKE_FOR_CORNER;
+        }
         npc.isBraking = true;
         npc.speed -= 55.0 * dt;
     } else if (minLeadDist < 430.0 + 0.16 * qMax(0.0, npc.speed - leadSpeed) * qMax(0.0, npc.speed - leadSpeed) &&
@@ -1828,7 +1964,9 @@ void GameEngine::updateRivalSpeed(NPCCar& npc, qreal minLeadDist, qreal leadSpee
         // Following a slower car (the player included): start braking early enough to stop in time. Braking at 70 km/h per
         // second from a closing speed c km/h takes about 0.15 * c^2 world units, plus a car length. The old fixed 220 unit gap
         // and 140 km/h floor made rivals ram slow cars.
-        if (npc.aiState != RIVAL_RECOVER) npc.aiState = RIVAL_FOLLOW;
+        if (npc.aiState != RIVAL_RECOVER) {
+            npc.aiState = RIVAL_FOLLOW;
+        }
         npc.isBraking = (npc.speed > leadSpeed + 8.0);
         const qreal followSpd = (leadSpeed >= 140.0) ? qMax(140.0, leadSpeed - 3.0) : qMax(0.0, leadSpeed - 3.0);
         if (npc.speed > followSpd) {
@@ -1841,11 +1979,15 @@ void GameEngine::updateRivalSpeed(NPCCar& npc, qreal minLeadDist, qreal leadSpee
             npc.speed += (followSpd - npc.speed) * 3.5 * dt;
         }
     } else {
-        if (npc.aiState == RIVAL_BRAKE_FOR_CORNER || npc.aiState == RIVAL_FOLLOW) npc.aiState = RIVAL_CRUISE;
+        if (npc.aiState == RIVAL_BRAKE_FOR_CORNER || npc.aiState == RIVAL_FOLLOW) {
+            npc.aiState = RIVAL_CRUISE;
+        }
         npc.isBraking = false;
         if (npc.speed < targetRaceSpeed) {
             npc.speed += npc.accelRate * (1.0 + (nitroMult - 1.0) * 5.0) * dt;
-            if (npc.speed > targetRaceSpeed) npc.speed = targetRaceSpeed;
+            if (npc.speed > targetRaceSpeed) {
+                npc.speed = targetRaceSpeed;
+            }
         } else {
             npc.speed -= 28.0 * dt;
         }
@@ -1862,7 +2004,9 @@ void GameEngine::updateRivalSpeed(NPCCar& npc, qreal minLeadDist, qreal leadSpee
                 npc.speed = qMax(0.0, npc.speed - qMin(need, 400.0) * dt);
                 npc.isBraking = true;
             }
-            if (g < 60.0) npc.speed = qMin(npc.speed, qMax(0.0, m_player.speed));
+            if (g < 60.0) {
+                npc.speed = qMin(npc.speed, qMax(0.0, m_player.speed));
+            }
         }
     }
 }
@@ -1873,16 +2017,22 @@ bool GameEngine::laneClear(int rivalIndex, int cand) const {
     const qreal candX = kLaneCoords[qBound(0, cand, 3)];
     auto blocks = [&](qreal ox, qreal oTargetX, qreal oz, qreal ov, qreal lateralLimit, bool useTarget) {
         const qreal lat = useTarget ? qMin(qAbs(ox - candX), qAbs(oTargetX - candX)) : qAbs(ox - candX);
-        if (lat >= lateralLimit) return false;
+        if (lat >= lateralLimit) {
+            return false;
+        }
         const qreal d = oz - npc.worldZ;
         const qreal behindWindow = 450.0 + 12.0 * qMax(0.0, ov - npc.speed); // a faster car behind needs more room
         const qreal aheadWindow = 450.0 + 6.0 * qMax(0.0, npc.speed - ov);
         return d > -behindWindow && d < aheadWindow;
     };
     for (int k = 0; k < m_traffic.size(); ++k) {
-        if (k == rivalIndex) continue;
+        if (k == rivalIndex) {
+            continue;
+        }
         const NPCCar& o = m_traffic[k];
-        if (blocks(o.x, o.targetX, o.worldZ, o.speed, 0.40, true)) return false;
+        if (blocks(o.x, o.targetX, o.worldZ, o.speed, 0.40, true)) {
+            return false;
+        }
     }
     return !blocks(m_player.x, m_player.x, m_player.worldZ, m_player.speed, 0.45, false);
 }
@@ -1890,21 +2040,29 @@ bool GameEngine::laneClear(int rivalIndex, int cand) const {
 // Last line of defence: a rival never moves sideways into the player's keep-out zone (the move is stopped, and an unsafe
 // lane change is called off), so a sideswipe cannot be the rival's doing.
 void GameEngine::keepClearOfPlayer(NPCCar& npc, qreal oldX) {
-    if (qAbs(npc.worldZ - m_player.worldZ) >= 300.0) return;
+    if (qAbs(npc.worldZ - m_player.worldZ) >= 300.0) {
+        return;
+    }
     const qreal px = m_player.x;
     const qreal newDist = qAbs(npc.x - px), oldDist = qAbs(oldX - px);
-    if (newDist >= 0.20 || newDist >= oldDist) return;
+    if (newDist >= 0.20 || newDist >= oldDist) {
+        return;
+    }
     npc.x = (oldDist >= 0.20) ? px + (oldX >= px ? 1.0 : -1.0) * 0.20 : oldX;
     npc.assignedLane = npc.laneFrom;
     npc.targetX = kLaneCoords[qBound(0, npc.laneFrom, 3)];
-    if (npc.isCrashing) npc.lateralVelocity = 0.0;
+    if (npc.isCrashing) {
+        npc.lateralVelocity = 0.0;
+    }
 }
 
 // Lane decisions: overtake when blocked and the next lane is clear (with a commit timer, so cars never flicker between
 // lanes), and defend once per straight by moving into the lane of a car closing in from behind.
 void GameEngine::updateRivalLane(int rivalIndex, NPCCar& npc, qreal minLeadDist, qreal dt) {
     npc.laneChangeTimer += dt;
-    if (npc.laneChangeTimer <= 1.2) return; // committed to the last move
+    if (npc.laneChangeTimer <= 1.2) {
+        return; // committed to the last move
+    }
 
     // Defend: a faster car right behind, in my lane, and I am the aggressive type.
     if (!npc.defendedThisStraight && !npc.inCorner && npc.aggression > 0.5) {
@@ -1913,7 +2071,9 @@ void GameEngine::updateRivalLane(int rivalIndex, NPCCar& npc, qreal minLeadDist,
         if (behind > 500.0 + 10.0 * closing && behind < 1100.0 && qAbs(m_player.x - npc.x) < 0.6 && closing > 0.0 && closing <= 25.0) {
             int lane = 0;
             for (int l = 1; l < 4; ++l) {
-                if (qAbs(kLaneCoords[l] - m_player.x) < qAbs(kLaneCoords[lane] - m_player.x)) lane = l;
+                if (qAbs(kLaneCoords[l] - m_player.x) < qAbs(kLaneCoords[lane] - m_player.x)) {
+                    lane = l;
+                }
             }
             if (lane != npc.assignedLane && qAbs(lane - npc.assignedLane) <= 1 && laneClear(rivalIndex, lane)) {
                 npc.defendedThisStraight = true;
@@ -1921,7 +2081,9 @@ void GameEngine::updateRivalLane(int rivalIndex, NPCCar& npc, qreal minLeadDist,
                 npc.laneFrom = npc.assignedLane;
                 npc.assignedLane = lane;
                 npc.targetX = kLaneCoords[lane];
-                if (npc.aiState != RIVAL_RECOVER) npc.aiState = RIVAL_DEFEND;
+                if (npc.aiState != RIVAL_RECOVER) {
+                    npc.aiState = RIVAL_DEFEND;
+                }
                 return;
             }
         }
@@ -1932,15 +2094,21 @@ void GameEngine::updateRivalLane(int rivalIndex, NPCCar& npc, qreal minLeadDist,
         int curLane = qBound(0, npc.assignedLane, 3);
         int bestLane = curLane;
         for (int cand = 0; cand < 4; ++cand) {
-            if (cand == curLane || qAbs(cand - curLane) > 1) continue;
+            if (cand == curLane || qAbs(cand - curLane) > 1) {
+                continue;
+            }
             const bool clear = laneClear(rivalIndex, cand);
             if (clear) {
                 bestLane = cand;
                 break;
             }
         }
-        if (bestLane != curLane && npc.aiState != RIVAL_RECOVER) npc.aiState = RIVAL_OVERTAKE;
-        if (bestLane != curLane) npc.laneFrom = curLane;
+        if (bestLane != curLane && npc.aiState != RIVAL_RECOVER) {
+            npc.aiState = RIVAL_OVERTAKE;
+        }
+        if (bestLane != curLane) {
+            npc.laneFrom = curLane;
+        }
         npc.assignedLane = bestLane;
         npc.targetX = kLaneCoords[bestLane];
     }
@@ -1989,7 +2157,9 @@ qreal GameEngine::playerDistanceZ() const {
 
 bool GameEngine::checkPlayerFinish() {
     const bool crossedLine = m_player.worldZ >= m_player.finishLineZ && m_rules->endsAtFinishLine();
-    if (m_player.raceFinished || (!crossedLine && !m_forceFinish)) return false;
+    if (m_player.raceFinished || (!crossedLine && !m_forceFinish)) {
+        return false;
+    }
     m_player.raceFinished = true;
     m_player.finishTime = qMax(0.1, m_player.raceTime) + m_player.penaltySeconds; // penalties count against the finish time
     // Ended by the rules before the line (Elimination, player last): everyone still on track finished ahead of the player.
@@ -2033,8 +2203,12 @@ void GameEngine::updateStandings() {
 
 // Award career coins based on final finishing position and difficulty multiplier.
 void GameEngine::awardRaceReward() {
-    if (m_playbackMode || !m_rewardsEnabled) return; // a replay or a qualifying lap pays nothing, saves nothing and unlocks nothing
-    if (m_player.raceRewardClaimed) return;
+    if (m_playbackMode || !m_rewardsEnabled) {
+        return; // a replay or a qualifying lap pays nothing, saves nothing and unlocks nothing
+    }
+    if (m_player.raceRewardClaimed) {
+        return;
+    }
     m_player.raceRewardClaimed = true;
     CoinReward reward = computeCoinReward(
         m_player.currentPosition,
@@ -2070,16 +2244,23 @@ void GameEngine::awardRaceReward() {
     m_lastUnlocked = AchievementTracker(m_profile.username).record(outcome, m_profile.racesCompleted, m_profile.wins, m_profile.podiums);
     for (const AchievementDef& d : m_lastUnlocked) {
         const auto& defs = achievementDefs();
-        for (int i = 0; i < defs.size(); ++i)
-            if (defs[i].id == d.id) notify({EngineEvent::Achievement, i, 0, 0});
+        for (int i = 0; i < defs.size(); ++i) {
+            if (defs[i].id == d.id) {
+                notify({EngineEvent::Achievement, i, 0, 0});
+            }
+        }
     }
     m_player.lastAnnouncement = QString("CHECKERED FLAG P%1/%2!  +%3 COINS EARNED (WALLET: %4 COINS)")
                                     .arg(m_player.currentPosition)
                                     .arg(m_player.totalRacers)
                                     .arg(reward.total)
                                     .arg(m_profile.coins);
-    if (!m_lastUnlocked.isEmpty()) m_player.lastAnnouncement += QString("  \u2022 ACHIEVEMENT: %1").arg(m_lastUnlocked.first().name.toUpper());
-    if (m_lastDailyBonus > 0) m_player.lastAnnouncement += QString("  \u2022 DAILY +%1").arg(m_lastDailyBonus);
+    if (!m_lastUnlocked.isEmpty()) {
+        m_player.lastAnnouncement += QString("  \u2022 ACHIEVEMENT: %1").arg(m_lastUnlocked.first().name.toUpper());
+    }
+    if (m_lastDailyBonus > 0) {
+        m_player.lastAnnouncement += QString("  \u2022 DAILY +%1").arg(m_lastDailyBonus);
+    }
     m_player.announcementTimer = 4.5;
     emit raceFinishedWithReward(m_player.currentPosition, reward.total);
     notify({EngineEvent::Finish, m_player.currentPosition, reward.total, 0});
@@ -2118,7 +2299,9 @@ void GameEngine::updateTraffic(qreal dt) {
             continue; // Movement controlled by network packets
         }
         npc.isOncoming = false; // Strictly one-sided race cars
-        if (m_startStyle == StartStyle::Rolling && m_player.startActive && !npc.isCrashing) npc.speed = kPaceKmh; // the pace lap
+        if (m_startStyle == StartStyle::Rolling && m_player.startActive && !npc.isCrashing) {
+            npc.speed = kPaceKmh; // the pace lap
+        }
 
         if (npc.isCrashing) {
             updateRivalCrash(npc, dt);
@@ -2135,10 +2318,14 @@ void GameEngine::updateTraffic(qreal dt) {
     const int prevPlayerPos = m_player.currentPosition;
     updateStandings();
     m_rules->onTick(*this, dt);
-    if (justFinishedNow) awardRaceReward();
+    if (justFinishedNow) {
+        awardRaceReward();
+    }
     announceRaceProgress(prevPlayerPos);
     updateGhost();
-    if (m_recording && m_player.raceFinished) finishRecording();
+    if (m_recording && m_player.raceFinished) {
+        finishRecording();
+    }
 }
 
 // Contact response for two cars travelling the same way (plan D3). The shortest overlap decides the axis:
@@ -2191,8 +2378,12 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
         NPCCar& npc = m_traffic[i];
 
         qreal relZ = npc.worldZ - m_player.worldZ;
-        if (relZ < -totalTrackLen / 2) relZ += totalTrackLen;
-        if (relZ > totalTrackLen / 2) relZ -= totalTrackLen;
+        if (relZ < -totalTrackLen / 2) {
+            relZ += totalTrackLen;
+        }
+        if (relZ > totalTrackLen / 2) {
+            relZ -= totalTrackLen;
+        }
 
         qreal lateralDist = qAbs(m_player.x - npc.x);
         qreal lateralOffset = m_player.x - npc.x; // Positive: player is to right of NPC
@@ -2352,7 +2543,9 @@ quint64 GameEngine::stateHash() const {
                     p.vibration, p.verticalOffset, p.verticalVelocity, p.airHeight, p.airVy, p.airTime, p.landingShake, p.comboTimer, p.distanceTraveled, p.raceTime, p.finishTime}) {
         h.add(v);
     }
-    for (qreal d : p.damage) h.add(d);
+    for (qreal d : p.damage) {
+        h.add(d);
+    }
     h.add(p.penaltySeconds);
     h.add(p.slipAngle);
     h.add(p.driftScore);
@@ -2364,26 +2557,44 @@ quint64 GameEngine::stateHash() const {
     h.add(m_qualifyingLap);
     if (p.nitroEverUsed) { // nitro state counts only once it has been used, so races without it hash as they always did
         h.add(p.nitroBar);
-        for (int v : {int(p.nitroActive), int(p.nitroLocked), int(p.nitroOverCap)}) h.add(v);
+        for (int v : {int(p.nitroActive), int(p.nitroLocked), int(p.nitroOverCap)}) {
+            h.add(v);
+        }
     }
     if (m_tyresFuel) { // the tyre and fuel model (plan D8): absent from every other mode, so their hashes do not change
-        for (qreal v : {p.tyreWear, p.fuel, p.pitStopTimer, p.pitSpeedTimer, p.pitFuelPending}) h.add(v);
-        for (int v : {p.tyreCompound, p.pitCompoundPending, int(p.inPitLane), int(p.pitSpeedPenalised), int(p.pitServed)}) h.add(v);
+        for (qreal v : {p.tyreWear, p.fuel, p.pitStopTimer, p.pitSpeedTimer, p.pitFuelPending}) {
+            h.add(v);
+        }
+        for (int v : {p.tyreCompound, p.pitCompoundPending, int(p.inPitLane), int(p.pitSpeedPenalised), int(p.pitServed)}) {
+            h.add(v);
+        }
     }
     // The first four cars are always hashed, as they were when the game had four. Later cars are hashed only once they
     // carry an upgrade, so a stock race hashes exactly as before (tst_tyres_fuel pins it) and upgrades still count.
     for (int car = 0; car < kCarCount; ++car) {
         const CarUpgrades& u = m_upgrades[car];
         bool any = car < 4;
-        for (int lv : u.levels) any = any || lv != 0;
-        if (!any) continue;
-        if (car >= 4) h.add(car);
-        for (int lv : u.levels) h.add(lv);
+        for (int lv : u.levels) {
+            any = any || lv != 0;
+        }
+        if (!any) {
+            continue;
+        }
+        if (car >= 4) {
+            h.add(car);
+        }
+        for (int lv : u.levels) {
+            h.add(lv);
+        }
     }
     for (const NPCCar& n : m_traffic) {
         h.add(n.id);
-        for (qreal v : {n.worldZ, n.x, n.targetX, n.speed, n.finishTime}) h.add(v);
-        for (int v : {n.assignedLane, n.currentPosition, int(n.hasFinished), int(n.isCrashing)}) h.add(v);
+        for (qreal v : {n.worldZ, n.x, n.targetX, n.speed, n.finishTime}) {
+            h.add(v);
+        }
+        for (int v : {n.assignedLane, n.currentPosition, int(n.hasFinished), int(n.isCrashing)}) {
+            h.add(v);
+        }
     }
     // The next value the simulation generator will produce: proves both runs consumed the same randomness.
     QRandomGenerator rngCopy = m_rng;

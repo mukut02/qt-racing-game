@@ -106,10 +106,15 @@ std::unique_ptr<UiScreen> GameWindow::buildTuningScreen(const QRect& area) {
     // The widgets after the banner, in the order of TuningItem (the banner and the tab bar are not counted by it).
     const int base = s->count();
     QStringList carNames;
-    for (int i = 0; i < kCarCount; ++i) carNames << QString::fromUtf8(kCars[kCarDisplayOrder[i]].name);
+    for (int i = 0; i < kCarCount; ++i) {
+        carNames << QString::fromUtf8(kCars[kCarDisplayOrder[i]].name);
+    }
     int pos = 0;
-    for (int i = 0; i < kCarCount; ++i)
-        if (kCarDisplayOrder[i] == m_previewCarIdx) pos = i;
+    for (int i = 0; i < kCarCount; ++i) {
+        if (kCarDisplayOrder[i] == m_previewCarIdx) {
+            pos = i;
+        }
+    }
     auto* pick = s->add<UiSegmented>("CAR", carNames, pos, [this](int i) { m_previewCarIdx = kCarDisplayOrder[i]; });
     pick->rect = QRect(rx, 150, rw, 34);
     pick->maxVisible = 3; // 14 cars: a sliding window of three names fits the column
@@ -131,7 +136,9 @@ std::unique_ptr<UiScreen> GameWindow::buildTuningScreen(const QRect& area) {
         b->rect = QRect(rx, 330 + part * 44, rw, 38);
     }
     QStringList liveryNames;
-    for (int i = 0; i < kLiveriesPerCar; ++i) liveryNames << QString();
+    for (int i = 0; i < kLiveriesPerCar; ++i) {
+        liveryNames << QString();
+    }
     auto* livery = s->add<UiSegmented>("PAINT", liveryNames, m_engine.getProfile().equippedLivery(m_previewCarIdx));
     livery->rect = QRect(rx, 530, rw, 34);
     livery->onActivate = [this, livery] { tuningActivateLivery(livery->index); };
@@ -152,7 +159,9 @@ std::unique_ptr<UiScreen> GameWindow::buildTuningScreen(const QRect& area) {
 
 // Keeps the labels in step with the profile and the previewed car.
 void GameWindow::syncTuning(UiScreen* top) {
-    if (!top || top->title != "TUNING") return;
+    if (!top || top->title != "TUNING") {
+        return;
+    }
     const PlayerProfile& prof = m_engine.getProfile();
     const int car = qBound(0, m_previewCarIdx, kCarCount - 1);
     // Find widgets by type and order: the picker is the first segmented widget, the livery row the second.
@@ -161,18 +170,27 @@ void GameWindow::syncTuning(UiScreen* top) {
         if (auto* seg = dynamic_cast<UiSegmented*>(top->widget(i))) {
             if (seg->label == QLatin1String("CAR")) {
                 QStringList names;
-                for (int k = 0; k < kCarCount; ++k) names << QString::fromUtf8(kCars[kCarDisplayOrder[k]].name);
+                for (int k = 0; k < kCarCount; ++k) {
+                    names << QString::fromUtf8(kCars[kCarDisplayOrder[k]].name);
+                }
                 seg->options = names;
-                for (int k = 0; k < kCarCount; ++k)
-                    if (kCarDisplayOrder[k] == car) seg->setIndex(k);
+                for (int k = 0; k < kCarCount; ++k) {
+                    if (kCarDisplayOrder[k] == car) {
+                        seg->setIndex(k);
+                    }
+                }
             } else if (seg->label == QLatin1String("PAINT")) {
                 QStringList names;
                 for (int l = 0; l < kLiveriesPerCar; ++l) {
                     const LiverySpec& ls = kCars[car].liveries[l];
                     QString state;
-                    if (prof.ownsLivery(car, l)) state = prof.equippedLivery(car) == l ? QStringLiteral("ON") : QStringLiteral("OWN");
-                    else if (ls.price == 0 && ls.unlockWins > 0) state = prof.wins >= ls.unlockWins ? QStringLiteral("FREE") : QStringLiteral("%1 WINS").arg(ls.unlockWins);
-                    else state = coinText(ls.price);
+                    if (prof.ownsLivery(car, l)) {
+                        state = prof.equippedLivery(car) == l ? QStringLiteral("ON") : QStringLiteral("OWN");
+                    } else if (ls.price == 0 && ls.unlockWins > 0) {
+                        state = prof.wins >= ls.unlockWins ? QStringLiteral("FREE") : QStringLiteral("%1 WINS").arg(ls.unlockWins);
+                    } else {
+                        state = coinText(ls.price);
+                    }
                     names << QString::fromUtf8(ls.name) + QStringLiteral("  ") + state;
                 }
                 seg->options = names;
@@ -182,9 +200,13 @@ void GameWindow::syncTuning(UiScreen* top) {
                 const int part = btnIndex;
                 const int lv = prof.upgradeLevel(car, part);
                 QString text = QString::fromLatin1(kPartNames[part]) + QStringLiteral("   LV %1/%2").arg(lv).arg(kUpgradeLevels);
-                if (!prof.ownsCar(car)) text += QStringLiteral("   (LOCKED CAR)");
-                else if (lv >= kUpgradeLevels) text += QStringLiteral("   MAX");
-                else text += QStringLiteral("   NEXT: %1 COINS").arg(coinText(prof.nextUpgradePrice(car, part)));
+                if (!prof.ownsCar(car)) {
+                    text += QStringLiteral("   (LOCKED CAR)");
+                } else if (lv >= kUpgradeLevels) {
+                    text += QStringLiteral("   MAX");
+                } else {
+                    text += QStringLiteral("   NEXT: %1 COINS").arg(coinText(prof.nextUpgradePrice(car, part)));
+                }
                 b->label = text;
             }
             ++btnIndex;
@@ -195,11 +217,15 @@ void GameWindow::syncTuning(UiScreen* top) {
 namespace {
 // The part whose next level the stat bars preview: the focused upgrade row, or none.
 int focusedPart(const UiScreen* top) {
-    if (!top) return -1;
+    if (!top) {
+        return -1;
+    }
     int btn = 0;
     for (int i = 0; i < top->count(); ++i) {
         if (dynamic_cast<UiButton*>(top->widget(i))) {
-            if (btn < kUpgradePartCount && top->focusIndex() == i) return btn;
+            if (btn < kUpgradePartCount && top->focusIndex() == i) {
+                return btn;
+            }
             ++btn;
         }
     }
@@ -238,7 +264,9 @@ void GameWindow::paintTuningStats(QPainter& p, const QRect& R) {
         const int baseW = qRound(track.width() * qBound(0.04, rows[i].frac, 1.0));
         const int nextW = qRound(track.width() * qBound(0.04, rows[i].nextFrac, 1.0));
         p.fillRect(QRect(track.x(), track.y(), baseW, track.height()), rows[i].col);
-        if (nextW > baseW) p.fillRect(QRect(track.x() + baseW, track.y(), nextW - baseW, track.height()), QColor(45, 245, 135));
+        if (nextW > baseW) {
+            p.fillRect(QRect(track.x() + baseW, track.y(), nextW - baseW, track.height()), QColor(45, 245, 135));
+        }
         p.setPen(rows[i].col);
         p.drawText(QRect(track.right() + 8, y, 70, 14), Qt::AlignLeft | Qt::AlignVCenter, rows[i].value);
         if (gains[i] > 0.0005) {
@@ -298,7 +326,9 @@ void GameWindow::paintTuningStage(QPainter& p, const QRect& R, bool focused) {
                                     : assets.getLiveryVehicle(car, livery, false, false, false, false);
     const qreal baseY = c.y() - 12;
     auto drawScaled = [&](const QImage& img, qreal fullW, qreal fullH, qreal scaleX, qreal alpha) {
-        if (alpha <= 0.01 || scaleX <= 0.02) return;
+        if (alpha <= 0.01 || scaleX <= 0.02) {
+            return;
+        }
         p.save();
         p.setOpacity(alpha);
         const qreal ww = fullW * scaleX;

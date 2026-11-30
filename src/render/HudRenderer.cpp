@@ -33,8 +33,12 @@ struct RenderableSprite {
 // The camera button names the view the C key switches TO. In chase view that is the cockpit; in the cockpit it is only a
 // small "CHASE [C]" hint for the first six seconds of a race, so the top bar stays clear afterwards.
 QString RasterRenderer::cameraHintText(const PlayerCar& player) {
-    if (player.thirdPersonView) return QStringLiteral("1ST PERSON VIEW [C]");
-    if (player.raceTime < 6.0 && !player.raceFinished) return QStringLiteral("CHASE [C]");
+    if (player.thirdPersonView) {
+        return QStringLiteral("1ST PERSON VIEW [C]");
+    }
+    if (player.raceTime < 6.0 && !player.raceFinished) {
+        return QStringLiteral("CHASE [C]");
+    }
     return QString();
 }
 
@@ -615,13 +619,21 @@ static void drawNitroMeter(QPainter& p, const QRect& r, const NitroMeterState& s
         p.setBrush(s.locked ? QColor(70, 28, 34) : QColor(30, 42, 60));
         p.drawPolygon(hudSlant(x, top, segW, height, skew));
         const qreal fill = qBound(0.0, bar * count - i, 1.0);
-        if (fill <= 0.0) continue;
+        if (fill <= 0.0) {
+            continue;
+        }
         const qreal along = qreal(i) / qMax(1, count - 1);
         QColor c = along < 0.6 ? hudMix(QColor(35, 105, 255), QColor(0, 225, 255), along / 0.6)
                                : hudMix(QColor(0, 225, 255), ice, (along - 0.6) / 0.4);
-        if (s.locked) c = hudMix(s.bad.darker(165), s.bad, along);
-        if (s.burning && !s.still) c = hudMix(c, Qt::white, 1.0 - qAbs(sweep - i) / 2.0);
-        if (full) c = hudMix(c, Qt::white, s.still ? 0.25 : 0.75 * wave);
+        if (s.locked) {
+            c = hudMix(s.bad.darker(165), s.bad, along);
+        }
+        if (s.burning && !s.still) {
+            c = hudMix(c, Qt::white, 1.0 - qAbs(sweep - i) / 2.0);
+        }
+        if (full) {
+            c = hudMix(c, Qt::white, s.still ? 0.25 : 0.75 * wave);
+        }
         p.setBrush(c);
         p.drawPolygon(hudSlant(x, top, segW * fill, height, skew));
     }
@@ -683,7 +695,9 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
     const QColor dim(150, 168, 194);
 
     // Top bar: one dark glass strip with a thin accent line. Every widget below is a hudPanel of the same style.
-    if (m_hud.highContrast) p.fillRect(0, 0, w, barH, Qt::black);
+    if (m_hud.highContrast) {
+        p.fillRect(0, 0, w, barH, Qt::black);
+    }
     QLinearGradient barGrad(0, 0, 0, barH);
     barGrad.setColorAt(0.0, QColor(8, 12, 18, 245));
     barGrad.setColorAt(1.0, QColor(12, 16, 26, 215));
@@ -781,17 +795,25 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         if (!player.raceFinished && player.totalRacers > 1) {
             const QVector<RaceStandingEntry> order = engine.getRaceStandings();
             int me = -1;
-            for (int i = 0; i < order.size(); ++i)
-                if (order[i].isPlayer) me = i;
+            for (int i = 0; i < order.size(); ++i) {
+                if (order[i].isPlayer) {
+                    me = i;
+                }
+            }
             if (me >= 0) {
                 hudPanel(p, gapRect, QColor(0, 230, 255), QColor(14, 20, 30, 230));
                 QStringList parts;
-                if (me > 0) parts << QString("\u25B2 +%1s").arg((order[me - 1].progressZ - player.worldZ) / 3100.0, 0, 'f', 1);
-                if (me + 1 < order.size()) parts << QString("\u25BC -%1s").arg((player.worldZ - order[me + 1].progressZ) / 3100.0, 0, 'f', 1);
+                if (me > 0) {
+                    parts << QString("\u25B2 +%1s").arg((order[me - 1].progressZ - player.worldZ) / 3100.0, 0, 'f', 1);
+                }
+                if (me + 1 < order.size()) {
+                    parts << QString("\u25BC -%1s").arg((player.worldZ - order[me + 1].progressZ) / 3100.0, 0, 'f', 1);
+                }
                 const QRect inner = gapRect.adjusted(6, 0, 0, 0);
-                for (int k = 0; k < parts.size(); ++k)
+                for (int k = 0; k < parts.size(); ++k) {
                     hudText(p, QRect(inner.left() + k * inner.width() / parts.size(), inner.top(), inner.width() / parts.size(), inner.height()), parts[k], 9,
                             QFont::Bold, k == 0 && me > 0 ? QColor(235, 242, 255) : QColor(190, 205, 225), Qt::AlignCenter);
+                }
             }
         }
         const QRect cueRect(cx - centreW / 2, 30, centreW, 17);
@@ -838,7 +860,9 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         int shown = 0;
         p.setFont(QFont("Arial", 7, QFont::Bold));
         for (int i = 0; i < 4; ++i) {
-            if (!engine.devHud() && (i == 0 || i == 3)) continue; // developer toggles (G4)
+            if (!engine.devHud() && (i == 0 || i == 3)) {
+                continue; // developer toggles (G4)
+            }
             QRect r = cockpit ? QRect(w - btnW - 14, 58 + shown * (btnH + 4), btnW, btnH) : QRect(startX + i * (btnW + btnGap), btnY, btnW, btnH);
             ++shown;
             // A small status chip: a lit dot when the aid is on, dim when it is off.
@@ -887,7 +911,9 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         const int hpX = rx - totalSegs * (segW + segGap) + segGap, hpY = 35;
         const int activeSegs = qBound(0, qRound((player.health / 100.0) * totalSegs), totalSegs);
         const QColor hpCol = (player.health > 60) ? goodColor() : ((player.health > 30) ? warnColor() : badColor());
-        for (int s = 0; s < totalSegs; ++s) p.fillRect(QRect(hpX + s * (segW + segGap), hpY, segW, segH), s < activeSegs ? hpCol : QColor(30, 36, 48));
+        for (int s = 0; s < totalSegs; ++s) {
+            p.fillRect(QRect(hpX + s * (segW + segGap), hpY, segW, segH), s < activeSegs ? hpCol : QColor(30, 36, 48));
+        }
         hudText(p, QRect(hpX - 40, hpY - 2, 36, 13), QString("%1%").arg(player.health), 8, QFont::Black, hpCol, Qt::AlignRight | Qt::AlignVCenter);
         hudText(p, QRect(hpX - 112, hpY - 2, 68, 13), QString("%1 HITS").arg(player.crashCount), 7, QFont::Bold,
                 player.crashCount > 0 ? QColor(255, 110, 110) : dim, Qt::AlignRight | Qt::AlignVCenter);
@@ -940,7 +966,9 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
 
         // 1. LEFT SIDE PANEL: LIVE 8-CAR STANDINGS TOWER (x = 14, y = 56, w = 208, h = 246)
         QRect towerRect(14, 56, 208, 246);
-        if (m_hud.highContrast) p.fillRect(towerRect, Qt::black);
+        if (m_hud.highContrast) {
+            p.fillRect(towerRect, Qt::black);
+        }
         QLinearGradient tGrad(towerRect.topLeft(), towerRect.bottomRight());
         tGrad.setColorAt(0.0, QColor(12, 16, 24, 215));
         tGrad.setColorAt(1.0, QColor(8, 10, 16, 230));
@@ -964,12 +992,16 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         // Select up to 8 rows: always include P1 (index 0) and a window of 7 rows around the player
         QVector<int> displayIndices;
         if (liveStandings.size() <= 8) {
-            for (int i = 0; i < liveStandings.size(); ++i) displayIndices.append(i);
+            for (int i = 0; i < liveStandings.size(); ++i) {
+                displayIndices.append(i);
+            }
         } else {
             displayIndices.append(0);
             int pIdx = qBound(0, player.currentPosition - 1, (int)liveStandings.size() - 1);
             int startIdx = qBound(1, pIdx - 3, (int)liveStandings.size() - 7);
-            for (int k = 0; k < 7; ++k) displayIndices.append(startIdx + k);
+            for (int k = 0; k < 7; ++k) {
+                displayIndices.append(startIdx + k);
+            }
         }
         for (int row = 0; row < displayIndices.size(); ++row) {
             int i = displayIndices[row];
@@ -1015,7 +1047,9 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
 
         // 2. RIGHT SIDE PANEL: 2D CIRCUIT TRACK MAP & TELEMETRY (x = w - 222, y = 56, w = 208, h = 246)
         QRect mapCard(w - 222, 56, 208, 246);
-        if (m_hud.highContrast) p.fillRect(mapCard, Qt::black);
+        if (m_hud.highContrast) {
+            p.fillRect(mapCard, Qt::black);
+        }
         QLinearGradient mGrad(mapCard.topLeft(), mapCard.bottomRight());
         mGrad.setColorAt(0.0, QColor(12, 16, 24, 215));
         mGrad.setColorAt(1.0, QColor(8, 10, 16, 230));
@@ -1087,10 +1121,11 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
             qreal ny = (rawPts[s].y() - minY) / spanY;
             mapPts[s] = QPointF(innerMap.left() + nx * innerMap.width(),
                                 innerMap.top() + ny * innerMap.height());
-            if (s == 0)
+            if (s == 0) {
                 fullCircuitPath.moveTo(mapPts[s]);
-            else
+            } else {
                 fullCircuitPath.lineTo(mapPts[s]);
+            }
         }
 
         auto posOnCircuit = [&](qreal worldZVal) -> QPointF {
@@ -1342,7 +1377,9 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
 // ---------------------------------------------------------------------------
 void RasterRenderer::renderSpeedStreaks(QPainter& p, const GameEngine& engine, int w, int h) {
     const PlayerCar& player = engine.getRenderPlayer();
-    if (player.speed < 140.0) return;
+    if (player.speed < 140.0) {
+        return;
+    }
 
     qreal intensity = qBound(0.0, (player.speed - 140.0) / 140.0, 1.0);
     QPointF vp(w * 0.5, h * 0.42 + player.pitchG * 140.0);
@@ -1355,14 +1392,18 @@ void RasterRenderer::renderSpeedStreaks(QPainter& p, const GameEngine& engine, i
         QPointF dir(qCos(ang), qSin(ang) * 0.62);
 
         // Keep the road surface in front of the car clean
-        if (dir.y() > 0.18 && qAbs(dir.x()) < 0.75) continue;
+        if (dir.y() > 0.18 && qAbs(dir.x()) < 0.75) {
+            continue;
+        }
 
         qreal speedMul = 1.4 + ((hsh >> 12) % 100) / 70.0;
         qreal life = fmod(m_rainAnimTime * speedMul + (hsh % 1000) / 1000.0, 1.0);
         qreal r0 = (0.30 + life * 0.80) * w * 0.5;
         qreal len = (30.0 + 170.0 * life) * intensity;
         int alpha = qBound(0, (int)(85.0 * intensity * life * (1.0 - life) * 4.0 * m_hud.streakGain), 255); // boost: 1.5x (plan G7)
-        if (alpha < 4) continue;
+        if (alpha < 4) {
+            continue;
+        }
 
         p.setPen(QPen(QColor(255, 255, 255, alpha), 1.0 + life * 1.6, Qt::SolidLine, Qt::RoundCap));
         p.drawLine(vp + dir * r0, vp + dir * (r0 + len));

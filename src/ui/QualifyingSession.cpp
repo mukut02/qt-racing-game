@@ -6,7 +6,9 @@
 
 qreal QualifyingSession::poleSeconds() const {
     qreal best = m_lap > 0.0 ? m_lap : 1e9;
-    for (qreal t : m_field) best = qMin(best, t);
+    for (qreal t : m_field) {
+        best = qMin(best, t);
+    }
     return best >= 1e9 ? 0.0 : best;
 }
 
@@ -32,9 +34,13 @@ void QualifyingSession::begin(GameEngine& e) {
 }
 
 void QualifyingSession::update(GameEngine& e) {
-    if (m_state != State::Lap) return;
+    if (m_state != State::Lap) {
+        return;
+    }
     const PlayerCar& p = e.getPlayer();
-    if (!p.raceFinished) return;
+    if (!p.raceFinished) {
+        return;
+    }
     m_lap = p.finishTime; // penalties count against the lap, as in a race
     m_slot = slotFor(m_field, m_lap);
     m_state = State::Done;
@@ -46,7 +52,9 @@ void QualifyingSession::restoreMode(GameEngine& e) {
 }
 
 bool QualifyingSession::confirm(GameEngine& e) {
-    if (m_state != State::Done) return false;
+    if (m_state != State::Done) {
+        return false;
+    }
     const qreal lap = m_lap;
     e.setSeed(m_seed);
     restoreMode(e);
@@ -58,12 +66,16 @@ bool QualifyingSession::confirm(GameEngine& e) {
 }
 
 void QualifyingSession::retry(GameEngine& e) {
-    if (m_state != State::Done) return;
+    if (m_state != State::Done) {
+        return;
+    }
     begin(e);
 }
 
 void QualifyingSession::cancel(GameEngine& e) {
-    if (m_state == State::Off) return;
+    if (m_state == State::Off) {
+        return;
+    }
     restoreMode(e);
     e.setStartStyle(StartStyle::Qualifying); // the menu choice stays; the next start qualifies again
     e.setQualifyingLap(0.0);
@@ -71,7 +83,9 @@ void QualifyingSession::cancel(GameEngine& e) {
 }
 
 QualifyingSession::Action QualifyingSession::handleKey(int key) const {
-    if (m_state != State::Done) return Action::None;
+    if (m_state != State::Done) {
+        return Action::None;
+    }
     switch (key) {
         case Qt::Key_Return:
         case Qt::Key_Enter:
@@ -90,7 +104,9 @@ QString lapText(qreal s) {
 } // namespace
 
 void QualifyingSession::paint(QPainter& p, const QRect& area, const GameEngine& e) const {
-    if (m_state == State::Off) return;
+    if (m_state == State::Off) {
+        return;
+    }
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
     const int w = area.width(), h = area.height();

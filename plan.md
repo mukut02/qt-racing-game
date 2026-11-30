@@ -821,7 +821,7 @@ docs/
 
 ### R4 Integer scaling and letterboxing
 **Depends on:** R1  **Size:** S
-- [ ] Render at the internal resolution, upscale by the largest integer factor that fits, and letterbox the rest. Offer "stretch (smooth)" as an option instead of `Qt::FastTransformation`. *(Partly done: the pixel presets (pSize > 1) fit the low-res frame by the largest whole factor, centred, with a black letterbox (`integerFitRect`, `tst_present`). SCALING on the Graphics page offers INTEGER (default) and STRETCH (SMOOTH), saved in `graphics/scaleMode`. Verified: `tst_present`, `tst_settings_ui` (scaling persists, clamps), and pictures in both modes at 1280x720 with pSize 2 and at 1100x700 with pSize 3. Not done (S4, not attempted): the world still renders at full window size and is then shrunk, so there is no speed gain yet.)*
+- [x] Render at the internal resolution, upscale by the largest integer factor that fits, and letterbox the rest. Offer "stretch (smooth)" as an option instead of `Qt::FastTransformation`. *(Done: the pixel presets (pSize > 1) fit the low-res frame by the largest whole factor, centred, with a black letterbox (`integerFitRect`, `tst_present`). SCALING on the Graphics page offers INTEGER (default) and STRETCH (SMOOTH), saved in `graphics/scaleMode`. Verified: `tst_present`, `tst_settings_ui` (scaling persists, clamps), and pictures in both modes at 1280x720 with pSize 2 and at 1100x700 with pSize 3. Since then the world is drawn at the internal resolution and the HUD on top at full size (R4b, `GameWindow::paintEvent`).)*
 
 ### R5 HiDPI in the desktop build
 **Depends on:** R4  **Size:** S
@@ -896,7 +896,7 @@ docs/
 
 ### Q3 clang-tidy pass
 **Depends on:** A7, Q1  **Size:** M
-- [ ] *(Partly, 2026-11-30: clang-tidy 18 found about 710 warnings. Fixed: `modernize-use-override` and `readability-braces-around-statements` in 16 files that no other branch edits. Left: braces in the other ~25 files (GameEngine, NetworkManager, GameWindow, the renderers and others, left to avoid merge conflicts), 53 `bugprone-integer-division` (each needs a look, may be intended), 18 `performance-enum-size`, and 10 single `performance` / `bugprone` findings.)* Run clang-tidy and fix its findings one check family per commit.
+- [ ] *(Partly, 2026-11-30: clang-tidy 18 found about 710 warnings. Fixed: `modernize-use-override` and `readability-braces-around-statements` in 16 files that no other branch edits. Left: braces in the other ~25 files (GameEngine, NetworkManager, GameWindow, the renderers and others, left to avoid merge conflicts), 53 `bugprone-integer-division` (each needs a look, may be intended), 18 `performance-enum-size`, and 10 single `performance` / `bugprone` findings. Later on 2026-11-30: braces added in 29 more .cpp files; still without them: headers, `src/net/` and `GameWindow.cpp`, `HomeMenu.cpp`, `InputHandling.cpp`, which the multiplayer work is editing.)* Run clang-tidy and fix its findings one check family per commit.
 
 ### Q4 Comment cleanup
 **Depends on:** E6  **Size:** S

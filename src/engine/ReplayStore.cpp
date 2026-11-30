@@ -24,9 +24,13 @@ QString fileFor(const ReplaySetup& s) {
 
 std::optional<Replay> loadBest(const ReplaySetup& setup) {
     QFile f(fileFor(setup));
-    if (!f.open(QIODevice::ReadOnly)) return std::nullopt;
+    if (!f.open(QIODevice::ReadOnly)) {
+        return std::nullopt;
+    }
     Replay r;
-    if (!Replay::fromBytes(f.readAll(), r) || !r.isValid()) return std::nullopt; // damaged files count as "no best"
+    if (!Replay::fromBytes(f.readAll(), r) || !r.isValid()) {
+        return std::nullopt; // damaged files count as "no best"
+    }
     return r;
 }
 
@@ -35,9 +39,13 @@ QVector<StoredReplay> listAll() {
     const QDir dir(directory());
     for (const QFileInfo& fi : dir.entryInfoList({"*.apxr"}, QDir::Files)) {
         QFile f(fi.absoluteFilePath());
-        if (!f.open(QIODevice::ReadOnly) || f.size() > 8 * 1024 * 1024) continue;
+        if (!f.open(QIODevice::ReadOnly) || f.size() > 8 * 1024 * 1024) {
+            continue;
+        }
         Replay r;
-        if (!Replay::fromBytes(f.readAll(), r) || !r.isValid()) continue;
+        if (!Replay::fromBytes(f.readAll(), r) || !r.isValid()) {
+            continue;
+        }
         out.append({fi.absoluteFilePath(), r});
     }
     std::sort(out.begin(), out.end(), [](const StoredReplay& a, const StoredReplay& b) { return a.replay.finishTime < b.replay.finishTime; });
@@ -45,15 +53,25 @@ QVector<StoredReplay> listAll() {
 }
 
 bool saveIfBest(const Replay& r, double* previousBest) {
-    if (previousBest) *previousBest = 0.0;
-    if (!r.isValid() || r.finishTime <= 0.0) return false;
+    if (previousBest) {
+        *previousBest = 0.0;
+    }
+    if (!r.isValid() || r.finishTime <= 0.0) {
+        return false;
+    }
     const std::optional<Replay> old = loadBest(r.setup);
     if (old) {
-        if (previousBest) *previousBest = old->finishTime;
-        if (r.finishTime >= old->finishTime) return false;
+        if (previousBest) {
+            *previousBest = old->finishTime;
+        }
+        if (r.finishTime >= old->finishTime) {
+            return false;
+        }
     }
     QSaveFile out(fileFor(r.setup)); // writes to a temporary file and renames, so a crash cannot leave half a replay
-    if (!out.open(QIODevice::WriteOnly)) return false;
+    if (!out.open(QIODevice::WriteOnly)) {
+        return false;
+    }
     out.write(r.toBytes());
     return out.commit();
 }

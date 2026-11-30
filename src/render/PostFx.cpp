@@ -35,7 +35,9 @@ struct RenderableSprite {
 // ---------------------------------------------------------------------------
 void RasterRenderer::renderPostFX(QPainter& p, const GameEngine& engine, int w, int h) {
     APEX_PROFILE(PostFx);
-    if (w <= 0 || h <= 0) return;
+    if (w <= 0 || h <= 0) {
+        return;
+    }
     TimeOfDay tod = engine.getTimeOfDay();
     TrackTheme theme = engine.getCurrentTheme();
     qint64 key = ((qint64)w << 32) | ((qint64)h << 8) | ((qint64)tod << 4) | (qint64)theme;

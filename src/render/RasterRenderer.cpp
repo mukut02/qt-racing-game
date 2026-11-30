@@ -125,8 +125,12 @@ void RasterRenderer::renderWorld(QPainter& painter, const GameEngine& engine, in
             renderNightHeadlights(painter, engine, screenWidth, screenHeight);
         }
 
-        if (!m_hud.reducedMotion) renderSpeedStreaks(painter, engine, screenWidth, screenHeight);
-        if (!m_hud.reducedMotion && m_hud.kerbFlash > 0.0) renderKerbStreaks(painter, screenWidth, screenHeight);
+        if (!m_hud.reducedMotion) {
+            renderSpeedStreaks(painter, engine, screenWidth, screenHeight);
+        }
+        if (!m_hud.reducedMotion && m_hud.kerbFlash > 0.0) {
+            renderKerbStreaks(painter, screenWidth, screenHeight);
+        }
 
         painter.restore(); // Restore frame for interior cockpit
 
@@ -138,7 +142,9 @@ void RasterRenderer::renderWorld(QPainter& painter, const GameEngine& engine, in
                 m_mirrorsInitialized = true;
             }
             renderThirdPersonPlayerCar(painter, engine, screenWidth, screenHeight);
-            if (!m_rig.active) renderThirdPersonHUD(painter, engine, screenWidth, screenHeight);
+            if (!m_rig.active) {
+                renderThirdPersonHUD(painter, engine, screenWidth, screenHeight);
+            }
         } else {
             // Side window glass tint & diagonal reflection highlights
             painter.drawImage(QRect(0, 0, screenWidth, screenHeight), RasterAssets::instance().getSideGlassOverlay());
@@ -171,7 +177,9 @@ void RasterRenderer::renderWorld(QPainter& painter, const GameEngine& engine, in
             renderAnimatedWipers(painter, engine, screenWidth, screenHeight, rollOffset, pitchOffset);
 
             // Windshield Holographic Head-Up Display (HUD)
-            if (!m_hud.hideHud && m_hud.windshieldHud) renderWindshieldHolographicHUD(painter, engine, screenWidth, screenHeight, rollOffset, pitchOffset);
+            if (!m_hud.hideHud && m_hud.windshieldHud) {
+                renderWindshieldHolographicHUD(painter, engine, screenWidth, screenHeight, rollOffset, pitchOffset);
+            }
 
             renderSteeringWheel(painter, engine, screenWidth, screenHeight);
         }
@@ -179,7 +187,9 @@ void RasterRenderer::renderWorld(QPainter& painter, const GameEngine& engine, in
         renderSportPedals(painter, engine, screenWidth, screenHeight);
     }
 
-    if (m_hud.postFx) renderPostFX(painter, engine, screenWidth, screenHeight);
+    if (m_hud.postFx) {
+        renderPostFX(painter, engine, screenWidth, screenHeight);
+    }
 }
 
 // CRT lines and the HUD: always drawn at full window resolution so text and instruments stay sharp.
@@ -194,7 +204,9 @@ void RasterRenderer::renderOverlay(QPainter& painter, const GameEngine& engine, 
         painter.restore();
     }
 
-    if (m_hud.hideHud) return;
+    if (m_hud.hideHud) {
+        return;
+    }
     // Enable high-quality anti-aliasing specifically for HUD text and instruments
     painter.setRenderHint(QPainter::Antialiasing, true);
     const qreal hs = qBound(0.75, m_hud.hudScale, 1.5);
@@ -202,11 +214,15 @@ void RasterRenderer::renderOverlay(QPainter& painter, const GameEngine& engine, 
         painter.save();
         painter.scale(hs, hs); // lay the HUD out in a smaller or larger virtual screen so right-aligned parts stay on screen
         renderHUD(painter, engine, qRound(screenWidth / hs), qRound(screenHeight / hs));
-        if (m_hud.bannerQueue) renderAnnouncements(painter, qRound(screenWidth / hs), qRound(screenHeight / hs));
+        if (m_hud.bannerQueue) {
+            renderAnnouncements(painter, qRound(screenWidth / hs), qRound(screenHeight / hs));
+        }
         painter.restore();
     } else {
         renderHUD(painter, engine, screenWidth, screenHeight);
-        if (m_hud.bannerQueue) renderAnnouncements(painter, screenWidth, screenHeight);
+        if (m_hud.bannerQueue) {
+            renderAnnouncements(painter, screenWidth, screenHeight);
+        }
     }
 }
 
@@ -214,7 +230,9 @@ void RasterRenderer::renderOverlay(QPainter& painter, const GameEngine& engine, 
 const QImage& RasterRenderer::glowSprite(const QColor& c, int radius) const {
     const quint64 key = (quint64(c.rgba()) << 16) | quint64(radius);
     auto it = m_glowCache.find(key);
-    if (it != m_glowCache.end()) return it.value();
+    if (it != m_glowCache.end()) {
+        return it.value();
+    }
     QImage img(radius * 2, radius * 2, QImage::Format_ARGB32_Premultiplied);
     img.fill(Qt::transparent);
     QPainter g(&img);
@@ -234,7 +252,9 @@ const QImage& RasterRenderer::glowSprite(const QColor& c, int radius) const {
 }
 
 void RasterRenderer::drawGlow(QPainter& p, const QPointF& centre, const QColor& c, int radius, qreal strength, bool additive) const {
-    if (radius < 2 || strength <= 0.0) return;
+    if (radius < 2 || strength <= 0.0) {
+        return;
+    }
     p.save();
     // Additive light for dark scenes; ordinary blending when the background is already bright (adding would clip to white)
     p.setCompositionMode(additive ? QPainter::CompositionMode_Plus : QPainter::CompositionMode_SourceOver);

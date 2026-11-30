@@ -24,7 +24,9 @@ qreal ReplayViewer::nextSpeed(qreal current, int dir) {
     static const qreal steps[] = {0.25, 0.5, 1.0, 2.0, 4.0};
     int idx = 2;
     for (int i = 0; i < 5; ++i) {
-        if (qAbs(steps[i] - current) < 1e-6) idx = i;
+        if (qAbs(steps[i] - current) < 1e-6) {
+            idx = i;
+        }
     }
     return steps[qBound(0, idx + (dir > 0 ? 1 : -1), 4)];
 }
@@ -46,7 +48,9 @@ QString ReplayViewer::describe(const Replay& r) {
 void ReplayViewer::open(GameEngine& e, const Replay* last) {
     m_entries.clear();
     m_exit = false;
-    if (last && last->isValid()) m_entries.append({QStringLiteral("LAST RACE  ") + last->describe(), describe(*last), *last});
+    if (last && last->isValid()) {
+        m_entries.append({QStringLiteral("LAST RACE  ") + last->describe(), describe(*last), *last});
+    }
     for (const ReplayStore::StoredReplay& s : ReplayStore::listAll()) {
         m_entries.append({QStringLiteral("BEST RUN  ") + s.replay.describe(), describe(s.replay), s.replay});
     }
@@ -59,13 +63,17 @@ void ReplayViewer::open(GameEngine& e, const Replay* last) {
 }
 
 void ReplayViewer::close(GameEngine& e) {
-    if (m_phase == Phase::Watching) stopWatching(e);
+    if (m_phase == Phase::Watching) {
+        stopWatching(e);
+    }
     m_phase = Phase::Closed;
     m_exit = false;
 }
 
 void ReplayViewer::startWatching(GameEngine& e, int index) {
-    if (index < 0 || index >= m_entries.size()) return;
+    if (index < 0 || index >= m_entries.size()) {
+        return;
+    }
     if (!m_backup.valid) {
         m_backup.valid = true;
         m_backup.theme = e.getCurrentTheme();
@@ -88,7 +96,9 @@ void ReplayViewer::startWatching(GameEngine& e, int index) {
 }
 
 void ReplayViewer::stopWatching(GameEngine& e) {
-    if (m_playback) m_playback->stop(e);
+    if (m_playback) {
+        m_playback->stop(e);
+    }
     m_playback.reset();
     m_replay.reset();
     restoreSetup(e);
@@ -96,7 +106,9 @@ void ReplayViewer::stopWatching(GameEngine& e) {
 }
 
 void ReplayViewer::restoreSetup(GameEngine& e) {
-    if (!m_backup.valid) return;
+    if (!m_backup.valid) {
+        return;
+    }
     e.setTrackTheme(m_backup.theme);
     e.setTimeOfDay(m_backup.timeOfDay);
     e.setWeather(m_backup.weather);
@@ -117,7 +129,9 @@ void ReplayViewer::applyCamera(GameEngine& e) const {
 }
 
 bool ReplayViewer::handleKey(int key, GameEngine& e) {
-    if (m_phase == Phase::Closed) return false;
+    if (m_phase == Phase::Closed) {
+        return false;
+    }
     if (m_phase == Phase::Browsing) {
         switch (key) {
             case Qt::Key_Up: m_selected = qMax(0, m_selected - 1); return true;
@@ -133,9 +147,14 @@ bool ReplayViewer::handleKey(int key, GameEngine& e) {
     switch (key) {
         case Qt::Key_Space:
         case Qt::Key_P:
-            if (pb.playing()) pb.pause();
-            else if (pb.finished()) { pb.seek(e, 0.0); pb.play(); }
-            else pb.play();
+            if (pb.playing()) {
+                pb.pause();
+            } else if (pb.finished()) {
+                pb.seek(e, 0.0);
+                pb.play();
+            } else {
+                pb.play();
+            }
             return true;
         case Qt::Key_Left: pb.seek(e, pb.progress() - kSeekSeconds / qMax(1.0, pb.durationSeconds())); return true;
         case Qt::Key_Right: pb.seek(e, pb.progress() + kSeekSeconds / qMax(1.0, pb.durationSeconds())); return true;
@@ -159,12 +178,16 @@ bool ReplayViewer::handleKey(int key, GameEngine& e) {
 }
 
 void ReplayViewer::update(GameEngine& e, qreal realDt) {
-    if (m_phase == Phase::Watching && m_playback) m_playback->advance(e, realDt);
+    if (m_phase == Phase::Watching && m_playback) {
+        m_playback->advance(e, realDt);
+    }
 }
 
 RasterRenderer::CameraRig ReplayViewer::cameraRig(const GameEngine& e) const {
     RasterRenderer::CameraRig rig;
-    if (m_phase != Phase::Watching || m_camera != Camera::Tv) return rig;
+    if (m_phase != Phase::Watching || m_camera != Camera::Tv) {
+        return rig;
+    }
     // A fixed camera: it stays at one point on the road while the car passes and drives away, then cuts to a new point
     // just behind the car. Alternating sides and heights keep the cuts from looking the same.
     const qreal z = e.getRenderPlayer().worldZ;
@@ -180,7 +203,9 @@ RasterRenderer::CameraRig ReplayViewer::cameraRig(const GameEngine& e) const {
 
 void ReplayViewer::paint(QPainter& p, const QRect& area, const GameEngine& e) const {
     Q_UNUSED(e);
-    if (m_phase == Phase::Closed) return;
+    if (m_phase == Phase::Closed) {
+        return;
+    }
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
     const int w = area.width(), h = area.height();

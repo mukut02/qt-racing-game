@@ -160,7 +160,9 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
         // Nitro roar: a hiss with a low rising-and-falling rumble under it, only while it burns.
         if (m_nitro.load()) {
             m_nitroPhase += (2.0 * M_PI * (110.0 + 30.0 * qSin(m_nitroPhase * 0.01))) / sampleRate;
-            if (m_nitroPhase > 2.0 * M_PI * 100.0) m_nitroPhase -= 2.0 * M_PI * 100.0;
+            if (m_nitroPhase > 2.0 * M_PI * 100.0) {
+                m_nitroPhase -= 2.0 * M_PI * 100.0;
+            }
             sfxBus += ((m_rng.generate() % 1000) / 1000.0 - 0.5) * 0.20 + qSin(m_nitroPhase) * 0.10;
         }
 
@@ -473,7 +475,9 @@ void AudioSynthesizer::applyMixer() {
 }
 
 void AudioSynthesizer::setNitro(bool on) {
-    if (m_generator) m_generator->setNitro(on);
+    if (m_generator) {
+        m_generator->setNitro(on);
+    }
 }
 
 void AudioSynthesizer::setSurface(qreal slip, bool kerb) {
