@@ -114,6 +114,8 @@ Pictures looked at (not automated judgement): replay bar, qualifying card, tunin
 
 After the owner's play-test: Settings > Gameplay > RACING LINE GUIDES (saved as `gameplay/racingLine`, default on) added on `plan/hill-physics`; it builds with no warnings and the fast ctest passes 50 of 50. The toggle itself has no test and was not clicked by hand.
 
+Checked by reading the code, no build needed: "AR GAP" is the developer-HUD name (`--dev`) of the same switch as RACING LINE GUIDES (`arGuidesEnabled`, key F or 3). It is not a separate setting, so turning it off hiding the green and yellow markers is intended. No code change.
+
 **Nobody has checked yet**
 - Playing by hand: the overtake chime, the drift squeal, the drift smoke and score meter, the TV replay camera's cuts, the render-scale presets on a real screen, the new HUD in motion.
 - The rolling start (pace lap) and the chase-view livery colours were built and committed but have no test of their own.
