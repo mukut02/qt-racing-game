@@ -71,7 +71,7 @@ public:
     // Seconds the client keeps trying to resume a dropped seat. The server holds it for 15 s; stop a little before.
     static constexpr int kResumeWindowSeconds = 14;
     static constexpr int kResumeRetryMs = 800;
-    static constexpr int kProtocolVersion = 1;
+    static constexpr int kProtocolVersion = 2; // must equal NetworkManager.h and the server (checked in the .cpp)
 
     explicit ServerRoomClient(QObject* parent = nullptr);
     ~ServerRoomClient() override;

@@ -1,4 +1,5 @@
 #include "ServerRoomClient.h"
+#include "NetworkManager.h"
 
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -64,6 +65,8 @@ void ServerRoomClient::resetRoom() {
     m_readyDeadlineMs = 0;
     m_resumeToken.clear();
 }
+
+static_assert(ServerRoomClient::kProtocolVersion == ::kProtocolVersion, "server rooms and LAN must speak the same protocol version");
 
 // ---- opening lines -------------------------------------------------------------------------------------------------
 void ServerRoomClient::hostRoom(const QString& roomId, const QString& password, const QString& playerName, int car, int theme, int timeOfDay,

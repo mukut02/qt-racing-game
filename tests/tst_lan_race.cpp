@@ -47,6 +47,12 @@ private slots:
         GameEngine& e = w.getEngine();
         const PlayerCar& me = e.getPlayer();
         NetworkManager& net = NetworkManager::instance();
+        // APEX_LAN_RELAY=host:port: both sides go through the relay server, as two players on different networks do.
+        const QString relay = qEnvironmentVariable("APEX_LAN_RELAY");
+        if (!relay.isEmpty()) {
+            net.setRelayServerEndpoint(relay);
+            QTRY_VERIFY_WITH_TIMEOUT(net.isRelayConnected(), 10000);
+        }
         e.setSelectedCar(hosting ? kHostCar : kJoinCar);
         net.notifyCarChange(me.selectedCar);
 
