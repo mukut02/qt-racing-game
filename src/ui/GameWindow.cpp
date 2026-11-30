@@ -1,4 +1,5 @@
 #include "GameWindow.h"
+#include "RankedOnline.h"
 #include "ReplayStore.h"
 #include <QSettings>
 #include <QCoreApplication>
@@ -38,6 +39,7 @@ GameWindow::GameWindow(QWidget* parent)
         const int savedWeather = QSettings().value("game/weather", 0).toInt();
         if (savedWeather > 0 && savedWeather < kWeatherCount) m_engine.setWeather(static_cast<Weather>(savedWeather));
     }
+    m_ranked = new RankedOnline(*this);
     m_hudScale = QSettings().value("access/hudScale", 1.0).toDouble();
     m_highContrast = QSettings().value("access/highContrast", false).toBool();
     m_colorBlind = QSettings().value("access/colorBlind", false).toBool();
@@ -273,6 +275,7 @@ void GameWindow::onGameLoop() {
         net.sendTelemetry(m_engine.getPlayer());
     }
 
+    if (m_ranked && m_ranked->raceActive()) m_ranked->update(rawDt); // the server holds the start; remote cars and telemetry
     updateCeremonyClock(rawDt);
     if (activeGameplay) {
         if (m_engine.isPaused() || m_flybyActive) {
@@ -418,6 +421,7 @@ void GameWindow::paintEvent(QPaintEvent* event) {
     if (m_pauseOpen) {
         renderPauseOverlay(painter);
     }
+    if (m_ranked) m_ranked->paintOverlay(painter, rect()); // countdown, reconnect notice and the server result card
 
     // Render Main Menu & Difficulty Overlay with smooth cubic fade opacity
     if (m_showMainMenu || m_menuOpacity > 0.005) {

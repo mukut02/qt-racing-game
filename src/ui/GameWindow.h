@@ -20,8 +20,11 @@
 #include <QRect>
 #include <functional>
 
+class RankedOnline;
+class RankedOnline;
 class GameWindow : public QWidget {
     Q_OBJECT
+    friend class RankedOnline;
 public:
     explicit GameWindow(QWidget* parent = nullptr);
     ~GameWindow() override {
@@ -80,6 +83,7 @@ private:
 
     GameEngine m_engine;
     RasterRenderer m_renderer;
+    RankedOnline* m_ranked = nullptr; // ranked online races on the multiplayer server (plans M4 to M8)
     AudioSynthesizer m_audio;
 
     QTimer m_loopTimer;
@@ -290,6 +294,7 @@ public:
     void checkSplitCrossing(qreal z0, qreal z1, qreal t0);
     void renderCeremonyOverlays(QPainter& p);
 public:
+    RankedOnline* rankedOnline() const { return m_ranked; }
     qreal timeScale() const { return m_timeScale; }
     // The engine's event hook (plan E7, G7): audio and game feel react here. Public so tests can send events.
     void onEngineEvent(const EngineEvent& ev);

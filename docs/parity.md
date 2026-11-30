@@ -49,7 +49,7 @@ Time of day (`tod`) is an integer. The server accepts 0 to 31.
 | Chat | `CHAT` (`sender`, `text`) | `WS_CHAT` (`id`, `name`, `text`) | 200 characters, control characters removed |
 | Room list | not sent | `WS_ROOM_LIST` (`roomId`, `name`, `players`, `max`, `spectators`, `track`, `locked`, `region`) | Public counts only |
 
-Desktop lines the bridge writes: WELCOME, PEER_JOINED, PEER_LEFT, READY, CAR_SYNC, TRACK_SYNC, COUNTDOWN_START, TELEM, CHAT, AUTH_FAILED, RACE_RESULT, FINISH.
+Desktop lines the bridge writes: WELCOME, PEER_JOINED, PEER_LEFT, READY, CAR_SYNC, TRACK_SYNC, COUNTDOWN_START, TELEM, CHAT, AUTH_FAILED, RACE_RESULT, FINISH, and, for desktop hosts and reconnects (plans M4 to M8), HOST_OK, RESUMED, RESUME_FAILED, PEER_STATE, HOST_CHANGED, READY_CHECK, RACE_REFUSED, KICKED, PONG, NOTICE, CHAT_REJECTED.
 
 Desktop clients that join a browser room are served by the bridge (`serve_desktop_in_ws_room`). They speak the
 desktop lines, and the room sends them the translated messages. A desktop client cannot host a browser room.

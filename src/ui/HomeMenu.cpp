@@ -1,4 +1,5 @@
 #include "GameWindow.h"
+#include "RankedOnline.h"
 #include <QCoreApplication>
 #include <QFont>
 #include <QPainter>
@@ -48,6 +49,10 @@ void GameWindow::openHome() {
         modeBtn->label = "MODE: " + m_engine.rules().name();
         update();
     };
+    home->add<UiButton>("RANKED ONLINE", [this] {
+        if (m_ranked) m_ranked->open();
+        update();
+    });
     auto* weatherBtn = home->add<UiButton>(QString("WEATHER: ") + weatherName(m_engine.weather()));
     weatherBtn->onActivate = [this, weatherBtn] {
         cycleWeather();

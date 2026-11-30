@@ -1,4 +1,5 @@
 #include "GameWindow.h"
+#include "RankedOnline.h"
 #include <QSettings>
 #include "FxRandom.h"
 #include <QPainter>
@@ -51,6 +52,10 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
         return;
     }
     if (m_net.failed && handleNetCallKey(event->key())) { // Retry / Back on a failed join (plan G12)
+        update();
+        return;
+    }
+    if (m_ranked && m_ranked->overlayActive() && !event->isAutoRepeat() && m_ranked->handleKey(event->key())) { // ranked race: Esc and the result card
         update();
         return;
     }

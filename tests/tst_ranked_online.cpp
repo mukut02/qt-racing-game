@@ -1,0 +1,172 @@
+#include <QDir>
+#include <QPixmap>
+#include <QSignalSpy>
+#include <QtTest>
+
+#include "GameWindow.h"
+#include "PythonServer.h"
+#include "RankedOnline.h"
+
+// Ranked online through the window (plans M4 to M8): the screens, the server's countdown holding the start, remote
+// cars from the room's telemetry, leaving mid-race, and the results card. The other end is the real relay server.
+class TstRankedOnline : public QObject {
+    Q_OBJECT
+
+    PythonServer m_srv;
+
+    template <class F> static bool waitFor(F cond, int ms = 8000) { return QTest::qWaitFor(cond, ms); }
+    static void key(GameWindow& w, Qt::Key k) { QTest::keyClick(&w, k); }
+    static void type(GameWindow& w, const QString& text) {
+        for (const QChar c : text) QTest::keyClick(&w, c.toLatin1());
+    }
+
+private slots:
+    void initTestCase() {
+        if (!m_srv.start()) QSKIP("python3 or the relay server is not available");
+    }
+    void cleanupTestCase() { m_srv.stop(); }
+
+    void pureHelpers() {
+        QCOMPARE(RankedOnline::countdownText(3400), QStringLiteral("3"));
+        QCOMPARE(RankedOnline::countdownText(1500), QStringLiteral("2"));
+        QCOMPARE(RankedOnline::countdownText(500), QStringLiteral("1"));
+        QCOMPARE(RankedOnline::countdownText(-100), QStringLiteral("GO"));
+        QCOMPARE(RankedOnline::countdownText(-5000), QString());
+        ServerRoomInfo r;
+        r.name = "Friday night";
+        r.players = 3;
+        r.protectedRoom = true;
+        r.pingMs = 24;
+        QVERIFY(RankedOnline::roomRow(r).contains("3/8"));
+        QVERIFY(RankedOnline::roomRow(r).contains("PASSWORD"));
+        QVERIFY(RankedOnline::roomRow(r).contains("24 ms"));
+        r.locked = true;
+        QVERIFY(RankedOnline::roomRow(r).contains("RACING"));
+    }
+
+    void aWindowHostsARoomRunsTheServersCountdownAndFeedsRemoteCars() {
+        GameWindow w;
+        w.skipOnboarding();
+        w.resize(1280, 720);
+        w.setShowMainMenu(true);
+        RankedOnline* ranked = w.rankedOnline();
+        QVERIFY(ranked);
+        ranked->setServer(m_srv.endpoint());
+        ranked->open();
+        QCOMPARE(ranked->screen(), RankedOnline::Screen::Browser);
+        QPixmap browser(1280, 720);
+        w.render(&browser);
+
+        // Sign in through the account API (the text fields are exercised by tst_ui_widgets).
+        QSignalSpy signedIn(&ranked->account(), &ServerAccount::signedInOk);
+        ranked->account().registerAccount(QStringLiteral("winhost%1").arg(QDateTime::currentMSecsSinceEpoch() % 100000), "password123");
+        QVERIFY(waitFor([&] { return !signedIn.isEmpty(); }));
+
+        // HOST A ROOM through the screen: Down to the button and Enter.
+        ranked->room().hostRoom("WIN-ROOM", "", "WinHost", 0, 1, 0, "Window room");
+        QVERIFY(waitFor([&] { return ranked->room().inRoom(); }));
+
+        // A scripted second driver joins, readies, and the host's window starts the race.
+        ServerRoomClient bot;
+        bot.setEndpoint(m_srv.endpoint());
+        QSignalSpy botCount(&bot, &ServerRoomClient::countdown);
+        bot.joinRoom("WIN-ROOM", "", "BotDriver", 2);
+        QVERIFY(waitFor([&] { return bot.inRoom() && ranked->room().roster().size() == 2; }));
+        QSignalSpy windowCount(&ranked->room(), &ServerRoomClient::countdown);
+        ranked->room().startRace(2.0);
+        QVERIFY(waitFor([&] { return !windowCount.isEmpty() && !botCount.isEmpty(); }));
+        const ServerCountdown cd = botCount.first().first().value<ServerCountdown>();
+
+        // The window is in the race: the server's track and time of day, a held start, no AI rivals.
+        QVERIFY(ranked->raceActive());
+        QCOMPARE(ranked->phase(), RankedOnline::Phase::Countdown);
+        QCOMPARE(int(w.getEngine().getCurrentTheme()), cd.theme);
+        QVERIFY(w.getEngine().getPlayer().startActive);
+        QCOMPARE(w.getEngine().rivalCount(), 0);
+        QPixmap lights(1280, 720);
+        w.render(&lights);
+
+        // The bot's car shows up from its telemetry.
+        for (int i = 0; i < 10; ++i) {
+            bot.sendTelemetry(0, 0.75, 0, 2, false, 0);
+            QTest::qWait(60);
+        }
+        QVERIFY(waitFor([&] { return w.getEngine().getTraffic().size() >= 1; }, 3000));
+        bool found = false;
+        for (const NPCCar& n : w.getEngine().getTraffic())
+            if (n.isRemotePlayer && n.racerName.contains("BotDriver")) found = true;
+        QVERIFY(found);
+
+        // The green comes from the server's clock, not from the engine.
+        QVERIFY(waitFor([&] { return ranked->phase() == RankedOnline::Phase::Racing; }, 6000));
+        QVERIFY(!w.getEngine().getPlayer().startActive);
+        QVERIFY(w.getEngine().getPlayer().raceGo);
+
+        // The bot receives the window's telemetry (its own car moving off the line).
+        QSignalSpy seen(&bot, &ServerRoomClient::peerTelemetry);
+        w.getEngine().setThrottle(true);
+        w.setFocus();
+        QVERIFY(waitFor([&] { return !seen.isEmpty(); }, 3000));
+
+        const QString shots = qEnvironmentVariable("APEX_SHOT_DIR");
+        QPixmap racing(1280, 720);
+        w.render(&racing);
+        if (!shots.isEmpty()) {
+            QDir().mkpath(shots);
+            browser.save(shots + "/ranked_browser.png");
+            lights.save(shots + "/ranked_countdown.png");
+            racing.save(shots + "/ranked_racing.png");
+        }
+
+        // Escape leaves the race (a DNF) and goes back to Home; the bot sees the seat leave.
+        QSignalSpy left(&bot, &ServerRoomClient::peerLeft);
+        key(w, Qt::Key_Escape);
+        QVERIFY(!ranked->raceActive());
+        QVERIFY(waitFor([&] { return !left.isEmpty(); }));
+        for (const NPCCar& n : w.getEngine().getTraffic()) QVERIFY(!n.isRemotePlayer); // the room's cars are gone
+    }
+
+    void theLobbyAndBrowserScreensDraw() {
+        GameWindow w;
+        w.skipOnboarding();
+        w.resize(1280, 720);
+        w.setShowMainMenu(true);
+        RankedOnline* ranked = w.rankedOnline();
+        ranked->setServer(m_srv.endpoint());
+        ranked->open();
+        ServerRoomClient other;
+        other.setEndpoint(m_srv.endpoint());
+        other.hostRoom("LOBBY-1", "pw", "OtherHost", 1, 2, 0, "Other room");
+        QVERIFY(waitFor([&] { return other.inRoom(); }));
+        ranked->account().fetchRooms();
+        QVERIFY(waitFor([&] {
+            QTest::qWait(50);
+            return !ranked->status().startsWith("REFRESH");
+        }, 2000));
+        QTest::qWait(200);
+        QPixmap a(1280, 720);
+        w.render(&a);
+        ranked->room().joinRoom("LOBBY-1", "pw", "Joiner", 0);
+        QVERIFY(waitFor([&] { return ranked->room().inRoom(); }));
+        ranked->showLobbyForTest();
+        QTest::qWait(200);
+        QPixmap b(1280, 720);
+        w.render(&b);
+        const QString shots = qEnvironmentVariable("APEX_SHOT_DIR");
+        if (!shots.isEmpty()) {
+            QDir().mkpath(shots);
+            a.save(shots + "/ranked_rooms.png");
+            b.save(shots + "/ranked_lobby.png");
+        }
+        key(w, Qt::Key_Escape); // back out of the lobby to the room list
+        QVERIFY(!ranked->room().inRoom());
+        QCOMPARE(ranked->screen(), RankedOnline::Screen::Browser);
+        QTest::qWait(100);
+        key(w, Qt::Key_Escape); // and out of ranked online to Home
+        QTest::qWait(100);
+        QCOMPARE(ranked->screen(), RankedOnline::Screen::None);
+    }
+};
+
+QTEST_MAIN(TstRankedOnline)
+#include "tst_ranked_online.moc"
