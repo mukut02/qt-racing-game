@@ -96,6 +96,9 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
     static const qreal leadNotesTrack2[8] = {349.23, 440.00, 523.25, 587.33, 698.46, 587.33, 523.25, 440.00}; // F major Sunset
     static const qreal leadNotesTrack3[8] = {329.63, 392.00, 493.88, 587.33, 659.25, 587.33, 493.88, 392.00}; // E minor Overdrive
 
+    static const qreal leadNotesMenu[8] = {261.63, 329.63, 392.00, 329.63, 293.66, 349.23, 440.00, 349.23}; // C major, slow and soft
+    static const qreal bassNotesMenu[4] = {65.41, 87.31, 98.00, 73.42};
+
     static const qreal bassNotesTrack0[4] = {73.42, 87.31, 98.00, 110.00};
     static const qreal bassNotesTrack1[4] = {55.00, 65.41, 73.42, 82.41};
     static const qreal bassNotesTrack2[4] = {87.31, 116.54, 130.81, 73.42};
@@ -196,9 +199,10 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
             int chordIdx = (step / 8) % 4;
             int melodyIdx = step % 8;
 
-            int trackIdx = qBound(0, m_musicTrack, 3);
-            qreal bassFreq = (trackIdx == 0) ? bassNotesTrack0[chordIdx] : ((trackIdx == 1) ? bassNotesTrack1[chordIdx] : ((trackIdx == 2) ? bassNotesTrack2[chordIdx] : bassNotesTrack3[chordIdx]));
-            qreal leadFreq = (trackIdx == 0) ? leadNotesTrack0[melodyIdx] : ((trackIdx == 1) ? leadNotesTrack1[melodyIdx] : ((trackIdx == 2) ? leadNotesTrack2[melodyIdx] : leadNotesTrack3[melodyIdx]));
+            int trackIdx = qBound(0, m_musicTrack, musicmath::kMenuTrack);
+            m_duckGain = musicmath::stepDuck(m_duckGain, m_duckTarget.load(), 1.0 / sampleRate);
+            qreal bassFreq = (trackIdx == musicmath::kMenuTrack) ? bassNotesMenu[chordIdx] : (trackIdx == 0) ? bassNotesTrack0[chordIdx] : ((trackIdx == 1) ? bassNotesTrack1[chordIdx] : ((trackIdx == 2) ? bassNotesTrack2[chordIdx] : bassNotesTrack3[chordIdx]));
+            qreal leadFreq = (trackIdx == musicmath::kMenuTrack) ? leadNotesMenu[melodyIdx] : (trackIdx == 0) ? leadNotesTrack0[melodyIdx] : ((trackIdx == 1) ? leadNotesTrack1[melodyIdx] : ((trackIdx == 2) ? leadNotesTrack2[melodyIdx] : leadNotesTrack3[melodyIdx]));
 
             // Pumping 16th-note sawtooth bassline
             m_musicPhaseBass += (2.0 * M_PI * bassFreq) / sampleRate;
@@ -230,7 +234,7 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
             qreal hihat = ((m_rng.generate() % 1000) / 1000.0 - 0.5) * qMax(0.0, 1.0 - stepProgress * 5.0) * 0.12;
             curHihatEnergy += qAbs(hihat);
 
-            qreal musicSample = (bassSample + leadSample + kickSample + hihat) * m_musicVolume;
+            qreal musicSample = (bassSample + leadSample + kickSample + hihat) * m_musicVolume * m_duckGain;
             musicBus += musicSample;
             m_musicSampleCount++;
         }
@@ -455,9 +459,10 @@ void AudioSynthesizer::setHorn(bool active) {
     }
 }
 
-void AudioSynthesizer::updateMusic(int track, bool playing, qreal volume) {
+void AudioSynthesizer::updateMusic(int track, bool playing, qreal volume, bool raceLive, bool duck) {
     if (m_generator) {
-        m_generator->setMusic(track, playing, volume);
+        m_generator->setMusic(musicmath::trackFor(raceLive, track), playing, musicmath::volumeFor(raceLive, volume));
+        m_generator->setMusicDuck(duck && raceLive);
     }
 }
 

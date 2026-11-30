@@ -324,7 +324,7 @@ void GameWindow::onGameLoop() {
 
     // Synchronize procedural synthwave music and 16-band visualizer
     const InfotainmentState& info = m_engine.getInfotainment();
-    m_audio.updateMusic(info.currentTrack, info.isPlaying, info.volume);
+    m_audio.updateMusic(info.currentTrack, info.isPlaying, info.volume, raceLive(), !m_banners.centreText().isEmpty());
     qreal vizLevels[16];
     m_audio.getVisualizer(vizLevels, 16);
     m_engine.setVisualizerLevels(vizLevels, 16);

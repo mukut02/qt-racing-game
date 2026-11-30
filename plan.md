@@ -881,7 +881,7 @@ docs/
 ### AU5 Music
 **Depends on:** AU2  **Size:** S
 - [x] **❓DECIDE:** procedural music from the synth, or CC0 or licensed tracks *(Plan default: procedural. It is what the game already plays.)* (check the license and add it to `THIRD_PARTY_NOTICES.md`).
-- [ ] Separate menu and race music, with ducking under announcements.
+- [x] Separate menu and race music, with ducking under announcements. *(2026-11-30: the menu plays its own calm loop (track 4, 70% volume); a race plays the radio track the player chose; music falls to 35% in 0.12 s while a centre banner shows and returns in 0.6 s. `src/audio/MusicMath.h`, `tst_music_math`. Not heard by ear.)*
 
 ---
 

@@ -9,6 +9,7 @@
 #include <QByteArray>
 #include <atomic>
 #include "GameData.h"
+#include "MusicMath.h"
 #include <QRandomGenerator>
 
 // A nearby rival heard through the speakers: pan -1 (left) to +1 (right), gain 0..1, pitch scale (Doppler).
@@ -40,6 +41,7 @@ public:
     void playBeep(qreal freq, qreal seconds);
     void setHorn(bool active);
     void setMusic(int track, bool playing, qreal volume);
+    void setMusicDuck(bool duck) { m_duckTarget = duck; } // an announcement is on screen: lower the music
     void getVisualizer(qreal* levels, int count);
     // Mixer buses (0..1 each). Set from the GUI thread; the audio thread only reads them.
     void setEngineVoice(const EngineSound& v);
@@ -87,6 +89,8 @@ private:
     qreal m_musicPhaseKick = 0;
     qint64 m_musicSampleCount = 0;
     qreal m_visualizer[16] = {0};
+    std::atomic<bool> m_duckTarget{false};
+    qreal m_duckGain = 1.0; // audio thread only
 };
 
 struct MixerSettings {
@@ -122,7 +126,8 @@ public:
     void playCrash();
     void playBeep(qreal freq, qreal seconds);
     void setHorn(bool active);
-    void updateMusic(int track, bool playing, qreal volume);
+    // raceLive picks the radio track, anything else the menu loop; duck lowers the music under an announcement (plan AU5).
+    void updateMusic(int track, bool playing, qreal volume, bool raceLive = true, bool duck = false);
     void getVisualizer(qreal* levels, int count);
 
 private:
