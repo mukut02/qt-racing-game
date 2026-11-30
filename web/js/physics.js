@@ -11,9 +11,20 @@ export const TUNING = Object.freeze({
   kSimDt: 1 / 120,
   kDriftMinSlipRad: 0.12,
   // Steering (src/engine/Tuning.h): the nose turns first, then the car goes where it points
-  kMaxYawRad: 0.14,
-  kYawTurnInPerS: 16.0,
-  kYawStraightenPerS: 32.0,
+  kSteerSlowKmh: 60.0,
+  kSteerFastKmh: 220.0,
+  kYawSlowRad: 0.17,
+  kYawFastRad: 0.10,
+  kYawTurnInSlowPerS: 16.0,
+  kYawTurnInFastPerS: 12.0,
+  kYawStraightenSlowPerS: 32.0,
+  kYawStraightenFastPerS: 40.0,
+  kCalmFromKmh: 120.0,
+  kCalmToKmh: 250.0,
+  kCalmAmount: 0.18,
+  kLateralRise: 1.35,
+  kLateralMax: 1.05,
+  kCurvePush: 0.26,
   kRollingKmh: 45.0,
   kGripSlipDamping: 4.5,
   // Airborne hills (src/engine/Tuning.h)
@@ -31,6 +42,11 @@ export const NITRO = Object.freeze({
 });
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+// A value that goes from `slow` to `fast` with speed (mirrors tuning::steerBySpeed).
+function steerBySpeed(kmh, slow, fast) {
+  return slow + (fast - slow) * clamp((kmh - TUNING.kSteerSlowKmh) / (TUNING.kSteerFastKmh - TUNING.kSteerSlowKmh), 0.0, 1.0);
+}
 
 export function createState() {
   return { worldZ: 0, x: 0, speed: 0, steerAngle: 0, heading: 0, steerKey: 0, slipAngle: 0, isHandbraking: false, isOffroad: false,
@@ -70,14 +86,18 @@ export function step(s, input, track, params, dt = TUNING.kSimDt) {
   const steerInterp = steerTarget === 0 ? 22.0 : 20.0 * steerSpeedFactor;
   s.steerAngle += (steerTarget - s.steerAngle) * steerInterp * dt;
   const shaped = steerTarget * (0.40 + 0.60 * Math.abs(steerTarget)); // the heading follows the input, one delay only
-  const yawTarget = shaped * TUNING.kMaxYawRad;
+  const kmh = Math.abs(s.speed); // speed-sensitive, as GameEngine::applySteering
+  const yawMax = steerBySpeed(kmh, TUNING.kYawSlowRad, TUNING.kYawFastRad);
+  const yawTarget = shaped * yawMax;
   const straightening = Math.abs(yawTarget) < Math.abs(s.heading) || yawTarget * s.heading < 0.0;
-  const yawRate = straightening ? TUNING.kYawStraightenPerS : TUNING.kYawTurnInPerS;
+  const yawRate = straightening ? steerBySpeed(kmh, TUNING.kYawStraightenSlowPerS, TUNING.kYawStraightenFastPerS)
+    : steerBySpeed(kmh, TUNING.kYawTurnInSlowPerS, TUNING.kYawTurnInFastPerS);
   s.heading += (yawTarget - s.heading) * Math.min(1.0, yawRate * dt);
   const veff = Math.max(TUNING.kRollingKmh, Math.abs(s.speed));
   const rolling = Math.min(1.0, Math.abs(s.speed) / TUNING.kRollingKmh);
-  const lateralGain = Math.min(2.7 * veff / (veff + 40.0), 2.25) * rolling;
-  let lateral = s.heading / TUNING.kMaxYawRad * params.gripMultiplier * lateralGain * dt;
+  const calm = 1.0 - TUNING.kCalmAmount * clamp((kmh - TUNING.kCalmFromKmh) / (TUNING.kCalmToKmh - TUNING.kCalmFromKmh), 0.0, 1.0);
+  const lateralGain = Math.min(TUNING.kLateralRise * veff / (veff + 40.0), TUNING.kLateralMax) * rolling * calm;
+  let lateral = s.heading / yawMax * params.gripMultiplier * lateralGain * dt;
   if (s.airborne) lateral *= 0.35; // almost no steering with the wheels in the air
   s.x += lateral;
 
@@ -99,7 +119,7 @@ export function step(s, input, track, params, dt = TUNING.kSimDt) {
   // --- applyCurveForce (ADAS off) and the soft road-edge assist
   const cur = track.find(s.worldZ);
   const next = track.find(s.worldZ + track.segLen);
-  s.x -= cur.curve * (s.speed / 300.0) * 0.48 * dt;
+  s.x -= cur.curve * (s.speed / 300.0) * TUNING.kCurvePush * dt;
   if (!s.airborne && Math.abs(s.x) > 0.98) s.x += (s.x > 0 ? -1.0 : 1.0) * 0.6 * dt;
   s.isOffroad = Math.abs(s.x) > 1.02;
 
@@ -132,6 +152,7 @@ export function step(s, input, track, params, dt = TUNING.kSimDt) {
   }
 
   // --- integrateMotion
+  const speedBefore = s.speed;
   s.speed += accel * dt;
   if (input.brake && s.speed < 0) s.speed = Math.max(-45.0, s.speed);
   else {
@@ -141,7 +162,8 @@ export function step(s, input, track, params, dt = TUNING.kSimDt) {
       s.nitroOverCap = true;
       cap = baseCap * (1.0 + NITRO.topSpeedBonus);
     } else if (s.nitroOverCap) { // it stopped: the extra speed falls away instead of being cut off
-      if (s.speed > baseCap) cap = Math.max(baseCap, s.speed - NITRO.bleedKmhPerS * dt);
+      // from the speed before this tick's drive: measured after it, the cap would climb with the engine
+      if (s.speed > baseCap) cap = Math.max(baseCap, speedBefore - NITRO.bleedKmhPerS * dt);
       else s.nitroOverCap = false;
     }
     s.speed = clamp(s.speed, 0.0, cap);

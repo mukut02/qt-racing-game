@@ -66,9 +66,27 @@ constexpr double kStartHoldMinS = 0.2; // random hold after the last light, draw
 constexpr double kStartHoldMaxS = 1.0;
 
 // --- Steering (plan K8): the nose turns first, then the car goes where it points. Mirrored in web/js/physics.js. ---
-constexpr double kMaxYawRad = 0.14;         // heading away from the road direction at full lock
-constexpr double kYawTurnInPerS = 16.0;     // how quickly the nose follows the wheel
-constexpr double kYawStraightenPerS = 32.0; // how quickly it straightens when the wheel comes back
+// Speed sensitivity (plan K9): the first number of each pair applies up to kSteerSlowKmh, the second from kSteerFastKmh
+// up, blended in between.
+constexpr double kSteerSlowKmh = 60.0;
+constexpr double kSteerFastKmh = 220.0;
+constexpr double kYawSlowRad = 0.17;            // heading away from the road direction at full lock, slow ...
+constexpr double kYawFastRad = 0.10;            // ... and fast
+constexpr double kYawTurnInSlowPerS = 16.0;     // how quickly the nose follows the wheel, slow ...
+constexpr double kYawTurnInFastPerS = 12.0;     // ... and fast
+constexpr double kYawStraightenSlowPerS = 32.0; // how quickly it straightens when the wheel comes back, slow ...
+constexpr double kYawStraightenFastPerS = 40.0; // ... and fast (the tyres pull straight harder at speed)
+constexpr double kCalmFromKmh = 120.0;          // above this the sideways rate eases off ...
+constexpr double kCalmToKmh = 250.0;            // ... until, here,
+constexpr double kCalmAmount = 0.18;            // it is this fraction lower
+// Grip (plan K10). The road is 2400 units to each side and 150 km/h covers about 2800 a second, so a fast sideways rate
+// reads as sliding: it is kept low, the camera turns further than the heading, and corners push less.
+constexpr double kLateralRise = 1.35;           // sideways rate = rise * v / (v + 40) ...
+constexpr double kLateralMax = 1.05;            // ... up to this many lane units a second at full lock
+constexpr double kCurvePush = 0.26;             // outward push in a corner with no steering ...
+constexpr double kCurvePushAssist = 0.10;       // ... and with the driving assist on
+constexpr double kViewYawGain = 2.0;            // the camera turns this far for each radian of heading (display only)
+constexpr double kViewYawPerS = 30.0;           // it follows at once, so the turn is seen before the movement (display only)
 constexpr double kRollingKmh = 45.0;        // below this the sideways movement fades to nothing with the speed
 constexpr double kGripSlipDamping = 4.5;    // how quickly a slide dies once the handbrake is released
 
@@ -77,6 +95,12 @@ constexpr double kGravityParticles = 420.0; // downward acceleration of sparks a
 
 // --- Timing ---
 constexpr double kMaxFrameDt = 0.05; // longest frame time, in seconds, that UI animation will use (stalls are clamped)
+
+// A value that goes from `slow` to `fast` with speed (see kSteerSlowKmh and kSteerFastKmh).
+inline double steerBySpeed(double kmh, double slow, double fast) {
+    const double t = (kmh - kSteerSlowKmh) / (kSteerFastKmh - kSteerSlowKmh);
+    return slow + (fast - slow) * (t < 0.0 ? 0.0 : (t > 1.0 ? 1.0 : t));
+}
 
 } // namespace tuning
 

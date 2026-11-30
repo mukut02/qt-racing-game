@@ -73,11 +73,11 @@
     "slipPenalty": 1.2,
     "bleedKmhPerS": 14,
     "rivalStrength": [
-      0,
-      0,
-      0.5
+      0.35,
+      0.7,
+      1.0
     ],
-    "rivalBurstSeconds": 2.0,
-    "rivalFillSeconds": 60
+    "rivalBurstSeconds": 2.5,
+    "rivalFillSeconds": 30
   }
 }

@@ -746,6 +746,8 @@ void GameEngine::update(qreal dt) {
         }
     }
 
+    m_playerZBeforeTick = m_player.worldZ;
+    m_playerXBeforeTick = m_player.x;
     updatePlayerPhysics(dt);
     m_input = heldInput;
     updatePenalties(dt);
@@ -805,6 +807,11 @@ void GameEngine::update(qreal dt) {
         }
     }
     emitFeelCues(dt);
+    // Last: the saved hash must be the state at the end of the tick, which is what Replay::verify compares. Collisions,
+    // knock-back and timers still run after the finish check.
+    if (m_recording && m_player.raceFinished) {
+        finishRecording();
+    }
 }
 
 void GameEngine::emitFeelCues(qreal dt) {
@@ -856,20 +863,25 @@ void GameEngine::applySteering(qreal dt) {
     // The car turns before it moves (plan K8): the steering input (the ramped keys or the analog axis) sets the heading the
     // nose swings toward, and the sideways movement comes from that heading. It does not go through the smoothed
     // steerAngle as well: two delays in a row would keep the car moving after a tap. A soft curve (0.40 + 0.60 * |steer|)
-    // gives finer control near centre. The gain rises with speed but is capped at 2.25 lane-units per second, so the car
+    // gives finer control near centre. The gain rises with speed but is capped (tuning::kLateralMax), so the car
     // stays calm at high speed, and it fades to nothing as the car stops: a standing car cannot move sideways.
     // steerAngle (drift and wheel drawing) is unchanged.
     // Mirrored in web/js/physics.js.
     const qreal shaped = m_player.steerTarget * (0.40 + 0.60 * qAbs(m_player.steerTarget));
-    const qreal yawTarget = shaped * tuning::kMaxYawRad;
+    // Speed-sensitive (plan K9): a slow car swings its nose further and quicker, a fast one stays planted.
+    const qreal kmh = qAbs(m_player.speed);
+    const qreal yawMax = tuning::steerBySpeed(kmh, tuning::kYawSlowRad, tuning::kYawFastRad);
+    const qreal yawTarget = shaped * yawMax;
     const bool straightening = qAbs(yawTarget) < qAbs(m_player.heading) || yawTarget * m_player.heading < 0.0;
-    const qreal yawRate = straightening ? tuning::kYawStraightenPerS : tuning::kYawTurnInPerS;
+    const qreal yawRate = straightening ? tuning::steerBySpeed(kmh, tuning::kYawStraightenSlowPerS, tuning::kYawStraightenFastPerS)
+                                        : tuning::steerBySpeed(kmh, tuning::kYawTurnInSlowPerS, tuning::kYawTurnInFastPerS);
     m_player.heading += (yawTarget - m_player.heading) * qMin(1.0, yawRate * dt);
 
     const qreal veff = qMax(tuning::kRollingKmh, qAbs(m_player.speed));
     const qreal rolling = qMin(1.0, qAbs(m_player.speed) / tuning::kRollingKmh);
-    const qreal lateralGain = qMin(2.7 * veff / (veff + 40.0), 2.25) * rolling;
-    qreal lateralSpeed = m_player.heading / tuning::kMaxYawRad * m_player.gripMultiplier * weatherGrip() * lateralGain * dt;
+    const qreal calm = 1.0 - tuning::kCalmAmount * qBound(0.0, (kmh - tuning::kCalmFromKmh) / (tuning::kCalmToKmh - tuning::kCalmFromKmh), 1.0);
+    const qreal lateralGain = qMin(tuning::kLateralRise * veff / (veff + 40.0), tuning::kLateralMax) * rolling * calm;
+    qreal lateralSpeed = m_player.heading / yawMax * m_player.gripMultiplier * weatherGrip() * lateralGain * dt;
     if (m_player.airborne) {
         lateralSpeed *= 0.35; // almost no steering with the wheels in the air (mirrored in web/js/physics.js)
     }
@@ -886,7 +898,7 @@ void GameEngine::applySteering(qreal dt) {
 
 // Gentle centrifugal curve push so taking corners feels effortless and intuitive.
 void GameEngine::applyCurveForce(const RoadSegment& currentSeg, qreal dt) {
-    qreal adasFactor = m_player.adasEnabled ? 0.18 : 0.48;
+    const qreal adasFactor = m_player.adasEnabled ? tuning::kCurvePushAssist : tuning::kCurvePush;
     qreal curveForce = currentSeg.curve * (m_player.speed / 300.0) * adasFactor * dt;
     m_player.x -= curveForce;
 }
@@ -1106,6 +1118,7 @@ qreal GameEngine::computeAcceleration(qreal slope, qreal dt) {
 // Applies the acceleration, moves the car along the road and handles timing, sectors and scoring.
 // Returns the world distance travelled this tick (used by the glass reflection effect).
 qreal GameEngine::integrateMotion(const RoadSegment& currentSeg, qreal accel, qreal dt) {
+    const qreal speedBefore = m_player.speed;
     m_player.speed += accel * dt;
 
     if (m_player.isBraking && m_player.speed < 0) {
@@ -1118,7 +1131,8 @@ qreal GameEngine::integrateMotion(const RoadSegment& currentSeg, qreal accel, qr
             cap = baseCap * (1.0 + feel().nitro.topSpeedBonus);
         } else if (m_player.nitroOverCap) { // it stopped: the extra speed falls away instead of being cut off
             if (m_player.speed > baseCap) {
-                cap = qMax(baseCap, m_player.speed - feel().nitro.bleedKmhPerS * dt);
+                // from the speed before this tick's drive: measured after it, the cap would climb with the engine
+                cap = qMax(baseCap, speedBefore - feel().nitro.bleedKmhPerS * dt);
             } else {
                 m_player.nitroOverCap = false;
             }
@@ -1760,6 +1774,9 @@ NPCCar GameEngine::assignDriver(int i, const GridPlan& plan) {
     npc.speed = 0.0; // Starts stationary on the Starting Grid with the player!
     npc.maxSpeed = qBound(dd.minSpeed, drv.baseSpeed + plan.diffBoost, dd.maxSpeed);
     npc.accelRate = drv.baseAccel + plan.accelBoost;
+    for (const DriverSpec& other : dd.drivers) {
+        npc.behindLeader = qMax(npc.behindLeader, other.baseSpeed - drv.baseSpeed);
+    }
     npc.consistency = qBound(0.0, drv.consistency + dd.difficulties[qBound(0, int(m_difficulty), 2)].consistencyShift, 1.0);
     npc.aggression = drv.aggression;
     npc.hasFinished = false;
@@ -2012,8 +2029,12 @@ void GameEngine::updateRivalSpeed(NPCCar& npc, qreal minLeadDist, qreal leadSpee
     const qreal progress = qBound(0.0, npc.worldZ / qMax(1.0, m_player.finishLineZ), 1.0);
     npc.rubberFactor = rivalai::rubberBandFactor(npc.worldZ - m_player.worldZ, progress, static_cast<int>(m_difficulty),
                                                  !m_remoteCars.isEmpty(), npc.rubberFactor, dt);
-    const qreal topSpeed = qMin(npc.maxSpeed * npc.rubberFactor, dd.maxSpeed); // never above the global speed cap
-    const qreal skill = 0.9 + 0.2 * npc.consistency;
+    // The field keeps up with the car it is racing (data/drivers.json "pace"), never above the pace cap.
+    const qreal pace = rivalai::paceTopSpeed(npc.maxSpeed, qBound(180.0, m_player.maxSpeed, 250.0), npc.behindLeader,
+                                             static_cast<int>(m_difficulty));
+    const qreal topSpeed = qMin(pace * npc.rubberFactor, dd.pace.cap);
+    // A faster field also carries more speed through bends, or the corner limit would undo the pace.
+    const qreal skill = (0.9 + 0.2 * npc.consistency) * qMax(1.0, pace / dd.maxSpeed);
     npc.cornerTarget = rivalai::cornerTargetSpeed(m_track, npc.worldZ, 14, topSpeed, skill);
 
     const bool cornerAhead = npc.cornerTarget < topSpeed - 5.0;
@@ -2028,12 +2049,8 @@ void GameEngine::updateRivalSpeed(NPCCar& npc, qreal minLeadDist, qreal leadSpee
         npc.defendedThisStraight = false;
     }
 
-    qreal targetRaceSpeed = topSpeed;
-    qreal relDist = npc.worldZ - m_player.worldZ;
-    if (relDist < -250.0 && !npc.hasFinished) {
-        // Trailing rivals slipstream and attempt to counter-attack at near top speed
-        targetRaceSpeed = qBound(qMin(165.0, m_player.speed + 20.0), m_player.speed * 0.98, topSpeed);
-    }
+    qreal targetRaceSpeed = topSpeed; // behind or ahead, a rival pushes at its own pace
+    const qreal relDist = npc.worldZ - m_player.worldZ;
     if (npc.aiState == RIVAL_RECOVER) {
         npc.aiTimer -= dt;
         targetRaceSpeed = qMin(targetRaceSpeed, npc.cornerTarget * 0.88);
@@ -2048,8 +2065,8 @@ void GameEngine::updateRivalSpeed(NPCCar& npc, qreal minLeadDist, qreal leadSpee
         }
     }
 
-    // Nitro for rivals (data/feel.json): only on difficulties with a non-zero rivalStrength. A rival that has fallen behind
-    // the player and has a clear straight spends its full bar in one short burst: a raised target speed and sharper pick-up.
+    // Nitro for rivals (data/feel.json, scaled per difficulty). On a clear straight a rival with a full bar spends it in
+    // one short burst, a raised target speed and sharper pick-up, when it has fallen behind or when the player is burning.
     qreal nitroMult = 1.0;
     {
         const FeelData::Nitro& nit = feel().nitro;
@@ -2060,7 +2077,8 @@ void GameEngine::updateRivalSpeed(NPCCar& npc, qreal minLeadDist, qreal leadSpee
                 nitroMult = 1.0 + nit.topSpeedBonus * strength;
             } else {
                 npc.nitroBar = qMin(1.0, npc.nitroBar + dt / nit.rivalFillSeconds);
-                if (npc.nitroBar >= 1.0 && relDist < -300.0 && !cornerAhead && npc.aiState == RIVAL_CRUISE) {
+                const bool answering = m_player.nitroActive && qAbs(relDist) < 3000.0;
+                if (npc.nitroBar >= 1.0 && (relDist < -300.0 || answering) && !cornerAhead && npc.aiState == RIVAL_CRUISE) {
                     npc.nitroBurst = nit.rivalBurstSeconds;
                     npc.nitroBar = 0.0;
                 }
@@ -2105,7 +2123,8 @@ void GameEngine::updateRivalSpeed(NPCCar& npc, qreal minLeadDist, qreal leadSpee
         }
         npc.isBraking = false;
         if (npc.speed < targetRaceSpeed) {
-            npc.speed += npc.accelRate * (1.0 + (nitroMult - 1.0) * 5.0) * dt;
+            const qreal drive = rivalai::paceDrive(npc.accelRate, m_player.accelRate, npc.speed, topSpeed, static_cast<int>(m_difficulty));
+            npc.speed += drive * (1.0 + (nitroMult - 1.0) * 5.0) * dt;
             if (npc.speed > targetRaceSpeed) {
                 npc.speed = targetRaceSpeed;
             }
@@ -2177,6 +2196,42 @@ void GameEngine::keepClearOfPlayer(NPCCar& npc, qreal oldX) {
     }
 }
 
+// A car level with or behind the player is outside the front view, so a contact it causes reads as a crash out of
+// nowhere. After a rival has moved: if that move is what made the footprints overlap, undo it. A player who steers
+// into a car alongside, or runs into one ahead, still collides as before.
+void GameEngine::holdOffPlayer(NPCCar& npc, qreal oldX, qreal oldZ) {
+    const qreal total = m_track.trackLength();
+    const auto wrapped = [total](qreal rel) {
+        if (rel < -total / 2) {
+            rel += total;
+        }
+        if (rel > total / 2) {
+            rel -= total;
+        }
+        return rel;
+    };
+    const bool truck = npc.type == VEHICLE_TRUCK_SEMI;
+    const qreal halfLen = 0.5 * (tuning::kCarLengthUnits + (truck ? tuning::kTruckLengthUnits : tuning::kCarLengthUnits));
+    const qreal halfWidth = tuning::kCarHalfWidthLane + (truck ? tuning::kTruckHalfWidthLane : tuning::kCarHalfWidthLane);
+    const qreal relZ = wrapped(npc.worldZ - m_player.worldZ);
+    if (relZ > 0.5 * halfLen || qAbs(relZ) >= halfLen || qAbs(npc.x - m_player.x) >= halfWidth) {
+        return; // clearly ahead (in plain view), or not touching
+    }
+    const bool fromBehind = wrapped(oldZ - m_playerZBeforeTick) <= -halfLen && qAbs(oldX - m_playerXBeforeTick) < halfWidth;
+    // A rival still spinning from an earlier hit must not drive back into the player from behind either.
+    if (fromBehind || (npc.isCrashing && relZ < 0 && npc.speed > m_player.speed)) {
+        npc.worldZ -= relZ + halfLen + 0.5; // caught up from behind: stay on the bumper at the player's speed
+        npc.speed = qMin(npc.speed, qMax(0.0, m_player.speed));
+        npc.isBraking = true;
+    } else if (qAbs(oldX - m_player.x) >= halfWidth) {
+        npc.x = oldX; // moved across into the player: stay in its own line and call the lane change off
+        npc.targetX = oldX;
+        npc.assignedLane = npc.laneFrom;
+        npc.laneChangeTimer = 0;
+        npc.lateralVelocity = 0.0;
+    }
+}
+
 // Lane decisions: overtake when blocked and the next lane is clear (with a commit timer, so cars never flicker between
 // lanes), and defend once per straight by moving into the lane of a car closing in from behind.
 void GameEngine::updateRivalLane(int rivalIndex, NPCCar& npc, qreal minLeadDist, qreal dt) {
@@ -2210,7 +2265,8 @@ void GameEngine::updateRivalLane(int rivalIndex, NPCCar& npc, qreal minLeadDist,
         }
     }
 
-    if (minLeadDist < 320.0) {
+    // A rival that has braked down to a slower car's speed pulls out early; it would otherwise queue behind it.
+    if (minLeadDist < 320.0 || (npc.aiState == RIVAL_FOLLOW && minLeadDist < 700.0)) {
         npc.laneChangeTimer = 0;
         int curLane = qBound(0, npc.assignedLane, 3);
         int bestLane = curLane;
@@ -2448,6 +2504,8 @@ void GameEngine::updateTraffic(qreal dt) {
             npc.speed = kPaceKmh; // the pace lap
         }
 
+        const qreal oldX = npc.x;
+        const qreal oldZ = npc.worldZ;
         if (npc.isCrashing) {
             updateRivalCrash(npc, dt);
         } else if (raceStarted) {
@@ -2457,6 +2515,7 @@ void GameEngine::updateTraffic(qreal dt) {
             updateRivalLane(i, npc, minLeadDist, dt);
         }
         advanceRival(npc, dt);
+        holdOffPlayer(npc, oldX, oldZ);
     }
 
     recordLaps(); // before the finish check, so the last lap is timed
@@ -2469,9 +2528,6 @@ void GameEngine::updateTraffic(qreal dt) {
     }
     announceRaceProgress(prevPlayerPos);
     updateGhost();
-    if (m_recording && m_player.raceFinished) {
-        finishRecording();
-    }
 }
 
 // Contact response for two cars travelling the same way (plan D3). The shortest overlap decides the axis:
@@ -2560,7 +2616,7 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
                 m_player.pitchG = -0.85;
                 m_player.rollG = (lateralOffset >= 0 ? 0.95 : -0.95);
                 m_player.steerAngle += (lateralOffset >= 0 ? 0.45 : -0.45);
-                m_player.heading += (lateralOffset >= 0 ? 0.45 : -0.45) * tuning::kMaxYawRad; // the hit knocks the nose round
+                m_player.heading += (lateralOffset >= 0 ? 0.45 : -0.45) * tuning::steerBySpeed(m_player.speed, tuning::kYawSlowRad, tuning::kYawFastRad); // the hit knocks the nose round
                 m_player.lateralRecoil = (lateralOffset >= 0 ? 0.35 : -0.35);
 
                 // NPC knocked backwards and deflected towards shoulder
@@ -2580,7 +2636,7 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
                 m_player.pitchG = -0.65;
                 m_player.rollG = (lateralOffset >= 0 ? 0.60 : -0.60);
                 m_player.steerAngle += (lateralOffset >= 0 ? 0.35 : -0.35);
-                m_player.heading += (lateralOffset >= 0 ? 0.35 : -0.35) * tuning::kMaxYawRad; // the hit knocks the nose round
+                m_player.heading += (lateralOffset >= 0 ? 0.35 : -0.35) * tuning::steerBySpeed(m_player.speed, tuning::kYawSlowRad, tuning::kYawFastRad); // the hit knocks the nose round
                 m_player.lateralRecoil = (lateralOffset >= 0 ? 0.25 : -0.25) / mass;
 
                 // NPC shoved by impact momentum (speeds were set by the contact response above)
@@ -2597,7 +2653,7 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
                 m_player.impactCameraShake = feel().sideswipeShake;
                 m_player.rollG = (lateralOffset >= 0 ? 0.35 : -0.35);
                 m_player.steerAngle += (lateralOffset >= 0 ? 0.22 : -0.22);
-                m_player.heading += (lateralOffset >= 0 ? 0.22 : -0.22) * tuning::kMaxYawRad; // the hit knocks the nose round
+                m_player.heading += (lateralOffset >= 0 ? 0.22 : -0.22) * tuning::steerBySpeed(m_player.speed, tuning::kYawSlowRad, tuning::kYawFastRad); // the hit knocks the nose round
                 m_player.lateralRecoil = (lateralOffset >= 0 ? 0.18 : -0.18);
 
                 // NPC fishtails from lateral glance

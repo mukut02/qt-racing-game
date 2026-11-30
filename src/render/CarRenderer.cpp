@@ -266,8 +266,9 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
     int vibY = (player.vibration > 0) ? (fxRng().generate() % 3 - 1) : 0;
     qreal bumpUpwardPx = qBound(-4.5, player.verticalOffset, 14.0); // Subtle upward bump/crest hop
     qreal groundContactY = h - 34.0 + player.pitchG * 20.0;
-    const qreal yawNorm = player.heading / tuning::kMaxYawRad; // -1..1: how far the nose is turned (plan K8)
-    qreal carCenterX = w * 0.5 + yawNorm * 30.0 - player.rollG * 28.0 + vibX;
+    // -1..1: how far the nose is turned out of what this speed allows (plan K8, K9)
+    const qreal yawNorm = player.heading / tuning::steerBySpeed(player.speed, tuning::kYawSlowRad, tuning::kYawFastRad);
+    qreal carCenterX = w * 0.5 + yawNorm * 45.0 - player.rollG * 28.0 + vibX;
     // In the air the car rises a little on screen (the camera rises with it too), so a jump reads clearly in the chase view.
     qreal carBottomY = groundContactY - bumpUpwardPx + vibY - qBound(0.0, player.airHeight * 0.06, 28.0);
     // Race-flow camera (plan G6): the car stays on the road the camera sees. Its ground point is the road surface at its
@@ -339,7 +340,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
     }
     if (!rigged && !m_hud.reducedMotion) {
         // Seen from behind, a turned car leans its far end (the upper part of the picture) toward where the nose points.
-        p.shear(-qBound(-0.35, (player.heading + 0.35 * player.slipAngle) * 1.3, 0.35), 0.0);
+        p.shear(-qBound(-0.35, (player.heading + 0.35 * player.slipAngle) * 1.6, 0.35), 0.0);
     }
 
     // Deep multi-layer ground contact AO shadow stays anchored on the road surface (+bumpUpwardPx below car)

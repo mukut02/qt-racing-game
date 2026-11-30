@@ -142,6 +142,16 @@ struct DriverData {
     qreal trackDifficultySpeedStep = 2.0;
     qreal minSpeed = 168.0;
     qreal maxSpeed = 200.0;
+    // How the field keeps up with the player's car (index = difficulty). A rival never drives slower than its own
+    // numbers above; in a faster car it is lifted to these shares of the player's top speed and drive.
+    struct Pace {
+        qreal topSpeedRatio[3] = {0.95, 1.0, 1.04};
+        qreal driveRatio[3] = {0.74, 0.86, 0.98};
+        qreal spreadScale = 0.4; // km/h a rival gives away per km/h its roster speed is below the fastest driver's
+        qreal cap = 275.0;       // km/h, before nitro
+        qreal catchUp[3] = {0.04, 0.08, 0.12}; // rubber-banding: the most a rival behind the player speeds up
+        qreal easeOff[3] = {0.08, 0.05, 0.02}; // ... and the most a rival ahead slows down
+    } pace;
 };
 const DriverData& driverData();
 
@@ -206,9 +216,9 @@ struct FeelData {
         qreal steerPenalty = 0.35;   // drive lost per unit of steering lock (traction)
         qreal slipPenalty = 1.2;     // drive lost per radian of slip
         qreal bleedKmhPerS = 14;     // speed above the normal top speed falls away at this rate once it stops
-        qreal rivalStrength[3] = {0, 0, 0.5}; // scale of the rivals' use per difficulty (0 = they never use it)
-        qreal rivalBurstSeconds = 2.0;
-        qreal rivalFillSeconds = 60;
+        qreal rivalStrength[3] = {0.35, 0.7, 1.0}; // scale of the rivals' use per difficulty (0 = they never use it)
+        qreal rivalBurstSeconds = 2.5;
+        qreal rivalFillSeconds = 30;
     } nitro;
 };
 const FeelData& feel();

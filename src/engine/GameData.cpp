@@ -146,6 +146,22 @@ struct Store {
         drivers.trackDifficultySpeedStep = d["trackDifficultySpeedStep"].toDouble();
         drivers.minSpeed = d["minSpeed"].toDouble();
         drivers.maxSpeed = d["maxSpeed"].toDouble();
+        {
+            const QJsonObject pj = d["pace"].toObject();
+            DriverData::Pace& pc = drivers.pace;
+            const auto perDifficulty = [&pj](const char* key, qreal(&out)[3]) {
+                const QJsonArray a = pj[QLatin1String(key)].toArray();
+                for (int i = 0; i < 3 && i < a.size(); ++i) {
+                    out[i] = a[i].toDouble(out[i]);
+                }
+            };
+            perDifficulty("topSpeedRatio", pc.topSpeedRatio);
+            perDifficulty("driveRatio", pc.driveRatio);
+            perDifficulty("catchUp", pc.catchUp);
+            perDifficulty("easeOff", pc.easeOff);
+            pc.spreadScale = pj["spreadScale"].toDouble(pc.spreadScale);
+            pc.cap = pj["cap"].toDouble(pc.cap);
+        }
 
         for (const QJsonValue v : readJson("achievements")["achievements"].toArray()) {
             const QJsonObject o = v.toObject();

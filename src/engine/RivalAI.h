@@ -25,9 +25,16 @@ qreal cornerTargetSpeed(const Track& track, qreal worldZ, int lookSegments, qrea
 // Sharpest absolute curvature in the next `lookSegments` segments.
 qreal maxCurveAhead(const Track& track, qreal worldZ, int lookSegments);
 
-// Bounded rubber-banding: how much to scale a rival's top speed (about 0.93 to 1.07) given the gap to the player.
+// Top speed (km/h) of a rival racing a player whose car tops out at `playerTop`: never below the rival's own
+// `ownTop`, never above the pace cap. `behindLeader` is how far (km/h) its roster speed is below the fastest driver's.
+qreal paceTopSpeed(qreal ownTop, qreal playerTop, qreal behindLeader, int difficulty);
+
+// Drive (km/h per second) of a rival at `speed`: its own `ownDrive`, or a share of what the player's car has there.
+qreal paceDrive(qreal ownDrive, qreal playerDrive, qreal speed, qreal topSpeed, int difficulty);
+
+// Bounded rubber-banding: how much to scale a rival's top speed given the gap to the player (data/drivers.json "pace").
 // `gap` = rival.worldZ - player.worldZ (positive when the rival is ahead). `previous` is last tick's factor, for smoothing.
-// Off (returns 1) in the last 10% of the race, on the hardest difficulty, and in multiplayer.
+// Fades back to 1 in the last 10% of the race and in multiplayer.
 qreal rubberBandFactor(qreal gap, qreal raceProgress, int difficulty, bool multiplayer, qreal previous, qreal dt);
 
 } // namespace rivalai

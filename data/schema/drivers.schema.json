@@ -7,6 +7,7 @@
     "trackDifficultySpeedStep",
     "minSpeed",
     "maxSpeed",
+    "pace",
     "drivers"
   ],
   "properties": {
@@ -41,6 +42,19 @@
             "maximum": 0.5
           }
         }
+      }
+    },
+    "pace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["topSpeedRatio", "driveRatio", "spreadScale", "cap", "catchUp", "easeOff"],
+      "properties": {
+        "topSpeedRatio": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number", "minimum": 0, "maximum": 1.5 } },
+        "driveRatio": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number", "minimum": 0, "maximum": 1.5 } },
+        "spreadScale": { "type": "number", "minimum": 0 },
+        "cap": { "type": "number", "minimum": 0 },
+        "catchUp": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number", "minimum": 0, "maximum": 0.3 } },
+        "easeOff": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "number", "minimum": 0, "maximum": 0.3 } }
       }
     },
     "trackDifficultySpeedStep": {

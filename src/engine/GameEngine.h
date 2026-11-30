@@ -68,6 +68,7 @@ struct NPCCar {
     bool hasFinished = false;
     qreal finishTime = 0.0;
     qreal accelRate = 48.0;
+    qreal behindLeader = 0.0; // km/h its roster speed is below the fastest driver's (spreads the field)
     bool isRemotePlayer = false;
     bool isGhost = false; // a replayed car: drawn translucent, no collision, not in the standings (plan D7)
 
@@ -594,6 +595,7 @@ private:
     void advanceRival(NPCCar& npc, qreal dt);
     bool laneClear(int rivalIndex, int cand) const;
     void keepClearOfPlayer(NPCCar& npc, qreal oldX);
+    void holdOffPlayer(NPCCar& npc, qreal oldX, qreal oldZ); // no strike from level with or behind the player
     qreal raceFinishZ() const; // where this race ends, in road units from the start
     void recordLaps();
     bool checkPlayerFinish();
@@ -653,6 +655,8 @@ private:
     void finishRecording();
     Weather m_weather = WEATHER_CLEAR;
     bool m_forceFinish = false;
+    qreal m_playerZBeforeTick = 0; // the player's position before this tick's physics (see holdOffPlayer)
+    qreal m_playerXBeforeTick = 0;
     int m_playerLaps = 0; // times the player's worldZ has wrapped past the end of the road
     int m_laps = 1;       // the chosen number of laps
     int m_raceLaps = 1;   // the laps of the race on screen (see lapCount())
