@@ -4,6 +4,7 @@
 #include "FrameProfiler.h"
 #include "FxRandom.h"
 #include "NetworkManager.h"
+#include "JuiceMath.h"
 #include <QtMath>
 #include <QPainterPath>
 #include <QPolygonF>
@@ -258,6 +259,30 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
                    QPointF(carCenterX - W * 0.38 - yawShift * 2.2, h + 15));
         p.drawLine(QPointF(carCenterX + W * 0.36 - yawShift * 0.8, groundContactY - 4),
                    QPointF(carCenterX + W * 0.38 - yawShift * 2.2, h + 15));
+    }
+
+    // 1b. Drift tyre smoke (plan G7): puffs rise and spread from both rear wheels, thicker the deeper the slide, and
+    // they trail to the side the car is sliding away from. Not drawn with reduced motion.
+    {
+        const qreal smokeA = juice::driftSmokeAlpha(player.slipAngle, player.speed, feel().juice);
+        if (smokeA > 0.02 && !m_hud.reducedMotion && bumpUpwardPx < 4.5) {
+            const int puffs = 8;
+            const qreal trail = player.slipAngle > 0 ? -1.0 : 1.0; // smoke is left behind on the outside of the slide
+            p.save();
+            p.setPen(Qt::NoPen);
+            for (int side = -1; side <= 1; side += 2) {
+                for (int k = 0; k < puffs; ++k) {
+                    const qreal ph = std::fmod(m_rainAnimTime * 1.9 + k / qreal(puffs) + (side > 0 ? 0.37 : 0.0), 1.0);
+                    const qreal radius = (7.0 + ph * 34.0) * (rigged ? rigScale : 1.0);
+                    const qreal px = carCenterX + side * W * 0.34 * (rigged ? rigScale : 1.0) + trail * ph * 46.0 - yawShift * ph * 2.0;
+                    const qreal py = groundContactY - 6.0 - ph * 30.0;
+                    const qreal a = smokeA * (1.0 - ph) * (0.55 + 0.45 * std::sin(k * 1.7));
+                    p.setBrush(QColor(214, 218, 226, qBound(0, qRound(a * 255.0), 255)));
+                    p.drawEllipse(QPointF(px, py), radius, radius * 0.72);
+                }
+            }
+            p.restore();
+        }
     }
 
     p.translate(carCenterX, carBottomY);

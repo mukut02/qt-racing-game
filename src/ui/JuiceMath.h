@@ -42,6 +42,55 @@ inline bool kerbContact(qreal laneX) {
     return a > 0.88 && a <= 1.04;
 }
 
+// Ticker row animation (plan G7): a row slides in from the right and fades in over tickerInSeconds, holds, and fades out
+// over the last tickerOutSeconds of its tickerSeconds. Reduced motion has no slide and no fade (alpha 1 until gone).
+struct TickerAnim {
+    qreal alpha = 1.0;
+    qreal slidePx = 0.0; // how far to the right of its resting place the row is drawn
+};
+inline TickerAnim tickerAnim(qreal age, bool reducedMotion, const FeelData::Juice& j) {
+    TickerAnim a;
+    if (reducedMotion) return a;
+    if (age < j.tickerInSeconds) {
+        const qreal t = smooth01(age / qMax(1e-6, j.tickerInSeconds));
+        a.alpha = t;
+        a.slidePx = (1.0 - t) * j.tickerSlidePx;
+    } else if (age > j.tickerSeconds - j.tickerOutSeconds) {
+        a.alpha = clamp01((j.tickerSeconds - age) / qMax(1e-6, j.tickerOutSeconds));
+    }
+    return a;
+}
+
+// The overtake chime (plan G7): three rising notes from data/feel.json. Passing more than one car raises the whole
+// phrase by a semitone-ish step per extra position (capped at three), so a double pass sounds bigger.
+inline QVector<qreal> overtakeNotes(int gained, const FeelData::Juice& j) {
+    const int extra = qBound(0, gained - 1, 3);
+    const qreal lift = qPow(1.06, extra);
+    QVector<qreal> notes;
+    for (qreal hz : j.overtakeChimeHz) notes.append(hz * lift);
+    return notes;
+}
+
+// 1 at the moment of the pass, falling to 0 over overtakePulseSeconds (age < 0: none).
+inline qreal overtakePulse(qreal age, const FeelData::Juice& j) {
+    if (age < 0.0 || age >= j.overtakePulseSeconds) return 0.0;
+    return 1.0 - smooth01(age / j.overtakePulseSeconds);
+}
+
+// How hard the tyres sing in a slide, 0..1 (plan G7): silent below driftSquealMinSlipDeg, full at driftSquealFullSlipDeg,
+// and quiet below 40 km/h where a slide is a spin, not a drift.
+inline qreal driftSquealLevel(qreal slipRad, qreal speedKmh, const FeelData::Juice& j) {
+    const qreal deg = qRadiansToDegrees(qAbs(slipRad));
+    const qreal span = qMax(1e-6, j.driftSquealFullSlipDeg - j.driftSquealMinSlipDeg);
+    const qreal speed = clamp01((speedKmh - 40.0) / 60.0);
+    return clamp01((deg - j.driftSquealMinSlipDeg) / span) * speed;
+}
+
+// Tyre smoke opacity behind the rear wheels, 0..driftSmokeMaxAlpha: it follows the squeal level.
+inline qreal driftSmokeAlpha(qreal slipRad, qreal speedKmh, const FeelData::Juice& j) {
+    return driftSquealLevel(slipRad, speedKmh, j) * j.driftSmokeMaxAlpha;
+}
+
 // Priority of an announcement text (plan G7). 5 full-screen finish and wreck, 4 penalties and warnings, 3 race events
 // that get the centre banner, 2 ticker only (close calls, pit and checkpoint notes, radio), 1 ticker only (settings
 // and toggles). Anything unknown is 2.
@@ -160,6 +209,16 @@ public:
         return out;
     }
     int tickerCount() const { return m_ticker.size(); }
+    // The rows with their ages, newest first, for the animation.
+    struct TickerRow {
+        QString text;
+        qreal age = 0.0;
+    };
+    QVector<TickerRow> tickerRows() const {
+        QVector<TickerRow> out;
+        for (const Row& r : m_ticker) out.append({r.text, r.age});
+        return out;
+    }
 
 private:
     struct Item {

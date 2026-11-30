@@ -228,6 +228,7 @@ public:
     void nudgeCockpitPitch(qreal delta, bool reset);
     qreal m_hudScale = 1.0;
     bool m_highContrast = false, m_colorBlind = false, m_reducedMotion = false; // Accessibility (plan G15)
+    bool m_windshieldHud = false;        // Settings > Gameplay: the speed hologram on the windshield (plan G8)
     bool m_mph = false, m_postFx = true; // Settings (plan G10), persisted in QSettings
     int m_broadcastOverride = -1; // -1 follow the camera, 0 hide, 1 show (plan G8)
     qreal m_finishedFor = 0, m_resultsT = 0;
@@ -250,6 +251,15 @@ public:
     bool m_kerbOn = false, m_boostOn = false;
     qreal m_pendingBeepLeft = -1.0; // the finish chime's second tone, 160 ms after the first
     qreal m_pendingBeepHz = 1320.0;
+    // Overtake, drift and ticker feel (plan G7)
+    struct Chime { qreal delay, hz, seconds; };
+    QVector<Chime> m_chimes;        // notes still to play: the overtake phrase
+    qreal m_overtakeAge = -1.0;     // seconds since the last overtake, -1 when none is showing
+    int m_overtakeGained = 0;
+    qreal m_driftMeterAlpha = 0.0;  // fades in while drifting
+    qreal m_driftBankedAlpha = 0.0; // the banked score stays on the meter while this fades
+    int m_driftBankedPoints = 0;
+    qreal m_driftSquealShown = 0.0; // the slip-driven tyre sound level handed to the audio
     // Hit-stop (plan G7, A5): a short slow-motion on a heavy collision, offline and never in reduced motion.
     qreal m_hitStopLeft = 0.0, m_hitStopCool = 0.0; // real seconds left in the slow-down, and its cooldown
     bool hitStopAllowed() const;

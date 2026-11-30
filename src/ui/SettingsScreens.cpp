@@ -322,6 +322,10 @@ std::unique_ptr<UiScreen> GameWindow::buildGameplayScreen() {
         m_mph = v;
         QSettings().setValue("gameplay/mph", v);
     });
+    s->add<UiToggle>("WINDSHIELD SPEED HOLOGRAM (COVERS THE ROAD)", m_windshieldHud, [this](bool v) {
+        m_windshieldHud = v;
+        QSettings().setValue("gameplay/windshieldHud", v);
+    });
     s->add<UiButton>("BACK", [this] { m_ui.popLater(); });
     return s;
 }

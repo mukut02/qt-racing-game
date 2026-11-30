@@ -22,6 +22,14 @@ public:
         int bannerPrio = 0;         // 3 race event, 4 penalty or warning, 5 finish or wreck: colours the banner
         qreal bannerAge = 0.0;      // real seconds since it appeared (fades in)
         QStringList ticker;         // small rows, newest first
+        QVector<qreal> tickerAges;  // seconds since each row appeared (same order), for the slide and fade
+        qreal tickerSeconds = 2.0, tickerInSeconds = 0.18, tickerOutSeconds = 0.4, tickerSlidePx = 36.0; // from data/feel.json
+        qreal overtakePulse = 0.0;  // 1 at an overtake, falling to 0: the position badge flashes green (plan G7)
+        int overtakeGained = 0;     // positions gained by the pass that set it
+        // The drift score meter (plan G7): fades in while sliding, shows the points just banked, then fades out.
+        qreal driftMeterAlpha = 0.0;
+        int driftBankedPoints = 0;  // the last banked drift, shown while the meter fades (0 = none)
+        qreal driftSmokeMaxAlpha = 0.5; // from data/feel.json
         bool broadcastPanels = true; // standings tower and track map
         bool resultsOpen = false;    // the results screen replaces the old finish board
         bool mph = false;            // speed units (plan G10)
@@ -32,6 +40,7 @@ public:
         bool highContrast = false;  // solid panel backgrounds
         bool colorBlind = false;    // blue / yellow / orange instead of green / amber / red, plus shapes
         bool reducedMotion = false; // no camera shake, speed streaks or flashes
+        bool windshieldHud = false;  // the speed and gear hologram on the glass (plan G8: off by default, it sits in the road view)
         bool hideHud = false;       // title and menus: the game world behind them has no HUD text
         qreal cockpitPitch = 0.06;  // first-person view tilt in screen heights: + looks down (horizon moves up). -0.12 .. 0.27, steps of 0.03
         // Game feel (plan G7): kerb shake and edge streaks, and the speed-streak gain while boosting. Zero or one = off.

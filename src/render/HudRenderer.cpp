@@ -549,98 +549,91 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
     p.fillRect(0, barH - 2, w, 2, lineGrad);
 
     // -------------------------------------------------------------
-    // LEFT POD: TRACK & SECTOR TELEMETRY
+    // LEFT POD, in priority order from the left (plan G8): POSITION, PROGRESS, SPEED AND GEAR, TIME. The track, the
+    // difficulty and the camera button are small and last, on the bottom row.
     // -------------------------------------------------------------
-    int lx = 14;
-    // Track Name Pill
-    QRect trackPill(lx, 8, 195, 20);
-    p.setBrush(QColor(0, 240, 255, 30));
-    p.setPen(QPen(QColor(0, 240, 255, 140), 1));
-    p.drawRoundedRect(trackPill, 4, 4);
-    QFont tf("Arial", 8, QFont::Bold);
-    p.setFont(tf);
-    p.setPen(QColor(0, 240, 255));
-    p.drawText(trackPill, Qt::AlignCenter, engine.getTrack().getInfo().name.toUpper());
-
-    // Difficulty Pill
-    QString diffText = "NORMAL";
-    QColor diffColor = QColor(255, 200, 40);
-    if (engine.getDifficulty() == DIFFICULTY_EASY) {
-        diffText = "EASY";
-        diffColor = goodColor();
-    } else if (engine.getDifficulty() == DIFFICULTY_PRO) {
-        diffText = "PRO 2.5x";
-        diffColor = badColor();
-    }
-    QRect diffPill(lx + 202, 8, 65, 20);
-    p.setBrush(QColor(diffColor.red(), diffColor.green(), diffColor.blue(), 35));
-    p.setPen(QPen(diffColor, 1));
-    p.drawRoundedRect(diffPill, 4, 4);
-    QFont df("Arial", 7, QFont::Bold);
-    p.setFont(df);
-    p.setPen(diffColor);
-    p.drawText(diffPill, Qt::AlignCenter, diffText);
-
-    // Interactive Camera View Switch Button
+    const int lx = 14;
+    const QColor gold(255, 214, 80);
     {
-        QRect camBtn(292, 6, 148, 22);
-        QLinearGradient camGrad(camBtn.topLeft(), camBtn.bottomLeft());
-        if (player.thirdPersonView) {
-            camGrad.setColorAt(0.0, QColor(238, 185, 75, 85));
-            camGrad.setColorAt(1.0, QColor(140, 95, 25, 65));
-            p.setPen(QPen(QColor(245, 200, 95), 1.5));
-        } else {
-            camGrad.setColorAt(0.0, QColor(0, 210, 255, 65));
-            camGrad.setColorAt(1.0, QColor(0, 110, 160, 45));
-            p.setPen(QPen(QColor(0, 235, 255), 1.5));
+        // 1. Position: the biggest thing in the bar. It flashes green with an arrow for a moment after an overtake.
+        const QRect posBox(lx, 4, 82, 42);
+        const qreal pulse = qBound(0.0, m_hud.overtakePulse, 1.0);
+        p.setBrush(pulse > 0.0 ? QColor(40, 225, 90, qRound(40 + 110 * pulse)) : QColor(18, 24, 36, 210));
+        p.setPen(QPen(pulse > 0.0 ? goodColor() : QColor(245, 200, 75, 190), pulse > 0.0 ? 2.0 : 1.2));
+        p.drawRoundedRect(posBox, 6, 6);
+        p.setFont(QFont("Arial", 20, QFont::Black));
+        p.setPen(pulse > 0.0 ? QColor(220, 255, 230) : gold);
+        p.drawText(QRect(posBox.left(), posBox.top() + 1, posBox.width(), 28), Qt::AlignCenter, QString("P%1").arg(player.currentPosition));
+        p.setFont(QFont("Arial", 7, QFont::Bold));
+        p.setPen(pulse > 0.0 ? goodColor() : QColor(170, 190, 215));
+        p.drawText(QRect(posBox.left(), posBox.top() + 27, posBox.width(), 13), Qt::AlignCenter,
+                   pulse > 0.0 && m_hud.overtakeGained > 0 ? QString("\u25B2 +%1").arg(m_hud.overtakeGained) : QString("OF %1").arg(player.totalRacers));
+    }
+    {
+        // 2. Progress: sector and distance over the circuit bar.
+        const int px = lx + 92;
+        p.setFont(QFont("Arial", 8, QFont::Bold));
+        p.setPen(QColor(205, 220, 240));
+        p.drawText(QRect(px, 4, 160, 14), Qt::AlignLeft | Qt::AlignVCenter,
+                   QString("SEC %1/4  \u2022  %2 KM").arg(player.currentSector).arg(QString::number(player.distanceTraveled, 'f', 1)));
+        const int barX = px, barW = 156, barY = 21;
+        p.fillRect(barX, barY, barW, 6, QColor(25, 32, 45));
+        const qreal circuitProg = qBound(0.0, player.worldZ / qMax(1.0, player.finishLineZ), 1.0);
+        p.fillRect(barX, barY, qRound(barW * circuitProg), 6, QColor(0, 240, 255));
+        p.setPen(QColor(50, 65, 90));
+        for (int sc = 1; sc < 4; ++sc) p.drawLine(barX + sc * (barW / 4), barY - 1, barX + sc * (barW / 4), barY + 7);
+        p.setBrush(QColor(255, 255, 255));
+        p.setPen(QPen(QColor(0, 240, 255), 1.5));
+        p.drawEllipse(QPointF(barX + barW * circuitProg, barY + 3), 4, 4);
+        // The last row: track and difficulty, small and dim.
+        QString diffText = "NORMAL";
+        QColor diffColor = QColor(255, 200, 40);
+        if (engine.getDifficulty() == DIFFICULTY_EASY) {
+            diffText = "EASY";
+            diffColor = goodColor();
+        } else if (engine.getDifficulty() == DIFFICULTY_PRO) {
+            diffText = "PRO 2.5x";
+            diffColor = badColor();
         }
+        p.setFont(QFont("Arial", 7, QFont::Bold));
+        p.setPen(QColor(120, 215, 235));
+        const QString trackText = engine.getTrack().getInfo().name.toUpper();
+        const int tw = QFontMetrics(p.font()).horizontalAdvance(trackText);
+        p.drawText(QRect(px, 32, 160, 14), Qt::AlignLeft | Qt::AlignVCenter, trackText);
+        p.setPen(diffColor);
+        p.drawText(QRect(px + tw + 8, 32, 80, 14), Qt::AlignLeft | Qt::AlignVCenter, diffText);
+    }
+    {
+        // 3. Speed and gear.
+        const int sx = lx + 92 + 170;
+        p.setFont(QFont("Arial", 15, QFont::Black));
+        p.setPen(Qt::white);
+        p.drawText(QRect(sx, 3, 64, 24), Qt::AlignRight | Qt::AlignVCenter, QString::number(shownSpeed(player.speed)));
+        p.setFont(QFont("Arial", 7, QFont::Bold));
+        p.setPen(QColor(170, 190, 215));
+        p.drawText(QRect(sx + 66, 6, 40, 12), Qt::AlignLeft | Qt::AlignVCenter, speedUnit());
+        const QString gearStr = (player.gear == -1) ? "R" : (player.gear == 0 ? "N" : QString("D%1").arg(player.gear));
+        p.setPen(gold);
+        p.drawText(QRect(sx + 66, 16, 40, 12), Qt::AlignLeft | Qt::AlignVCenter, gearStr);
+    }
+    {
+        // 4. Time, and the camera button (clickable: see handleMousePress) on the last row.
+        const int tx = lx + 92 + 170 + 112;
+        p.setFont(QFont("Arial", 11, QFont::Bold));
+        p.setPen(QColor(255, 225, 120));
+        const qreal dispTime = player.raceFinished ? player.finishTime : player.raceTime;
+        p.drawText(QRect(tx, 3, 70, 24), Qt::AlignLeft | Qt::AlignVCenter, QString("%1 s").arg(QString::number(dispTime, 'f', 1)));
         const QString camHint = cameraHintText(player);
         if (!camHint.isEmpty()) {
-            p.setBrush(camGrad);
-            p.drawRoundedRect(camBtn, 5, 5);
+            const QRect camBtn(lx + 92 + 170, 30, 180, 16);
+            p.setBrush(player.thirdPersonView ? QColor(140, 95, 25, 90) : QColor(0, 110, 160, 80));
+            p.setPen(QPen(player.thirdPersonView ? QColor(245, 200, 95) : QColor(0, 235, 255), 1.2));
+            p.drawRoundedRect(camBtn, 4, 4);
             p.setFont(QFont("Arial", 7, QFont::Bold));
             p.setPen(player.thirdPersonView ? QColor(255, 230, 150) : QColor(180, 248, 255));
             p.drawText(camBtn, Qt::AlignCenter, camHint);
         }
-
-        // Live Race Position & Finish Line Timer Badge
-        QRect posBadge(292, 30, 148, 17);
-        p.setBrush(QColor(18, 24, 36, 210));
-        p.setPen(QPen(QColor(245, 200, 75, 190), 1));
-        p.drawRoundedRect(posBadge, 4, 4);
-        p.setFont(QFont("Arial", 7, QFont::Bold));
-        p.setPen(QColor(255, 220, 95));
-        qreal dispTime = player.raceFinished ? player.finishTime : player.raceTime;
-        p.drawText(posBadge, Qt::AlignCenter,
-                   QString("POS %1/%2  •  TIME %3s")
-                       .arg(player.currentPosition)
-                       .arg(player.totalRacers)
-                       .arg(QString::number(dispTime, 'f', 1)));
     }
-
-    // Sub-row: Sector + Distance + Mini Track Progress Bar
-    QFont subF("Arial", 8, QFont::Normal);
-    p.setFont(subF);
-    p.setPen(QColor(165, 185, 210));
-    p.drawText(lx + 2, 42, QString("SEC %1/4").arg(player.currentSector));
-    p.drawText(lx + 56, 42, QString("•  %1 KM").arg(QString::number(player.distanceTraveled, 'f', 1)));
-
-    // Mini Circuit Progress Bar
-    int barX = lx + 115;
-    int barW = 152;
-    int barY = 34;
-    p.fillRect(barX, barY, barW, 6, QColor(25, 32, 45));
-    qreal circuitProg = qBound(0.0, player.worldZ / qMax(1.0, player.finishLineZ), 1.0);
-    p.fillRect(barX, barY, qRound(barW * circuitProg), 6, QColor(0, 240, 255));
-    // Sector tick marks
-    p.setPen(QColor(50, 65, 90));
-    for (int s = 1; s < 4; ++s) {
-        p.drawLine(barX + s * (barW / 4), barY - 1, barX + s * (barW / 4), barY + 7);
-    }
-    // Player dot
-    p.setBrush(QColor(255, 255, 255));
-    p.setPen(QPen(QColor(0, 240, 255), 1.5));
-    p.drawEllipse(QPointF(barX + barW * circuitProg, barY + 3), 4, 4);
 
     // -------------------------------------------------------------
     // CENTER POD: RACING APEX NAVIGATOR / TURN ADVISORY
@@ -858,6 +851,33 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         }
     }
 
+    // Drift score meter (plan G7): under the track map on the right, so neither camera's road view is covered. It fades in
+    // while the car slides, shows the points building and the chain multiplier, and keeps the banked score for a moment.
+    if (m_hud.driftMeterAlpha > 0.01 && !player.raceFinished) {
+        const QRect box(w - 222, 312, 208, 38);
+        p.save();
+        p.setOpacity(m_hud.reducedMotion ? 1.0 : qBound(0.0, m_hud.driftMeterAlpha, 1.0));
+        p.setBrush(QColor(12, 16, 24, 225));
+        p.setPen(QPen(m_hud.driftBankedPoints > 0 ? goodColor() : QColor(255, 140, 40), 1.5));
+        p.drawRoundedRect(box, 7, 7);
+        p.setFont(QFont("Arial", 7, QFont::Bold));
+        p.setPen(QColor(170, 190, 215));
+        p.drawText(QRect(box.left() + 10, box.top() + 3, 90, 12), Qt::AlignLeft | Qt::AlignVCenter, m_hud.driftBankedPoints > 0 ? "DRIFT BANKED" : "DRIFT");
+        p.setFont(QFont("Arial", 14, QFont::Black));
+        const int shownPts = m_hud.driftBankedPoints > 0 ? m_hud.driftBankedPoints : qRound(player.driftScore);
+        p.setPen(m_hud.driftBankedPoints > 0 ? goodColor() : QColor(255, 190, 70));
+        p.drawText(QRect(box.left() + 10, box.top() + 12, 110, 24), Qt::AlignLeft | Qt::AlignVCenter, QString("+%1").arg(shownPts));
+        if (m_hud.driftBankedPoints == 0) {
+            p.setFont(QFont("Arial", 11, QFont::Bold));
+            p.setPen(QColor(255, 230, 120));
+            p.drawText(QRect(box.right() - 82, box.top() + 3, 72, 16), Qt::AlignRight | Qt::AlignVCenter, QString("x%1").arg(1.0 + 0.5 * player.driftChain, 0, 'f', 1));
+            const QRect track(box.right() - 82, box.top() + 24, 72, 6);
+            p.fillRect(track, QColor(30, 36, 48));
+            p.fillRect(QRect(track.left(), track.top(), qRound(track.width() * qBound(0.0, player.driftScore / 1000.0, 1.0)), track.height()), QColor(255, 150, 40));
+        }
+        p.restore();
+    }
+
     // -------------------------------------------------------------------------
     // BROADCAST PANELS: LEFT LIVE STANDINGS TOWER & RIGHT 2D TRACK MAP
     // On in the chase camera, off in the cockpit so nothing covers the road. U toggles them (plan G8).
@@ -1039,6 +1059,7 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         p.drawPath(fullCircuitPath);
 
         // Draw Completed Player Route in Glowing Cyan
+        const qreal circuitProg = qBound(0.0, player.worldZ / qMax(1.0, player.finishLineZ), 1.0);
         int playerMaxIdx = qBound(0, (int)(circuitProg * N_SAMPLES), N_SAMPLES);
         if (playerMaxIdx >= 1) {
             QPainterPath donePath;
@@ -1452,8 +1473,21 @@ void RasterRenderer::renderAnnouncements(QPainter& p, int w, int h) {
         p.setFont(f);
         int row = 0;
         for (const QString& text : m_hud.ticker) {
-            const QRect r(tx, ty + row * (rowH + rowGap), tw, rowH);
-            p.setOpacity(1.0);
+            // Slide in from the right and fade in, then fade out before the row is dropped (plan G7); reduced motion has neither.
+            qreal rowAlpha = 1.0, slide = 0.0;
+            if (row < m_hud.tickerAges.size() && !m_hud.reducedMotion) {
+                const qreal age = m_hud.tickerAges[row];
+                if (age < m_hud.tickerInSeconds) {
+                    const qreal t = qBound(0.0, age / qMax(1e-6, m_hud.tickerInSeconds), 1.0);
+                    const qreal e = t * t * (3.0 - 2.0 * t);
+                    rowAlpha = e;
+                    slide = (1.0 - e) * m_hud.tickerSlidePx;
+                } else if (age > m_hud.tickerSeconds - m_hud.tickerOutSeconds) {
+                    rowAlpha = qBound(0.0, (m_hud.tickerSeconds - age) / qMax(1e-6, m_hud.tickerOutSeconds), 1.0);
+                }
+            }
+            const QRect r(tx + qRound(slide), ty + row * (rowH + rowGap), tw, rowH);
+            p.setOpacity(rowAlpha);
             p.setBrush(QColor(8, 14, 26, 200));
             p.setPen(Qt::NoPen);
             p.drawRoundedRect(r, 4, 4);

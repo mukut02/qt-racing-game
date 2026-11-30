@@ -165,7 +165,7 @@ void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int scr
             renderAnimatedWipers(painter, engine, screenWidth, screenHeight, rollOffset, pitchOffset);
 
             // Windshield Holographic Head-Up Display (HUD)
-            if (!m_hud.hideHud) renderWindshieldHolographicHUD(painter, engine, screenWidth, screenHeight, rollOffset, pitchOffset);
+            if (!m_hud.hideHud && m_hud.windshieldHud) renderWindshieldHolographicHUD(painter, engine, screenWidth, screenHeight, rollOffset, pitchOffset);
 
             renderSteeringWheel(painter, engine, screenWidth, screenHeight);
         }

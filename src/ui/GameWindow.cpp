@@ -43,6 +43,7 @@ GameWindow::GameWindow(QWidget* parent)
     m_colorBlind = QSettings().value("access/colorBlind", false).toBool();
     m_reducedMotion = QSettings().value("access/reducedMotion", false).toBool();
     m_mph = QSettings().value("gameplay/mph", false).toBool();
+    m_windshieldHud = QSettings().value("gameplay/windshieldHud", false).toBool();
     m_postFx = QSettings().value("graphics/postfx", true).toBool();
     m_ceremonyOn = qEnvironmentVariable("APEX_CEREMONY") != QStringLiteral("0"); // plan G6
     m_flybyEnabled = QSettings().value("ceremony/flyby", true).toBool();
@@ -294,7 +295,7 @@ void GameWindow::onGameLoop() {
         m_audio.setEngineVoice(p.selectedEngine);
         m_audio.updateEngine(p.rpm, p.isAccelerating, p.isBraking, p.speed);
         m_audio.setHorn(p.hornActive);
-        m_audio.setSurface(qAbs(p.steerAngle) * qBound(0.0, (p.speed - 60.0) / 120.0, 1.0) * (p.isBraking ? 1.0 : 0.6),
+        m_audio.setSurface(qMax(qAbs(p.steerAngle) * qBound(0.0, (p.speed - 60.0) / 120.0, 1.0) * (p.isBraking ? 1.0 : 0.6), m_driftSquealShown),
                            p.isOffroad || (qAbs(p.x) > 0.88 && qAbs(p.x) <= 1.04));
 
         // The three nearest rivals within earshot: pan from lateral offset, loudness from distance, Doppler from closing speed.
@@ -347,6 +348,7 @@ void GameWindow::paintEvent(QPaintEvent* event) {
         ho.broadcastPanels = m_broadcastOverride >= 0 ? m_broadcastOverride == 1 : chase;
         ho.resultsOpen = m_resultsOpen;
         ho.mph = m_mph;
+        ho.windshieldHud = m_windshieldHud;
         ho.postFx = m_postFx;
         ho.hudScale = m_hudScale;
         ho.cockpitPitch = m_cockpitPitch;
@@ -365,6 +367,17 @@ void GameWindow::paintEvent(QPaintEvent* event) {
         ho.bannerPrio = m_banners.centrePriority();
         ho.bannerAge = m_banners.centreAge();
         ho.ticker = m_banners.ticker();
+        ho.tickerAges.clear();
+        for (const auto& row : m_banners.tickerRows()) ho.tickerAges.append(row.age);
+        ho.tickerSeconds = feel().juice.tickerSeconds;
+        ho.tickerInSeconds = feel().juice.tickerInSeconds;
+        ho.tickerOutSeconds = feel().juice.tickerOutSeconds;
+        ho.tickerSlidePx = feel().juice.tickerSlidePx;
+        ho.overtakePulse = m_reducedMotion ? 0.0 : juice::overtakePulse(m_overtakeAge, feel().juice);
+        ho.overtakeGained = m_overtakeGained;
+        ho.driftMeterAlpha = m_driftMeterAlpha > 0.0 ? m_driftMeterAlpha : m_driftBankedAlpha;
+        ho.driftBankedPoints = m_driftBankedAlpha > 0.0 ? m_driftBankedPoints : 0;
+        ho.driftSmokeMaxAlpha = feel().juice.driftSmokeMaxAlpha;
         m_renderer.setHudOptions(ho);
         m_renderer.setCameraRig(cameraRigNow()); // the fly-by and orbit cameras (plan G6); inactive otherwise
     }
@@ -597,6 +610,23 @@ void GameWindow::onEngineEvent(const EngineEvent& ev) {
             m_pulseAge = 0.0; // the FOV pulse (A6); the ticker gets the NEAR MISS text
         }
         break;
+    case EngineEvent::Overtake:
+        if (raceLive()) { // a rising three-note chime, a pulse on the position badge, and the engine's banner text
+            const QVector<qreal> notes = juice::overtakeNotes(ev.a, j);
+            m_chimes.clear();
+            for (int i = 0; i < notes.size(); ++i) m_chimes.append({i * j.overtakeNoteSeconds, notes[i], j.overtakeNoteSeconds * 1.6});
+            m_overtakeAge = 0.0;
+            m_overtakeGained = ev.a;
+        }
+        break;
+    case EngineEvent::DriftBanked:
+        if (raceLive() && ev.a > 0) { // the score the meter was showing is banked: it stays a moment, and the ticker records it
+            m_driftBankedPoints = ev.a;
+            m_driftBankedAlpha = 1.0;
+            m_banners.push(QStringLiteral("DRIFT +%1  x%2").arg(ev.a).arg(qMax(1, ev.b)), 2, 2.0);
+            m_audio.playBeep(980.0, 0.05);
+        }
+        break;
     case EngineEvent::Landing:
         if (ev.a >= 30 && raceLive()) { // ev.a is the severity 0..100; the hard-landing banner comes from the engine
             m_audio.playBeep(70.0, 0.08);
@@ -640,6 +670,29 @@ void GameWindow::updateJuice(qreal rawDt) {
     const bool boostNow = live && p.slipstreamStrength >= 0.6;
     if (boostNow && !m_boostOn) m_audio.playBeep(330.0, 0.08);
     m_boostOn = boostNow;
+
+    // The overtake phrase: each note plays when its delay has run out.
+    for (int i = 0; i < m_chimes.size();) {
+        m_chimes[i].delay -= rawDt;
+        if (m_chimes[i].delay <= 0.0) {
+            m_audio.playBeep(m_chimes[i].hz, m_chimes[i].seconds);
+            m_chimes.removeAt(i);
+        } else {
+            ++i;
+        }
+    }
+    if (m_overtakeAge >= 0.0) {
+        m_overtakeAge += rawDt;
+        if (m_overtakeAge >= j.overtakePulseSeconds) m_overtakeAge = -1.0;
+    }
+
+    // The drift meter: in while sliding, out after the drift ends; the banked score lingers on it.
+    const bool driftingNow = live && p.isDrifting && p.driftScore > 1.0;
+    m_driftMeterAlpha = juice::approach(m_driftMeterAlpha, driftingNow ? 1.0 : 0.0, rawDt, driftingNow ? 14.0 : 5.0);
+    if (m_driftMeterAlpha < 0.01) m_driftMeterAlpha = 0.0;
+    if (!driftingNow && m_driftBankedAlpha > 0.0) m_driftBankedAlpha = qMax(0.0, m_driftBankedAlpha - rawDt / qMax(0.1, j.driftMeterFadeSeconds));
+    if (driftingNow) m_driftBankedAlpha = 0.0;
+    m_driftSquealShown = live ? juice::driftSquealLevel(p.slipAngle, p.speed, j) : 0.0;
 
     // The finish chime's second tone.
     if (m_pendingBeepLeft >= 0.0) {

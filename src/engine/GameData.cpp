@@ -168,6 +168,17 @@ struct Store {
             k.bannerMaxSeconds = j["bannerMaxSeconds"].toDouble(k.bannerMaxSeconds);
             k.tickerRows = j["tickerRows"].toInt(k.tickerRows);
             k.tickerSeconds = j["tickerSeconds"].toDouble(k.tickerSeconds);
+            const QJsonArray chime = j["overtakeChimeHz"].toArray();
+            for (int i = 0; i < 3 && i < chime.size(); ++i) k.overtakeChimeHz[i] = chime[i].toDouble(k.overtakeChimeHz[i]);
+            k.overtakeNoteSeconds = j["overtakeNoteSeconds"].toDouble(k.overtakeNoteSeconds);
+            k.overtakePulseSeconds = j["overtakePulseSeconds"].toDouble(k.overtakePulseSeconds);
+            k.driftSquealMinSlipDeg = j["driftSquealMinSlipDeg"].toDouble(k.driftSquealMinSlipDeg);
+            k.driftSquealFullSlipDeg = j["driftSquealFullSlipDeg"].toDouble(k.driftSquealFullSlipDeg);
+            k.driftSmokeMaxAlpha = j["driftSmokeMaxAlpha"].toDouble(k.driftSmokeMaxAlpha);
+            k.driftMeterFadeSeconds = j["driftMeterFadeSeconds"].toDouble(k.driftMeterFadeSeconds);
+            k.tickerInSeconds = j["tickerInSeconds"].toDouble(k.tickerInSeconds);
+            k.tickerOutSeconds = j["tickerOutSeconds"].toDouble(k.tickerOutSeconds);
+            k.tickerSlidePx = j["tickerSlidePx"].toDouble(k.tickerSlidePx);
         }
 
         const QJsonObject tj = readJson("tyres");

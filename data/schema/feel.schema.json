@@ -2,70 +2,353 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "additionalProperties": false,
-  "required": ["impactShake", "impactShakeDecayPerSecond", "shakeGain", "shakeMagnitudeMax", "damageFlashSeconds", "ceremony", "juice"],
+  "required": [
+    "impactShake",
+    "impactShakeDecayPerSecond",
+    "shakeGain",
+    "shakeMagnitudeMax",
+    "damageFlashSeconds",
+    "ceremony",
+    "juice"
+  ],
   "properties": {
     "impactShake": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["headOn", "rearEnd", "sideswipe", "hardLanding"],
+      "required": [
+        "headOn",
+        "rearEnd",
+        "sideswipe",
+        "hardLanding"
+      ],
       "properties": {
-        "headOn": {"type": "number", "minimum": 0, "maximum": 1},
-        "rearEnd": {"type": "number", "minimum": 0, "maximum": 1},
-        "sideswipe": {"type": "number", "minimum": 0, "maximum": 1},
-        "hardLanding": {"type": "number", "minimum": 0, "maximum": 1}
+        "headOn": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "rearEnd": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "sideswipe": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "hardLanding": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
       }
     },
-    "impactShakeDecayPerSecond": {"type": "number", "exclusiveMinimum": 0},
-    "shakeGain": {"type": "number", "exclusiveMinimum": 0},
-    "shakeMagnitudeMax": {"type": "number", "exclusiveMinimum": 0},
-    "damageFlashSeconds": {"type": "number", "exclusiveMinimum": 0},
+    "impactShakeDecayPerSecond": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "shakeGain": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "shakeMagnitudeMax": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "damageFlashSeconds": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
     "ceremony": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["flybySeconds", "flybyReducedSeconds", "flybyStartBehind", "flybyStartHeight", "flybyStartSide", "finishSlowScale", "finishSlowHoldSeconds", "finishSlowEaseSeconds", "orbitPeriodSeconds", "orbitSide", "orbitHeight", "orbitPullBack", "orbitRampSeconds", "splitPopSeconds", "finalSectorBannerSeconds"],
+      "required": [
+        "flybySeconds",
+        "flybyReducedSeconds",
+        "flybyStartBehind",
+        "flybyStartHeight",
+        "flybyStartSide",
+        "finishSlowScale",
+        "finishSlowHoldSeconds",
+        "finishSlowEaseSeconds",
+        "orbitPeriodSeconds",
+        "orbitSide",
+        "orbitHeight",
+        "orbitPullBack",
+        "orbitRampSeconds",
+        "splitPopSeconds",
+        "finalSectorBannerSeconds"
+      ],
       "properties": {
-        "flybySeconds": {"type": "number", "minimum": 1, "maximum": 6},
-        "flybyReducedSeconds": {"type": "number", "minimum": 0.5, "maximum": 3},
-        "flybyStartBehind": {"type": "number", "minimum": 0, "maximum": 5000},
-        "flybyStartHeight": {"type": "number", "minimum": 0, "maximum": 6000},
-        "flybyStartSide": {"type": "number", "minimum": 0, "maximum": 2},
-        "finishSlowScale": {"type": "number", "minimum": 0.05, "maximum": 1},
-        "finishSlowHoldSeconds": {"type": "number", "minimum": 0, "maximum": 5},
-        "finishSlowEaseSeconds": {"type": "number", "minimum": 0, "maximum": 3},
-        "orbitPeriodSeconds": {"type": "number", "minimum": 2, "maximum": 60},
-        "orbitSide": {"type": "number", "minimum": 0, "maximum": 2},
-        "orbitHeight": {"type": "number", "minimum": 0, "maximum": 6000},
-        "orbitPullBack": {"type": "number", "minimum": 0, "maximum": 5000},
-        "orbitRampSeconds": {"type": "number", "minimum": 0.1, "maximum": 10},
-        "splitPopSeconds": {"type": "number", "minimum": 0.5, "maximum": 10},
-        "finalSectorBannerSeconds": {"type": "number", "minimum": 0.5, "maximum": 10}
+        "flybySeconds": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 6
+        },
+        "flybyReducedSeconds": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 3
+        },
+        "flybyStartBehind": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5000
+        },
+        "flybyStartHeight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 6000
+        },
+        "flybyStartSide": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "finishSlowScale": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 1
+        },
+        "finishSlowHoldSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "finishSlowEaseSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "orbitPeriodSeconds": {
+          "type": "number",
+          "minimum": 2,
+          "maximum": 60
+        },
+        "orbitSide": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "orbitHeight": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 6000
+        },
+        "orbitPullBack": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5000
+        },
+        "orbitRampSeconds": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 10
+        },
+        "splitPopSeconds": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 10
+        },
+        "finalSectorBannerSeconds": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 10
+        }
       }
     },
     "juice": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["hitStopScale", "hitStopSeconds", "hitStopMinSeverity", "hitStopCooldownSeconds", "fovSpeedStartKmh", "fovSpeedFullKmh", "fovSpeedMax", "fovBoostKick", "fovNearMissPulse", "fovPulseSeconds", "fovMax", "fovSmoothingPerSecond", "kerbShakePx", "kerbShakeSeconds", "kerbCooldownSeconds", "kerbMinKmh", "bannerMinSeconds", "bannerMaxSeconds", "tickerRows", "tickerSeconds"],
+      "required": [
+        "hitStopScale",
+        "hitStopSeconds",
+        "hitStopMinSeverity",
+        "hitStopCooldownSeconds",
+        "fovSpeedStartKmh",
+        "fovSpeedFullKmh",
+        "fovSpeedMax",
+        "fovBoostKick",
+        "fovNearMissPulse",
+        "fovPulseSeconds",
+        "fovMax",
+        "fovSmoothingPerSecond",
+        "kerbShakePx",
+        "kerbShakeSeconds",
+        "kerbCooldownSeconds",
+        "kerbMinKmh",
+        "bannerMinSeconds",
+        "bannerMaxSeconds",
+        "tickerRows",
+        "tickerSeconds",
+        "overtakeChimeHz",
+        "overtakeNoteSeconds",
+        "overtakePulseSeconds",
+        "driftSquealMinSlipDeg",
+        "driftSquealFullSlipDeg",
+        "driftSmokeMaxAlpha",
+        "driftMeterFadeSeconds",
+        "tickerInSeconds",
+        "tickerOutSeconds",
+        "tickerSlidePx"
+      ],
       "properties": {
-        "hitStopScale": {"type": "number", "minimum": 0.05, "maximum": 1},
-        "hitStopSeconds": {"type": "number", "minimum": 0.06, "maximum": 0.09},
-        "hitStopMinSeverity": {"type": "number", "minimum": 0, "maximum": 1},
-        "hitStopCooldownSeconds": {"type": "number", "minimum": 0, "maximum": 5},
-        "fovSpeedStartKmh": {"type": "number", "minimum": 0, "maximum": 400},
-        "fovSpeedFullKmh": {"type": "number", "minimum": 0, "maximum": 400},
-        "fovSpeedMax": {"type": "number", "minimum": 0, "maximum": 0.2},
-        "fovBoostKick": {"type": "number", "minimum": 0, "maximum": 0.2},
-        "fovNearMissPulse": {"type": "number", "minimum": 0, "maximum": 0.2},
-        "fovPulseSeconds": {"type": "number", "minimum": 0.05, "maximum": 2},
-        "fovMax": {"type": "number", "minimum": 0, "maximum": 0.2},
-        "fovSmoothingPerSecond": {"type": "number", "minimum": 0.5, "maximum": 30},
-        "kerbShakePx": {"type": "number", "minimum": 0, "maximum": 10},
-        "kerbShakeSeconds": {"type": "number", "minimum": 0.05, "maximum": 2},
-        "kerbCooldownSeconds": {"type": "number", "minimum": 0, "maximum": 5},
-        "kerbMinKmh": {"type": "number", "minimum": 0, "maximum": 300},
-        "bannerMinSeconds": {"type": "number", "minimum": 0.1, "maximum": 5},
-        "bannerMaxSeconds": {"type": "number", "minimum": 0.5, "maximum": 10},
-        "tickerRows": {"type": "integer", "minimum": 1, "maximum": 8},
-        "tickerSeconds": {"type": "number", "minimum": 0.5, "maximum": 10}
+        "hitStopScale": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 1
+        },
+        "hitStopSeconds": {
+          "type": "number",
+          "minimum": 0.06,
+          "maximum": 0.09
+        },
+        "hitStopMinSeverity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "hitStopCooldownSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "fovSpeedStartKmh": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 400
+        },
+        "fovSpeedFullKmh": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 400
+        },
+        "fovSpeedMax": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.2
+        },
+        "fovBoostKick": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.2
+        },
+        "fovNearMissPulse": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.2
+        },
+        "fovPulseSeconds": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 2
+        },
+        "fovMax": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.2
+        },
+        "fovSmoothingPerSecond": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 30
+        },
+        "kerbShakePx": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "kerbShakeSeconds": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 2
+        },
+        "kerbCooldownSeconds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "kerbMinKmh": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 300
+        },
+        "bannerMinSeconds": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 5
+        },
+        "bannerMaxSeconds": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 10
+        },
+        "tickerRows": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "tickerSeconds": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 10
+        },
+        "overtakeChimeHz": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "number",
+            "minimum": 200,
+            "maximum": 3000
+          }
+        },
+        "overtakeNoteSeconds": {
+          "type": "number",
+          "minimum": 0.03,
+          "maximum": 0.2
+        },
+        "overtakePulseSeconds": {
+          "type": "number",
+          "minimum": 0.3,
+          "maximum": 2
+        },
+        "driftSquealMinSlipDeg": {
+          "type": "number",
+          "minimum": 2,
+          "maximum": 30
+        },
+        "driftSquealFullSlipDeg": {
+          "type": "number",
+          "minimum": 10,
+          "maximum": 60
+        },
+        "driftSmokeMaxAlpha": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.9
+        },
+        "driftMeterFadeSeconds": {
+          "type": "number",
+          "minimum": 0.3,
+          "maximum": 4
+        },
+        "tickerInSeconds": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 0.5
+        },
+        "tickerOutSeconds": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1.0
+        },
+        "tickerSlidePx": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 120
+        }
       }
     }
   }
