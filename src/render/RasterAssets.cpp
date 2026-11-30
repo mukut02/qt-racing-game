@@ -7,6 +7,7 @@
 #include <QColor>
 #include <QFont>
 #include <QtMath>
+#include "GameData.h"
 #include <QRandomGenerator>
 #include <QElapsedTimer>
 
@@ -94,6 +95,79 @@ const QImage& RasterAssets::getVehicle(VehicleType type, bool rearView, bool bra
         return itFallback.value();
     }
     return m_vehicleSprites.constBegin().value();
+}
+
+namespace {
+// The body paint of each sprite type, as in createVehicleSprite.
+QColor baseBodyColor(VehicleType type) {
+    switch (type) {
+        case VEHICLE_SPORTS_RED: return QColor(220, 28, 34);
+        case VEHICLE_SEDAN_SILVER: return QColor(118, 128, 142);
+        case VEHICLE_SUV_BLACK: return QColor(28, 48, 38);
+        case VEHICLE_COMPACT_BLUE: return QColor(235, 172, 38);
+        default: return QColor(226, 229, 235);
+    }
+}
+qreal hueDistance(qreal a, qreal b) { // degrees, 0..180
+    qreal d = std::fabs(a - b);
+    return d > 180.0 ? 360.0 - d : d;
+}
+} // namespace
+
+QImage RasterAssets::recolourBody(const QImage& src, VehicleType type, QRgb targetMid) {
+    QImage img = src.convertToFormat(QImage::Format_ARGB32); // straight alpha, so the colours can be edited directly
+    const QColor base = baseBodyColor(type);
+    const qreal bh = base.hsvHueF() * 360.0, bs = base.hsvSaturationF(), bv = base.valueF();
+    const QColor target = QColor::fromRgb(targetMid);
+    const qreal th = target.hsvHueF() < 0 ? 0.0 : target.hsvHueF() * 360.0, ts = target.hsvSaturationF(), tv = target.valueF();
+    const bool coloured = bs >= 0.35; // red, green and amber bodies are found by hue; the silver one by being grey and mid-bright
+    for (int y = 0; y < img.height(); ++y) {
+        QRgb* line = reinterpret_cast<QRgb*>(img.scanLine(y));
+        for (int x = 0; x < img.width(); ++x) {
+            const QRgb px = line[x];
+            if (qAlpha(px) == 0) continue;
+            const QColor c = QColor::fromRgb(px);
+            const qreal s = c.hsvSaturationF(), v = c.valueF();
+            if (coloured) {
+                if (s < bs * 0.45 || hueDistance(c.hsvHueF() * 360.0, bh) > 18.0) continue;
+            } else {
+                if (s > 0.28 || v < bv * 0.55 || v > std::min(1.0, bv * 1.45) || (c.hsvHueF() >= 0 && hueDistance(c.hsvHueF() * 360.0, bh) > 40.0 && s > 0.12)) continue;
+            }
+            // Brightness: the body's own range maps onto the target's, so highlights and shade survive.
+            const qreal nv = v <= bv ? (bv > 0.0 ? v * tv / bv : tv) : tv + (v - bv) * (1.0 - tv) / qMax(0.01, 1.0 - bv);
+            const qreal ns = qBound(0.0, ts * (bs > 0.05 ? qMin(1.3, s / bs) : 1.0), 1.0);
+            QColor out;
+            out.setHsvF(th / 360.0, ns, qBound(0.0, nv, 1.0));
+            line[x] = qRgba(out.red(), out.green(), out.blue(), qAlpha(px));
+        }
+    }
+    return img.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+}
+
+const QImage& RasterAssets::getLiveryVehicle(int carIdx, int livery, bool rearView, bool brakeLights, bool turnLeft, bool turnRight) const {
+    carIdx = qBound(0, carIdx, kCarCount - 1);
+    const VehicleType type = kCars[carIdx].sprite;
+    const QImage& base = getVehicle(type, rearView, brakeLights, turnLeft, turnRight);
+    livery = qBound(0, livery, kLiveriesPerCar - 1);
+    const LiverySpec& l = kCars[carIdx].liveries[livery];
+    if (!l.recolour) return base;
+    const quint64 key = quint64(carIdx * kLiveriesPerCar + livery) * 100000ull + quint64((int)type * 1000 + (rearView ? 100 : 0) + (brakeLights ? 10 : 0) + (turnLeft ? 1 : (turnRight ? 2 : 0)));
+    auto it = m_liverySprites.constFind(key);
+    if (it != m_liverySprites.constEnd()) return it.value();
+    return m_liverySprites.insert(key, recolourBody(base, type, l.bodyRgb | 0xFF000000u)).value();
+}
+
+const QImage& RasterAssets::getLiverySide(int carIdx, int livery, bool facingLeft) const {
+    carIdx = qBound(0, carIdx, kCarCount - 1);
+    const VehicleType type = kCars[carIdx].sprite;
+    const QImage& base = getVehicleSide(type, facingLeft);
+    livery = qBound(0, livery, kLiveriesPerCar - 1);
+    const LiverySpec& l = kCars[carIdx].liveries[livery];
+    if (!l.recolour) return base;
+    const quint64 key = quint64(carIdx * kLiveriesPerCar + livery) * 100000ull + 50000ull + quint64((int)type * 10 + (facingLeft ? 1 : 0));
+    auto it = m_liverySprites.constFind(key);
+    if (it != m_liverySprites.constEnd()) return it.value();
+    return m_liverySprites.insert(key, recolourBody(base, type, l.bodyRgb | 0xFF000000u)).value();
 }
 
 const QImage& RasterAssets::getVehicleSide(VehicleType type, bool facingLeft) const {

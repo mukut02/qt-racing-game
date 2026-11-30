@@ -96,6 +96,8 @@ apex_add_test(tst_achievements SOURCES tst_achievements.cpp)
 apex_add_test(tst_race_modes SOURCES tst_race_modes.cpp)
 apex_add_test(tst_qualifying SOURCES tst_qualifying.cpp)
 apex_add_test(tst_upgrades SOURCES tst_upgrades.cpp)
+apex_add_test(tst_garage SOURCES tst_garage.cpp)
+apex_add_test(tst_tuning_screen SOURCES tst_tuning_screen.cpp)
 apex_add_test(tst_replay_playback SOURCES tst_replay_playback.cpp)
 set_tests_properties(tst_title_flow PROPERTIES TIMEOUT 300)
 

@@ -8,7 +8,8 @@
     "defaultPayout",
     "cleanRaceBonus",
     "difficultyMultipliers",
-    "multiplayerMultiplier"
+    "multiplayerMultiplier",
+    "upgradePrices"
   ],
   "properties": {
     "startingCoins": {
@@ -47,14 +48,94 @@
     "modeMultipliers": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["classic", "timeTrial", "elimination", "drift", "endurance", "championship"],
+      "required": [
+        "classic",
+        "timeTrial",
+        "elimination",
+        "drift",
+        "endurance",
+        "championship"
+      ],
       "properties": {
-        "classic": {"type": "number", "minimum": 0, "maximum": 1},
-        "timeTrial": {"type": "number", "minimum": 0, "maximum": 1},
-        "elimination": {"type": "number", "minimum": 0, "maximum": 1},
-        "drift": {"type": "number", "minimum": 0, "maximum": 1},
-        "endurance": {"type": "number", "minimum": 0, "maximum": 1},
-        "championship": {"type": "number", "minimum": 0, "maximum": 1}
+        "classic": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "timeTrial": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "elimination": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "drift": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "endurance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "championship": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "upgradePrices": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tyres",
+        "brakes",
+        "aero",
+        "engine"
+      ],
+      "description": "Coins for level 1, 2 and 3 of each upgrade part (any car).",
+      "properties": {
+        "tyres": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "brakes": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "aero": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "engine": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
       }
     }
   }

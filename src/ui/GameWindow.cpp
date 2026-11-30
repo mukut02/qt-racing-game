@@ -75,6 +75,7 @@ GameWindow::GameWindow(QWidget* parent)
     // Guest play is the default: no sign-in wall. An account is offered from the menu ("sign in to save online").
     if (!m_engine.getProfile().isLoggedIn) {
         m_engine.getProfileMutable().loginGuest();
+        m_engine.syncGarageFromProfile();
         m_engine.setSelectedCar(m_engine.getProfile().selectedCar);
         m_engine.setSelectedEngine(m_engine.getProfile().selectedEngine);
         m_previewCarIdx = m_engine.getProfile().selectedCar;
@@ -223,6 +224,12 @@ void GameWindow::onGameLoop() {
     FrameProfiler::instance().endFrame(rawDt * 1000.0);
     if (m_benchActive) benchmarkTick(rawDt);
     m_menuAnimTime += dt;
+    if (m_showMainMenu && m_tuningOpen) { // the tuning turntable keeps turning unless the player just turned it
+        if (m_tuningHold > 0.0) m_tuningHold -= dt;
+        else m_tuningTurn += 22.0 * dt;
+        if (m_tuningTurn >= 360.0) m_tuningTurn -= 360.0;
+        if (m_tuningTurn < 0.0) m_tuningTurn += 360.0;
+    }
 
     // Smooth Menu-to-Race Fade & Ignition Transition
     if (m_isTransitioningToRace) {

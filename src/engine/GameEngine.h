@@ -332,6 +332,8 @@ public:
     // Car upgrades (plan D13): levels per car and part. Applied to the selected car in applyCarAndEngineSpecs().
     const CarUpgrades& carUpgrades(int car) const { return m_upgrades[qBound(0, car, kCarCount - 1)]; }
     void setCarUpgrades(int car, const CarUpgrades& u);
+    // Puts the signed-in account's bought upgrade levels into the engine (call after sign-in and after a purchase).
+    void syncGarageFromProfile();
     bool hasUpgrades(int car) const;
 
     void setTrackTheme(TrackTheme theme);

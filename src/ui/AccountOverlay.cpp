@@ -29,6 +29,7 @@ void GameWindow::submitAccountLoginOrRegister() {
     m_loginStatusMsg.clear();
     m_loginStatusIsError = false;
 
+    m_engine.syncGarageFromProfile();
     m_engine.setSelectedCar(prof.selectedCar);
     m_engine.setSelectedEngine(prof.selectedEngine);
     m_previewCarIdx = prof.selectedCar;

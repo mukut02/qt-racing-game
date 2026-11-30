@@ -8,7 +8,7 @@ When deployed on Render.com (or any cloud host):
   - GET /api/users     -> Lists registered driver usernames from SQLite (apex_accounts.db)
   - POST /api/register -> Creates a new driver account (Salted SHA-256 + 500 Starting Coins) in SQLite
   - POST /api/login    -> Authenticates driver username & passkey and loads Coins, Cars, Engines & Stats
-  - POST /api/save_profile -> Saves updated Coins, Unlocked Cars/Engines, and Race History to SQLite
+  - POST /api/save_profile -> Saves updated Coins, Unlocked Cars/Engines, car upgrades and liveries (all priced and validated here), and Race History to SQLite
   - WS /ws             -> RFC-6455 Browser WebSocket Multiplayer Lobby & 60Hz Telemetry Server
   - WS /relay & TCP    -> Desktop Qt C++ Client Reverse-Tunnel Relay Server
 """
@@ -414,9 +414,18 @@ def _migration_5_multiplayer(conn):
     conn.execute("CREATE INDEX idx_best_laps_track ON best_laps (mode, track, lap_ms)")
 
 
+def _migration_6_garage(conn):
+    """Car upgrades and liveries (plan D13). car_upgrades is a comma list of levels, four parts per car in car order
+    (tyres, brakes, aero, engine); owned_liveries is a bit mask with bit car * 4 + livery; car_liveries is the equipped
+    livery of each car, comma separated. Empty text means "all stock", so old rows need no backfill."""
+    conn.execute("ALTER TABLE users ADD COLUMN car_upgrades TEXT NOT NULL DEFAULT ''")
+    conn.execute("ALTER TABLE users ADD COLUMN owned_liveries INTEGER NOT NULL DEFAULT 0")
+    conn.execute("ALTER TABLE users ADD COLUMN car_liveries TEXT NOT NULL DEFAULT ''")
+
+
 # Ordered list: MIGRATIONS[i] upgrades the schema from version i to i + 1. Append only, never edit.
 MIGRATIONS = [_migration_1_base_schema, _migration_2_sessions, _migration_3_recovery_codes,
-              _migration_4_race_history_index, _migration_5_multiplayer]
+              _migration_4_race_history_index, _migration_5_multiplayer, _migration_6_garage]
 _MIGRATED_PATHS = set()
 
 
@@ -846,7 +855,8 @@ def db_login_user(username: str, password: str):
             "selectedEngine": row["selected_engine"],
             "races": row["races_completed"],
             "wins": row["wins"],
-            "podiums": row["podiums"]
+            "podiums": row["podiums"],
+            **garage_fields(row)
         }
     finally:
         conn.close()
@@ -982,6 +992,123 @@ def purchase_cost(old_mask: int, new_mask: int, prices) -> int:
                if (new_mask >> i) & 1 and not (old_mask >> i) & 1)
 
 
+# ----------------------------------------------------------------------------
+#  Garage: upgrades and liveries (plan D13). The same rule as the unlock masks: the client sends the state it wants, the
+#  server prices the difference from data/cars.json and data/economy.json, and refuses what is not allowed.
+# ----------------------------------------------------------------------------
+UPGRADE_PARTS = ("tyres", "brakes", "aero", "engine")
+UPGRADE_MAX_LEVEL = 3
+LIVERIES_PER_CAR = 4
+
+
+def car_defs() -> list:
+    return sorted(load_data("cars")["cars"], key=lambda c: c["id"])
+
+
+def garage_car_count() -> int:
+    return len(car_defs())
+
+
+def parse_int_list(text, count: int, hi: int):
+    """A comma separated list of `count` ints in [0, hi]. Empty or malformed text gives all zeros."""
+    if isinstance(text, str) and text:
+        try:
+            vals = [int(x) for x in text.split(",")]
+        except ValueError:
+            vals = []
+        if len(vals) == count and all(0 <= v <= hi for v in vals):
+            return vals
+    return [0] * count
+
+
+def clean_int_list(value, count: int, hi: int):
+    """A client's list of `count` real ints in [0, hi], or None when it is not one."""
+    if not isinstance(value, list) or len(value) != count:
+        return None
+    if any(isinstance(v, bool) or not isinstance(v, int) or v < 0 or v > hi for v in value):
+        return None
+    return list(value)
+
+
+def upgrade_cost(old, new) -> int:
+    """Coins to take the four-parts-per-car level list `old` to `new` (levels only count upward)."""
+    prices = economy()["upgradePrices"]
+    total = 0
+    for i, (a, b) in enumerate(zip(old, new)):
+        part = UPGRADE_PARTS[i % len(UPGRADE_PARTS)]
+        for level in range(a + 1, b + 1):
+            total += prices[part][level - 1]
+    return total
+
+
+def factory_livery_mask() -> int:
+    return sum(1 << (car * LIVERIES_PER_CAR) for car in range(garage_car_count()))
+
+
+def livery_mask_limit() -> int:
+    return (1 << (garage_car_count() * LIVERIES_PER_CAR)) - 1
+
+
+def livery_cost(old_mask: int, new_mask: int) -> int:
+    cars = car_defs()
+    total = 0
+    for car in cars:
+        for idx in range(LIVERIES_PER_CAR):
+            bit = car["id"] * LIVERIES_PER_CAR + idx
+            if (new_mask >> bit) & 1 and not (old_mask >> bit) & 1:
+                total += car["liveries"][idx]["price"]
+    return total
+
+
+def sanitize_garage(row, data: dict, owned_cars: int, wins: int):
+    """What the client may have, as (levels, liveries mask, equipped liveries), all upward-only and legal.
+
+    Upgrades: levels never go down, stay within 0..3, and only exist on owned cars. Liveries: a bit that is new needs
+    an owned car and, for the unlock-by-wins ones, enough career wins; unknown bits are dropped; factory paint is
+    always owned. The equipped livery of each car must be owned. Prices are not checked here: save_profile adds them up
+    and refuses the whole garage change when the coins do not cover it.
+    """
+    cars = garage_car_count()
+    old_levels = parse_int_list(row["car_upgrades"], cars * len(UPGRADE_PARTS), UPGRADE_MAX_LEVEL)
+    req = clean_int_list(data.get("carUpgrades"), cars * len(UPGRADE_PARTS), UPGRADE_MAX_LEVEL)
+    levels = list(old_levels)
+    if req is not None:
+        for i, lv in enumerate(req):
+            car = i // len(UPGRADE_PARTS)
+            if lv > old_levels[i] and (owned_cars >> car) & 1:
+                levels[i] = lv
+
+    old_mask = (row["owned_liveries"] | factory_livery_mask()) & livery_mask_limit()
+    req_mask = as_int(data.get("ownedLiveries"), 0, 0xFFFFFFFF, old_mask)
+    mask = old_mask
+    for car in car_defs():
+        for idx in range(LIVERIES_PER_CAR):
+            bit = car["id"] * LIVERIES_PER_CAR + idx
+            if (req_mask >> bit) & 1 and not (old_mask >> bit) & 1:
+                livery = car["liveries"][idx]
+                if (owned_cars >> car["id"]) & 1 and wins >= livery["unlockWins"]:
+                    mask |= 1 << bit
+
+    old_equipped = parse_int_list(row["car_liveries"], cars, LIVERIES_PER_CAR - 1)
+    req_equipped = clean_int_list(data.get("carLiveries"), cars, LIVERIES_PER_CAR - 1)
+    equipped = list(old_equipped)
+    if req_equipped is not None:
+        for car, idx in enumerate(req_equipped):
+            if (mask >> (car * LIVERIES_PER_CAR + idx)) & 1:
+                equipped[car] = idx
+    return old_levels, levels, old_mask, mask, old_equipped, equipped
+
+
+def garage_fields(row) -> dict:
+    """The garage part of a login or save response."""
+    cars = garage_car_count()
+    return {
+        "carUpgrades": parse_int_list(row["car_upgrades"], cars * len(UPGRADE_PARTS), UPGRADE_MAX_LEVEL),
+        "ownedLiveries": (row["owned_liveries"] | factory_livery_mask()) & livery_mask_limit(),
+        "carLiveries": parse_int_list(row["car_liveries"], cars, LIVERIES_PER_CAR - 1),
+    }
+
+
 # A finished race cannot be claimed again sooner than this. The fastest legitimate race is the web build's shortest
 # track at top speed (about 10 s); desktop races take at least 40 s. Raise it if the web tracks are lengthened (plan E9).
 MIN_RACE_SECONDS = 10
@@ -1060,14 +1187,22 @@ def db_save_profile(data: dict, token: str = None):
         cost = (purchase_cost(row["owned_cars"], req_oc, car_prices())
                 + purchase_cost(row["owned_engines"], req_oe, engine_prices()))
 
+        # Garage (plan D13): upgrades and liveries are priced from the data files like the unlocks. They are judged
+        # against the cars that will be owned if the unlocks go through.
+        wins_now = row["wins"]
+        old_lv, req_lv, old_ol, req_ol, old_eq, req_eq = sanitize_garage(row, data, req_oc, wins_now)
+        cost += upgrade_cost(old_lv, req_lv) + livery_cost(old_ol, req_ol)
+
         # Server-side accounting: coins can only rise by a bounded race reward and
         # fall by the price of what was newly unlocked. Never trust the client total.
         budget = row["coins"] + ceiling
         if cost > budget:
-            # Can't afford the claimed unlocks: keep the old ones.
+            # Can't afford the claimed unlocks, upgrades and liveries: keep all the old ones.
             oc, oe, cost = row["owned_cars"], row["owned_engines"], 0
+            lv, ol, eq = old_lv, old_ol, old_eq
         else:
             oc, oe = req_oc, req_oe
+            lv, ol, eq = req_lv, req_ol, req_eq
         max_coins = budget - cost
         coins = max(0, min(as_int(data.get("coins"), 0, 2_000_000_000, row["coins"]), max_coins))
 
@@ -1090,9 +1225,11 @@ def db_save_profile(data: dict, token: str = None):
             UPDATE users SET
                 coins = ?, owned_cars = ?, owned_engines = ?,
                 selected_car = ?, selected_engine = ?,
-                wins = ?, podiums = ?, races_completed = ?
+                wins = ?, podiums = ?, races_completed = ?,
+                car_upgrades = ?, owned_liveries = ?, car_liveries = ?
             WHERE id = ?
-        """, (coins, oc, oe, sc, se, wins, podiums, races, row["id"]))
+        """, (coins, oc, oe, sc, se, wins, podiums, races,
+              ",".join(str(v) for v in lv), ol, ",".join(str(v) for v in eq), row["id"]))
 
         if has_race:
             now = _now().isoformat()      # the same clock the rate limit reads

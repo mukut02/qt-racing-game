@@ -154,6 +154,18 @@ public:
     std::unique_ptr<UiScreen> buildMenuScreen(const QRect& area); // the screen for m_menuTab (0 race setup, 1 garage)
     std::unique_ptr<UiScreen> buildGarageScreen(const QRect& area);
     void paintGarageBanner(QPainter& p, const QRect& r);
+    // Tuning & Paint (plan D13), in TuningScreen.cpp
+    std::unique_ptr<UiScreen> buildTuningScreen(const QRect& area);
+    void syncTuning(UiScreen* top);
+    void paintTuningStage(QPainter& p, const QRect& r, bool focused);
+    void paintTuningStats(QPainter& p, const QRect& r);
+    void tuningBuyUpgrade(int part);
+    void tuningActivateLivery(int idx);
+    void openTuning();
+    void closeTuning();
+    bool m_tuningOpen = false;
+    qreal m_tuningTurn = 0.0;  // turntable angle in degrees
+    qreal m_tuningHold = 0.0;  // seconds the manual turn holds before the table turns by itself again
     void paintCarRow(QPainter& p, const QRect& area, bool focused);
     void paintEngineRow(QPainter& p, const QRect& area, bool focused);
     void paintGaragePreview(QPainter& p, const QRect& R);
@@ -290,6 +302,10 @@ public:
     void checkSplitCrossing(qreal z0, qreal z1, qreal t0);
     void renderCeremonyOverlays(QPainter& p);
 public:
+    void showTuning() { openTuning(); }             // Garage > TUNING & PAINT (plan D13)
+    bool tuningOpen() const { return m_tuningOpen; }
+    void setTuningTurn(qreal degrees) { m_tuningTurn = degrees; m_tuningHold = 1e9; } // fixes the turntable (tests)
+    void setPreviewCar(int car) { m_previewCarIdx = qBound(0, car, kCarCount - 1); }
     qreal timeScale() const { return m_timeScale; }
     // The engine's event hook (plan E7, G7): audio and game feel react here. Public so tests can send events.
     void onEngineEvent(const EngineEvent& ev);
