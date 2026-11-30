@@ -83,7 +83,9 @@ private slots:
         for (int i = 0; i < cars.size(); ++i) { // the whole pack parked behind the player
             cars[i].worldZ = 1000.0 + i * 100.0;
             cars[i].speed = cars[i].maxSpeed = 0.0;
+            cars[i].accelRate = 0.0;
         }
+        e.getPlayerMutable().accelRate = 0.0; // rivals borrow the player's drive (rivalai::paceDrive)
         e.getPlayerMutable().worldZ = 5000.0;
         for (int i = 0; i < 120 * 20 * 14 && !e.getPlayer().raceFinished; ++i) {
             for (NPCCar& n : e.getTrafficMutable()) n.speed = 0.0;

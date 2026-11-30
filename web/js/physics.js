@@ -152,6 +152,7 @@ export function step(s, input, track, params, dt = TUNING.kSimDt) {
   }
 
   // --- integrateMotion
+  const speedBefore = s.speed;
   s.speed += accel * dt;
   if (input.brake && s.speed < 0) s.speed = Math.max(-45.0, s.speed);
   else {
@@ -161,7 +162,8 @@ export function step(s, input, track, params, dt = TUNING.kSimDt) {
       s.nitroOverCap = true;
       cap = baseCap * (1.0 + NITRO.topSpeedBonus);
     } else if (s.nitroOverCap) { // it stopped: the extra speed falls away instead of being cut off
-      if (s.speed > baseCap) cap = Math.max(baseCap, s.speed - NITRO.bleedKmhPerS * dt);
+      // from the speed before this tick's drive: measured after it, the cap would climb with the engine
+      if (s.speed > baseCap) cap = Math.max(baseCap, speedBefore - NITRO.bleedKmhPerS * dt);
       else s.nitroOverCap = false;
     }
     s.speed = clamp(s.speed, 0.0, cap);

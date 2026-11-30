@@ -47,14 +47,26 @@ private slots:
             return f;
         };
         QVERIFY(settle(5000, 0.3, 1, false) < 1.0 && settle(5000, 0.3, 1, false) >= 0.9299);
-        QVERIFY(settle(-5000, 0.3, 1, false) > 1.0 && settle(-5000, 0.3, 1, false) <= 1.0701);
+        const DriverData::Pace& pace = driverData().pace;
+        QCOMPARE(settle(-5000, 0.3, 1, false), 1.0 + pace.catchUp[1]);
+        QCOMPARE(settle(5000, 0.3, 1, false), 1.0 - pace.easeOff[1]);
+        QVERIFY(settle(-5000, 0.3, 2, false) > settle(-5000, 0.3, 0, false)); // harder rivals chase harder
         QCOMPARE(settle(100, 0.3, 1, false), 1.0);   // close to the player: untouched
         QCOMPARE(settle(5000, 0.95, 1, false), 1.0); // last 10% of the race
-        QCOMPARE(settle(5000, 0.3, 2, false), 1.0);  // Pro difficulty
         QCOMPARE(settle(5000, 0.3, 1, true), 1.0);   // multiplayer
         // never moves more than 3% per second
         const qreal one = rivalai::rubberBandFactor(5000, 0.3, 1, false, 1.0, 1.0);
         QVERIFY(qAbs(one - 1.0) <= 0.03 + 1e-9);
+    }
+
+    void paceFollowsThePlayersCarAndStaysCapped() {
+        const DriverData::Pace& pace = driverData().pace;
+        QCOMPARE(rivalai::paceTopSpeed(198.0, 180.0, 0.0, 0), 198.0); // slow car: the rival keeps its own numbers
+        QVERIFY(rivalai::paceTopSpeed(198.0, 242.0, 0.0, 2) > 242.0);  // Pro leader out-runs the player's top speed
+        QVERIFY(rivalai::paceTopSpeed(198.0, 242.0, 20.0, 2) < rivalai::paceTopSpeed(198.0, 242.0, 0.0, 2));
+        QCOMPARE(rivalai::paceTopSpeed(198.0, 400.0, 0.0, 2), pace.cap);
+        QCOMPARE(rivalai::paceDrive(48.0, 10.0, 100.0, 200.0, 1), 48.0);
+        QVERIFY(rivalai::paceDrive(48.0, 190.0, 100.0, 200.0, 1) > 48.0);
     }
 
     // ---------------- behaviour in seeded races
@@ -74,8 +86,8 @@ private slots:
                 e.update(GameEngine::kSimDt);
                 const QVector<NPCCar>& cars = e.getTraffic();
                 for (int i = 0; i < cars.size(); ++i) {
-                    // the global cap, plus the nitro bonus rivals on some difficulties may burn (data/feel.json)
-                    QVERIFY2(cars[i].speed <= dd.maxSpeed * (1.0 + feel().nitro.topSpeedBonus) + 1e-6, qPrintable(QString("seed %1: %2 km/h").arg(seed).arg(cars[i].speed)));
+                    // the pace cap, plus the nitro bonus a rival may burn on top (data/drivers.json, data/feel.json)
+                    QVERIFY2(cars[i].speed <= dd.pace.cap * (1.0 + feel().nitro.topSpeedBonus) + 1e-6, qPrintable(QString("seed %1: %2 km/h").arg(seed).arg(cars[i].speed)));
                     QVERIFY(cars[i].speed >= 0.0);
                     if (qAbs(cars[i].x) > 1.05) offRoadTicks[i]++;
                 }

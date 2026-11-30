@@ -1,5 +1,6 @@
 #include "RivalAI.h"
 
+#include "GameData.h"
 #include "Track.h"
 #include <QtMath>
 
@@ -21,14 +22,26 @@ qreal cornerTargetSpeed(const Track& track, qreal worldZ, int lookSegments, qrea
     return qMin(topSpeed, qMax(95.0, v));
 }
 
+qreal paceTopSpeed(qreal ownTop, qreal playerTop, qreal behindLeader, int difficulty) {
+    const DriverData::Pace& pace = driverData().pace;
+    const qreal matched = playerTop * pace.topSpeedRatio[qBound(0, difficulty, 2)] - pace.spreadScale * behindLeader;
+    return qMin(pace.cap, qMax(ownTop, matched));
+}
+
+qreal paceDrive(qreal ownDrive, qreal playerDrive, qreal speed, qreal topSpeed, int difficulty) {
+    // The same fall-off with speed as the player's engine, so the field pulls like the car it is racing.
+    const qreal falloff = qBound(0.38, 1.0 - speed / qMax(215.0, topSpeed + 18.0), 1.0);
+    return qMax(ownDrive, playerDrive * falloff * driverData().pace.driveRatio[qBound(0, difficulty, 2)]);
+}
+
 qreal rubberBandFactor(qreal gap, qreal raceProgress, int difficulty, bool multiplayer, qreal previous, qreal dt) {
     qreal target = 1.0;
-    const bool enabled = !multiplayer && difficulty < 2 && raceProgress < 0.90;
-    if (enabled) {
-        // Far ahead of the player: ease off up to 7%. Far behind: push up to 7%. Nothing within 300 units.
-        const qreal over = qBound(-1.0, (gap > 0 ? gap - 300.0 : gap + 300.0) / 2500.0, 1.0);
-        const qreal signedOver = (gap > 300.0 || gap < -300.0) ? over : 0.0;
-        target = 1.0 - 0.07 * signedOver;
+    if (!multiplayer && raceProgress < 0.90 && (gap > 300.0 || gap < -300.0)) {
+        // Full strength from 2800 units apart; nothing within 300.
+        const DriverData::Pace& pace = driverData().pace;
+        const int d = qBound(0, difficulty, 2);
+        const qreal over = qBound(0.0, (qAbs(gap) - 300.0) / 2500.0, 1.0);
+        target = gap > 0 ? 1.0 - pace.easeOff[d] * over : 1.0 + pace.catchUp[d] * over;
     }
     // Smooth: move at most 3% per second towards the target so the change is never noticeable as a jump.
     const qreal step = 0.03 * dt;

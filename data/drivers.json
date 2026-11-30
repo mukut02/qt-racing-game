@@ -19,6 +19,14 @@
       "consistencyShift": 0.08
     }
   ],
+  "pace": {
+    "topSpeedRatio": [0.95, 1.0, 1.04],
+    "driveRatio": [0.74, 0.86, 0.98],
+    "spreadScale": 0.4,
+    "cap": 275.0,
+    "catchUp": [0.04, 0.08, 0.12],
+    "easeOff": [0.08, 0.05, 0.02]
+  },
   "trackDifficultySpeedStep": 2.0,
   "minSpeed": 168.0,
   "maxSpeed": 200.0,
