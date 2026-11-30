@@ -131,6 +131,8 @@ Polish pass after the multiplayer merge (452abdb): kerb and boost cues from engi
 
 Steering (plan K8, owner's report that the car slides sideways): the car now has a heading that the road view and chase car show, no side-slip in normal driving, no sideways movement at a standstill, faster centring on release. Physics changed on purpose: golden traces and the tyres-off pinned hash regenerated, so replays saved earlier will not retrace their old line. `ctest -E tst_title_flow` 55 of 55, node physics 9 of 9, game starts; one still picture looked at (`../hud-shots/steering_yaw.png`). pytest and title flow not run; not driven by hand.
 
+Steering for grip (plans K9, K10): speed-sensitive heading and turn-in, half the sideways rate, camera turns twice as far and without lag, softer corner push; replay finish hash fixed. Changed old expectations on purpose: `tst_steering` movement limits, `tst_rival_ai` speed cap now includes the rival nitro bonus, golden traces and the tyres-off hash. `ctest -E tst_title_flow` 56 of 56, node 9 of 9; one picture looked at (`../hud-shots/steering_grip.png`). pytest and title flow not run; not driven by hand. The owner's local save was given 100000 coins (backup `build/apex_accounts.db.before-100k-coins`); no game code or data changed for that.
+
 **Nobody has checked yet**
 - Nitro by hand: the Alt key on your desktop (some window managers take Alt), the roar and chimes, the blue exhaust glow, the HUD meter, how the boost feels against the numbers in `data/feel.json` "nitro".
 - Playing by hand: the overtake chime, the drift squeal, the drift smoke and score meter, the TV replay camera's cuts, the render-scale presets on a real screen, the new HUD in motion.

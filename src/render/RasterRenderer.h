@@ -159,6 +159,7 @@ private:
 
     qreal m_cameraHeading = 0;
     qreal m_yawShiftPx = 0; // the forward view swung by the car's heading, set per frame (plan K8)
+    qreal m_viewYaw = 0;    // the camera's own heading, easing toward the car's (plan K9)
     qreal m_rainAnimTime = 0;
     qreal m_sideMirrorDepth = 0.0; // > 0 while a side mirror is drawn: a wider view than the rear-view mirror
     qreal m_frameDt = 0.016;  // the last frame time, for render-side smoothing
