@@ -8,8 +8,14 @@
 class TstReplayPlayback : public QObject {
     Q_OBJECT
 
-    static Replay record(quint32 seed) {
+    static Replay record(quint32 seed, StartStyle style = StartStyle::Standing, qreal qualLap = 0.0, int engineLevel = 0) {
         ReplaySetup s;
+        s.startStyle = int(style);
+        s.qualifyingLap = qualLap;
+        if (engineLevel > 0) {
+            s.upgrades = QByteArray(kCarCount * kUpgradePartCount, 0);
+            s.upgrades[0 * kUpgradePartCount + UpgradeEngine] = char(engineLevel);
+        }
         s.seed = seed;
         s.theme = THEME_SUNSET_COAST;
         s.timeOfDay = TIME_DAY;
@@ -38,6 +44,66 @@ class TstReplayPlayback : public QObject {
     }
 
 private slots:
+    void rollingQualifyingAndUpgradedRacesReplayExactly() {
+        struct Case { StartStyle style; qreal lap; int level; };
+        for (const Case& c : {Case{StartStyle::Rolling, 0.0, 0}, Case{StartStyle::Qualifying, 72.0, 0}, Case{StartStyle::Standing, 0.0, 2}}) {
+            const Replay r = record(77, c.style, c.lap, c.level);
+            QVERIFY2(r.isValid(), "the race should finish");
+            QCOMPARE(r.setup.startStyle, qint32(c.style));
+            QVERIFY(r.verify()); // a fresh engine reproduces the final hash
+            Replay back;
+            QVERIFY(Replay::fromBytes(r.toBytes(), back)); // and so does the saved file
+            QVERIFY(back.setup == r.setup);
+            QVERIFY(back.verify());
+        }
+    }
+
+    void playbackKeepsTheGaragesUpgradesAndSeeksExactly() {
+        const Replay r = record(78, StartStyle::Standing, 0.0, 2);
+        GameEngine e;
+        CarUpgrades mine;
+        mine.levels[UpgradeBrakes] = 3;
+        e.setCarUpgrades(0, mine);
+        ReplayPlayback pb(r);
+        pb.start(e);
+        QCOMPARE(e.carUpgrades(0).levels[UpgradeEngine], 2); // the recorded car, not the garage's
+        pb.setSpeed(4.0);
+        pb.play();
+        pb.advance(e, 20.0);
+        const quint32 mid = pb.tick();
+        QVERIFY(mid > 0);
+        const quint64 midHash = e.stateHash();
+        pb.seek(e, 0.0);
+        QCOMPARE(pb.tick(), 0u);
+        pb.seek(e, qreal(mid) / r.ticks);
+        QCOMPARE(pb.tick(), mid);
+        QCOMPARE(e.stateHash(), midHash);
+        pb.stop(e);
+        QVERIFY(e.carUpgrades(0) == mine); // the garage is back
+        QCOMPARE(e.carUpgrades(0).levels[UpgradeEngine], 0);
+    }
+
+    void oldVersionOneFilesStillLoad() {
+        Replay r = record(79);
+        QByteArray v2 = r.toBytes();
+        // Rebuild a version 1 file: same header and body, minus the three new setup fields.
+        QByteArray v1;
+        {
+            QDataStream w(&v1, QIODevice::WriteOnly);
+            w.setVersion(QDataStream::Qt_6_0);
+            w << quint32(0x41505852) << quint16(1) << r.setup.seed << r.setup.theme << r.setup.timeOfDay << r.setup.difficulty << r.setup.mode
+              << r.setup.weather << r.setup.car << r.setup.engine << r.setup.startSequence << r.ticks << r.finalHash << r.finishTime << r.position
+              << r.finished << quint32(r.changes.size());
+            for (const ReplayInputChange& c : r.changes) w << c.tick << c.buttons << c.steer;
+            w << quint32(r.ghost.size());
+            for (const GhostSample& g : r.ghost) w << g.z << g.x;
+        }
+        Replay back;
+        QVERIFY(Replay::fromBytes(v1, back));
+        QVERIFY(back.setup == r.setup);
+        QVERIFY(back.verify());
+    }
+
     void fullPlaybackEndsOnTheRecordedHash() {
         const Replay r = record(41);
         QVERIFY(r.isValid());

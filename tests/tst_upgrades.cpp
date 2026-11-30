@@ -67,7 +67,7 @@ private slots:
         QCOMPARE(e.carUpgrades(0).levels[UpgradeEngine], 0);
     }
 
-    void upgradedCarsAreNotRecordedAsReplays() {
+    void upgradedCarsAreRecordedWithTheirLevels() {
         GameEngine e;
         e.setSeed(33);
         e.setSelectedCar(1);
@@ -78,7 +78,9 @@ private slots:
         u.levels[UpgradeEngine] = 1;
         e.setCarUpgrades(1, u);
         e.beginStartSequence();
-        QVERIFY(!e.isRecording());
+        QVERIFY(e.isRecording());
+        QCOMPARE(e.lastReplay().setup.upgrades.size(), kCarCount * kUpgradePartCount);
+        QCOMPARE(int(e.lastReplay().setup.upgrades[1 * kUpgradePartCount + UpgradeEngine]), 1);
     }
 };
 

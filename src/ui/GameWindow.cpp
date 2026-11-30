@@ -35,6 +35,10 @@ GameWindow::GameWindow(QWidget* parent)
         if (savedMode > 0 && savedMode < kRaceModeCount) m_engine.setRaceMode(static_cast<RaceMode>(savedMode));
     }
     {
+        const int savedStyle = QSettings().value("game/startStyle", 0).toInt();
+        if (savedStyle > 0 && savedStyle < kStartStyleCount) m_engine.setStartStyle(static_cast<StartStyle>(savedStyle));
+    }
+    {
         const int savedWeather = QSettings().value("game/weather", 0).toInt();
         if (savedWeather > 0 && savedWeather < kWeatherCount) m_engine.setWeather(static_cast<Weather>(savedWeather));
     }
@@ -181,6 +185,8 @@ void GameWindow::startTransitionToRace(bool resetPlayerFirst) {
         }
     }
     if (m_showMainMenu && !NetworkManager::instance().isConnected() && !m_showTitle) {
+        if (m_qualifying.active()) m_qualifying.cancel(m_engine);
+        if (m_engine.startStyle() == StartStyle::Qualifying) m_qualifying.begin(m_engine); // a solo timed lap sets the grid first (plan D12)
         prepareGhost();
         m_engine.beginStartSequence(); // offline: the five-lights start
         if (flybyAllowed()) beginFlyby(); // the fly-by runs before the lights (plan G6)
@@ -255,6 +261,11 @@ void GameWindow::onGameLoop() {
         driveAttractMode();
     }
     bool activeGameplay = (!m_showMainMenu || m_isTransitioningToRace);
+    if (m_viewer.active()) { // the replay viewer drives the engine itself (plan D7)
+        m_viewer.update(m_engine, rawDt);
+        if (m_viewer.exitRequested()) closeReplayViewer();
+    }
+    const bool viewing = m_viewer.active();
 
     // Hold vehicles on starting grid during pre-race 3-2-1 countdown
     bool countdownLocked = net.isConnected() && (net.getCountdownTimer() > 0.5);
@@ -262,7 +273,7 @@ void GameWindow::onGameLoop() {
         m_engine.setThrottle(false);
         m_engine.setBrake(false);
         m_engine.getPlayerMutable().speed = 0.0;
-    } else if (activeGameplay && !m_showTitle) {
+    } else if (activeGameplay && !m_showTitle && !viewing) {
         m_engine.setThrottle(m_keyGas || m_mouseGas);
         m_engine.setBrake(m_keyBrake || m_mouseBrake);
     }
@@ -275,7 +286,7 @@ void GameWindow::onGameLoop() {
 
     updateCeremonyClock(rawDt);
     if (activeGameplay) {
-        if (m_engine.isPaused() || m_flybyActive) {
+        if (m_engine.isPaused() || m_flybyActive || viewing) {
             m_stepper.reset(); // paused, or the fly-by is running: no stepping and no banked time (the lights wait too)
         } else if (!countdownLocked) {
             APEX_PROFILE(Sim);
@@ -418,6 +429,8 @@ void GameWindow::paintEvent(QPaintEvent* event) {
     if (m_pauseOpen) {
         renderPauseOverlay(painter);
     }
+    m_qualifying.paint(painter, rect(), m_engine); // the timed lap and its result card (plan D12)
+    m_viewer.paint(painter, rect(), m_engine);     // the replay list and the playback bar (plan D7)
 
     // Render Main Menu & Difficulty Overlay with smooth cubic fade opacity
     if (m_showMainMenu || m_menuOpacity > 0.005) {

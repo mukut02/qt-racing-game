@@ -327,12 +327,22 @@ public:
     StartStyle startStyle() const { return m_startStyle; }
     void setStartStyle(StartStyle style) { m_startStyle = style; }
     qreal qualifyingLap() const { return m_qualifyingLap; }
+    // The simulated qualifying laps of the first `rivals` grid drivers for this seed, in roster order (plan D12). The pole
+    // time is the smallest.
+    QVector<qreal> qualifyingField(int rivals) const { return qualifyingFieldFor(rivals); }
+    // True while a replay is being played back: nothing is paid, saved or unlocked, because the race was already run.
+    bool playbackMode() const { return m_playbackMode; }
+    void setPlaybackMode(bool on) { m_playbackMode = on; }
+    // Off during a qualifying lap: the lap is practice for the grid, so it pays no coins.
+    void setRewardsEnabled(bool on) { m_rewardsEnabled = on; }
     void setQualifyingLap(qreal seconds) { m_qualifyingLap = seconds > 0.0 ? seconds : 0.0; }
 
     // Car upgrades (plan D13): levels per car and part. Applied to the selected car in applyCarAndEngineSpecs().
     const CarUpgrades& carUpgrades(int car) const { return m_upgrades[qBound(0, car, kCarCount - 1)]; }
     void setCarUpgrades(int car, const CarUpgrades& u);
     bool hasUpgrades(int car) const;
+    bool hasAnyUpgrades() const;
+    QVector<qreal> qualifyingFieldFor(int count) const;
 
     void setTrackTheme(TrackTheme theme);
     void setTimeOfDay(TimeOfDay tod) { m_timeOfDay = tod; }
@@ -551,6 +561,8 @@ private:
     QString championshipPath() const;
     StartStyle m_startStyle = StartStyle::Standing;
     qreal m_qualifyingLap = 0.0;
+    bool m_playbackMode = false;
+    bool m_rewardsEnabled = true;
     CarUpgrades m_upgrades[kCarCount];
     Replay m_replay;
     bool m_recording = false;

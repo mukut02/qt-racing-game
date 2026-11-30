@@ -46,6 +46,12 @@ ReplaySetup GameEngine::currentSetup(bool withStartSequence) const {
     s.car = m_player.selectedCar;
     s.engine = m_player.selectedEngine;
     s.startSequence = withStartSequence;
+    s.startStyle = static_cast<qint32>(m_startStyle);
+    s.qualifyingLap = m_qualifyingLap;
+    if (hasAnyUpgrades()) {
+        for (int car = 0; car < kCarCount; ++car)
+            for (int part = 0; part < kUpgradePartCount; ++part) s.upgrades.append(char(m_upgrades[car].levels[part]));
+    }
     return s;
 }
 
@@ -96,6 +102,7 @@ void GameEngine::finishRecording() {
 
 void GameEngine::setRaceMode(RaceMode mode) {
     m_rules = RaceRules::make(mode);
+    m_player.raceFinished = false; // a promotion earned under the old mode's rules is not carried into the new mode
     resetPlayer(); // rebuilds the grid, which calls the new rules' onStart
     m_player.lastAnnouncement = QString("MODE: %1").arg(m_rules->name());
     m_player.announcementTimer = 2.0;
@@ -1269,13 +1276,10 @@ void GameEngine::beginStartSequence() {
         // Pace-car lap: the throttle stays locked until the timer runs out, then green. No lights and no false starts.
         p.startLights = 0;
         p.startHold = kPaceLapSeconds;
-        cancelRecording();
-        return;
     }
-    // Every standing start on a stock car can be replayed from here (plan D7). Qualifying grids and upgraded cars are
-    // not in the replay setup, so those races are not recorded.
-    if (m_startStyle == StartStyle::Standing && !hasUpgrades(m_player.selectedCar)) beginRecording(true);
-    else cancelRecording();
+    // Every race that begins here is recorded (plan D7): the replay setup carries the start style, the qualifying lap
+    // and the upgrade levels, so standing, rolling and qualifying starts and upgraded cars all play back exactly.
+    beginRecording(true);
 }
 
 // Runs the lights. Returns after changing state; update() strips the throttle while the sequence is active.
@@ -1305,6 +1309,12 @@ void GameEngine::updateStartSequence(qreal dt) {
         notify({EngineEvent::GreenFlag, 0, 0, 0});
         if (p.jumpedStart) registerFalseStart(); // +5 s (not in Rookie)
     }
+}
+
+bool GameEngine::hasAnyUpgrades() const {
+    for (int car = 0; car < kCarCount; ++car)
+        if (hasUpgrades(car)) return true;
+    return false;
 }
 
 bool GameEngine::hasUpgrades(int car) const {
@@ -1460,6 +1470,7 @@ void GameEngine::placeOnGrid(NPCCar& npc, int i, const GridPlan& plan) const {
 
 void GameEngine::spawnTraffic() {
     m_traffic.clear();
+    m_nextNpcId = 1; // ids restart with every grid, so a race run twice on one engine hashes the same (replays rely on it)
     m_sparks.clear();
     m_player.impactCameraShake = 0;
     m_player.lateralRecoil = 0;
@@ -1469,13 +1480,7 @@ void GameEngine::spawnTraffic() {
     QVector<int> slotDriver(plan.rivalCount);
     for (int i = 0; i < plan.rivalCount; ++i) slotDriver[i] = i;
     if (m_startStyle == StartStyle::Qualifying) {
-        const DriverData& dd = driverData();
-        QVector<qreal> laps;
-        for (int i = 0; i < plan.rivalCount; ++i) {
-            const DriverSpec& drv = dd.drivers[i];
-            const qreal skill = qualifying::driverSkill(drv.baseSpeed, drv.consistency, dd.minSpeed, dd.maxSpeed);
-            laps.append(qualifying::simulatedLapSeconds(skill, m_seed, i));
-        }
+        const QVector<qreal> laps = qualifyingFieldFor(plan.rivalCount);
         slotDriver = qualifying::gridOrder(laps);
         if (m_qualifyingLap > 0.0) plan.aheadCount = qualifying::fasterCount(laps, m_qualifyingLap);
     }
@@ -1487,6 +1492,17 @@ void GameEngine::spawnTraffic() {
     m_player.totalRacers = m_traffic.size() + 1;
     m_player.currentPosition = plan.aheadCount + 1;
     m_rules->onStart(*this);
+}
+
+QVector<qreal> GameEngine::qualifyingFieldFor(int count) const {
+    const DriverData& dd = driverData();
+    QVector<qreal> laps;
+    for (int i = 0; i < count && i < dd.drivers.size(); ++i) {
+        const DriverSpec& drv = dd.drivers[i];
+        const qreal skill = qualifying::driverSkill(drv.baseSpeed, drv.consistency, dd.minSpeed, dd.maxSpeed);
+        laps.append(qualifying::simulatedLapSeconds(skill, m_seed, i));
+    }
+    return laps;
 }
 
 QVector<RaceStandingEntry> GameEngine::getRaceStandings() const {
@@ -1898,6 +1914,7 @@ void GameEngine::updateStandings() {
 
 // Award career coins based on final finishing position and difficulty multiplier.
 void GameEngine::awardRaceReward() {
+    if (m_playbackMode || !m_rewardsEnabled) return; // a replay or a qualifying lap pays nothing, saves nothing and unlocks nothing
     if (m_player.raceRewardClaimed) return;
     m_player.raceRewardClaimed = true;
     CoinReward reward = computeCoinReward(

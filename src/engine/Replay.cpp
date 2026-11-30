@@ -6,7 +6,7 @@
 
 namespace {
 constexpr quint32 kMagic = 0x41505852; // "APXR"
-constexpr quint16 kVersion = 1;
+constexpr quint16 kVersion = 2; // 2 adds the start style, the qualifying lap and the upgrade levels; version 1 files still load
 } // namespace
 
 QByteArray Replay::toBytes() const {
@@ -15,6 +15,7 @@ QByteArray Replay::toBytes() const {
     s.setVersion(QDataStream::Qt_6_0);
     s << kMagic << kVersion << setup.seed << setup.theme << setup.timeOfDay << setup.difficulty << setup.mode << setup.weather << setup.car
       << setup.engine << setup.startSequence << ticks << finalHash << finishTime << position << finished;
+    s << setup.startStyle << setup.qualifyingLap << setup.upgrades;
     s << quint32(changes.size());
     for (const ReplayInputChange& c : changes) s << c.tick << c.buttons << c.steer;
     s << quint32(ghost.size());
@@ -28,10 +29,14 @@ bool Replay::fromBytes(const QByteArray& data, Replay& out) {
     quint32 magic = 0;
     quint16 version = 0;
     s >> magic >> version;
-    if (s.status() != QDataStream::Ok || magic != kMagic || version != kVersion) return false;
+    if (s.status() != QDataStream::Ok || magic != kMagic || version < 1 || version > kVersion) return false;
     Replay r;
     s >> r.setup.seed >> r.setup.theme >> r.setup.timeOfDay >> r.setup.difficulty >> r.setup.mode >> r.setup.weather >> r.setup.car >> r.setup.engine >>
         r.setup.startSequence >> r.ticks >> r.finalHash >> r.finishTime >> r.position >> r.finished;
+    if (version >= 2) {
+        s >> r.setup.startStyle >> r.setup.qualifyingLap >> r.setup.upgrades;
+        if (s.status() != QDataStream::Ok || r.setup.upgrades.size() > 64) return false;
+    }
     quint32 n = 0;
     s >> n;
     if (s.status() != QDataStream::Ok || n > 4000000) return false; // a damaged or hostile file must not allocate gigabytes
@@ -58,8 +63,17 @@ void Replay::configure(GameEngine& e, const ReplaySetup& s) {
     e.setTrackTheme(static_cast<TrackTheme>(s.theme));
     e.setTimeOfDay(static_cast<TimeOfDay>(s.timeOfDay));
     e.setWeather(static_cast<Weather>(s.weather));
-    e.setStartStyle(StartStyle::Standing); // replays are standing starts (grid and rolling starts are not recorded)
-    e.setQualifyingLap(0);
+    const int style = qBound(0, s.startStyle, kStartStyleCount - 1);
+    e.setStartStyle(static_cast<StartStyle>(style));
+    e.setQualifyingLap(s.qualifyingLap);
+    for (int car = 0; car < kCarCount; ++car) { // the garage as it was: every car's levels, stock when none were recorded
+        CarUpgrades u;
+        for (int part = 0; part < kUpgradePartCount; ++part) {
+            const int idx = car * kUpgradePartCount + part;
+            u.levels[part] = idx < s.upgrades.size() ? int(s.upgrades[idx]) : 0;
+        }
+        e.setCarUpgrades(car, u);
+    }
     e.setRaceMode(static_cast<RaceMode>(s.mode));
     e.setDifficulty(static_cast<GameDifficulty>(s.difficulty));
     e.getPlayerMutable().selectedCar = s.car;
@@ -84,11 +98,45 @@ bool Replay::verify() const {
 }
 
 void ReplayPlayback::start(GameEngine& e) {
+    if (!m_hasSaved) {
+        m_savedUpgrades.clear();
+        for (int car = 0; car < kCarCount; ++car)
+            for (int part = 0; part < kUpgradePartCount; ++part) m_savedUpgrades.append(char(e.carUpgrades(car).levels[part]));
+        m_hasSaved = true;
+    }
     Replay::configure(e, m_replay.setup);
     e.cancelRecording(); // a playback is not a new recording
+    e.setPlaybackMode(true);
     m_player.rewind();
     m_playing = false;
     m_owed = 0.0;
+}
+
+void ReplayPlayback::stop(GameEngine& e) {
+    m_playing = false;
+    e.setPlaybackMode(false);
+    if (!m_hasSaved) return;
+    for (int car = 0; car < kCarCount; ++car) {
+        CarUpgrades u;
+        for (int part = 0; part < kUpgradePartCount; ++part) u.levels[part] = int(m_savedUpgrades[car * kUpgradePartCount + part]);
+        e.setCarUpgrades(car, u);
+    }
+    m_hasSaved = false;
+}
+
+qreal ReplayPlayback::durationSeconds() const {
+    return m_replay.ticks * GameEngine::kSimDt;
+}
+
+void ReplayPlayback::seek(GameEngine& e, qreal fraction) {
+    const bool wasPlaying = m_playing;
+    const quint32 target = quint32(qBound(0.0, fraction, 1.0) * m_replay.ticks);
+    start(e);
+    while (m_player.tick() < target && !finished()) {
+        e.setInput(m_player.next());
+        e.update(GameEngine::kSimDt);
+    }
+    m_playing = wasPlaying && !finished();
 }
 
 void ReplayPlayback::advance(GameEngine& e, qreal realDt) {

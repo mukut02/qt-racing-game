@@ -97,6 +97,8 @@ apex_add_test(tst_race_modes SOURCES tst_race_modes.cpp)
 apex_add_test(tst_qualifying SOURCES tst_qualifying.cpp)
 apex_add_test(tst_upgrades SOURCES tst_upgrades.cpp)
 apex_add_test(tst_replay_playback SOURCES tst_replay_playback.cpp)
+apex_add_test(tst_replay_viewer SOURCES tst_replay_viewer.cpp)
+apex_add_test(tst_qualifying_session SOURCES tst_qualifying_session.cpp)
 set_tests_properties(tst_title_flow PROPERTIES TIMEOUT 300)
 
 add_executable(tst_profiler tst_profiler.cpp)
