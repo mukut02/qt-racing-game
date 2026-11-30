@@ -902,7 +902,7 @@ docs/
 
 ### Q4 Comment cleanup
 **Depends on:** E6  **Size:** S
-- [ ] *(Partly: the 13 marketing-style comments are now plain. Comments that only restate the code were not swept; that needs a manual pass over the large render files.)* Replace marketing-style comments ("Ultra-Premium Bespoke …") with short comments that explain **why** the code does something non-obvious. Delete comments that only restate the code.
+- [ ] *(Partly: the 13 marketing-style comments are now plain, and `SceneryRenderer.cpp` has had a manual pass that removed or rewrote restating and hype comments. The other large render files (`CockpitRenderer`, `HudRenderer`, `CarRenderer`, `RoadRenderer`) were not swept.)* Replace marketing-style comments ("Ultra-Premium Bespoke …") with short comments that explain **why** the code does something non-obvious. Delete comments that only restate the code.
 
 ### Q5 Contributor docs
 **Depends on:** A4, A7  **Size:** S
