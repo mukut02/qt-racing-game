@@ -1,6 +1,6 @@
 # Wire protocol
 
-Protocol version: **1** (`kProtocolVersion` in `src/net/NetworkManager.h`, `PROTOCOL_VERSION` in `server/apex_relay_server.py` and `web/index.html`). The join message carries it as `"v"`. A host or server that sees a different or missing version answers `AUTH_FAILED` / `WS_AUTH_FAILED` with `code: "version_mismatch"`, and the client shows "Update required". Bump the number for any incompatible change.
+Protocol version: **2** (`kProtocolVersion` in `src/net/NetworkManager.h`, `PROTOCOL_VERSION` in `server/apex_relay_server.py` and `web/index.html`). The join message carries it as `"v"`. A host or server that sees a different or missing version answers `AUTH_FAILED` / `WS_AUTH_FAILED` with `code: "version_mismatch"`, and the client shows "Update required". Bump the number for any incompatible change. Version 2 added the LAN password challenge below, so v1 desktop clients now get "Update required".
 
 Framing: desktop messages are one JSON object per line over TCP (`\n` terminated). The browser sends the same kind of JSON object in WebSocket text frames, with a `WS_` prefix on the type. Telemetry between desktop players is also sent as a binary UDP datagram (`TelemetryPacket`, see `NetworkManager.h`).
 
@@ -10,7 +10,9 @@ Framing: desktop messages are one JSON object per line over TCP (`\n` terminated
 
 | Type | Direction | Fields | Rate | Validated by |
 |---|---|---|---|---|
-| `AUTH` (also accepted as `HELLO`) | client → host | `v`, `roomId`, `password`, `name`, `carModel`, `udpPort` | once per join | Host: version, room ID, password. The relay also checks `v` before forwarding. |
+| `AUTH` (also accepted as `HELLO`) | client → host | `v`, `roomId`, `name`, `carModel`, `udpPort` (no password) | once per join | Host: version, room ID. The relay also checks `v` before forwarding. Open rooms reply `WELCOME` at once. |
+| `CHALLENGE` | host → client | `v`, `nonce` (16 random bytes, hex) | once per `AUTH` to a password room | n/a |
+| `AUTH_PROOF` | client → host | `proof` (hex) | once | Host: constant-time compare against its own computation; the nonce is single use |
 | `WELCOME` | host → client | `assignedId`, `peerId`, `roomId`, `hostName`, `udpPort`, `trackTheme`, `timeOfDay`, `roster` | once | Client trusts it |
 | `AUTH_FAILED` | host → client | `code` (`WRONG_ROOM`, `WRONG_PASSWORD`, `version_mismatch`), `reason` | once, then the host disconnects | n/a |
 | `ROOM_FULL` | host → client | `reason` | once | n/a |
@@ -24,6 +26,16 @@ Framing: desktop messages are one JSON object per line over TCP (`\n` terminated
 | `CHAT` | peer → all | `sender`, `text` (quick chat presets) | on key press | None today (plan M6 adds limits) |
 | `TELEM` | peer → others | `id`, `z`, `x`, `s` (speed), `st` (steer), `c` (car), `f` (flags), `ft` (finish time), `hp` | about 33 Hz over TCP, plus a UDP datagram every frame | None today |
 | `PING` / `PONG` | both ways | `id`, `t` | every 1.5 s | n/a |
+
+### Password challenge (plan S8)
+
+For a room with a password the plaintext never leaves the joiner. Sequence: `AUTH` (no password) → `CHALLENGE {nonce}` → `AUTH_PROOF {proof}` → `WELCOME` or `AUTH_FAILED` (`WRONG_PASSWORD`).
+
+`proof = hex( HMAC-SHA256( key = PBKDF2-HMAC-SHA256(password, salt = upper(roomId), 50 000 iterations, 32 bytes), message = nonce bytes ) )`
+
+- The host draws a fresh nonce per `AUTH` from the system RNG and spends it on the first `AUTH_PROOF`, right or wrong. A proof replayed on another connection, or sent twice, fails because the nonce differs or is gone. An unanswered challenge expires after 10 s.
+- The relay pipes the sockets, so the challenge works through it unchanged.
+- Limitation: a desktop client joining a password-protected **browser** room through the relay server still has no password field to send, so it is refused with `WRONG_PASSWORD`; open browser rooms are unaffected.
 
 ## LAN discovery (UDP 7779)
 

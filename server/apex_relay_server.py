@@ -100,7 +100,7 @@ MAX_WS_FRAME = 64 * 1024
 # Wire protocol version (plan M2). Clients send it as "v" in WS_HOST_ROOM / WS_JOIN_ROOM and in the desktop AUTH message.
 # A different (or missing) version is refused with code "version_mismatch". Keep in step with kProtocolVersion in
 # src/net/NetworkManager.h and PROTOCOL_VERSION in web/index.html.
-PROTOCOL_VERSION = 1
+PROTOCOL_VERSION = 2
 
 
 def version_mismatch_reply(prefix: str, sent) -> dict:
