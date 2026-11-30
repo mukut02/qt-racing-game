@@ -16,6 +16,7 @@
 #include "Widgets.h"
 #include "KeyBindings.h"
 #include "JuiceMath.h"
+#include "CaptionMath.h"
 #include <QColor>
 #include <QRect>
 #include <functional>
@@ -228,6 +229,10 @@ public:
     void nudgeCockpitPitch(qreal delta, bool reset);
     qreal m_hudScale = 1.0;
     bool m_highContrast = false, m_colorBlind = false, m_reducedMotion = false; // Accessibility (plan G15)
+    bool m_captionsOn = false;      // sound-cue captions (plan G15, src/ui/Captions.cpp), "access/captions"
+    captions::Tracker m_captions;
+    void updateCaptions(qreal rawDt);
+    void renderCaptions(QPainter& p);
     bool m_mph = false, m_postFx = true; // Settings (plan G10), persisted in QSettings
     int m_broadcastOverride = -1; // -1 follow the camera, 0 hide, 1 show (plan G8)
     qreal m_finishedFor = 0, m_resultsT = 0;

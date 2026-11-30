@@ -42,6 +42,7 @@ GameWindow::GameWindow(QWidget* parent)
     m_highContrast = QSettings().value("access/highContrast", false).toBool();
     m_colorBlind = QSettings().value("access/colorBlind", false).toBool();
     m_reducedMotion = QSettings().value("access/reducedMotion", false).toBool();
+    m_captionsOn = QSettings().value("access/captions", false).toBool();
     m_mph = QSettings().value("gameplay/mph", false).toBool();
     {
         // Gameplay defaults (plan G10): the difficulty a new session starts on and whether the steering assist is on.
@@ -335,6 +336,7 @@ void GameWindow::onGameLoop() {
     m_audio.getVisualizer(vizLevels, 16);
     m_engine.setVisualizerLevels(vizLevels, 16);
 
+    updateCaptions(rawDt);    // sound-cue captions (plan G15)
     updateJuice(rawDt);       // kerb and boost edges, decays, the FOV kick (plan G7)
     syncAnnouncements(rawDt); // announcements into the centre-banner queue (plan G7)
 
@@ -417,6 +419,7 @@ void GameWindow::paintEvent(QPaintEvent* event) {
     }
     renderStartLights(painter);
     renderOnboarding(painter);
+    renderCaptions(painter);
     renderCeremonyOverlays(painter); // split pop-ups and the FINAL SECTOR banner (plan G6)
     if (m_resultsOpen) {
         renderResultsOverlay(painter);
@@ -592,6 +595,7 @@ void GameWindow::onEngineEvent(const EngineEvent& ev) {
     case EngineEvent::Collision:
         // The crash sound is the existing playCrash() signal; the banner is the engine's CRASH IMPACT text (priority 3).
         rumble(ev.value, 120);
+        if (m_captionsOn) m_captions.trigger(captions::Cue::Crash);
         if (ev.value >= j.hitStopMinSeverity && m_hitStopCool <= 0.0 && hitStopAllowed()) {
             m_hitStopLeft = j.hitStopSeconds;
             m_hitStopCool = j.hitStopCooldownSeconds;

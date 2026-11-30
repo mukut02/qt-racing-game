@@ -358,6 +358,10 @@ std::unique_ptr<UiScreen> GameWindow::buildAccessibilityScreen() {
         m_reducedMotion = v;
         QSettings().setValue("access/reducedMotion", v);
     });
+    s->add<UiToggle>("SOUND CAPTIONS", m_captionsOn, [this](bool v) {
+        m_captionsOn = v;
+        QSettings().setValue("access/captions", v);
+    });
     s->add<UiButton>("BACK", [this] { m_ui.popLater(); });
     return s;
 }
