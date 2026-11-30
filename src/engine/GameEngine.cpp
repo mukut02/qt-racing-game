@@ -580,6 +580,15 @@ void GameEngine::update(qreal dt) {
     if (m_player.startActive) {
         updateStartSequence(dt);
         if (m_player.startActive) m_input.buttons &= ~quint16(InputFrame::Throttle | InputFrame::Handbrake); // locked on the grid
+        if (m_player.startActive && m_startStyle == StartStyle::Rolling) { // the pace lap: the field rolls together at pace speed
+            m_player.speed = kPaceKmh;
+            const int left = qMax(0, int(std::ceil(m_player.startHold - m_player.startTimer)));
+            if (left != m_paceShown) { // a countdown on the banner, once per second
+                m_paceShown = left;
+                m_player.lastAnnouncement = QStringLiteral("GREEN LIGHT IN %1 S: HOLD THE LINE BEHIND THE PACE CAR").arg(left);
+                m_player.announcementTimer = 1.2;
+            }
+        }
     }
     if (m_tyresFuel) { // Endurance (plan D8): no drive with a dry tank, and the car is held still during a stop
         if (m_player.pitStopTimer > 0.0 || m_player.fuel <= 0.0) m_input.buttons &= ~quint16(InputFrame::Throttle);
@@ -1282,6 +1291,7 @@ void GameEngine::beginStartSequence() {
         // Pace-car lap: the throttle stays locked until the timer runs out, then green. No lights and no false starts.
         p.startLights = 0;
         p.startHold = kPaceLapSeconds;
+        m_paceShown = -1;
     }
     // Every race that begins here is recorded (plan D7): the replay setup carries the start style, the qualifying lap
     // and the upgrade levels, so standing, rolling and qualifying starts and upgraded cars all play back exactly.
@@ -2016,6 +2026,7 @@ void GameEngine::updateTraffic(qreal dt) {
             continue; // Movement controlled by network packets
         }
         npc.isOncoming = false; // Strictly one-sided race cars
+        if (m_startStyle == StartStyle::Rolling && m_player.startActive && !npc.isCrashing) npc.speed = kPaceKmh; // the pace lap
 
         if (npc.isCrashing) {
             updateRivalCrash(npc, dt);

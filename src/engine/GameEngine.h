@@ -420,7 +420,8 @@ public:
     // Fixed-step simulation. update() must always be called with kSimDt; the window accumulates real
     // time and steps the engine (see FixedStepper.h).
     static constexpr qreal kSimDt = 1.0 / 120.0;
-    static constexpr qreal kPaceLapSeconds = 45.0; // rolling start: the pace-car lap before green
+    static constexpr qreal kPaceLapSeconds = 8.0;  // rolling start: the pace lap before green (the whole field rolls at kPaceKmh)
+    static constexpr qreal kPaceKmh = 70.0;
 
     // Deterministic randomness. setSeed() pins the seed that the next resetPlayer() will use, so the same
     // seed gives the same traffic grid. Without it, every race picks a fresh seed (logged at race start).
@@ -566,6 +567,7 @@ private:
     StartStyle m_startStyle = StartStyle::Standing;
     qreal m_qualifyingLap = 0.0;
     bool m_playbackMode = false;
+    int m_paceShown = -1; // the pace-lap countdown second last put on the banner
     bool m_rewardsEnabled = true;
     CarUpgrades m_upgrades[kCarCount];
     Replay m_replay;
