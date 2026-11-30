@@ -128,6 +128,8 @@ Crash sound by impact (AU4) and colour-blind road guides (G15): the whole build,
 
 Lit scenery at night (D9, `SceneryRenderer.cpp`): builds with no warnings; two night views looked at (`../hud-shots/night_scenery_0.png`, `_1.png`). No tests run; frame time not measured.
 
+README media (J2): `tools/make_media.sh` ran; the GIF is 4.5 MB and its frames and stills were looked at. No tests run, including `tst_screenshots`, which uses the changed capture tool.
+
 **Nobody has checked yet**
 - Nitro by hand: the Alt key on your desktop (some window managers take Alt), the roar and chimes, the blue exhaust glow, the HUD meter, how the boost feels against the numbers in `data/feel.json` "nitro".
 - Playing by hand: the overtake chime, the drift squeal, the drift smoke and score meter, the TV replay camera's cuts, the render-scale presets on a real screen, the new HUD in motion.

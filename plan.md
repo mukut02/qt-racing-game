@@ -913,12 +913,12 @@ docs/
 
 ### J1 Trim the README
 **Depends on:** G2, A10  **Size:** S
-- [ ] *(Partly: pitch, controls table and docs links are in. No GIF (J2), no download links (no releases yet, J4) and no public "Play in browser" URL (nothing is deployed), so those are left out rather than invented. The per-OS quick start is the existing build section.)* Structure: a one-paragraph player pitch, a GIF, "Play in browser" link, download links, quick start per OS (from A10), the basic controls table, links to docs.
+- [ ] *(Partly: pitch, controls table and docs links are in. The GIF and stills are in since J2. No download links (no releases yet, J4) and no public "Play in browser" URL (nothing is deployed), so those are left out rather than invented. The per-OS quick start is the existing build section.)* Structure: a one-paragraph player pitch, a GIF, "Play in browser" link, download links, quick start per OS (from A10), the basic controls table, links to docs.
 - [x] *(New player-language `docs/features.md`; the old text is kept for contributors in `docs/features-technical.md`.)* Move the feature wall to `docs/features.md` and rewrite it in player language, not function names.
 
 ### J2 Screenshots and GIF
 **Depends on:** T6, G6  **Files:** new `tools/make_gif.sh`  **Size:** S
-- [ ] Generate stills with `capture_screenshots`, and a 10–15 s GIF or WebM from a replay (**D7**) using `ffmpeg`. Keep each file under 5 MB.
+- [ ] Generate stills with `capture_screenshots`, and a 10–15 s GIF or WebM from a replay (**D7**) using `ffmpeg`. Keep each file under 5 MB. *(Done 2026-11-30 apart from one point: `tools/make_media.sh` writes three stills and a 10 s GIF, each under 5 MB, to `docs/media`. The drive comes from a seeded scripted driver, not from a saved replay.)*
 
 ### J3 Architecture docs
 **Depends on:** E7  **Size:** S

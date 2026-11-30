@@ -15,6 +15,64 @@ static QString outPath(const QString& name) {
     return QDir(dir).filePath(name);
 }
 
+// --media <dir>: the README stills (plan J2) and the frames of a short driven clip, from a fixed seed. A simple
+// driver holds the throttle, steers for the clearest lane (with the driving assist on) and fires the nitro halfway.
+// tools/make_media.sh turns the frames into the GIF.
+static int captureMedia(const QString& dir) {
+    constexpr int kFps = 12, kSeconds = 10, kStepsPerFrame = 60 / kFps;
+    QDir().mkpath(dir + "/frames");
+    GameWindow window;
+    window.skipOnboarding();
+    window.resize(1280, 720);
+    window.setShowMainMenu(false);
+    GameEngine& engine = window.getEngine();
+    engine.setSeed(20260101);
+    engine.setTrackTheme(THEME_SUNSET_COAST);
+    engine.setTimeOfDay(TIME_SUNSET);
+    engine.resetPlayer();
+    engine.getPlayerMutable().adasEnabled = true; // a clean clip: no crashes
+    auto drive = [&](bool nitro) {
+        const qreal off = engine.getPlayer().x - engine.getPlayer().adasBestLaneX; // right of the clearest lane is positive
+        InputFrame in;
+        in.set(InputFrame::Throttle, true);
+        in.set(InputFrame::SteerLeft, off > 0.12);
+        in.set(InputFrame::SteerRight, off < -0.12);
+        in.set(InputFrame::Nitro, nitro);
+        engine.setInput(in);
+        engine.update(1.0 / 60.0);
+    };
+    auto grab = [&](const QString& name) {
+        QPixmap shot(1280, 720);
+        shot.fill(Qt::black);
+        engine.getPlayerMutable().adasEnabled = false; // the assist steers, but its banner stays out of the picture
+        window.render(&shot);
+        engine.getPlayerMutable().adasEnabled = true;
+        return shot.save(dir + "/" + name);
+    };
+    for (int i = 0; i < 60 * 60 && engine.getPlayer().startActive; ++i) drive(false); // the start lights
+    for (int i = 0; i < 60 * 6; ++i) drive(false);                                    // up to speed
+    engine.fieldRepair(); // a bump in the pack at the start must not leave a cracked windshield in the pictures
+    engine.getPlayerMutable().crashCount = 0;
+    engine.getPlayerMutable().announcementTimer = 0;
+    engine.getPlayerMutable().nitroBar = 1.0;
+    bool ok = true;
+    for (int f = 0; f < kFps * kSeconds; ++f) {
+        for (int i = 0; i < kStepsPerFrame; ++i) drive(f >= kFps * 4 && f < kFps * 7);
+        ok = grab(QString("frames/f%1.png").arg(f, 4, 10, QChar('0'))) && ok;
+        if (f == kFps * 5) ok = grab("cockpit.png") && ok;
+    }
+    engine.getPlayerMutable().thirdPersonView = true;
+    drive(false);
+    ok = grab("chase.png") && ok;
+    engine.setTimeOfDay(TIME_NIGHT);
+    for (int i = 0; i < 4; ++i) { // the three mirrors re-render in turn: four frames refresh them all
+        drive(false);
+        ok = grab("night.png") && ok;
+    }
+    qInfo() << "Media written to" << dir << (ok ? "" : "(some files failed)");
+    return ok ? 0 : 1;
+}
+
 int main(int argc, char* argv[]) {
     // Note: Do not use "offscreen" platform on Windows MinGW as it lacks a font engine and produces glyph boxes
     QApplication app(argc, argv);
@@ -95,6 +153,8 @@ int main(int argc, char* argv[]) {
         qDebug() << "Successfully exported all genuine C++ RasterAssets & RasterRenderer PNGs to" << outDir;
         return 0;
     }
+
+    if (argc > 2 && QString(argv[1]) == "--media") return captureMedia(QString::fromLocal8Bit(argv[2]));
 
     GameWindow window;
     window.skipOnboarding(); // the baseline shows a normal race, not the first-run prompts
