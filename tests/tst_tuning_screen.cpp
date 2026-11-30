@@ -118,7 +118,7 @@ private slots:
         w.setShowMainMenu(true);
         PlayerProfile& prof = w.getEngine().getProfileMutable();
         prof.ownedCars = 0xF;
-        prof.ownedLiveries = 0xFFFF;
+        prof.ownedLiveries = ~quint64(0);
         w.showMenuTab(1);
         const QString shots = qEnvironmentVariable("APEX_SHOT_DIR");
         for (int car = 0; car < kCarCount; ++car) {

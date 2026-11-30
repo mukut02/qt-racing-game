@@ -105,7 +105,10 @@ public:
     QString label; // drawn above the row when not empty
     QStringList options;
     int index;
+    int maxVisible = 5; // a row with more options than this shows a window of them that slides with the choice
     std::function<void(int)> onChange;
+    int firstVisible() const; // the first option drawn: 0 unless the row is windowed
+    int visibleCount() const; // how many options are drawn
     void setIndex(int i); // no callback: used when the screen syncs with the game
     void paint(QPainter& p, bool focused) const override;
     bool key(int k, const QString&) override;

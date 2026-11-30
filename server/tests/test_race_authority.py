@@ -109,7 +109,7 @@ async def test_a_finish_faster_than_the_physics_allows_is_rejected(server, clock
     clock.t = cd["startAt"] / 1000 + 1                       # 1 s after the green light: impossible for 48 km
     await g.send({"type": "WS_TELEM", "id": 1, "z": 48000, "x": 0.0, "s": 150})
     assert await expect_no(h, "WS_FINISH")
-    assert srv.min_finish_ms() > 9_000                        # the quickest legal lap, with the nitro top speed allowed
+    assert srv.min_finish_ms() > 9_000          # the quickest legal lap: 48 km at the 250 km/h physics cap plus the nitro bonus
     await h.close()
     await g.close()
 

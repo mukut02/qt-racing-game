@@ -542,9 +542,9 @@ static void hudText(QPainter& p, const QRect& r, const QString& s, int pointSize
     p.drawText(r, a | Qt::TextSingleLine, s);
 }
 
-// The reserved spot for the nitro meter: the bottom row of the top bar, between the centre pod and the health bar. Empty
-// until the nitro feature draws into it. Zero-width when the window is too narrow to hold it.
-[[maybe_unused]] static QRect hudNitroSlot(int w) {
+// The nitro meter's spot: the bottom row of the top bar, between the centre pod and the health bar. Empty (null rect)
+// when the window is too narrow to hold it.
+static QRect hudNitroSlot(int w) {
     const int x0 = w / 2 + 170, x1 = w - 16 - 124 - 112 - 10; // right of the centre pod, left of the hits count
     return x1 - x0 >= 90 ? QRect(x0, 33, qMin(170, x1 - x0), 13) : QRect();
 }
@@ -762,7 +762,7 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
 
     // -------------------------------------------------------------
     // RIGHT POD: SCORE and COMBO on the top row, HEALTH and HITS on the bottom row.
-    // The nitro meter has its own slot in the bottom row, between the centre pod and the health bar (hudNitroSlot).
+    // The nitro meter is drawn below, in its own slot between the centre pod and the health bar (hudNitroSlot).
     // -------------------------------------------------------------
     const int rx = w - 16;
     {
@@ -812,22 +812,22 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         p.restore();
     }
 
-    // Nitro meter (Alt): under the drift meter on the right, clear of the road view. It fills slowly, glows white-blue while it
-    // burns, and shows RECHARGING after running dry. Hidden after the finish.
-    if (!player.raceFinished) {
-        const QRect box(w - 222, 356, 208, 24);
+    // Nitro meter (Alt): in the top bar's bottom row (hudNitroSlot). It fills slowly, glows white-blue while it burns, and
+    // shows WAIT after running dry. Hidden after the finish or when the window is too narrow.
+    const QRect nitroSlot = hudNitroSlot(w);
+    if (!player.raceFinished && !nitroSlot.isNull()) {
         const bool burning = player.nitroActive;
+        const QColor edge = burning ? QColor(150, 220, 255) : (player.nitroLocked ? badColor() : QColor(70, 120, 170));
+        const QRect track(nitroSlot.left() + 46, nitroSlot.top() + 2, nitroSlot.width() - 46, nitroSlot.height() - 4);
         p.save();
-        p.setBrush(QColor(12, 16, 24, 225));
-        p.setPen(QPen(burning ? QColor(150, 220, 255) : (player.nitroLocked ? badColor() : QColor(70, 120, 170)), burning ? 2.0 : 1.2));
-        p.drawRoundedRect(box, 6, 6);
-        const QRect track(box.left() + 52, box.top() + 7, box.width() - 62, 10);
+        hudText(p, QRect(nitroSlot.left(), nitroSlot.top(), 44, nitroSlot.height()), player.nitroLocked ? "WAIT" : "NITRO", 7, QFont::Black,
+                burning ? QColor(210, 240, 255) : QColor(150, 190, 225), Qt::AlignLeft | Qt::AlignVCenter);
         p.fillRect(track, QColor(26, 34, 48));
-        const QColor fill = burning ? QColor(190, 235, 255) : (player.nitroLocked ? badColor() : QColor(60, 150, 235));
-        p.fillRect(QRect(track.left(), track.top(), qRound(track.width() * qBound(0.0, player.nitroBar, 1.0)), track.height()), fill);
-        p.setFont(QFont("Arial", 7, QFont::Black));
-        p.setPen(burning ? QColor(210, 240, 255) : QColor(150, 190, 225));
-        p.drawText(QRect(box.left() + 8, box.top(), 46, box.height()), Qt::AlignLeft | Qt::AlignVCenter, player.nitroLocked ? "WAIT" : "NITRO");
+        p.fillRect(QRect(track.left(), track.top(), qRound(track.width() * qBound(0.0, player.nitroBar, 1.0)), track.height()),
+                   burning ? QColor(190, 235, 255) : (player.nitroLocked ? badColor() : QColor(60, 150, 235)));
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(edge, burning ? 1.6 : 1.0));
+        p.drawRect(track);
         p.restore();
     }
 

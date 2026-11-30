@@ -64,7 +64,7 @@ public:
     int selectedCar = 0;
     int selectedEngine = 0;
     int carUpgradeLevel[kCarCount][kUpgradePartCount] = {};
-    quint32 ownedLiveries = 0u; // bit car * kLiveriesPerCar + livery; the factory bits are always set (see load)
+    quint64 ownedLiveries = 0u; // bit car * kLiveriesPerCar + livery; the factory bits are always set (see load)
     int carLivery[kCarCount] = {}; // the equipped livery of each car
     int racesCompleted = 0;
     int wins = 0;

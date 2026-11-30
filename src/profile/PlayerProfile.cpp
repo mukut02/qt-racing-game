@@ -116,16 +116,16 @@ void PlayerProfile::loadGarage(const QString& user) {
     q.prepare(QStringLiteral("SELECT car_upgrades, owned_liveries, car_liveries FROM users WHERE username = :u COLLATE NOCASE"));
     q.bindValue(QStringLiteral(":u"), user);
     QString up, eq;
-    quint32 owned = 0;
+    quint64 owned = 0;
     if (q.exec() && q.next()) {
         up = q.value(0).toString();
-        owned = q.value(1).toUInt();
+        owned = q.value(1).toULongLong();
         eq = q.value(2).toString();
     }
     const QVector<int> levels = parseIntList(up, kCarCount * kUpgradePartCount, kUpgradeLevels);
     for (int car = 0; car < kCarCount; ++car)
         for (int part = 0; part < kUpgradePartCount; ++part) carUpgradeLevel[car][part] = levels[car * kUpgradePartCount + part];
-    quint32 limit = (kCarCount * kLiveriesPerCar >= 32) ? 0xFFFFFFFFu : ((1u << (kCarCount * kLiveriesPerCar)) - 1u);
+    const quint64 limit = (kCarCount * kLiveriesPerCar >= 64) ? ~quint64(0) : ((quint64(1) << (kCarCount * kLiveriesPerCar)) - 1u);
     ownedLiveries = (owned | factoryLiveryMask()) & limit;
     const QVector<int> equipped = parseIntList(eq, kCarCount, kLiveriesPerCar - 1);
     for (int car = 0; car < kCarCount; ++car) carLivery[car] = ownsLivery(car, equipped[car]) ? equipped[car] : 0;
@@ -482,7 +482,7 @@ bool PlayerProfile::buyCar(int idx) {
     if (idx < 0 || idx >= kCarCount || ownsCar(idx)) {
         return false;
     }
-    if (coins < kCars[idx].price) {
+    if (wins < kCars[idx].unlockWins || coins < kCars[idx].price) {
         return false;
     }
     coins -= kCars[idx].price;
@@ -547,7 +547,7 @@ bool PlayerProfile::buyLivery(int car, int idx) {
     const LiverySpec& l = kCars[car].liveries[idx];
     if (wins < l.unlockWins || coins < l.price) return false;
     coins -= l.price;
-    ownedLiveries |= 1u << (car * kLiveriesPerCar + idx);
+    ownedLiveries |= quint64(1) << (car * kLiveriesPerCar + idx);
     save();
     return true;
 }

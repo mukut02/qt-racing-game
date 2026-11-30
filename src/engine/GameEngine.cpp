@@ -2370,8 +2370,16 @@ quint64 GameEngine::stateHash() const {
         for (qreal v : {p.tyreWear, p.fuel, p.pitStopTimer, p.pitSpeedTimer, p.pitFuelPending}) h.add(v);
         for (int v : {p.tyreCompound, p.pitCompoundPending, int(p.inPitLane), int(p.pitSpeedPenalised), int(p.pitServed)}) h.add(v);
     }
-    for (const CarUpgrades& u : m_upgrades)
+    // The first four cars are always hashed, as they were when the game had four. Later cars are hashed only once they
+    // carry an upgrade, so a stock race hashes exactly as before (tst_tyres_fuel pins it) and upgrades still count.
+    for (int car = 0; car < kCarCount; ++car) {
+        const CarUpgrades& u = m_upgrades[car];
+        bool any = car < 4;
+        for (int lv : u.levels) any = any || lv != 0;
+        if (!any) continue;
+        if (car >= 4) h.add(car);
         for (int lv : u.levels) h.add(lv);
+    }
     for (const NPCCar& n : m_traffic) {
         h.add(n.id);
         for (qreal v : {n.worldZ, n.x, n.targetX, n.speed, n.finishTime}) h.add(v);

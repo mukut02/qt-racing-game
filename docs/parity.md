@@ -17,6 +17,16 @@ Source: `data/cars.json`, served by the server under `/data/cars.json`.
 | 1 | VORTEX V12 |
 | 2 | DRIFT SPEC-R |
 | 3 | TITAN ENFORCER |
+| 4 | MCLAREN 720S |
+| 5 | PORSCHE 911 TURBO S |
+| 6 | LAMBORGHINI AVENTADOR SVJ |
+| 7 | PORSCHE 918 SPYDER |
+| 8 | FERRARI SF90 STRADALE |
+| 9 | FERRARI LAFERRARI |
+| 10 | KOENIGSEGG AGERA RS |
+| 11 | BUGATTI VEYRON SS |
+| 12 | BUGATTI CHIRON SS 300+ |
+| 13 | RIMAC NEVERA |
 
 Engines (`data/engines.json`) are saved by ID only and are not sent in race messages.
 

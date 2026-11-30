@@ -80,6 +80,10 @@ struct Store {
                 c.liveries[i].recolour = !l["body"].isNull() && i > 0;
                 if (c.liveries[i].recolour) c.liveries[i].bodyRgb = rgb(l["body"].toString());
             }
+            c.unlockWins = o["unlockWins"].toInt(0);
+            const QJsonObject tg = o["target"].toObject();
+            c.target.zeroTo100 = tg["zeroTo100"].toDouble();
+            c.target.topSpeed = tg["topSpeed"].toDouble();
             cars.append(c);
         }
         for (const QJsonValue v : carsJson["displayOrder"].toArray()) {
@@ -311,9 +315,9 @@ int upgradePrice(int part, int level) {
     return economy().upgradePrices[part][level - 1];
 }
 
-quint32 factoryLiveryMask() {
-    quint32 m = 0;
-    for (int car = 0; car < kCarCount; ++car) m |= 1u << (car * kLiveriesPerCar);
+quint64 factoryLiveryMask() {
+    quint64 m = 0;
+    for (int car = 0; car < kCarCount; ++car) m |= quint64(1) << (car * kLiveriesPerCar);
     return m;
 }
 
