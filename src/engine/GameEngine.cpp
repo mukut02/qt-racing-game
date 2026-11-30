@@ -797,6 +797,11 @@ void GameEngine::update(qreal dt) {
         }
     }
     emitFeelCues(dt);
+    // Last: the saved hash must be the state at the end of the tick, which is what Replay::verify compares. Collisions,
+    // knock-back and timers still run after the finish check.
+    if (m_recording && m_player.raceFinished) {
+        finishRecording();
+    }
 }
 
 void GameEngine::emitFeelCues(qreal dt) {
@@ -848,20 +853,25 @@ void GameEngine::applySteering(qreal dt) {
     // The car turns before it moves (plan K8): the steering input (the ramped keys or the analog axis) sets the heading the
     // nose swings toward, and the sideways movement comes from that heading. It does not go through the smoothed
     // steerAngle as well: two delays in a row would keep the car moving after a tap. A soft curve (0.40 + 0.60 * |steer|)
-    // gives finer control near centre. The gain rises with speed but is capped at 2.25 lane-units per second, so the car
+    // gives finer control near centre. The gain rises with speed but is capped (tuning::kLateralMax), so the car
     // stays calm at high speed, and it fades to nothing as the car stops: a standing car cannot move sideways.
     // steerAngle (drift and wheel drawing) is unchanged.
     // Mirrored in web/js/physics.js.
     const qreal shaped = m_player.steerTarget * (0.40 + 0.60 * qAbs(m_player.steerTarget));
-    const qreal yawTarget = shaped * tuning::kMaxYawRad;
+    // Speed-sensitive (plan K9): a slow car swings its nose further and quicker, a fast one stays planted.
+    const qreal kmh = qAbs(m_player.speed);
+    const qreal yawMax = tuning::steerBySpeed(kmh, tuning::kYawSlowRad, tuning::kYawFastRad);
+    const qreal yawTarget = shaped * yawMax;
     const bool straightening = qAbs(yawTarget) < qAbs(m_player.heading) || yawTarget * m_player.heading < 0.0;
-    const qreal yawRate = straightening ? tuning::kYawStraightenPerS : tuning::kYawTurnInPerS;
+    const qreal yawRate = straightening ? tuning::steerBySpeed(kmh, tuning::kYawStraightenSlowPerS, tuning::kYawStraightenFastPerS)
+                                        : tuning::steerBySpeed(kmh, tuning::kYawTurnInSlowPerS, tuning::kYawTurnInFastPerS);
     m_player.heading += (yawTarget - m_player.heading) * qMin(1.0, yawRate * dt);
 
     const qreal veff = qMax(tuning::kRollingKmh, qAbs(m_player.speed));
     const qreal rolling = qMin(1.0, qAbs(m_player.speed) / tuning::kRollingKmh);
-    const qreal lateralGain = qMin(2.7 * veff / (veff + 40.0), 2.25) * rolling;
-    qreal lateralSpeed = m_player.heading / tuning::kMaxYawRad * m_player.gripMultiplier * weatherGrip() * lateralGain * dt;
+    const qreal calm = 1.0 - tuning::kCalmAmount * qBound(0.0, (kmh - tuning::kCalmFromKmh) / (tuning::kCalmToKmh - tuning::kCalmFromKmh), 1.0);
+    const qreal lateralGain = qMin(tuning::kLateralRise * veff / (veff + 40.0), tuning::kLateralMax) * rolling * calm;
+    qreal lateralSpeed = m_player.heading / yawMax * m_player.gripMultiplier * weatherGrip() * lateralGain * dt;
     if (m_player.airborne) {
         lateralSpeed *= 0.35; // almost no steering with the wheels in the air (mirrored in web/js/physics.js)
     }
@@ -878,7 +888,7 @@ void GameEngine::applySteering(qreal dt) {
 
 // Gentle centrifugal curve push so taking corners feels effortless and intuitive.
 void GameEngine::applyCurveForce(const RoadSegment& currentSeg, qreal dt) {
-    qreal adasFactor = m_player.adasEnabled ? 0.18 : 0.48;
+    const qreal adasFactor = m_player.adasEnabled ? tuning::kCurvePushAssist : tuning::kCurvePush;
     qreal curveForce = currentSeg.curve * (m_player.speed / 300.0) * adasFactor * dt;
     m_player.x -= curveForce;
 }
@@ -2467,9 +2477,6 @@ void GameEngine::updateTraffic(qreal dt) {
     }
     announceRaceProgress(prevPlayerPos);
     updateGhost();
-    if (m_recording && m_player.raceFinished) {
-        finishRecording();
-    }
 }
 
 // Contact response for two cars travelling the same way (plan D3). The shortest overlap decides the axis:
@@ -2558,7 +2565,7 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
                 m_player.pitchG = -0.85;
                 m_player.rollG = (lateralOffset >= 0 ? 0.95 : -0.95);
                 m_player.steerAngle += (lateralOffset >= 0 ? 0.45 : -0.45);
-                m_player.heading += (lateralOffset >= 0 ? 0.45 : -0.45) * tuning::kMaxYawRad; // the hit knocks the nose round
+                m_player.heading += (lateralOffset >= 0 ? 0.45 : -0.45) * tuning::steerBySpeed(m_player.speed, tuning::kYawSlowRad, tuning::kYawFastRad); // the hit knocks the nose round
                 m_player.lateralRecoil = (lateralOffset >= 0 ? 0.35 : -0.35);
 
                 // NPC knocked backwards and deflected towards shoulder
@@ -2578,7 +2585,7 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
                 m_player.pitchG = -0.65;
                 m_player.rollG = (lateralOffset >= 0 ? 0.60 : -0.60);
                 m_player.steerAngle += (lateralOffset >= 0 ? 0.35 : -0.35);
-                m_player.heading += (lateralOffset >= 0 ? 0.35 : -0.35) * tuning::kMaxYawRad; // the hit knocks the nose round
+                m_player.heading += (lateralOffset >= 0 ? 0.35 : -0.35) * tuning::steerBySpeed(m_player.speed, tuning::kYawSlowRad, tuning::kYawFastRad); // the hit knocks the nose round
                 m_player.lateralRecoil = (lateralOffset >= 0 ? 0.25 : -0.25) / mass;
 
                 // NPC shoved by impact momentum (speeds were set by the contact response above)
@@ -2595,7 +2602,7 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
                 m_player.impactCameraShake = feel().sideswipeShake;
                 m_player.rollG = (lateralOffset >= 0 ? 0.35 : -0.35);
                 m_player.steerAngle += (lateralOffset >= 0 ? 0.22 : -0.22);
-                m_player.heading += (lateralOffset >= 0 ? 0.22 : -0.22) * tuning::kMaxYawRad; // the hit knocks the nose round
+                m_player.heading += (lateralOffset >= 0 ? 0.22 : -0.22) * tuning::steerBySpeed(m_player.speed, tuning::kYawSlowRad, tuning::kYawFastRad); // the hit knocks the nose round
                 m_player.lateralRecoil = (lateralOffset >= 0 ? 0.18 : -0.18);
 
                 // NPC fishtails from lateral glance

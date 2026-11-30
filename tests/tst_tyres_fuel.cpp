@@ -12,8 +12,8 @@ class TstTyresFuel : public QObject {
     Q_OBJECT
 
     // The physics-golden scenario, 1200 ticks in Classic, with tyres and fuel off. First captured before any D8 code
-    // (plan D8 step 0); captured again on purpose when the steering got a heading (plan K8).
-    static constexpr quint64 kPreD8Hash = 0xad3d406bdb9e0ad3ULL;
+    // (plan D8 step 0); captured again on purpose when the steering changed (plans K8 to K10).
+    static constexpr quint64 kPreD8Hash = 0x1932edaf97ab9f1fULL;
     static constexpr qreal kDt = GameEngine::kSimDt;
 
     // The same input script as tst_physics_golden.

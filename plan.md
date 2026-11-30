@@ -1028,6 +1028,24 @@ Cause: the steering moved the car sideways directly, even at a standstill, a sid
 - [x] `web/js/physics.js` matches and the golden traces are regenerated on purpose.
 - [x] Builds, `ctest -E tst_title_flow` 55 of 55, node 9 of 9, launches. Not yet driven by hand: the feel numbers are in `src/engine/Tuning.h` (mirrored in `physics.js`).
 
+### K9 Steering, second pass (owner request after driving K8, 2026-12-01)
+Measured before: above 100 km/h every speed steered alike (nose 8 degrees, half-lane move in 0.41 to 0.44 s), and a quick tap moved the car further the faster it went (0.127 lanes at 100, 0.148 at 250).
+
+- [x] Speed-sensitive steering: more nose angle when slow, less when fast, and a calmer sideways rate above 120 km/h.
+- [x] Turn-in rate follows speed: sharp when slow, planted when fast.
+- [x] Self-centring: the tyres pull straight harder at speed, and the camera eases back instead of snapping.
+- [x] Web driving model matches; golden traces regenerated on purpose.
+- [x] Builds, tests, launches.
+
+### K10 Grip instead of sliding (owner: "it still feels like sliding", 2026-12-01)
+Measured cause: at 150 km/h full lock moved the car sideways about 5000 world units a second against about 2800 forward, so the picture was mostly sideways travel; the camera turned only 65 pixels and lagged behind the movement; corners pushed hard with the nose straight.
+
+- [x] The sideways rate is about halved (a lane takes about 0.75 s instead of 0.45; a quick tap moves under half as far).
+- [x] The camera turns first and further (twice the heading, no noticeable lag); the chase car angles with it.
+- [x] Corners push about half as hard.
+- [x] Fixed on the way: a replay could fail its own check when the car was still being knocked about at the finish (the saved hash was taken mid-tick).
+- [x] Web driving model matches, golden traces regenerated; `ctest -E tst_title_flow` 56 of 56, node 9 of 9, launches. Not yet driven by hand.
+
 ## Progress log
 
 | Date | Chunk | Branch | Result | Notes (timings, unverified items, follow-ups) |

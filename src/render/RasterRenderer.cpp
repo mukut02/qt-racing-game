@@ -1,4 +1,5 @@
 #include "RasterRenderer.h"
+#include "Tuning.h"
 #include "FxRandom.h"
 #include "GameData.h"
 #include "NetworkManager.h"
@@ -48,14 +49,15 @@ void RasterRenderer::renderWorld(QPainter& painter, const GameEngine& engine, in
     // Smooth camera heading offset for backdrop parallax
     const RoadSegment& currentSeg = engine.getTrack().findSegment(player.worldZ);
     m_cameraHeading += currentSeg.curve * (player.speed / 180.0) * dt;
+    m_frameDt = qBound(0.001, dt, 0.1);
     // The camera turns with the car (plan K8): road and sky swing against the heading. The cockpit camera is fixed to the
     // car and turns fully; the chase camera lags, so the car is also seen at an angle. A drift adds part of its slip.
     // Off for side and rear glances, the race-flow camera and reduced motion.
     const bool forward = !player.lookingBack && qAbs(player.povPan) <= 0.25 && !m_rig.active && !m_hud.reducedMotion;
-    const qreal viewYaw = (player.heading + 0.35 * player.slipAngle) * (player.thirdPersonView ? 0.45 : 1.0);
-    m_yawShiftPx = forward ? -viewYaw * 0.8 * screenWidth / 2.0 : 0.0;
+    const qreal wantYaw = (player.heading + 0.35 * player.slipAngle) * (player.thirdPersonView ? 0.45 : 1.0);
+    m_viewYaw += (wantYaw - m_viewYaw) * qMin(1.0, tuning::kViewYawPerS * m_frameDt); // no snap, next to no lag (plan K10)
+    m_yawShiftPx = forward ? -m_viewYaw * tuning::kViewYawGain * 0.8 * screenWidth / 2.0 : 0.0;
     m_rainAnimTime += dt;
-    m_frameDt = qBound(0.001, dt, 0.1);
     m_frameCounter++;
 
     if (player.lookingBack) {

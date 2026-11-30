@@ -72,23 +72,25 @@ private slots:
         QVERIFY2(moved > 0.02 && moved < 0.12, qPrintable(QString::number(moved)));
     }
 
-    // Full lock must still change lane: holding it for half a second at 100 km/h moves the car by more than one lane.
+    // Full lock must still change lane, at a gripped pace (plan K10): half a second at 100 km/h moves the car by more than
+    // a quarter of a lane unit, so a lane (0.5) takes well under a second.
     void fullLockStillChangesLane() {
         QScopedPointer<GameEngine> e(freshEngine());
         const qreal x0 = e->getPlayer().x;
         drive(*e, 60, false, true, 100.0); // 0.5 s
         const qreal moved = e->getPlayer().x - x0;
-        QVERIFY2(moved > 0.5, qPrintable(QString::number(moved)));
+        QVERIFY2(moved > 0.25 && moved < 0.5, qPrintable(QString::number(moved)));
     }
 
     void sidewaysSpeedIsCalmAtHighSpeed() {
         QScopedPointer<GameEngine> slow(freshEngine());
         QScopedPointer<GameEngine> fast(freshEngine());
+        const qreal start = slow->getPlayer().x;
         drive(*slow, 60, false, true, 125.0);
         drive(*fast, 60, false, true, 250.0);
-        const qreal slowMove = slow->getPlayer().x;
-        const qreal fastMove = fast->getPlayer().x;
-        QVERIFY(slowMove > 0.3);
+        const qreal slowMove = slow->getPlayer().x - start;
+        const qreal fastMove = fast->getPlayer().x - start;
+        QVERIFY(slowMove > 0.15);
         QVERIFY2(fastMove < slowMove * 1.35, qPrintable(QString("slow %1 fast %2").arg(slowMove).arg(fastMove))); // used to be about 2x
     }
 
@@ -110,10 +112,11 @@ private slots:
     void leftAndRightAreSymmetric() {
         QScopedPointer<GameEngine> l(freshEngine());
         QScopedPointer<GameEngine> r(freshEngine());
+        const qreal start = l->getPlayer().x;
         drive(*l, 40, true, false, 150.0);
         drive(*r, 40, false, true, 150.0);
         QVERIFY(qAbs(l->getPlayer().steerKey + r->getPlayer().steerKey) < 1e-12);
-        QVERIFY(l->getPlayer().x < 0.0 && r->getPlayer().x > 0.0);
+        QVERIFY(l->getPlayer().x < start && r->getPlayer().x > start);
     }
 };
 

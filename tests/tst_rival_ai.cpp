@@ -86,6 +86,7 @@ private slots:
                 e.update(GameEngine::kSimDt);
                 const QVector<NPCCar>& cars = e.getTraffic();
                 for (int i = 0; i < cars.size(); ++i) {
+                    // the pace cap, plus the nitro bonus a rival may burn on top (data/drivers.json, data/feel.json)
                     QVERIFY2(cars[i].speed <= dd.pace.cap * (1.0 + feel().nitro.topSpeedBonus) + 1e-6, qPrintable(QString("seed %1: %2 km/h").arg(seed).arg(cars[i].speed)));
                     QVERIFY(cars[i].speed >= 0.0);
                     if (qAbs(cars[i].x) > 1.05) offRoadTicks[i]++;
