@@ -72,7 +72,7 @@ void GameWindow::renderTitleOverlay(QPainter& p) {
 // The five start lights (plan G6): red lamps light one by one, then all go out on the green flag.
 void GameWindow::renderStartLights(QPainter& p) {
     const PlayerCar& pl = m_engine.getPlayer();
-    if (!pl.startActive || m_showMainMenu || m_showTitle || m_flybyActive) {
+    if (!pl.startActive || m_engine.heldStart() || m_showMainMenu || m_showTitle || m_flybyActive) {
         return; // the lamps wait for the fly-by
     }
     p.save();

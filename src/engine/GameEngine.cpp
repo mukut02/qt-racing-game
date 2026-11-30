@@ -258,6 +258,7 @@ void GameEngine::resetPlayer() {
     }
     m_player.raceTime = 0.0;
     m_player.startActive = false;
+    m_heldStart = false;
     m_player.raceGo = true;
     m_player.startLights = 0;
     m_player.jumpedStart = false;
@@ -638,7 +639,7 @@ void GameEngine::update(qreal dt) {
         if (m_player.startActive) {
             m_input.buttons &= ~quint16(InputFrame::Throttle | InputFrame::Handbrake); // locked on the grid
         }
-        if (m_player.startActive && m_startStyle == StartStyle::Rolling) { // the pace lap: the field rolls together at pace speed
+        if (m_player.startActive && m_startStyle == StartStyle::Rolling && !m_heldStart) { // the pace lap: the field rolls together at pace speed
             m_player.speed = kPaceKmh;
             const int left = qMax(0, int(std::ceil(m_player.startHold - m_player.startTimer)));
             if (left != m_paceShown) { // a countdown on the banner, once per second
@@ -1497,8 +1498,17 @@ void GameEngine::beginStartSequence() {
     beginRecording(true);
 }
 
+void GameEngine::beginHeldStart() {
+    resetPlayer();
+    m_player.startActive = true;
+    m_player.raceGo = false;
+    m_heldStart = true;
+    discardRecording(); // the green's timing comes from the server, so the run cannot be replayed
+}
+
 // Runs the lights. Returns after changing state; update() strips the throttle while the sequence is active.
 void GameEngine::updateStartSequence(qreal dt) {
+    if (m_heldStart) return; // the caller owns the green light
     PlayerCar& p = m_player;
     if (m_startStyle == StartStyle::Rolling) {
         p.startTimer += dt;

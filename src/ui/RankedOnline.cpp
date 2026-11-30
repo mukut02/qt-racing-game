@@ -433,12 +433,11 @@ void RankedOnline::beginRace(const ServerCountdown& c) {
     m_w.endFlyby();
 
     e.clearAllRemotePlayers();
-    e.setStartStyle(StartStyle::Rolling); // no lights: the server's clock holds the start
     e.setTrackTheme(static_cast<TrackTheme>(c.theme));
     e.setTimeOfDay(static_cast<TimeOfDay>(c.timeOfDay));
     e.setRaceMode(RaceMode::Classic);
     e.setSeed(c.seed); // the server's seed
-    e.beginStartSequence();
+    e.beginHeldStart(); // the server's clock gives the green
     e.removeRivals(); // a ranked race is people only
     qreal gx = 0, gz = 0;
     NetworkManager::getGridSlotPosition(m_room.myId(), gx, gz);
@@ -453,7 +452,7 @@ void RankedOnline::beginRace(const ServerCountdown& c) {
 void RankedOnline::endRace() {
     GameEngine& e = m_w.m_engine;
     e.clearAllRemotePlayers();
-    e.setStartStyle(StartStyle::Standing);
+    if (e.heldStart()) e.resetPlayer(); // left during the countdown: nobody else will give this car a green
     if (m_saved.valid) {
         e.setRaceMode(static_cast<RaceMode>(m_saved.mode));
         m_saved.valid = false;

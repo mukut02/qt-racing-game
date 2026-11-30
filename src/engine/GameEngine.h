@@ -413,7 +413,18 @@ public:
         m_networkRace = on;
         if (!on && !m_player.startActive) m_player.raceGo = true;
     }
-    void holdForNetworkStart() { m_player.raceGo = false; }
+    // A race whose green light comes from outside (a ranked server's clock): the car is held, with no lights and no
+    // pace lap, until the caller clears startActive and sets raceGo.
+    void beginHeldStart();
+    bool heldStart() const { return m_heldStart && m_player.startActive; }
+    void holdForNetworkStart() {
+        m_player.raceGo = false;
+        discardRecording(); // another player's car cannot be replayed from this machine's inputs
+    }
+    void discardRecording() {
+        m_recording = false;
+        m_replay = Replay();
+    }
     void greenForNetworkStart() { m_player.raceGo = true; }
     void toggleCameraView() { m_player.thirdPersonView = !m_player.thirdPersonView; }
     void setThirdPersonView(bool active) { m_player.thirdPersonView = active; }
@@ -586,6 +597,7 @@ private:
     DailyChallenge m_daily;
     bool m_dailyActive = false;
     bool m_networkRace = false;
+    bool m_heldStart = false;
     int m_lastDailyBonus = 0;
     QVector<AchievementDef> m_lastUnlocked;
     ChampionshipSeries m_series;

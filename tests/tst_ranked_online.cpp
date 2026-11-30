@@ -97,6 +97,10 @@ private slots:
             if (n.isRemotePlayer && n.racerName.contains("BotDriver")) found = true;
         QVERIFY(found);
 
+        // Held on the grid until then: a car that creeps forward looks like a teleport to the server, which kicks it.
+        QVERIFY(w.getEngine().getPlayer().startActive);
+        QCOMPARE(w.getEngine().getPlayer().worldZ, 0.0);
+
         // The green comes from the server's clock, not from the engine.
         QVERIFY(waitFor([&] { return ranked->phase() == RankedOnline::Phase::Racing; }, 6000));
         QVERIFY(!w.getEngine().getPlayer().startActive);
