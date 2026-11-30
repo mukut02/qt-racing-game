@@ -795,7 +795,8 @@ function updatePhysics(dt) {
       position: player.currentPosition,
       coinsEarned: totalCoins,
       carId: profile.selectedCar,
-      engineId: profile.selectedEngine
+      engineId: profile.selectedEngine,
+      crashes: player.crashCount
     });
     playTone(587.33, 0.18, 'triangle', 0.14);
     setTimeout(() => playTone(880, 0.32, 'triangle', 0.16), 150);

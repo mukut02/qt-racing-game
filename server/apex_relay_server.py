@@ -8,6 +8,7 @@ When deployed on Render.com (or any cloud host):
   - GET /api/users     -> Lists registered driver usernames from SQLite (apex_accounts.db)
   - POST /api/register -> Creates a new driver account (Salted SHA-256 + 500 Starting Coins) in SQLite
   - POST /api/login    -> Authenticates driver username & passkey and loads Coins, Cars, Engines & Stats
+  - GET /api/achievements -> Server-held achievement progress for the signed-in driver (Bearer token)
   - POST /api/save_profile -> Saves updated Coins, Unlocked Cars/Engines, and Race History to SQLite
   - WS /ws             -> RFC-6455 Browser WebSocket Multiplayer Lobby & 60Hz Telemetry Server
   - WS /relay & TCP    -> Desktop Qt C++ Client Reverse-Tunnel Relay Server
@@ -414,9 +415,22 @@ def _migration_5_multiplayer(conn):
     conn.execute("CREATE INDEX idx_best_laps_track ON best_laps (mode, track, lap_ms)")
 
 
+def _migration_6_achievement_stats(conn):
+    """Per-account achievement counters, advanced only by race records the server accepted (plan D10/D15)."""
+    conn.execute("""
+        CREATE TABLE achievement_stats (
+            username TEXT NOT NULL COLLATE NOCASE,
+            stat TEXT NOT NULL,
+            value INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (username, stat)
+        );
+    """)
+
+
 # Ordered list: MIGRATIONS[i] upgrades the schema from version i to i + 1. Append only, never edit.
 MIGRATIONS = [_migration_1_base_schema, _migration_2_sessions, _migration_3_recovery_codes,
-              _migration_4_race_history_index, _migration_5_multiplayer]
+              _migration_4_race_history_index, _migration_5_multiplayer,
+              _migration_6_achievement_stats]
 _MIGRATED_PATHS = set()
 
 
@@ -696,6 +710,7 @@ def db_delete_account(token: str, password: str) -> dict:
         conn.execute("DELETE FROM mp_results WHERE username = ? COLLATE NOCASE", (row["username"],))
         conn.execute("DELETE FROM mp_ratings WHERE username = ? COLLATE NOCASE", (row["username"],))
         conn.execute("DELETE FROM best_laps WHERE username = ? COLLATE NOCASE", (row["username"],))
+        conn.execute("DELETE FROM achievement_stats WHERE username = ? COLLATE NOCASE", (row["username"],))
         conn.execute("DELETE FROM sessions WHERE username = ? COLLATE NOCASE", (row["username"],))
         conn.execute("DELETE FROM users WHERE id = ?", (row["id"],))
         conn.commit()
@@ -846,7 +861,8 @@ def db_login_user(username: str, password: str):
             "selectedEngine": row["selected_engine"],
             "races": row["races_completed"],
             "wins": row["wins"],
-            "podiums": row["podiums"]
+            "podiums": row["podiums"],
+            "achievements": achievement_progress(conn, row)
         }
     finally:
         conn.close()
@@ -1022,6 +1038,66 @@ def race_reward_ceiling(position: int, row) -> int:
     return ceiling
 
 
+# ----------------------------------------------------------------------------
+#  Achievement progress (plans D10, D15). Definitions come from data/achievements.json. races, wins and podiums are the
+#  account's validated counters; every stat grows by at most one per accepted race record, and only when the
+#  race's own facts allow it (a win-type stat needs first place). A client's claimed totals are never read.
+# ----------------------------------------------------------------------------
+_CORE_STATS = {"races": "races_completed", "wins": "wins", "podiums": "podiums"}
+
+
+def race_stat_increments(position: int, rr: dict) -> dict:
+    """The achievement stats one accepted race adds, from its placing and the record's context fields."""
+    if not 1 <= position < 99:        # 99 is as_int's fallback for a missing or bad placing
+        return {}
+    weather = rr.get("weather") if isinstance(rr.get("weather"), str) else ""
+    mode = rr.get("mode") if isinstance(rr.get("mode"), str) else ""
+    win = position == 1
+    inc = {
+        "races": 1, "wins": 1 if win else 0, "podiums": 1 if position <= 3 else 0,
+        "cleanRaces": 1 if as_int(rr.get("crashes"), 0, 1_000_000, 1) == 0 else 0,   # a missing count is not "clean"
+        "rainFinishes": 1 if weather == "rain" else 0,
+        "fogFinishes": 1 if weather == "fog" else 0,
+        "timeTrialFinishes": 1 if mode == "timeTrial" else 0,
+        "eliminationWins": 1 if win and mode == "elimination" else 0,
+        "proWins": 1 if win and rr.get("tier") == "pro" else 0,
+        "dailyCompleted": 1 if rr.get("daily") is True else 0,
+    }
+    return {k: v for k, v in inc.items() if v}
+
+
+def _bump_achievement_stats(conn, username: str, inc: dict):
+    for stat, n in inc.items():
+        conn.execute("INSERT INTO achievement_stats (username, stat, value) VALUES (?, ?, ?) "
+                     "ON CONFLICT (username, stat) DO UPDATE SET value = value + excluded.value", (username, stat, n))
+
+
+def achievement_progress(conn, row) -> list:
+    """Every definition with the account's server-held progress, target and unlocked flag."""
+    extra = {r["stat"]: r["value"] for r in conn.execute(
+        "SELECT stat, value FROM achievement_stats WHERE username = ? COLLATE NOCASE", (row["username"],))}
+    out = []
+    for d in load_data("achievements")["achievements"]:
+        stat = d["stat"]
+        value = extra.get(stat, 0)
+        if stat in _CORE_STATS:        # accounts from before this table keep the counters they already earned
+            value = max(value, row[_CORE_STATS[stat]])
+        out.append({"id": d["id"], "stat": stat, "progress": min(value, d["target"]), "target": d["target"],
+                    "unlocked": value >= d["target"]})
+    return out
+
+
+def db_achievements(token: str) -> dict:
+    conn = get_db()
+    try:
+        row = authenticate_token(conn, token)
+        if row is None:
+            return {"ok": False, "error": "Unauthorized"}
+        return {"ok": True, "achievements": achievement_progress(conn, row)}
+    finally:
+        conn.close()
+
+
 def db_save_profile(data: dict, token: str = None):
     """Authenticated by a session token. Password-based saves only work behind LEGACY_PASSWORD_SAVE=1."""
     conn = get_db()
@@ -1103,6 +1179,7 @@ def db_save_profile(data: dict, token: str = None):
                   ceiling if mp is not None else max(0, min(as_int(rr.get("coinsEarned"), 0, 2_000_000_000, 0), ceiling)),
                   mp["car_id"] if mp is not None else as_int(rr.get("carId"), 0, 31, sc),
                   as_int(rr.get("engineId"), 0, 31, se), now))
+            _bump_achievement_stats(conn, row["username"], race_stat_increments(position, rr))
         conn.commit()
         return {"ok": True}
     finally:
@@ -2265,6 +2342,11 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
             else:
                 LOCKOUT.record_failure("recover:" + uname)       # the same backoff as failed logins
             log_event("account_recovered" if res.get("ok") else "account_recover_failed", level=logging.INFO if res.get("ok") else logging.WARNING, ip=ip, user=uname)
+        await send_http_response(writer, "200 OK", "application/json; charset=utf-8", json.dumps(res).encode("utf-8"))
+        return "CLOSED"
+
+    if path == "/api/achievements" and method == "GET":
+        res = await asyncio.to_thread(db_achievements, bearer_token(headers, {}))
         await send_http_response(writer, "200 OK", "application/json; charset=utf-8", json.dumps(res).encode("utf-8"))
         return "CLOSED"
 
