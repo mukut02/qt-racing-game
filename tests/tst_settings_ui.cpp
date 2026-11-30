@@ -394,6 +394,8 @@ private slots:
         QCOMPARE(QSettings().value("graphics/pixelSize").toInt(), 2);
         QCOMPARE(w.drawSegments(), 50);
         QCOMPARE(QSettings().value("graphics/drawSegments").toInt(), 50);
+        QCOMPARE(w.sceneryDensity(), 2);
+        QCOMPARE(QSettings().value("graphics/sceneryDensity").toInt(), 2);
         QVERIFY(!w.postFxOn());
         QVERIFY(!QSettings().value("graphics/postfx").toBool());
         QCOMPARE(w.frameCapFps(), 60);
@@ -404,6 +406,7 @@ private slots:
         QTest::keyClick(&w, Qt::Key_Return);
         QCOMPARE(w.getEngine().getPlayer().pixelSize, 1);
         QCOMPARE(w.drawSegments(), 65);
+        QCOMPARE(w.sceneryDensity(), 1);
         QVERIFY(w.postFxOn());
         QVERIFY(QSettings().value("graphics/postfx").toBool());
         QCOMPARE(w.frameCapFps(), 60);
@@ -413,10 +416,21 @@ private slots:
         QTest::keyClick(&w, Qt::Key_Return);
         QCOMPARE(w.getEngine().getPlayer().pixelSize, 1);
         QCOMPARE(w.drawSegments(), 80);
+        QCOMPARE(w.sceneryDensity(), 0);
         QVERIFY(w.postFxOn());
         QCOMPARE(w.frameCapFps(), 120);
         QCOMPARE(w.frameCapMs(), 8);
         QCOMPARE(QSettings().value("graphics/frameCap").toInt(), 120);
+
+        // The scenery button cycles FULL -> HALF -> SPARSE -> FULL and saves the level.
+        focusLabel(w, "SCENERY");
+        QTest::keyClick(&w, Qt::Key_Return);
+        QCOMPARE(w.sceneryDensity(), 1);
+        QTest::keyClick(&w, Qt::Key_Return);
+        QCOMPARE(w.sceneryDensity(), 2);
+        QCOMPARE(QSettings().value("graphics/sceneryDensity").toInt(), 2);
+        QTest::keyClick(&w, Qt::Key_Return);
+        QCOMPARE(w.sceneryDensity(), 0);
 
         // The draw distance and frame cap buttons cycle: 80 -> 50 -> 65 -> 80 and 120 -> 60 -> 30 -> 120.
         focusLabel(w, "DRAW DISTANCE");

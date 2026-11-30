@@ -846,7 +846,7 @@ docs/
 ### R9 Performance settings page
 **Depends on:** R2, G10  **Size:** S
 - [x] Settings for draw distance (50, 65 or 80 segments), post-effects, render scale and a frame cap (120, 60 or 30 fps), plus presets (Low, Medium, High). *(Presets: Low = 50 segments, post-effects off, 60 fps, 2 px. Medium = 65, on, 60 fps, 1 px. High = 80, on, 120 fps, 1 px, which is today's default, so goldens do not change. Verified: `tst_settings_ui` `graphicsPresetsAndPerformanceKnobs` checks QSettings, the renderer and the loop timer. The frame cap sets only the loop timer (8, 16 or 33 ms); the simulation still advances in fixed 1/120 s steps (`FixedStepper`), and the draw distance is presentation only. The Low preset's render-scale gain is about zero until the world and the overlay are split, because render scale still renders the full frame, then shrinks and stretches it.)*
-- [ ] *(Not built: there is no scenery density knob, and the scenery stage costs 1.1 ms.)* Scenery density.
+- [x] *(Done: Graphics page "SCENERY: FULL / HALF / SPARSE" button, saved as `graphics/sceneryDensity`, and part of the presets: Low = sparse, Medium = half, High = full, which is today's default so goldens do not change. Thinning keeps 1 in 1, 2 or 4 roadside objects by a hash of the segment index; gantries always draw. Verified: `tst_mirrors` (default render identical, sparse differs) and `tst_settings_ui` `graphicsPresetsAndPerformanceKnobs`. The speed gain was not measured.)* Scenery density.
 - [ ] *(Not built: particles, nothing measurable to trim.)* Particles.
 - [ ] *(Not built: VSync; a QWidget raster window has no swap interval.)* VSync.
 

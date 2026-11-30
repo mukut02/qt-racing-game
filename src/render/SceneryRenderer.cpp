@@ -137,6 +137,10 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
         if (s.hasGantry) {
             addScenery(SCENERY_HIGHWAY_GANTRY, 0.0);
         }
+        // Thin by a hash of the segment index: the track places scenery on multiples of 7, 8, 16 and so on, so a plain
+        // modulo of the index would keep or drop everything together. The hash is stable, so nothing flickers.
+        const int keepEvery = 1 << m_sceneryDensity;
+        if (((quint32(s.index) * 2654435761u) >> 16) % keepEvery != 0) continue;
         if (s.hasSceneryLeft) {
             addScenery(s.sceneryLeft, s.sceneryLeftX);
         }

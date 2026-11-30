@@ -219,6 +219,7 @@ public:
     int frameCapFps() const { return m_frameCapFps; }
     int frameCapMs() const { return m_loopTimer.interval(); }
     int drawSegments() const { return m_renderer.drawSegments(); }
+    int sceneryDensity() const { return m_renderer.sceneryDensity(); }
     bool netCallActive() const { return m_net.active; }
     bool netCallFailed() const { return m_net.failed; }
     // Results screen (plan G6)
