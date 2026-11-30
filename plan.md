@@ -1019,6 +1019,15 @@ The owner called the first-person view the most important part of the game. Thes
 - [x] A shadow on the road under the car (and under rivals) that shrinks and fades with height.
 - [x] *(Implemented as a stateless render-only function; no test or screenshot exercises it yet, so it is not visually verified.)* A render-only hop for rival cars over crests so they do not stick to the road while the player flies. (Display only: it must not change rival physics or `stateHash()`.)
 
+### K8 Steering that turns instead of sliding (owner request, 2026-11-30)
+Cause: the steering moved the car sideways directly, even at a standstill, a side-slip force kept pushing after every tap, and the camera and car never rotated.
+
+- [x] The car gets a heading: the nose turns toward the wheel, and sideways movement follows the heading, only while rolling. A knock in a collision turns the nose too.
+- [x] No side-slip in normal driving (handbrake drifts keep it, with a quicker exit). The keys also centre twice as fast on release.
+- [x] Both camera views show the turn: the road and sky swing, and the chase car angles into it.
+- [x] `web/js/physics.js` matches and the golden traces are regenerated on purpose.
+- [x] Builds, `ctest -E tst_title_flow` 55 of 55, node 9 of 9, launches. Not yet driven by hand: the feel numbers are in `src/engine/Tuning.h` (mirrored in `physics.js`).
+
 ## Progress log
 
 | Date | Chunk | Branch | Result | Notes (timings, unverified items, follow-ups) |

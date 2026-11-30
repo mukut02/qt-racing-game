@@ -76,7 +76,7 @@ void RasterRenderer::renderBackdrop(QPainter& p, const GameEngine& engine, int w
         qreal destW = bgW * scaleBg;
 
         // Smooth camera heading panning without stretching or wrapping artifacts
-        qreal panX = -fmod(m_cameraHeading * 420.0, destW);
+        qreal panX = -fmod(m_cameraHeading * 420.0 - m_yawShiftPx, destW);
         if (panX > 0) {
             panX -= destW;
         }
@@ -226,7 +226,7 @@ void RasterRenderer::renderApproachingMountains(QPainter& p, const GameEngine& e
     // -------------------------------------------------------------
     // LAYER 1: FAR TOWERING MOUNTAIN MASSIF
     // -------------------------------------------------------------
-    qreal farScroll = -(m_cameraHeading * 220.0) + fmod(worldZ * 0.006, 1200.0);
+    qreal farScroll = m_yawShiftPx - (m_cameraHeading * 220.0) + fmod(worldZ * 0.006, 1200.0);
     qreal farH = 110.0 * (0.85 + approachCycle * 0.35);
 
     const int numFarPeaks = 8;
@@ -297,7 +297,7 @@ void RasterRenderer::renderApproachingMountains(QPainter& p, const GameEngine& e
     // LAYER 2: NEAR APPROACHING MOUNTAIN PASS (The Traffic Rider Illusion)
     // Towering crags that visibly grow taller, approach, and reveal passes
     // -------------------------------------------------------------
-    qreal nearScroll = -(m_cameraHeading * 390.0) + fmod(worldZ * 0.022, 960.0);
+    qreal nearScroll = m_yawShiftPx - (m_cameraHeading * 390.0) + fmod(worldZ * 0.022, 960.0);
     qreal nearH = 165.0 * approachScale;
 
     const int numNearPeaks = 6;
@@ -386,7 +386,7 @@ void RasterRenderer::renderApproachingMountains(QPainter& p, const GameEngine& e
     // -------------------------------------------------------------
     QPainterPath foothills;
     foothills.moveTo(0, horizonY);
-    qreal footScroll = -(m_cameraHeading * 480.0) + fmod(worldZ * 0.04, 600.0);
+    qreal footScroll = m_yawShiftPx - (m_cameraHeading * 480.0) + fmod(worldZ * 0.04, 600.0);
     for (int fx = 0; fx <= w; fx += 50) {
         qreal fy = horizonY - 26.0 - 14.0 * qSin((fx + footScroll) * 0.015) - 8.0 * qCos((fx + footScroll) * 0.035);
         foothills.lineTo(fx, fy);
@@ -524,11 +524,12 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
         qreal p1CamX = seg.p1.worldX - camX;
         qreal p2CamX = seg.p2.worldX - camX;
 
-        seg.p1.screenX = qRound((w / 2.0) + (seg.p1.scale * p1CamX * (w / 2.0)));
+        const qreal swing = isMirror ? 0.0 : m_yawShiftPx; // the whole projected world turns with the camera
+        seg.p1.screenX = qRound((w / 2.0) + swing + (seg.p1.scale * p1CamX * (w / 2.0)));
         seg.p1.screenY = qRound(currentHorizon - (seg.p1.scale * (seg.p1.worldY - eyeHeight) * (h / 2.0)));
         seg.p1.screenW = qRound(seg.p1.scale * roadWidth * (w / 2.0));
 
-        seg.p2.screenX = qRound((w / 2.0) + (seg.p2.scale * p2CamX * (w / 2.0)));
+        seg.p2.screenX = qRound((w / 2.0) + swing + (seg.p2.scale * p2CamX * (w / 2.0)));
         seg.p2.screenY = qRound(currentHorizon - (seg.p2.scale * (seg.p2.worldY - eyeHeight) * (h / 2.0)));
         seg.p2.screenW = qRound(seg.p2.scale * roadWidth * (w / 2.0));
 

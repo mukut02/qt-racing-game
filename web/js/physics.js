@@ -10,6 +10,12 @@ export const TUNING = Object.freeze({
   kLowSpeedBlendKmh: 22.0,
   kSimDt: 1 / 120,
   kDriftMinSlipRad: 0.12,
+  // Steering (src/engine/Tuning.h): the nose turns first, then the car goes where it points
+  kMaxYawRad: 0.14,
+  kYawTurnInPerS: 16.0,
+  kYawStraightenPerS: 32.0,
+  kRollingKmh: 45.0,
+  kGripSlipDamping: 4.5,
   // Airborne hills (src/engine/Tuning.h)
   kAirGravity: 6000.0,
   kAirMinKmh: 110.0,
@@ -27,7 +33,7 @@ export const NITRO = Object.freeze({
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 export function createState() {
-  return { worldZ: 0, x: 0, speed: 0, steerAngle: 0, steerKey: 0, slipAngle: 0, isHandbraking: false, isOffroad: false,
+  return { worldZ: 0, x: 0, speed: 0, steerAngle: 0, heading: 0, steerKey: 0, slipAngle: 0, isHandbraking: false, isOffroad: false,
     airborne: false, airHeight: 0, airVy: 0, airTime: 0, prevRoadVy: 0, roadVyKnown: false,
     nitroBar: NITRO.startBar, nitroActive: false, nitroLocked: false, nitroOverCap: false };
 }
@@ -54,19 +60,24 @@ export function makeTrack(segLen, segments, { wrap = true } = {}) {
 // input:  { throttle, brake, left, right, handbrake } (booleans)
 export function step(s, input, track, params, dt = TUNING.kSimDt) {
   // --- applySteering
-  // Keys ramp: 3.5/s while |steerKey| < 0.35, then 7/s; reversing and releasing 12/s (as GameEngine::applySteering).
+  // Keys ramp: 3.5/s while |steerKey| < 0.35, then 7/s; reversing 12/s, releasing 24/s (as GameEngine::applySteering).
   const keyDir = (input.right ? 1.0 : 0.0) - (input.left ? 1.0 : 0.0);
-  const keyRate = keyDir !== 0.0 ? (s.steerKey * keyDir < 0.0 ? 12.0 : (Math.abs(s.steerKey) < 0.35 ? 3.5 : 7.0)) : 12.0;
+  const keyRate = keyDir !== 0.0 ? (s.steerKey * keyDir < 0.0 ? 12.0 : (Math.abs(s.steerKey) < 0.35 ? 3.5 : 7.0)) : 24.0;
   const keyStep = keyRate * dt;
   s.steerKey = Math.abs(keyDir - s.steerKey) <= keyStep ? keyDir : s.steerKey + (keyDir > s.steerKey ? keyStep : -keyStep);
   const steerTarget = clamp(s.steerKey + 0.0, -1.0, 1.0);
   const steerSpeedFactor = clamp(1.0 - s.speed / 480.0, 0.60, 1.0);
   const steerInterp = steerTarget === 0 ? 22.0 : 20.0 * steerSpeedFactor;
   s.steerAngle += (steerTarget - s.steerAngle) * steerInterp * dt;
-  const veff = Math.max(45.0, s.speed);
-  const lateralGain = Math.min(2.7 * veff / (veff + 40.0), 2.25);
-  const shaped = s.steerAngle * (0.40 + 0.60 * Math.abs(s.steerAngle));
-  let lateral = shaped * params.gripMultiplier * lateralGain * dt;
+  const shaped = steerTarget * (0.40 + 0.60 * Math.abs(steerTarget)); // the heading follows the input, one delay only
+  const yawTarget = shaped * TUNING.kMaxYawRad;
+  const straightening = Math.abs(yawTarget) < Math.abs(s.heading) || yawTarget * s.heading < 0.0;
+  const yawRate = straightening ? TUNING.kYawStraightenPerS : TUNING.kYawTurnInPerS;
+  s.heading += (yawTarget - s.heading) * Math.min(1.0, yawRate * dt);
+  const veff = Math.max(TUNING.kRollingKmh, Math.abs(s.speed));
+  const rolling = Math.min(1.0, Math.abs(s.speed) / TUNING.kRollingKmh);
+  const lateralGain = Math.min(2.7 * veff / (veff + 40.0), 2.25) * rolling;
+  let lateral = s.heading / TUNING.kMaxYawRad * params.gripMultiplier * lateralGain * dt;
   if (s.airborne) lateral *= 0.35; // almost no steering with the wheels in the air
   s.x += lateral;
 
@@ -74,8 +85,8 @@ export function step(s, input, track, params, dt = TUNING.kSimDt) {
   if (!s.airborne) {
   const hand = s.isHandbraking && s.speed > 40.0;
   const speedNorm = s.speed / 150.0;
-  const forcing = s.steerAngle * speedNorm * (hand ? 3.0 : 0.12);
-  let damping = hand ? 0.8 : 2.2;
+  const forcing = hand ? s.steerAngle * speedNorm * 3.0 : 0.0;
+  let damping = hand ? 0.8 : TUNING.kGripSlipDamping;
   if (s.steerAngle * s.slipAngle < 0) damping *= 2.5;
   s.slipAngle += forcing * dt;
   s.slipAngle *= Math.exp(-damping * dt);

@@ -158,6 +158,7 @@ private:
     int m_drawSegments = 80; // clear-weather road draw distance (plan R9); the default is the shipped distance
 
     qreal m_cameraHeading = 0;
+    qreal m_yawShiftPx = 0; // the forward view swung by the car's heading, set per frame (plan K8)
     qreal m_rainAnimTime = 0;
     qreal m_sideMirrorDepth = 0.0; // > 0 while a side mirror is drawn: a wider view than the rear-view mirror
     qreal m_frameDt = 0.016;  // the last frame time, for render-side smoothing
