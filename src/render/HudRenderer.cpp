@@ -523,6 +523,32 @@ void RasterRenderer::renderInfotainmentScreen(QPainter& p, const GameEngine& eng
     p.restore();
 }
 
+// ---------------------------------------------------------------------------
+// HUD style: every widget is a hudPanel (dark glass, thin edge, a short accent stripe on the left) with text drawn by
+// hudText, so size, weight and colour come from one place.
+// ---------------------------------------------------------------------------
+static void hudPanel(QPainter& p, const QRect& r, const QColor& accent, const QColor& fill = QColor(14, 20, 30, 225)) {
+    p.setBrush(fill);
+    p.setPen(QPen(QColor(70, 90, 120, 150), 1.0));
+    p.drawRoundedRect(r, 5, 5);
+    p.setPen(Qt::NoPen);
+    p.setBrush(accent);
+    p.drawRoundedRect(QRect(r.left() + 1, r.top() + 3, 3, r.height() - 6), 1.5, 1.5);
+}
+
+static void hudText(QPainter& p, const QRect& r, const QString& s, int pointSize, QFont::Weight weight, const QColor& c, Qt::Alignment a) {
+    p.setFont(QFont("Arial", pointSize, weight));
+    p.setPen(c);
+    p.drawText(r, a | Qt::TextSingleLine, s);
+}
+
+// The reserved spot for the nitro meter: the bottom row of the top bar, between the centre pod and the health bar. Empty
+// until the nitro feature draws into it. Zero-width when the window is too narrow to hold it.
+[[maybe_unused]] static QRect hudNitroSlot(int w) {
+    const int x0 = w / 2 + 170, x1 = w - 16 - 124 - 112 - 10; // right of the centre pod, left of the hits count
+    return x1 - x0 >= 90 ? QRect(x0, 33, qMin(170, x1 - x0), 13) : QRect();
+}
+
 void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int h) {
     APEX_PROFILE(Hud);
     Q_UNUSED(h);
@@ -531,21 +557,21 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
 
-    int barH = 50;
+    const int barH = 50;
+    const int cx = w / 2;
+    const QColor gold(255, 206, 70);
+    const QColor dim(150, 168, 194);
 
-    // 1. Top bar background
+    // Top bar: one dark glass strip with a thin accent line. Every widget below is a hudPanel of the same style.
     if (m_hud.highContrast) p.fillRect(0, 0, w, barH, Qt::black);
     QLinearGradient barGrad(0, 0, 0, barH);
     barGrad.setColorAt(0.0, QColor(8, 12, 18, 245));
-    barGrad.setColorAt(0.7, QColor(14, 18, 28, 225));
-    barGrad.setColorAt(1.0, QColor(10, 14, 22, 210));
+    barGrad.setColorAt(1.0, QColor(12, 16, 26, 215));
     p.fillRect(0, 0, w, barH, barGrad);
-
-    // Glowing Lower Accent Line with Racing Cyan / Gold Highlights
     QLinearGradient lineGrad(0, 0, w, 0);
-    lineGrad.setColorAt(0.0, QColor(0, 240, 255, 180));
-    lineGrad.setColorAt(0.5, QColor(255, 200, 50, 200));
-    lineGrad.setColorAt(1.0, QColor(0, 240, 255, 180));
+    lineGrad.setColorAt(0.0, QColor(0, 230, 255, 200));
+    lineGrad.setColorAt(0.5, QColor(0, 230, 255, 40));
+    lineGrad.setColorAt(1.0, QColor(0, 230, 255, 200));
     p.fillRect(0, barH - 2, w, 2, lineGrad);
 
     // -------------------------------------------------------------
@@ -553,38 +579,31 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
     // difficulty and the camera button are small and last, on the bottom row.
     // -------------------------------------------------------------
     const int lx = 14;
-    const QColor gold(255, 214, 80);
     {
         // 1. Position: the biggest thing in the bar. It flashes green with an arrow for a moment after an overtake.
         const QRect posBox(lx, 4, 82, 42);
         const qreal pulse = qBound(0.0, m_hud.overtakePulse, 1.0);
-        p.setBrush(pulse > 0.0 ? QColor(40, 225, 90, qRound(40 + 110 * pulse)) : QColor(18, 24, 36, 210));
-        p.setPen(QPen(pulse > 0.0 ? goodColor() : QColor(245, 200, 75, 190), pulse > 0.0 ? 2.0 : 1.2));
-        p.drawRoundedRect(posBox, 6, 6);
-        p.setFont(QFont("Arial", 20, QFont::Black));
-        p.setPen(pulse > 0.0 ? QColor(220, 255, 230) : gold);
-        p.drawText(QRect(posBox.left(), posBox.top() + 1, posBox.width(), 28), Qt::AlignCenter, QString("P%1").arg(player.currentPosition));
-        p.setFont(QFont("Arial", 7, QFont::Bold));
-        p.setPen(pulse > 0.0 ? goodColor() : QColor(170, 190, 215));
-        p.drawText(QRect(posBox.left(), posBox.top() + 27, posBox.width(), 13), Qt::AlignCenter,
-                   pulse > 0.0 && m_hud.overtakeGained > 0 ? QString("\u25B2 +%1").arg(m_hud.overtakeGained) : QString("OF %1").arg(player.totalRacers));
+        const QColor posAccent = pulse > 0.0 ? goodColor() : gold;
+        hudPanel(p, posBox, posAccent, pulse > 0.0 ? QColor(40, 225, 90, qRound(40 + 110 * pulse)) : QColor(18, 24, 36, 210));
+        hudText(p, QRect(posBox.left() + 4, posBox.top() + 1, posBox.width() - 4, 28), QString("P%1").arg(player.currentPosition), 20,
+                QFont::Black, pulse > 0.0 ? QColor(220, 255, 230) : gold, Qt::AlignCenter);
+        hudText(p, QRect(posBox.left() + 4, posBox.top() + 27, posBox.width() - 4, 13),
+                pulse > 0.0 && m_hud.overtakeGained > 0 ? QString("▲ +%1").arg(m_hud.overtakeGained) : QString("OF %1").arg(player.totalRacers), 7,
+                QFont::Bold, pulse > 0.0 ? goodColor() : dim, Qt::AlignCenter);
     }
     {
-        // 2. Progress: sector and distance over the circuit bar.
+        // 2. Progress: sector and distance over a four-sector circuit bar.
         const int px = lx + 92;
-        p.setFont(QFont("Arial", 8, QFont::Bold));
-        p.setPen(QColor(205, 220, 240));
-        p.drawText(QRect(px, 4, 160, 14), Qt::AlignLeft | Qt::AlignVCenter,
-                   QString("SEC %1/4  \u2022  %2 KM").arg(player.currentSector).arg(QString::number(player.distanceTraveled, 'f', 1)));
-        const int barX = px, barW = 156, barY = 21;
-        p.fillRect(barX, barY, barW, 6, QColor(25, 32, 45));
+        hudText(p, QRect(px, 4, 160, 14), QString("SECTOR %1/4  •  %2 KM").arg(player.currentSector).arg(QString::number(player.distanceTraveled, 'f', 1)), 8,
+                QFont::Bold, QColor(205, 220, 240), Qt::AlignLeft | Qt::AlignVCenter);
+        const int barX = px, barW = 156, barY = 21, gap = 3, segW = (barW - 3 * gap) / 4;
         const qreal circuitProg = qBound(0.0, player.worldZ / qMax(1.0, player.finishLineZ), 1.0);
-        p.fillRect(barX, barY, qRound(barW * circuitProg), 6, QColor(0, 240, 255));
-        p.setPen(QColor(50, 65, 90));
-        for (int sc = 1; sc < 4; ++sc) p.drawLine(barX + sc * (barW / 4), barY - 1, barX + sc * (barW / 4), barY + 7);
-        p.setBrush(QColor(255, 255, 255));
-        p.setPen(QPen(QColor(0, 240, 255), 1.5));
-        p.drawEllipse(QPointF(barX + barW * circuitProg, barY + 3), 4, 4);
+        for (int sc = 0; sc < 4; ++sc) {
+            const QRect seg(barX + sc * (segW + gap), barY, segW, 6);
+            p.fillRect(seg, QColor(28, 36, 50));
+            const qreal fill = qBound(0.0, circuitProg * 4.0 - sc, 1.0);
+            p.fillRect(QRect(seg.left(), seg.top(), qRound(seg.width() * fill), seg.height()), QColor(0, 230, 255));
+        }
         // The last row: track and difficulty, small and dim.
         QString diffText = "NORMAL";
         QColor diffColor = QColor(255, 200, 40);
@@ -596,120 +615,91 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
             diffColor = badColor();
         }
         p.setFont(QFont("Arial", 7, QFont::Bold));
-        p.setPen(QColor(120, 215, 235));
         const QString trackText = engine.getTrack().getInfo().name.toUpper();
         const int tw = QFontMetrics(p.font()).horizontalAdvance(trackText);
-        p.drawText(QRect(px, 32, 160, 14), Qt::AlignLeft | Qt::AlignVCenter, trackText);
-        p.setPen(diffColor);
-        p.drawText(QRect(px + tw + 8, 32, 80, 14), Qt::AlignLeft | Qt::AlignVCenter, diffText);
+        hudText(p, QRect(px, 32, 160, 14), trackText, 7, QFont::Bold, QColor(120, 215, 235), Qt::AlignLeft | Qt::AlignVCenter);
+        hudText(p, QRect(px + tw + 8, 32, 80, 14), diffText, 7, QFont::Bold, diffColor, Qt::AlignLeft | Qt::AlignVCenter);
     }
     {
-        // 3. Speed and gear.
+        // 3. Speed and gear: the speed is large so it reads at a glance; the gear is a chip beside the unit.
         const int sx = lx + 92 + 170;
-        p.setFont(QFont("Arial", 15, QFont::Black));
-        p.setPen(Qt::white);
-        p.drawText(QRect(sx, 3, 64, 24), Qt::AlignRight | Qt::AlignVCenter, QString::number(shownSpeed(player.speed)));
-        p.setFont(QFont("Arial", 7, QFont::Bold));
-        p.setPen(QColor(170, 190, 215));
-        p.drawText(QRect(sx + 66, 6, 40, 12), Qt::AlignLeft | Qt::AlignVCenter, speedUnit());
+        hudText(p, QRect(sx, 1, 80, 30), QString::number(shownSpeed(player.speed)), 22, QFont::Black, Qt::white, Qt::AlignRight | Qt::AlignVCenter);
+        hudText(p, QRect(sx + 84, 4, 40, 12), speedUnit(), 7, QFont::Bold, dim, Qt::AlignLeft | Qt::AlignVCenter);
         const QString gearStr = (player.gear == -1) ? "R" : (player.gear == 0 ? "N" : QString("D%1").arg(player.gear));
-        p.setPen(gold);
-        p.drawText(QRect(sx + 66, 16, 40, 12), Qt::AlignLeft | Qt::AlignVCenter, gearStr);
+        const QColor gearCol = player.gear == -1 ? badColor() : gold;
+        const QRect gearChip(sx + 84, 16, 28, 14);
+        p.setBrush(QColor(gearCol.red(), gearCol.green(), gearCol.blue(), 40));
+        p.setPen(QPen(gearCol, 1.2));
+        p.drawRoundedRect(gearChip, 4, 4);
+        hudText(p, gearChip, gearStr, 8, QFont::Black, gearCol, Qt::AlignCenter);
     }
     {
         // 4. Time, and the camera button (clickable: see handleMousePress) on the last row.
-        const int tx = lx + 92 + 170 + 112;
-        p.setFont(QFont("Arial", 11, QFont::Bold));
-        p.setPen(QColor(255, 225, 120));
+        const int tx = lx + 92 + 170 + 124;
         const qreal dispTime = player.raceFinished ? player.finishTime : player.raceTime;
-        p.drawText(QRect(tx, 3, 70, 24), Qt::AlignLeft | Qt::AlignVCenter, QString("%1 s").arg(QString::number(dispTime, 'f', 1)));
+        hudText(p, QRect(tx, 4, 70, 10), "TIME", 6, QFont::Bold, dim, Qt::AlignLeft | Qt::AlignVCenter);
+        hudText(p, QRect(tx, 12, 80, 18), QString("%1 s").arg(QString::number(dispTime, 'f', 1)), 12, QFont::Bold, QColor(255, 225, 120),
+                Qt::AlignLeft | Qt::AlignVCenter);
         const QString camHint = cameraHintText(player);
         if (!camHint.isEmpty()) {
             const QRect camBtn(lx + 92 + 170, 30, 180, 16);
             p.setBrush(player.thirdPersonView ? QColor(140, 95, 25, 90) : QColor(0, 110, 160, 80));
             p.setPen(QPen(player.thirdPersonView ? QColor(245, 200, 95) : QColor(0, 235, 255), 1.2));
             p.drawRoundedRect(camBtn, 4, 4);
-            p.setFont(QFont("Arial", 7, QFont::Bold));
-            p.setPen(player.thirdPersonView ? QColor(255, 230, 150) : QColor(180, 248, 255));
-            p.drawText(camBtn, Qt::AlignCenter, camHint);
+            hudText(p, camBtn, camHint, 7, QFont::Bold, player.thirdPersonView ? QColor(255, 230, 150) : QColor(180, 248, 255), Qt::AlignCenter);
         }
     }
 
     // -------------------------------------------------------------
-    // CENTER POD: RACING APEX NAVIGATOR / TURN ADVISORY
+    // CENTRE POD: the gap to the cars either side on top, and one short cue below (an upcoming corner or crest, or the
+    // key hints for the first seconds of a race). It stays inside the bar, so nothing covers the road. The old navigator
+    // text (slope, camber, "expressway") is gone. It is narrower on a narrow window so it never runs into the left pod.
     // -------------------------------------------------------------
-    int cx = w / 2;
-    const RoadSegment& aheadSeg = engine.getTrack().findSegment(player.worldZ + 550.0);
-    qreal aheadCurve = aheadSeg.curve;
-
-    QRect navPill(cx - 130, 7, 260, 22);
-    if (qAbs(aheadCurve) > 1.8) {
-        // Sharp Hairpin Turn Warning!
-        bool isLeft = (aheadCurve > 0);
-        p.setBrush(QColor(220, 35, 35, 50));
-        p.setPen(QPen(QColor(255, 50, 50), 1.5));
-        p.drawRoundedRect(navPill, 4, 4);
-        QFont nf("Arial", 8, QFont::Bold);
-        p.setFont(nf);
-        p.setPen(QColor(255, 60, 60));
-        p.drawText(navPill, Qt::AlignCenter, isLeft ? "◀◀ SHARP HAIRPIN LEFT [BRAKE]" : "SHARP HAIRPIN RIGHT [BRAKE] ▶▶");
-    } else if (qAbs(aheadCurve) > 0.6) {
-        // Sweeping Curve Advisory
-        bool isLeft = (aheadCurve > 0);
-        p.setBrush(QColor(255, 180, 20, 35));
-        p.setPen(QPen(QColor(255, 190, 30), 1));
-        p.drawRoundedRect(navPill, 4, 4);
-        QFont nf("Arial", 8, QFont::Bold);
-        p.setFont(nf);
-        p.setPen(QColor(255, 210, 50));
-        p.drawText(navPill, Qt::AlignCenter, isLeft ? "◀ SWEEPING CURVE LEFT" : "SWEEPING CURVE RIGHT ▶");
-    } else if (player.crestWarning) {
-        // Steep Hill Crest Rally Callout!
-        p.setBrush(QColor(255, 155, 25, 55));
-        p.setPen(QPen(QColor(255, 195, 45), 1.5));
-        p.drawRoundedRect(navPill, 4, 4);
-        QFont nf("Arial", 8, QFont::Bold);
-        p.setFont(nf);
-        p.setPen(QColor(255, 220, 75));
-        p.drawText(navPill, Qt::AlignCenter,
-                   QString("CREST AHEAD! • SLOPE %1%2°")
-                       .arg(player.roadSlopeDeg >= 0 ? "+" : "")
-                       .arg(QString::number(player.roadSlopeDeg, 'f', 1)));
-    } else if (qAbs(player.roadSlopeDeg) > 1.8) {
-        // Live Uneven Road Slope / Rolling Hills Telemetry
-        p.setBrush(QColor(18, 36, 52, 185));
-        p.setPen(QPen(QColor(0, 220, 255, 150), 1.2));
-        p.drawRoundedRect(navPill, 4, 4);
-        QFont nf("Arial", 8, QFont::Bold);
-        p.setFont(nf);
-        p.setPen(QColor(130, 235, 255));
-        p.drawText(navPill, Qt::AlignCenter,
-                   QString("UNEVEN ROAD (%1%2° SLOPE • %3° CAMBER)")
-                       .arg(player.roadSlopeDeg >= 0 ? "+" : "")
-                       .arg(QString::number(player.roadSlopeDeg, 'f', 1))
-                       .arg(QString::number(player.roadBankDeg, 'f', 1)));
-    } else {
-        // Fast Expressway Straight
-        p.setBrush(QColor(20, 30, 45, 160));
-        p.setPen(QPen(QColor(45, 60, 85), 1));
-        p.drawRoundedRect(navPill, 4, 4);
-        QFont nf("Arial", 8, QFont::Bold);
-        p.setFont(nf);
-        p.setPen(QColor(180, 215, 245));
-        p.drawText(navPill, Qt::AlignCenter, "▲ EXPRESSWAY SPEEDWAY ▲");
-    }
-
-    // Compact center-aligned quick-keys status badge (strictly bounded to 260px width so it never overlaps POS/TIME badge)
-    {
-        QRect centerHintPill(cx - 130, 30, 260, 17);
-        p.setBrush(QColor(14, 20, 30, 205));
-        p.setPen(QPen(QColor(55, 75, 105, 180), 1));
-        p.drawRoundedRect(centerHintPill, 4, 4);
-        QFont cf("Arial", 7, QFont::Bold);
-        p.setFont(cf);
-        p.setPen(QColor(165, 215, 245));
-        p.drawText(centerHintPill, Qt::AlignCenter,
-                   "[Y] REPAIR  •  [N] LIGHTING  •  [M] MENU");
+    const int centreW = qBound(0, qMin(260, 2 * (cx - 490)), 260);
+    if (centreW >= 120) {
+        const QRect gapRect(cx - centreW / 2, 6, centreW, 22);
+        if (!player.raceFinished && player.totalRacers > 1) {
+            const QVector<RaceStandingEntry> order = engine.getRaceStandings();
+            int me = -1;
+            for (int i = 0; i < order.size(); ++i)
+                if (order[i].isPlayer) me = i;
+            if (me >= 0) {
+                hudPanel(p, gapRect, QColor(0, 230, 255), QColor(14, 20, 30, 230));
+                QStringList parts;
+                if (me > 0) parts << QString("\u25B2 +%1s").arg((order[me - 1].progressZ - player.worldZ) / 3100.0, 0, 'f', 1);
+                if (me + 1 < order.size()) parts << QString("\u25BC -%1s").arg((player.worldZ - order[me + 1].progressZ) / 3100.0, 0, 'f', 1);
+                const QRect inner = gapRect.adjusted(6, 0, 0, 0);
+                for (int k = 0; k < parts.size(); ++k)
+                    hudText(p, QRect(inner.left() + k * inner.width() / parts.size(), inner.top(), inner.width() / parts.size(), inner.height()), parts[k], 9,
+                            QFont::Bold, k == 0 && me > 0 ? QColor(235, 242, 255) : QColor(190, 205, 225), Qt::AlignCenter);
+            }
+        }
+        const QRect cueRect(cx - centreW / 2, 32, centreW, 15);
+        const RoadSegment& aheadSeg = engine.getTrack().findSegment(player.worldZ + 550.0);
+        const qreal aheadCurve = aheadSeg.curve;
+        if (qAbs(aheadCurve) > 0.6 || player.crestWarning) {
+            const bool sharp = qAbs(aheadCurve) > 1.8;
+            const QColor cue = qAbs(aheadCurve) > 0.6 ? (sharp ? badColor() : warnColor()) : QColor(255, 195, 45);
+            p.setBrush(QColor(cue.red(), cue.green(), cue.blue(), 40));
+            p.setPen(QPen(cue, 1.3));
+            p.drawRoundedRect(cueRect, 4, 4);
+            if (qAbs(aheadCurve) > 0.6) {
+                // Chevrons that point the way the corner turns: two for a bend, three for a hairpin.
+                const bool isLeft = aheadCurve > 0;
+                const int n = sharp ? 3 : 2;
+                p.setPen(QPen(cue, 2.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+                for (int k = 0; k < n; ++k) {
+                    const qreal off = (k - (n - 1) / 2.0) * 14.0 * (isLeft ? -1.0 : 1.0);
+                    const qreal x = cx + off, d = isLeft ? -3.5 : 3.5;
+                    p.drawLine(QPointF(x - d, cueRect.center().y() - 4), QPointF(x + d, cueRect.center().y()));
+                    p.drawLine(QPointF(x + d, cueRect.center().y()), QPointF(x - d, cueRect.center().y() + 4));
+                }
+            } else {
+                hudText(p, cueRect, "▲ CREST", 7, QFont::Black, cue, Qt::AlignCenter);
+            }
+        } else if (player.raceTime < 12.0 && !player.raceFinished) {
+            hudText(p, cueRect, "[Y] REPAIR   [N] LIGHTS   [M] MENU", 7, QFont::Bold, QColor(120, 140, 168), Qt::AlignCenter);
+        }
     }
 
     // -------------------------------------------------------------
@@ -721,7 +711,7 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         int btnGap = 8;
         int totalW = 4 * btnW + 3 * btnGap;
         int startX = cx - totalW / 2;
-        int btnY = 56; // Positioned cleanly below the top header bar accent border (y=50)
+        int btnY = 114; // under the rear-view mirror (it spans y 18 to 108); InputHandling hit-tests the same row
 
         struct FeatPill {
             QString label;
@@ -730,8 +720,8 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         };
         FeatPill pills[4] = {
             {QString("[1] 3D MESH: %1").arg(player.zBuffer3DMode ? "ON" : "OFF"), player.zBuffer3DMode, QColor(0, 230, 255)},
-            {engine.devHud() ? QString("[2] ADAS: %1").arg(player.adasEnabled ? "ON" : "OFF") : QString("STEERING ASSIST [G]: %1").arg(player.adasEnabled ? "ON" : "OFF"), player.adasEnabled, QColor(45, 240, 130)},
-            {engine.devHud() ? QString("[3] AR GAP: %1").arg(player.arGuidesEnabled ? "ON" : "OFF") : QString("RACING LINE [F]: %1").arg(player.arGuidesEnabled ? "ON" : "OFF"), player.arGuidesEnabled, QColor(255, 205, 55)},
+            {engine.devHud() ? QString("[2] ADAS: %1").arg(player.adasEnabled ? "ON" : "OFF") : QString("ASSIST [G]  %1").arg(player.adasEnabled ? "ON" : "OFF"), player.adasEnabled, QColor(45, 240, 130)},
+            {engine.devHud() ? QString("[3] AR GAP: %1").arg(player.arGuidesEnabled ? "ON" : "OFF") : QString("LINE [F]  %1").arg(player.arGuidesEnabled ? "ON" : "OFF"), player.arGuidesEnabled, QColor(255, 205, 55)},
             {QString("[4] PIXEL: %1px").arg(player.pixelSize), player.pixelSize > 1, QColor(235, 115, 255)}};
 
         // In the cockpit the centre top of the glass belongs to the rear-view mirror, so the chips stack in the top-right
@@ -743,112 +733,56 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
             if (!engine.devHud() && (i == 0 || i == 3)) continue; // developer toggles (G4)
             QRect r = cockpit ? QRect(w - btnW - 14, 58 + shown * (btnH + 4), btnW, btnH) : QRect(startX + i * (btnW + btnGap), btnY, btnW, btnH);
             ++shown;
-            p.setBrush(pills[i].active ? QColor(pills[i].col.red(), pills[i].col.green(), pills[i].col.blue(), 58)
-                                       : QColor(14, 18, 28, 215));
-            p.setPen(QPen(pills[i].active ? pills[i].col : QColor(70, 84, 108), 1.4));
-            p.drawRoundedRect(r, 5, 5);
-            p.setPen(pills[i].active ? Qt::white : QColor(160, 178, 202));
-            p.drawText(r, Qt::AlignCenter, pills[i].label);
+            // A small status chip: a lit dot when the aid is on, dim when it is off.
+            hudPanel(p, r, pills[i].active ? pills[i].col : QColor(70, 84, 108), QColor(12, 16, 26, 200));
+            p.setPen(Qt::NoPen);
+            p.setBrush(pills[i].active ? pills[i].col : QColor(60, 72, 92));
+            p.drawEllipse(QPointF(r.left() + 13, r.center().y()), 3.0, 3.0);
+            p.setPen(pills[i].active ? Qt::white : QColor(150, 168, 192));
+            p.drawText(r.adjusted(22, 0, -4, 0), Qt::AlignVCenter | Qt::AlignLeft, pills[i].label);
         }
 
         // Live Windshield ADAS Autopilot Banner when ADAS ([2]/[G]) is ON
         if (player.adasEnabled) {
-            QRect adasBox = cockpit ? QRect(w - 14 - 300, 58 + shown * (btnH + 4) + 2, 300, 24) : QRect(cx - 195, 82, 390, 24);
+            QRect adasBox = cockpit ? QRect(w - 14 - 300, 58 + shown * (btnH + 4) + 2, 300, 24) : QRect(cx - 195, 138, 390, 20);
             bool intervening = player.adasInterventionActive || (player.adasRadarDistM < 65.0);
             QColor aCol = intervening ? QColor(255, 195, 40) : QColor(45, 240, 130);
-            p.setBrush(QColor(10, 18, 26, 215));
-            p.setPen(QPen(aCol, 1.5));
-            p.drawRoundedRect(adasBox, 5, 5);
+            hudPanel(p, adasBox, aCol, QColor(10, 18, 26, 215));
             p.setFont(QFont("Arial", 7, QFont::Bold));
             p.setPen(aCol);
-            QString laneDir = (player.adasBestLaneX < player.x - 0.08) ? "◀◀ AUTO-STEERING LEFT TO CLEAR GAP"
-                                                                       : ((player.adasBestLaneX > player.x + 0.08) ? "AUTO-STEERING RIGHT TO CLEAR GAP ▶▶"
-                                                                                                                   : "✓ LANE CENTER LOCKED");
+            QString laneDir = (player.adasBestLaneX < player.x - 0.08) ? "◀◀ STEERING LEFT"
+                                                                       : ((player.adasBestLaneX > player.x + 0.08) ? "STEERING RIGHT ▶▶"
+                                                                                                                   : "✓ LANE CENTRED");
             QString radarStr = (player.adasRadarDistM < 90.0)
-                                   ? QString("ADAS RADAR: %1m • %2").arg(qRound(player.adasRadarDistM)).arg(laneDir)
-                                   : QString("ADAS ASSIST ACTIVE • %1").arg(laneDir);
+                                   ? QString("ADAS  %1 m  \u2022  %2").arg(qRound(player.adasRadarDistM)).arg(laneDir)
+                                   : QString("ADAS  \u2022  %1").arg(laneDir);
             p.drawText(adasBox, Qt::AlignCenter, radarStr);
         }
     }
 
     // -------------------------------------------------------------
-    // RIGHT POD: SCORE, COMBO, AND VEHICLE INTEGRITY
+    // RIGHT POD: SCORE and COMBO on the top row, HEALTH and HITS on the bottom row.
+    // The nitro meter has its own slot in the bottom row, between the centre pod and the health bar (hudNitroSlot).
     // -------------------------------------------------------------
-    int rx = w - 16;
-
-    // Score box (Digital Monospace style)
-    QFont scoreFont("Arial", 11, QFont::Bold);
-    p.setFont(scoreFont);
-    p.setPen(QColor(0, 240, 255));
-    QString scoreStr = QString("SCORE  %1").arg(player.score);
-    p.drawText(QRect(rx - 220, 6, 220, 20), Qt::AlignRight | Qt::AlignVCenter, scoreStr);
-
-    // Combo Pill (Fiery Glowing Multiplier)
-    if (player.nearMissCombo > 1) {
-        QRect comboPill(rx - 310, 7, 82, 20);
-        p.setBrush(QColor(255, 130, 20, 45));
-        p.setPen(QPen(QColor(255, 160, 30), 1.5));
-        p.drawRoundedRect(comboPill, 4, 4);
-        QFont cmbf("Arial", 8, QFont::Bold);
-        p.setFont(cmbf);
-        p.setPen(QColor(255, 210, 40));
-        p.drawText(comboPill, Qt::AlignCenter, QString("x%1 COMBO").arg(player.nearMissCombo));
-    }
-
-    // Vehicle Health Segmented Armor Bar (10 discrete glowing segments)
-    int hpX = rx - 200;
-    int hpY = 32;
-    int totalSegs = 10;
-    int segW = 10;
-    int segH = 10;
-    int segGap = 3;
-
-    int activeSegs = qBound(0, qRound((player.health / 100.0) * totalSegs), totalSegs);
-    QColor hpCol = (player.health > 60) ? goodColor() : ((player.health > 30) ? warnColor() : badColor());
-
-    for (int s = 0; s < totalSegs; ++s) {
-        QRect segRect(hpX + s * (segW + segGap), hpY, segW, segH);
-        if (s < activeSegs) {
-            p.fillRect(segRect, hpCol);
-        } else {
-            p.fillRect(segRect, QColor(30, 36, 48));
+    const int rx = w - 16;
+    {
+        hudText(p, QRect(rx - 150, 3, 150, 10), "SCORE", 6, QFont::Bold, dim, Qt::AlignRight | Qt::AlignVCenter);
+        hudText(p, QRect(rx - 190, 11, 190, 22), QString::number(player.score), 16, QFont::Black, QColor(0, 235, 255), Qt::AlignRight | Qt::AlignVCenter);
+        if (player.nearMissCombo > 1) {
+            const QRect comboPill(rx - 300, 10, 84, 20);
+            hudPanel(p, comboPill, QColor(255, 160, 30), QColor(255, 130, 20, 45));
+            hudText(p, comboPill.adjusted(4, 0, 0, 0), QString("x%1 COMBO").arg(player.nearMissCombo), 8, QFont::Black, QColor(255, 210, 40), Qt::AlignCenter);
         }
-    }
 
-    // Health label
-    QFont hpf("Arial", 7, QFont::Bold);
-    p.setFont(hpf);
-    p.setPen(hpCol);
-    p.drawText(QRect(hpX - 60, hpY - 1, 54, 12), Qt::AlignRight | Qt::AlignVCenter, QString("%1%").arg(player.health));
-
-    // Collision tally
-    p.setPen(player.crashCount > 0 ? QColor(255, 110, 110) : QColor(140, 170, 205));
-    p.drawText(QRect(rx - 65, hpY - 1, 65, 12), Qt::AlignRight | Qt::AlignVCenter, QString("%1 HITS").arg(player.crashCount));
-
-    // Gap readout (plan G8): the car ahead and behind, in seconds, always visible under the turn advisory.
-    if (!player.raceFinished && player.totalRacers > 1) {
-        const QVector<RaceStandingEntry> order = engine.getRaceStandings();
-        int me = -1;
-        for (int i = 0; i < order.size(); ++i)
-            if (order[i].isPlayer) me = i;
-        if (me >= 0) {
-            QString txt;
-            if (me > 0) txt += QString("\u25B2 AHEAD +%1s").arg((order[me - 1].progressZ - player.worldZ) / 3100.0, 0, 'f', 1);
-            if (me + 1 < order.size()) {
-                if (!txt.isEmpty()) txt += "   ";
-                txt += QString("\u25BC BEHIND -%1s").arg((player.worldZ - order[me + 1].progressZ) / 3100.0, 0, 'f', 1);
-            }
-            if (!txt.isEmpty()) {
-                p.setFont(QFont("Arial", 8, QFont::Bold));
-                p.setPen(QColor(235, 242, 255));
-                const QRect gapRect(cx - 130, 30, 260, 17); // takes the key-hint slot in the top bar, so nothing covers the road
-                p.setBrush(QColor(14, 20, 30, 235));
-                p.setPen(QPen(QColor(55, 75, 105, 180), 1));
-                p.drawRoundedRect(gapRect, 4, 4);
-                p.setPen(QColor(235, 242, 255));
-                p.drawText(gapRect, Qt::AlignCenter, txt);
-            }
-        }
+        // Health: ten segments, green to red.
+        const int segW = 10, segH = 9, segGap = 2, totalSegs = 10;
+        const int hpX = rx - totalSegs * (segW + segGap) + segGap, hpY = 35;
+        const int activeSegs = qBound(0, qRound((player.health / 100.0) * totalSegs), totalSegs);
+        const QColor hpCol = (player.health > 60) ? goodColor() : ((player.health > 30) ? warnColor() : badColor());
+        for (int s = 0; s < totalSegs; ++s) p.fillRect(QRect(hpX + s * (segW + segGap), hpY, segW, segH), s < activeSegs ? hpCol : QColor(30, 36, 48));
+        hudText(p, QRect(hpX - 40, hpY - 2, 36, 13), QString("%1%").arg(player.health), 8, QFont::Black, hpCol, Qt::AlignRight | Qt::AlignVCenter);
+        hudText(p, QRect(hpX - 112, hpY - 2, 68, 13), QString("%1 HITS").arg(player.crashCount), 7, QFont::Bold,
+                player.crashCount > 0 ? QColor(255, 110, 110) : dim, Qt::AlignRight | Qt::AlignVCenter);
     }
 
     // Drift score meter (plan G7): under the track map on the right, so neither camera's road view is covered. It fades in
@@ -896,7 +830,7 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         tGrad.setColorAt(0.0, QColor(12, 16, 24, 215));
         tGrad.setColorAt(1.0, QColor(8, 10, 16, 230));
         p.setBrush(tGrad);
-        p.setPen(QPen(QColor(218, 175, 92, 175), 1.5));
+        p.setPen(QPen(QColor(70, 90, 120, 170), 1.2));
         p.drawRoundedRect(towerRect, 8, 8);
 
         // Tower Header
@@ -971,7 +905,7 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         mGrad.setColorAt(0.0, QColor(12, 16, 24, 215));
         mGrad.setColorAt(1.0, QColor(8, 10, 16, 230));
         p.setBrush(mGrad);
-        p.setPen(QPen(QColor(218, 175, 92, 175), 1.5));
+        p.setPen(QPen(QColor(70, 90, 120, 170), 1.2));
         p.drawRoundedRect(mapCard, 8, 8);
 
         // Map Header
@@ -1134,17 +1068,6 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         pGrad.setColorAt(0.0, QColor(0, 220, 255));
         pGrad.setColorAt(1.0, QColor(255, 205, 65));
         p.fillRect(QRect(progBar.left(), progBar.top(), qRound(progBar.width() * circuitProg), progBar.height()), pGrad);
-
-        // Active Systems Telemetry Footer (ADAS, AR Rails, 3D Z-Buf, Pixel Size)
-        p.setFont(QFont("Arial", 6, QFont::Bold));
-        p.setPen(player.adasEnabled ? QColor(60, 235, 130) : QColor(245, 185, 65));
-        p.drawText(QRect(mapCard.left() + 8, footY + 40, mapCard.width() - 16, 12),
-                   Qt::AlignVCenter | Qt::AlignLeft,
-                   QString("ADAS:%1[G] • AR:%2[F]").arg(player.adasEnabled ? "ON" : "OFF").arg(player.arGuidesEnabled ? "ON" : "OFF"));
-        p.setPen(QColor(0, 225, 255));
-        p.drawText(QRect(mapCard.left() + 8, footY + 40, mapCard.width() - 16, 12),
-                   Qt::AlignVCenter | Qt::AlignRight,
-                   QString("3D:%1[Z] • PX:%2px[J]").arg(player.zBuffer3DMode ? "ON" : "OFF").arg(player.pixelSize));
     }
 
     // Championship Final Race Standings Leaderboard Overlay when crossing the Finish Line!

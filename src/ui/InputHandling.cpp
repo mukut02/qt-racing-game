@@ -819,7 +819,7 @@ void GameWindow::mousePressEvent(QMouseEvent* event) {
         int btnW = 132, btnH = 22, btnGap = 8;
         int totalW = 4 * btnW + 3 * btnGap;
         int startX = (w / 2) - totalW / 2;
-        int btnY = 56;
+        int btnY = 114; // under the rear-view mirror, matching RasterRenderer::renderHUD
         for (int i = 0; i < 4; ++i) {
             QRect r(startX + i * (btnW + btnGap), btnY, btnW, btnH);
             if (r.contains(pos)) {
