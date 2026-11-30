@@ -70,6 +70,19 @@ void GameWindow::resultsAction(int action) { // 0 next race, 1 retry, 2 garage
         update();
         return;
     }
+    // A championship has no retries: Next and Retry both go to the season's next circuit, and a finished season goes to
+    // the season screen (plan D6).
+    if (m_engine.raceMode() == RaceMode::Championship && !NetworkManager::instance().isConnected()) {
+        if (m_engine.championship().complete()) {
+            m_engine.resetPlayer();
+            m_showMainMenu = true;
+            showMenuTab(0);
+            m_menuOpacity = 1.0;
+            update();
+            return;
+        }
+        selectTrack(m_engine.championship().nextTrack());
+    }
     if (NetworkManager::instance().isConnected()) {
         networkRematch();
     } else {

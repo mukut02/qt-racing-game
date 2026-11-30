@@ -7,7 +7,7 @@ BUILD_DIR="${BUILD_DIR:-build}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-XDG_CONFIG_HOME="$work/config" XDG_DATA_HOME="$work/data" APEX_AUDIO=null QT_QPA_PLATFORM=offscreen \
+XDG_CONFIG_HOME="$work/config" APEX_DB_PATH="$work/accounts.db" APEX_AUDIO=null QT_QPA_PLATFORM=offscreen \
     "$BUILD_DIR/capture_screenshots" --media "$work/media"
 
 mkdir -p docs/media
