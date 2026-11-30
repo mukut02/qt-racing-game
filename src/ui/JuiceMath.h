@@ -40,12 +40,6 @@ inline qreal approach(qreal current, qreal target, qreal dt, qreal perSecond) {
     return current + (target - current) * (1.0 - qExp(-perSecond * qMax(0.0, dt)));
 }
 
-// The kerb band: the car's wheels are on the rumble strip beside the road (same band as the surface sound).
-inline bool kerbContact(qreal laneX) {
-    const qreal a = qAbs(laneX);
-    return a > 0.88 && a <= 1.04;
-}
-
 // Ticker row animation (plan G7): a row slides in from the right and fades in over tickerInSeconds, holds, and fades out
 // over the last tickerOutSeconds of its tickerSeconds. Reduced motion has no slide and no fade (alpha 1 until gone).
 struct TickerAnim {

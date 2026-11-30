@@ -281,9 +281,9 @@ public:
     bool raceLive() const;        // a race is on screen: not the title, not the menus (except the ignition fade), not Home
     void updateJuice(qreal rawDt); // per frame: kerb and boost edges, the FOV kick, the decays and the delayed beep
     void rumble(qreal strength, int ms); // gamepad and wheel force feedback: no-op until G13
-    qreal m_kerbCool = 0.0, m_kerbFlash = 0.0, m_kerbShake = 0.0; // cooldown, streak timer and shake timer (seconds)
+    qreal m_kerbFlash = 0.0, m_kerbShake = 0.0; // kerb streak and shake timers (seconds)
     int m_kerbSide = 1;
-    bool m_kerbOn = false, m_boostOn = false;
+    bool m_boostOn = false;
     qreal m_pendingBeepLeft = -1.0; // the finish chime's second tone, 160 ms after the first
     qreal m_pendingBeepHz = 1320.0;
     // Overtake, drift and ticker feel (plan G7)

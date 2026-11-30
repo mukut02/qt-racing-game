@@ -213,6 +213,15 @@ struct FeelData {
 };
 const FeelData& feel();
 
+namespace juice {
+// The kerb band: the car's wheels are on the rumble strip beside the road (the engine's KerbHit cue, the surface sound
+// and the captions all use it).
+inline bool kerbContact(qreal laneX) {
+    const qreal a = qAbs(laneX);
+    return a > 0.88 && a <= 1.04;
+}
+} // namespace juice
+
 // Endurance tyres and fuel (plan D8), from data/tyres.json. Only the Endurance race reads these; every other mode
 // ignores them, so changing the numbers never changes a Classic, Time Trial, Drift or Championship replay.
 struct TyreCompoundData {

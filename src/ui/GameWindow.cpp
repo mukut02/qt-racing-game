@@ -710,6 +710,18 @@ void GameWindow::onEngineEvent(const EngineEvent& ev) {
             rumble(ev.a / 100.0, 100);
         }
         break;
+    case EngineEvent::KerbHit:
+        if (raceLive()) { // a thump, red and white streaks down that side and a small shake
+            m_kerbSide = ev.a;
+            m_kerbFlash = 0.25;
+            m_kerbShake = j.kerbShakeSeconds;
+            m_audio.playBeep(140.0, 0.04);
+            rumble(0.25, 80);
+        }
+        break;
+    case EngineEvent::BoostStart:
+        if (raceLive()) m_audio.playBeep(330.0, 0.08); // the draft or nitro taking hold
+        break;
     case EngineEvent::Finish:
         if (raceLive()) {
             m_audio.playBeep(880.0, 0.16);
@@ -722,31 +734,18 @@ void GameWindow::onEngineEvent(const EngineEvent& ev) {
     }
 }
 
-// Once per frame, after the fixed steps: the kerb and boost edges, the decays, and the finish chime's second tone.
+// Once per frame, after the fixed steps: the decays, the boost state and the finish chime's second tone.
 void GameWindow::updateJuice(qreal rawDt) {
     const FeelData::Juice& j = feel().juice;
     const PlayerCar& p = m_engine.getPlayer();
     const bool live = raceLive();
 
-    // Kerb: the wheels on the rumble strip above kerbMinKmh. Only the rising edge fires, then a cooldown.
-    m_kerbCool = qMax(0.0, m_kerbCool - rawDt);
-    const bool kerbNow = live && juice::kerbContact(p.x) && p.speed >= j.kerbMinKmh;
-    if (kerbNow && !m_kerbOn && m_kerbCool <= 0.0) {
-        m_kerbSide = p.x < 0.0 ? -1 : 1;
-        m_kerbFlash = 0.25;
-        m_kerbShake = j.kerbShakeSeconds;
-        m_kerbCool = j.kerbCooldownSeconds;
-        m_audio.playBeep(140.0, 0.04);
-        rumble(0.25, 80);
-    }
-    m_kerbOn = kerbNow;
+    // The kerb and boost sounds come from the engine's KerbHit and BoostStart events (onEngineEvent).
     m_kerbFlash = qMax(0.0, m_kerbFlash - rawDt);
     m_kerbShake = qMax(0.0, m_kerbShake - rawDt);
 
-    // Boost: the slipstream draft at 0.6 or more. Its rising edge is a short chime; while it lasts the streaks run 1.5x.
-    const bool boostNow = live && (p.slipstreamStrength >= 0.6 || p.nitroActive); // slipstream or nitro
-    if (boostNow && !m_boostOn) m_audio.playBeep(330.0, 0.08);
-    m_boostOn = boostNow;
+    // While a boost lasts (the draft at 0.6 or more, or nitro) the speed streaks run 1.5x and the lens widens.
+    m_boostOn = live && (p.slipstreamStrength >= 0.6 || p.nitroActive);
 
     // The overtake phrase: each note plays when its delay has run out.
     for (int i = 0; i < m_chimes.size();) {

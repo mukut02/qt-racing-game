@@ -874,7 +874,7 @@ docs/
 **Depends on:** AU2, E7  **Size:** M
 - [ ] *(Built, not listened to: tyre squeal, wind, kerb rumble, gear-shift thump, menu focus / activate / back sounds, start-light beeps, results coin ticks, and since 2026-11-30 a crash whose length and loudness follow the impact speed.)* Tyre squeal from slip, wind from speed, collisions by severity, gear shifts, kerb rumble, UI focus and activate sounds, countdown beeps and the results coin ticks.
 - [x] Rivals: pan and volume from their x/z relative to the camera, plus a simple Doppler pitch shift.
-- [ ] Subscribe everything through the engine event hook from **E7**. *(Partly: the crash and the race sounds come from the event hook. The kerb and boost chimes still follow state edges in the game loop.)*
+- [x] Subscribe everything through the engine event hook from **E7**. *(Every one-shot sound now comes from an engine event, since 2026-11-30 the kerb thump and boost chime too (`KerbHit`, `BoostStart`). Continuous sounds are still fed from the game loop.)*
 
 ### AU5 Music
 **Depends on:** AU2  **Size:** S

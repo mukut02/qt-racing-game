@@ -186,6 +186,8 @@ void GameEngine::resetPlayer() {
     seedGenerators();
     qInfo() << "[RACE] seed" << m_seed;
     m_renderAlpha = -1.0; // snapshots are stale after a reset; render the live state until the next step
+    m_kerbWas = m_boostWas = false;
+    m_kerbQuiet = 0.0;
     m_player.worldZ = 0;
     m_player.x = 0;
     m_player.speed = 0;
@@ -739,6 +741,23 @@ void GameEngine::update(qreal dt) {
             nextMusicTrack();
         }
     }
+    emitFeelCues(dt);
+}
+
+void GameEngine::emitFeelCues(qreal dt) {
+    const FeelData::Juice& j = feel().juice;
+    m_kerbQuiet = qMax(0.0, m_kerbQuiet - dt);
+    const bool kerb = juice::kerbContact(m_player.x) && m_player.speed >= j.kerbMinKmh;
+    if (kerb && !m_kerbWas && m_kerbQuiet <= 0.0) {
+        m_kerbQuiet = j.kerbCooldownSeconds;
+        notify({EngineEvent::KerbHit, m_player.x < 0.0 ? -1 : 1, 0, 0});
+    }
+    m_kerbWas = kerb;
+    const bool boost = m_player.slipstreamStrength >= 0.6 || m_player.nitroActive;
+    if (boost && !m_boostWas) {
+        notify({EngineEvent::BoostStart, 0, 0, 0});
+    }
+    m_boostWas = boost;
 }
 
 void GameEngine::setWebPage(int page) {

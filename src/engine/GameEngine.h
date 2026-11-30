@@ -377,6 +377,7 @@ public:
     // Resets the race and runs the start-lights sequence (offline races; online races use the network countdown).
     void beginStartSequence();
     void updateStartSequence(qreal dt);
+    void emitFeelCues(qreal dt); // KerbHit and BoostStart, on their rising edges (plan AU4)
     bool penaltiesEnabled() const { return m_difficulty != DIFFICULTY_EASY; }
 
     // For tests: runs only the slipstream step (no other physics), so the cone geometry can be measured on its own.
@@ -593,6 +594,9 @@ private:
     qreal m_qualifyingLap = 0.0;
     bool m_playbackMode = false;
     int m_paceShown = -1; // the pace-lap countdown second last put on the banner
+    // Sound and feel cue edges. Not simulation state: never hashed or recorded.
+    bool m_kerbWas = false, m_boostWas = false;
+    qreal m_kerbQuiet = 0.0; // seconds before another KerbHit may fire
     bool m_rewardsEnabled = true;
     CarUpgrades m_upgrades[kCarCount];
     Replay m_replay;
