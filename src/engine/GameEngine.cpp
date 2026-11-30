@@ -346,6 +346,10 @@ void GameEngine::setCarUpgrades(int car, const CarUpgrades& u) {
     applyCarAndEngineSpecs();
 }
 
+void GameEngine::syncGarageFromProfile() {
+    for (int car = 0; car < kCarCount; ++car) setCarUpgrades(car, m_profile.upgradesFor(car));
+}
+
 void GameEngine::applyRaceSetup(const RaceSetup& s) {
     if (!s.isValid()) return;
     m_startStyle = s.start;

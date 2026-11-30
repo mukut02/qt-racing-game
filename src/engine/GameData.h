@@ -23,6 +23,17 @@ struct CarUpgrades {
     }
 };
 
+// Liveries (plan D13): palette swaps of a car's body. Index 0 is the factory paint: free, never recoloured. A paid livery
+// costs coins; unlockWins also needs that many career wins (a win-gated livery is free once earned).
+constexpr int kLiveriesPerCar = 4;
+struct LiverySpec {
+    const char* name = "";
+    int price = 0;
+    int unlockWins = 0;
+    bool recolour = false; // false for the factory paint
+    quint32 bodyRgb = 0;   // the body's new mid-tone
+};
+
 struct CarSpec {
     const char* name;
     const char* tagline;
@@ -35,6 +46,7 @@ struct CarSpec {
     quint32 accentRgb;   // UI accent colour
     VehicleType sprite;  // visual model (matches renderer car index)
     qreal upgrade[kUpgradePartCount][kUpgradeLevels]; // multiplier at level 1..3 per part (data/cars.json "upgrades")
+    LiverySpec liveries[kLiveriesPerCar];             // data/cars.json "liveries"
 };
 
 // Synthesised engine voice (data/engines.json "sound"), used by the audio layer.
@@ -128,9 +140,14 @@ struct EconomyData {
     int cleanRaceBonus = 100;
     qreal difficultyMultipliers[3] = {1.0, 1.5, 2.5};
     qreal multiplayerMultiplier = 1.25;
+    int upgradePrices[kUpgradePartCount][kUpgradeLevels] = {{900, 2400, 5200}, {800, 2200, 4800}, {1200, 3000, 6500}, {1500, 4000, 8500}}; // coins for level 1..3 (data/economy.json)
     qreal modeMultipliers[6] = {1.0, 0.5, 0.9, 0.6, 0.9, 1.0}; // Classic, Time Trial, Elimination, Drift, Endurance, Championship; each at most 1.0 (plan D6)
 };
 const EconomyData& economy();
+// Coins for taking `part` to `level` (1..3) from the level below; 0 for an invalid request.
+int upgradePrice(int part, int level);
+// Bit mask with the factory-paint bit (livery 0) of every car: what an account always owns.
+quint32 factoryLiveryMask();
 
 // Game-feel strengths from data/feel.json (plan G7): how hard impacts shake the camera, how long flashes last.
 // Presentation only; the simulation reads none of these, so tuning them never changes a replay.

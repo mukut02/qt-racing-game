@@ -45,7 +45,33 @@
           1.04,
           1.06
         ]
-      }
+      },
+      "liveries": [
+        {
+          "name": "FACTORY",
+          "price": 0,
+          "unlockWins": 0,
+          "body": null
+        },
+        {
+          "name": "ARCTIC WHITE",
+          "price": 1500,
+          "unlockWins": 0,
+          "body": "#E6EDF5"
+        },
+        {
+          "name": "DEEP COBALT",
+          "price": 2200,
+          "unlockWins": 0,
+          "body": "#2F5FD0"
+        },
+        {
+          "name": "CHAMPION",
+          "price": 0,
+          "unlockWins": 15,
+          "body": "#C9A227"
+        }
+      ]
     },
     {
       "id": 1,
@@ -86,7 +112,33 @@
           1.05,
           1.07
         ]
-      }
+      },
+      "liveries": [
+        {
+          "name": "FACTORY",
+          "price": 0,
+          "unlockWins": 0,
+          "body": null
+        },
+        {
+          "name": "MIDNIGHT",
+          "price": 2600,
+          "unlockWins": 0,
+          "body": "#2A2F45"
+        },
+        {
+          "name": "VOLT LIME",
+          "price": 3200,
+          "unlockWins": 0,
+          "body": "#9BE22A"
+        },
+        {
+          "name": "PODIUM GOLD",
+          "price": 0,
+          "unlockWins": 25,
+          "body": "#D9B43A"
+        }
+      ]
     },
     {
       "id": 2,
@@ -127,7 +179,33 @@
           1.04,
           1.06
         ]
-      }
+      },
+      "liveries": [
+        {
+          "name": "FACTORY",
+          "price": 0,
+          "unlockWins": 0,
+          "body": null
+        },
+        {
+          "name": "PURPLE TOUGE",
+          "price": 1800,
+          "unlockWins": 0,
+          "body": "#7A3FD0"
+        },
+        {
+          "name": "SAKURA PINK",
+          "price": 2400,
+          "unlockWins": 0,
+          "body": "#F07AA8"
+        },
+        {
+          "name": "DRIFT KING",
+          "price": 0,
+          "unlockWins": 20,
+          "body": "#F2F2F2"
+        }
+      ]
     },
     {
       "id": 3,
@@ -168,7 +246,33 @@
           1.03,
           1.05
         ]
-      }
+      },
+      "liveries": [
+        {
+          "name": "FACTORY",
+          "price": 0,
+          "unlockWins": 0,
+          "body": null
+        },
+        {
+          "name": "DESERT SAND",
+          "price": 2000,
+          "unlockWins": 0,
+          "body": "#C8A46A"
+        },
+        {
+          "name": "ROAD FLARE",
+          "price": 2800,
+          "unlockWins": 0,
+          "body": "#E8641E"
+        },
+        {
+          "name": "IRON GUARD",
+          "price": 0,
+          "unlockWins": 18,
+          "body": "#5B6572"
+        }
+      ]
     }
   ]
 }

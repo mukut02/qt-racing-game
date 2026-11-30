@@ -218,6 +218,7 @@ std::unique_ptr<UiScreen> GameWindow::buildRaceSetupScreen(const QRect& area) {
 
 void GameWindow::showMenuTab(int tab) {
     m_menuTab = tab;
+    m_tuningOpen = false; // a tab always opens its own first screen; openTuning() sets the flag after this
     m_showMultiplayerTab = (tab == 2);
     if (tab == 2) {
         m_menuUi = UiStack(); // the online tab keeps its own screen code
@@ -232,6 +233,7 @@ void GameWindow::showMenuTab(int tab) {
 }
 
 std::unique_ptr<UiScreen> GameWindow::buildMenuScreen(const QRect& area) {
+    if (m_menuTab == 1 && m_tuningOpen) return buildTuningScreen(area);
     return m_menuTab == 1 ? buildGarageScreen(area) : buildRaceSetupScreen(area);
 }
 
@@ -303,6 +305,7 @@ void GameWindow::renderMenuUi(QPainter& p) {
     UiScreen* top = m_menuUi.top();
     if (!top) return;
     syncRaceSetup(top);
+    syncTuning(top);
     // A veil under the menu, so the attract-mode race does not show through the controls.
     p.fillRect(QRect(0, 50, width(), height() - 50), QColor(4, 8, 16, 214));
     m_menuUi.paint(p);

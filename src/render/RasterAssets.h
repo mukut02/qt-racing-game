@@ -45,6 +45,13 @@ public:
     const QImage& getScenery(SceneryType type) const;
     const QImage& getVehicle(VehicleType type, bool rearView, bool brakeLights, bool turnLeft, bool turnRight) const;
     const QImage& getVehicleSide(VehicleType type, bool facingLeft) const;
+    // The same sprites in a livery (plan D13): a palette swap of the body only. `livery` 0 (factory paint) returns the
+    // normal sprite. Built on first use and cached.
+    const QImage& getLiveryVehicle(int carIdx, int livery, bool rearView, bool brakeLights, bool turnLeft, bool turnRight) const;
+    const QImage& getLiverySide(int carIdx, int livery, bool facingLeft) const;
+    // Recolours the pixels that are the body paint of `type` to the target mid-tone, keeping their shading. Public so a
+    // test can check it on any image. Pixels of other colours (glass, tyres, lights, chrome) are left alone.
+    static QImage recolourBody(const QImage& src, VehicleType type, QRgb targetMid);
     const QImage& getAsphaltTexture() const { return m_asphaltTex; }
     const QImage& getGrassTexture(TrackTheme theme) const;
 
@@ -113,6 +120,8 @@ private:
     QMap<int, QImage> m_vehicleSprites;
     // Key: (int)vehicleType * 10 + (facingLeft ? 1 : 0)
     QMap<int, QImage> m_vehicleSideSprites;
+    // Livery sprites, built on demand: key = (carIdx * 4 + livery) * 10000 + the front or side sprite key
+    mutable QMap<quint64, QImage> m_liverySprites;
 };
 
 #endif // RASTERASSETS_H

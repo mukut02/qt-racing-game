@@ -94,6 +94,7 @@ add_library(apex_ui STATIC
     src/ui/InputHandling.cpp
     src/ui/AccountOverlay.cpp
     src/ui/GarageTab.cpp
+    src/ui/TuningScreen.cpp
     src/ui/MainMenu.cpp
     src/ui/TitleScreen.cpp
     src/ui/PauseMenu.cpp

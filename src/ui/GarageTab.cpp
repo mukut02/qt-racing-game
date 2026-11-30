@@ -185,19 +185,21 @@ std::unique_ptr<UiScreen> GameWindow::buildGarageScreen(const QRect& area) {
     engines->rect = engArea;
 
     // The actions: race with this build, back to the circuits, the lighting, and back to Home.
-    const int actY = 590, actH = 40, primaryW = 320, sideW = 262, backW = 160, gap = 14;
-    const int actX = (w - (primaryW + 2 * sideW + backW + 3 * gap)) / 2;
+    const int actY = 590, actH = 40, primaryW = 280, sideW = 200, backW = 120, gap = 12;
+    const int actX = (w - (primaryW + 3 * sideW + backW + 4 * gap)) / 2;
     auto* race = s->add<UiButton>("RACE WITH THIS BUILD", [this] { startTransitionToRace(false); });
     race->rect = QRect(actX, actY, primaryW, actH);
+    auto* tuning = s->add<UiButton>("TUNING & PAINT", [this] { m_menuDeferred = [this] { openTuning(); }; });
+    tuning->rect = QRect(actX + primaryW + gap, actY, sideW, actH);
     auto* circuits = s->add<UiButton>("BACK TO CIRCUITS", [this] { m_menuDeferred = [this] { showMenuTab(0); }; });
-    circuits->rect = QRect(actX + primaryW + gap, actY, sideW, actH);
-    auto* light = s->add<UiButton>("SHOWROOM AMBIENCE  [N]", [this] {
+    circuits->rect = QRect(actX + primaryW + sideW + 2 * gap, actY, sideW, actH);
+    auto* light = s->add<UiButton>("AMBIENCE  [N]", [this] {
         m_engine.cycleTimeOfDay();
         NetworkManager::instance().notifyTrackChange(static_cast<int>(m_engine.getCurrentTheme()), static_cast<int>(m_engine.getTimeOfDay()));
     });
-    light->rect = QRect(actX + primaryW + sideW + 2 * gap, actY, sideW, actH);
+    light->rect = QRect(actX + primaryW + 2 * sideW + 3 * gap, actY, sideW, actH);
     auto* back = s->add<UiButton>("BACK", [this] { m_menuDeferred = [this] { openHome(); }; });
-    back->rect = QRect(actX + primaryW + 2 * sideW + 3 * gap, actY, backW, actH);
+    back->rect = QRect(actX + primaryW + 3 * sideW + 4 * gap, actY, backW, actH);
 
     // Focus opens on the car row, so the arrows move the preview straight away.
     s->setFocus(carsIndex);
@@ -259,7 +261,7 @@ void GameWindow::paintCarRow(QPainter& p, const QRect& area, bool focused) {
         p.drawRoundedRect(card, 7, 7);
         p.fillRect(QRect(card.x(), card.y() + 6, 4, card.height() - 12), owned ? accent : QColor(110, 120, 138));
 
-        const QImage& spr = RasterAssets::instance().getVehicle(cs.sprite, true, false, false, false);
+        const QImage& spr = RasterAssets::instance().getLiveryVehicle(cIdx, prof.equippedLivery(cIdx), true, false, false, false);
         p.drawImage(QRect(card.x() + 10, card.y() + (card.height() - 44) / 2, 58, 44), spr);
 
         const int tx = card.x() + 74, tw = card.width() - 82;
@@ -379,7 +381,6 @@ void GameWindow::paintEngineRow(QPainter& p, const QRect& area, bool focused) {
 // The showroom panel: the stage with the previewed car on it, the dyno bars for the car with the engine, and the prize.
 void GameWindow::paintGaragePreview(QPainter& p, const QRect& R) {
     const PlayerProfile& prof = m_engine.getProfile();
-    Q_UNUSED(prof);
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
     p.setBrush(QColor(11, 16, 26, 246));
@@ -424,8 +425,9 @@ void GameWindow::paintGaragePreview(QPainter& p, const QRect& R) {
     p.setPen(QPen(QColor(255, 220, 85, 130), 1.0));
     p.drawEllipse(QPointF(stage.center().x(), stage.bottom() - 16), stage.width() * 0.32, 8);
 
-    const QImage& sideImg = RasterAssets::instance().getVehicleSide(cSpec.sprite, true);
-    const QImage& rearImg = RasterAssets::instance().getVehicle(cSpec.sprite, true, true, false, false);
+    const int pLivery = prof.equippedLivery(pCarIdx);
+    const QImage& sideImg = RasterAssets::instance().getLiverySide(pCarIdx, pLivery, true);
+    const QImage& rearImg = RasterAssets::instance().getLiveryVehicle(pCarIdx, pLivery, true, true, false, false);
     p.drawImage(QRect(stage.x() + 12, stage.y() + 14, 250, 104), sideImg);
     p.drawImage(QRect(stage.right() - 170, stage.y() + 18, 150, 100), rearImg);
 
