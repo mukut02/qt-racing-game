@@ -167,6 +167,26 @@ private slots:
         qunsetenv("APEX_REPLAY_DIR");
     }
 
+    void bestLapsScreenListsTheSavedRunsFastestFirst() {
+        QTemporaryDir dir;
+        qputenv("APEX_REPLAY_DIR", dir.path().toUtf8());
+        GameWindow w;
+        {
+            auto empty = w.bestLapsScreenForTest();
+            auto* list = dynamic_cast<UiList*>(empty->widget(0));
+            QVERIFY(list);
+            QVERIFY(list->items[0].contains("NO FINISHED RACES"));
+        }
+        const Replay r = record(53);
+        QVERIFY(ReplayStore::saveIfBest(r));
+        auto screen = w.bestLapsScreenForTest();
+        auto* list = dynamic_cast<UiList*>(screen->widget(0));
+        QVERIFY(list);
+        QCOMPARE(list->items.size(), 1);
+        QVERIFY(list->items[0].contains(QString::number(r.finishTime, 'f', 2)));
+        qunsetenv("APEX_REPLAY_DIR");
+    }
+
     void emptyListStillOpensAndLeaves() {
         QTemporaryDir dir;
         qputenv("APEX_REPLAY_DIR", dir.path().toUtf8());

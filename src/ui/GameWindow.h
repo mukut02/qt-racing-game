@@ -320,6 +320,7 @@ public:
     void renderCeremonyOverlays(QPainter& p);
 public:
     const ReplayViewer& replayViewer() const { return m_viewer; }
+    std::unique_ptr<UiScreen> bestLapsScreenForTest() { return buildBestLapsScreen(); }
     void showReplayViewer() { openReplayViewer(); } // the Home menu's REPLAYS button (plan D7)
     const QualifyingSession& qualifyingSession() const { return m_qualifying; }
     void showTuning() { openTuning(); }             // Garage > TUNING & PAINT (plan D13)
@@ -345,6 +346,7 @@ private:
     // Replay viewer and the timed qualifying lap (plan D7, D12). Their code is in ReplayViewer.cpp and QualifyingSession.cpp.
     ReplayViewer m_viewer;
     QualifyingSession m_qualifying;
+    std::unique_ptr<UiScreen> buildBestLapsScreen();
     void openReplayViewer();
     void closeReplayViewer();
     void cycleStartStyle();
