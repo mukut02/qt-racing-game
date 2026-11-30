@@ -55,6 +55,9 @@ public:
     // Claims the payout of a finished server race. The server pays from its own stored result (once); the position
     // and coins in the request are only what an honest client would say. `signedIn()` must be true.
     void claimRace(const QString& raceId, int position);
+    // Sends a finished lap for the track's best-lap board (plan M8). The server checks the car and the time, and keeps
+    // the fastest per account, track, mode and car. `signedIn()` must be true.
+    void submitBestLap(const QString& mode, int track, int car, qint64 lapMs);
     void fetchRooms();
     void fetchLeaderboard(const QString& mode, int track = -1, int page = 1, int pageSize = 20);
 
@@ -63,6 +66,8 @@ signals:
     void signInFailed(const QString& reason);
     void claimed(int coinsGained, int newServerCoins, const QString& raceId);
     void claimFailed(const QString& reason);
+    void bestLapSaved(qint64 bestMs);
+    void bestLapRefused(const QString& reason);
     void roomsFetched(const QVector<ServerRoomInfo>& rooms);
     void roomsFailed(const QString& reason);
     void leaderboardFetched(const QVector<LeaderboardRow>& rows, int total, bool bestLaps);

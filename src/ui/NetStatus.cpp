@@ -10,11 +10,13 @@ namespace {
 constexpr qint64 kNetTimeoutMs = 10000;
 }
 
-void GameWindow::beginNetCall(const QString& label, std::function<void()> start) {
+void GameWindow::beginNetCall(const QString& label, std::function<void()> start, std::function<bool()> done, const QString& timeoutReason) {
     m_net = NetCall();
     m_net.active = true;
     m_net.label = label;
     m_net.start = start;
+    m_net.done = done;
+    m_net.timeoutReason = timeoutReason;
     m_net.since.start();
     m_netRetryRect = QRect();
     m_netBackRect = QRect();
@@ -44,17 +46,23 @@ void GameWindow::tickNetCall() {
     if (!m_net.active) {
         return;
     }
-    if (NetworkManager::instance().isConnected()) {
-        endNetCall(); // joined: the spinner's job is done
-        m_lastCallFailed = false;
-        m_lastCallOk = true;
+    if (m_net.done ? m_net.done() : NetworkManager::instance().isConnected()) {
+        endNetCall(); // the spinner's job is done
+        const NetworkManager& net = NetworkManager::instance();
+        if (!net.isHost() || !net.getRelayServerEndpoint().isEmpty()) { // opening a LAN room asks no server anything
+            m_lastCallFailed = false;
+            m_lastCallOk = true;
+        }
         return;
     }
     if (m_net.since.elapsed() >= kNetTimeoutMs) {
-        NetworkManager::instance().disconnectSession(); // stop waiting for the attempt
+        const QString keepOpen = m_net.timeoutReason;
+        if (keepOpen.isEmpty()) {
+            NetworkManager::instance().disconnectSession(); // stop waiting for the attempt
+        }
         m_net.active = false;
         m_net.failed = true;
-        m_net.failure = QStringLiteral("No reply from the server after 10 seconds. Check the server address and your connection.");
+        m_net.failure = !keepOpen.isEmpty() ? keepOpen : QStringLiteral("No reply from the server after 10 seconds. Check the server address and your connection.");
         m_lastCallFailed = true;
     }
 }
@@ -121,15 +129,18 @@ void GameWindow::renderNetCall(QPainter& p, const QRect& area) {
     p.restore();
 }
 
+void GameWindow::retryNetCall() {
+    const NetCall again = m_net; // beginNetCall clears m_net
+    beginNetCall(again.label, again.start, again.done, again.timeoutReason);
+}
+
 // Retry starts the same call again; Back gives up. Returns true when the click was on one of the two.
 bool GameWindow::handleNetCallClick(const QPoint& pos) {
     if (!m_net.failed) {
         return false;
     }
     if (m_netRetryRect.contains(pos)) {
-        const QString label = m_net.label;
-        const auto again = m_net.start;
-        beginNetCall(label, again);
+        retryNetCall();
         return true;
     }
     if (m_netBackRect.contains(pos)) {
@@ -145,9 +156,7 @@ bool GameWindow::handleNetCallKey(int key) {
         return false;
     }
     if (key == Qt::Key_Return || key == Qt::Key_Enter) {
-        const QString label = m_net.label;
-        const auto again = m_net.start;
-        beginNetCall(label, again);
+        retryNetCall();
         return true;
     }
     if (key == Qt::Key_Escape) {

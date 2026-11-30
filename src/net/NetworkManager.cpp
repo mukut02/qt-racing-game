@@ -349,6 +349,21 @@ bool NetworkManager::isRelayConnected() const {
            (m_relayLobbySocket && m_relayLobbySocket->state() == QAbstractSocket::ConnectedState);
 }
 
+bool NetworkManager::isRelayHostLinked() const {
+    return m_relayControlSocket && m_relayControlSocket->state() == QAbstractSocket::ConnectedState;
+}
+
+void NetworkManager::retryRelay() {
+    if (m_relayLobbySocket) {
+        m_relayLobbySocket->disconnect(this);
+        m_relayLobbySocket->abort();
+        m_relayLobbySocket->deleteLater();
+        m_relayLobbySocket = nullptr;
+    }
+    ensureRelayLobbySubscription();
+    connectRelayControlSocket(); // does nothing unless hosting
+}
+
 void NetworkManager::ensureRelayLobbySubscription() {
     QString rHost;
     quint16 rPort = 7779;
@@ -650,6 +665,8 @@ void NetworkManager::disconnectSession() {
     m_peerTargets.clear();
     m_snapshots.clear();
     m_countdownTimer = -1.0;
+    m_chatLog.clear();
+    m_chatTimes.clear();
 }
 
 void NetworkManager::onNewTcpConnection() {
@@ -694,8 +711,7 @@ void NetworkManager::onTcpDisconnected() {
     }
 
     if (m_role == NET_ROLE_CLIENT && socket == m_clientTcpSocket) {
-        emit statusMessage("DISCONNECTED FROM ROOM");
-        disconnectSession();
+        loseHost();
         return;
     }
 
@@ -724,6 +740,13 @@ void NetworkManager::onTcpDisconnected() {
     }
 
     socket->deleteLater();
+}
+
+void NetworkManager::loseHost() {
+    const bool duringRace = m_state == MP_STATE_COUNTDOWN || m_state == MP_STATE_RACING;
+    emit statusMessage("HOST LEFT THE ROOM");
+    emit hostLeft(duringRace);
+    disconnectSession();
 }
 
 void NetworkManager::sendTcpJson(const QJsonObject& json, QTcpSocket* dest) {
@@ -837,6 +860,9 @@ void NetworkManager::admitClient(const QJsonObject& json, QTcpSocket* senderSock
 }
 
 void NetworkManager::processTcpMessage(const QJsonObject& json, QTcpSocket* senderSocket) {
+    if (senderSocket == m_clientTcpSocket) {
+        m_hostSilentFor = 0.0;
+    }
     QString type = json["type"].toString();
 
     // 1. Host side handling of AUTH / HELLO
@@ -989,6 +1015,7 @@ void NetworkManager::processTcpMessage(const QJsonObject& json, QTcpSocket* send
 
         m_role = NET_ROLE_CLIENT;
         m_state = MP_STATE_LOBBY;
+        m_hostSilentFor = 0.0;
         m_myPeerId = json["assignedId"].toInt(json["peerId"].toInt(1));
         m_roomId = json["roomId"].toString(m_roomId);
         m_hostUdpPort = (quint16)json["udpPort"].toInt(7778);
@@ -1133,9 +1160,25 @@ void NetworkManager::processTcpMessage(const QJsonObject& json, QTcpSocket* send
         for (auto& p : m_peers) p.isReady = false;
         emit raceRestarted();
     } else if (type == "CHAT") {
-        emit chatMessageReceived(json["sender"].toString(), json["text"].toString());
+        const QString text = cleanChatText(json["text"].toString());
+        if (text.isEmpty()) {
+            return;
+        }
         if (m_role == NET_ROLE_HOST) {
-            broadcastTcpJson(json, senderSocket);
+            // Only a driver who passed the password check may talk, and the host says who it was.
+            for (const RemotePeerInfo& peer : std::as_const(m_peers)) {
+                if (peer.tcpSocket != senderSocket) {
+                    continue;
+                }
+                if (allowChat(peer.peerId)) {
+                    const QString sender = QString("[P%1] %2").arg(peer.peerId + 1).arg(cleanChatText(peer.name));
+                    broadcastTcpJson(QJsonObject{{"type", "CHAT"}, {"sender", sender}, {"text", text}}, senderSocket);
+                    addChat(sender, text);
+                }
+                return;
+            }
+        } else if (senderSocket == m_clientTcpSocket) {
+            addChat(cleanChatText(json["sender"].toString()), text);
         }
     } else if (type == "PING") {
         QJsonObject pong;
@@ -1405,18 +1448,58 @@ void NetworkManager::notifyRaceRestart() {
     emit raceRestarted();
 }
 
-void NetworkManager::sendQuickChat(const QString& text) {
-    if (!isConnected()) return;
-    QJsonObject obj;
-    obj["type"] = "CHAT";
-    obj["sender"] = QString("[P%1] %2").arg(m_myPeerId + 1).arg(m_localName);
-    obj["text"] = text;
+QString NetworkManager::cleanChatText(const QString& text) {
+    QString out;
+    for (const QChar c : text.simplified()) {
+        if (c.isPrint() || c.isSurrogate()) {
+            out += c;
+        }
+    }
+    out.truncate(kChatMaxChars);
+    if (!out.isEmpty() && out.back().isHighSurrogate()) {
+        out.chop(1); // never half an emoji
+    }
+    return out;
+}
+
+bool NetworkManager::allowChat(int peerId) {
+    QList<qint64>& times = m_chatTimes[peerId];
+    const qint64 now = m_uptime.elapsed();
+    while (!times.isEmpty() && now - times.first() >= kChatWindowMs) {
+        times.removeFirst();
+    }
+    if (times.size() >= kChatBurst) {
+        return false;
+    }
+    times.append(now);
+    return true;
+}
+
+void NetworkManager::addChat(const QString& sender, const QString& text) {
+    m_chatLog.append(sender + QStringLiteral(": ") + text);
+    while (m_chatLog.size() > kChatLogLines) {
+        m_chatLog.removeFirst();
+    }
+    emit chatMessageReceived(sender, text);
+}
+
+void NetworkManager::sendChat(const QString& text) {
+    const QString clean = cleanChatText(text);
+    if (!isConnected() || clean.isEmpty()) {
+        return;
+    }
+    if (!allowChat(m_myPeerId)) {
+        emit statusMessage("SLOW DOWN: TOO MANY MESSAGES", true);
+        return;
+    }
+    const QString sender = QString("[P%1] %2").arg(m_myPeerId + 1).arg(m_localName);
+    const QJsonObject obj{{"type", "CHAT"}, {"sender", sender}, {"text", clean}};
     if (m_role == NET_ROLE_CLIENT) {
         sendTcpJson(obj, m_clientTcpSocket);
     } else if (m_role == NET_ROLE_HOST) {
         broadcastTcpJson(obj);
-        emit chatMessageReceived(obj["sender"].toString(), text);
     }
+    addChat(sender, clean); // your own line shows too
 }
 
 void NetworkManager::sendTelemetry(const PlayerCar& player) {
@@ -1552,6 +1635,14 @@ void NetworkManager::onUdpReadyRead() {
 }
 
 void NetworkManager::update(qreal dt, GameEngine& engine) {
+    // The caller caps dt, so a stalled window (dragged, debugged) does not count as silence from the host.
+    if (m_role == NET_ROLE_CLIENT && isConnected()) {
+        m_hostSilentFor += dt;
+        if (m_hostSilentFor > kHostSilenceLimitS) {
+            loseHost();
+            return;
+        }
+    }
     // 1. Synchronized Race Countdown
     if (m_countdownTimer > 0) {
         m_countdownTimer -= dt;

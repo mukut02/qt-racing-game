@@ -147,6 +147,9 @@ public:
         if (const auto* s = dynamic_cast<const UiSlider*>(f)) {
             return s->label;
         }
+        if (const auto* field = dynamic_cast<const UiTextField*>(f)) {
+            return field->label;
+        }
         return QString();
     }
     // Menu screens on the UI kit (plan G3, B1-B3): Race Setup, then the Garage and the account. They sit in m_menuUi,
@@ -226,13 +229,18 @@ private:
         QString failure; // plain-language reason shown with Retry and Back
         QElapsedTimer since;
         std::function<void()> start; // runs again on Retry
+        std::function<bool()> done; // the call succeeded; empty means "a room was joined"
+        // Set for a call that must leave the session open when it times out (hosting, reaching the online server).
+        QString timeoutReason;
     };
     NetCall m_net;
     bool m_lastCallFailed = false; // the badge says "last call failed" until a later call connects
     bool m_lastCallOk = false;     // a call has connected at least once this session
     QRect m_netRetryRect, m_netBackRect;
-    void beginNetCall(const QString& label, std::function<void()> start);
+    void beginNetCall(const QString& label, std::function<void()> start, std::function<bool()> done = {},
+                      const QString& timeoutReason = {});
     void failNetCall(const QString& reason);
+    void retryNetCall();
     void endNetCall();
     void tickNetCall();
     bool handleNetCallClick(const QPoint& pos);
@@ -432,6 +440,7 @@ private:
     QRect m_readyBtn;
     QRect m_startMpBtn;
     QRect m_disconnectBtn;
+    QRect m_chatBtn; // LAN lobby: type a message
 
     // Room ID, Password & Cross-LAN / WAN Relay variables
     QString m_hostRoomId = "APEX-101";

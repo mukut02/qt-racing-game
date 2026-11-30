@@ -105,6 +105,13 @@ struct PeerInterpTarget {
 constexpr int kProtocolVersion = 2;
 constexpr int kRoomKdfIterations = 50000;
 constexpr int kAuthNonceBytes = 16;
+// Lobby and race chat (plan M6): a message is at most this long, and each driver may send kChatBurst per kChatWindowMs.
+constexpr int kChatMaxChars = 200;
+constexpr int kChatBurst = 5;
+constexpr qint64 kChatWindowMs = 5000;
+constexpr int kChatLogLines = 4;
+// The host pings every 1.5 s, so this long without a message means the link is dead.
+constexpr qreal kHostSilenceLimitS = 10.0;
 
 class NetworkManager : public QObject {
     Q_OBJECT
@@ -153,6 +160,8 @@ public:
     void setRelayServerEndpoint(const QString& hostPort);
     const QString& getRelayServerEndpoint() const { return m_relayServerEndpoint; }
     bool isRelayConnected() const;
+    bool isRelayHostLinked() const; // this host's room is registered on the online server
+    void retryRelay();              // reconnects to the online server, keeping an open room and its players
     void setRemoteHostEndpoint(const QString& hostPort) { m_remoteHostEndpoint = hostPort.trimmed(); }
     const QString& getRemoteHostEndpoint() const { return m_remoteHostEndpoint; }
     // LAN join challenge (plan S8). Pure helpers, public so tests can drive the handshake independently.
@@ -171,7 +180,9 @@ public:
     // The host's difficulty (it sets the finish distance), weather (it sets grip) and lap count travel with the countdown.
     void startRaceCountdown(int difficulty, int weather, int laps = 1);
     void notifyRaceRestart();
-    void sendQuickChat(const QString& text);
+    void sendChat(const QString& text); // quick messages and typed ones; cleaned, capped and rate limited
+    const QStringList& chatLog() const { return m_chatLog; } // the newest kChatLogLines messages of this room
+    static QString cleanChatText(const QString& text); // one line of printable characters, at most kChatMaxChars
 
     // In-game 60Hz Telemetry
     void sendTelemetry(const PlayerCar& player);
@@ -183,6 +194,9 @@ signals:
     void peerJoined(int peerId, const QString& peerName);
     void peerLeft(int peerId, const QString& peerName);
     void peerReadyChanged(int peerId, bool ready);
+    // Joiner side: the host closed the room, dropped, or went silent. Sent before the session is torn down, so the
+    // other cars are still there. `duringRace` covers the countdown and the race.
+    void hostLeft(bool duringRace);
     void trackSyncRequested(int trackTheme, int timeOfDay);
     void carSyncRequested(int peerId, int carModel);
     void raceRulesReceived(int difficulty, int weather, int laps); // joiner side, just before countdownStarted
@@ -211,6 +225,9 @@ private:
     void admitClient(const QJsonObject& json, QTcpSocket* senderSocket);
     void dropPendingChallenge(QTcpSocket* socket);
     void processTcpMessage(const QJsonObject& json, QTcpSocket* senderSocket);
+    void loseHost();
+    bool allowChat(int peerId);
+    void addChat(const QString& sender, const QString& text);
     void sendBeaconBroadcast(const QHostAddress& directTarget = QHostAddress(), quint16 directPort = 0);
     void sendRoomQueryBroadcast();
     void handleBeaconJson(const QJsonObject& obj, const QHostAddress& senderAddr, bool fromWanRelay = false, const QString& relayHost = QString(), quint16 relayPort = 0);
@@ -273,4 +290,9 @@ private:
 
     // Countdown sync
     qreal m_countdownTimer = -1.0;
+    // Joiner side: game-loop seconds since anything arrived from the host. A dead Wi-Fi link closes no socket.
+    qreal m_hostSilentFor = 0.0;
+
+    QStringList m_chatLog;
+    QMap<int, QList<qint64>> m_chatTimes; // per peer: when its recent messages arrived (the rate limit)
 };

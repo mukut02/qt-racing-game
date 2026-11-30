@@ -8,8 +8,8 @@
 
 bool GameWindow::promotionEarned() const {
     const PlayerCar& p = m_engine.getPlayer();
-    if (NetworkManager::instance().isConnected()) {
-        return false; // the host picks the tier for a network race
+    if (NetworkManager::instance().isConnected() || p.raceEndedEarly) {
+        return false; // the host picks the tier for a network race, and a cut-off race promotes nobody
     }
     return p.raceFinished && p.currentPosition <= 3 && m_engine.getDifficulty() != DIFFICULTY_PRO;
 }
@@ -61,6 +61,14 @@ void GameWindow::resultsAction(int action) { // 0 next race, 1 retry, 2 garage
     m_resultsOpen = false;
     m_finishedFor = 0;
     endFlyby(); // a new race or the garage clears the ceremony state (plan G6)
+    if (action != 2 && m_engine.getPlayer().raceEndedEarly) { // the room is gone: back to the multiplayer lobby
+        m_engine.resetPlayer();
+        m_showMainMenu = true;
+        showMenuTab(2);
+        m_menuOpacity = 1.0;
+        update();
+        return;
+    }
     if (action == 0 && promoted) {
         m_engine.setDifficulty(m_engine.getDifficulty() == DIFFICULTY_EASY ? DIFFICULTY_NORMAL : DIFFICULTY_PRO);
     }
@@ -130,7 +138,7 @@ void GameWindow::renderResultsOverlay(QPainter& p) {
 
     p.setPen(QColor(150, 170, 200));
     p.setFont(QFont("Arial", qMax(11, h / 48), QFont::Bold));
-    p.drawText(QRect(0, h / 12, w, 30), Qt::AlignCenter, "RACE RESULT");
+    p.drawText(QRect(0, h / 12, w, 30), Qt::AlignCenter, pl.raceEndedEarly ? "HOST LEFT, RACE ENDED" : "RACE RESULT");
 
     static const char* suffix[] = {"th", "st", "nd", "rd"};
     const int pos = pl.currentPosition;
@@ -154,7 +162,7 @@ void GameWindow::renderResultsOverlay(QPainter& p) {
 
     // Time and penalties
     const qreal raw = pl.finishTime - pl.penaltySeconds;
-    QString timeLine = QString("RACE TIME  %1 s").arg(pl.finishTime, 0, 'f', 2);
+    QString timeLine = QString("%1  %2 s").arg(pl.raceEndedEarly ? "STOPPED AT" : "RACE TIME").arg(pl.finishTime, 0, 'f', 2);
     if (m_engine.lapRace()) {
         timeLine = QString("%1 LAPS   %2").arg(m_engine.lapCount()).arg(timeLine);
     }
@@ -205,15 +213,20 @@ void GameWindow::renderResultsOverlay(QPainter& p) {
         p.drawText(QRect(cx + 230, y, 150, 24), Qt::AlignRight | Qt::AlignVCenter, v);
         y += 24;
     };
-    line("Finishing position", QString("+%1").arg(pl.lastRaceBaseCoins));
-    if (pl.lastRaceCleanBonus > 0) {
-        line("Clean race bonus", QString("+%1").arg(pl.lastRaceCleanBonus));
+    if (pl.raceEndedEarly) {
+        p.drawText(QRect(0, y, w, 26), Qt::AlignCenter, "The race was not finished, so it pays no coins and is not recorded.");
+        y += 34;
+    } else {
+        line("Finishing position", QString("+%1").arg(pl.lastRaceBaseCoins));
+        if (pl.lastRaceCleanBonus > 0) {
+            line("Clean race bonus", QString("+%1").arg(pl.lastRaceCleanBonus));
+        }
+        line("Difficulty and multiplayer", QString("x%1").arg(pl.lastRaceCoinMult, 0, 'f', 2));
+        p.setFont(QFont("Arial", qMax(16, h / 28), QFont::Black));
+        p.setPen(QColor(255, 210, 60));
+        p.drawText(QRect(0, y + 6, w, 44), Qt::AlignCenter, QString("+%1 COINS").arg(shown));
+        y += 50;
     }
-    line("Difficulty and multiplayer", QString("x%1").arg(pl.lastRaceCoinMult, 0, 'f', 2));
-    p.setFont(QFont("Arial", qMax(16, h / 28), QFont::Black));
-    p.setPen(QColor(255, 210, 60));
-    p.drawText(QRect(0, y + 6, w, 44), Qt::AlignCenter, QString("+%1 COINS").arg(shown));
-    y += 50;
 
     // Daily bonus and anything unlocked (plan D15)
     if (m_engine.lastDailyBonus() > 0) {
@@ -258,7 +271,8 @@ void GameWindow::renderResultsOverlay(QPainter& p) {
     p.setFont(QFont("Arial", qMax(11, h / 48), QFont::Bold));
     p.setPen(QColor(210, 222, 240));
     const NetworkManager& net = NetworkManager::instance();
-    const char* keys = !net.isConnected() ? "ENTER  Next race        R  Retry        G  Garage"
+    const char* keys = pl.raceEndedEarly  ? "ENTER  Back to the multiplayer lobby        G  Garage"
+                       : !net.isConnected() ? "ENTER  Next race        R  Retry        G  Garage"
                        : net.isHost()     ? "ENTER  Next race for everyone        G  Garage"
                                           : "ENTER  Back to the lobby (the host starts the next race)        G  Garage";
     p.drawText(QRect(0, h - h / 8, w, 30), Qt::AlignCenter, keys);

@@ -534,7 +534,10 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
             p.setFont(QFont("Arial", 7, QFont::Normal));
             p.setPen(QColor(155, 185, 215));
             p.drawText(tipCard, Qt::AlignCenter,
-                       "ONLINE PLAY: Connect across different networks by setting the same [ONLINE SERVER] address, or race instantly on local Wi-Fi/LAN!");
+                       net.getRelayServerEndpoint().isEmpty()
+                           ? QString("LOCAL NETWORK (LAN): same Wi-Fi or cable, no server needed. For the internet, set ONLINE SERVER on both computers.")
+                           : QString("ONLINE (INTERNET) through %1: both players need this address. Rooms on your own network (LAN) show too.")
+                                 .arg(net.getRelayServerEndpoint()));
 
             currentY += 36;
         } else {
@@ -563,7 +566,9 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
             p.setFont(QFont("Arial", 8, QFont::Bold));
             p.setPen(QColor(0, 220, 255));
             p.drawText(QRect(paneX + paneW - 310, currentY + 16, 294, 18), Qt::AlignRight,
-                       QString("PING: %1 MS   •   SYNC: LIVE").arg(net.getAveragePingMs()));
+                       QString("%1   •   PING: %2 MS")
+                           .arg(net.getRelayServerEndpoint().isEmpty() ? "LOCAL NETWORK (LAN)" : "ONLINE SERVER + LAN")
+                           .arg(net.getAveragePingMs()));
 
             // 8-Player Slot Grid (2 rows x 4 columns) with Supercar Thumbnails
             int slotCols = 4;
@@ -671,7 +676,30 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
             p.setPen(QColor(255, 185, 185));
             p.drawText(m_disconnectBtn, Qt::AlignCenter, net.isHost() ? "CLOSE ROOM" : "LEAVE ROOM");
 
-            currentY += lobbyH + 12;
+            currentY += lobbyH + 8;
+
+            // Chat strip: the newest messages and a button to type one.
+            QRect chatCard(paneX, currentY, paneW, 64);
+            p.setBrush(QColor(12, 16, 24, 230));
+            p.setPen(QPen(QColor(32, 44, 60), 1));
+            p.drawRoundedRect(chatCard, 5, 5);
+            m_chatBtn = QRect(chatCard.right() - 16 - 160, chatCard.y() + 15, 160, 34);
+            p.setBrush(m_chatBtn.contains(m_mousePos) ? QColor(32, 48, 72) : QColor(22, 34, 50));
+            p.setPen(QPen(QColor(0, 220, 255), 1.2));
+            p.drawRoundedRect(m_chatBtn, 5, 5);
+            p.setFont(QFont("Arial", 8, QFont::Bold));
+            p.setPen(QColor(0, 235, 255));
+            p.drawText(m_chatBtn, Qt::AlignCenter, "TYPE A MESSAGE");
+            p.setFont(QFont("Arial", 8, QFont::Normal));
+            const QStringList& chat = net.chatLog();
+            p.setPen(chat.isEmpty() ? QColor(110, 135, 165) : QColor(210, 222, 240));
+            const int lineW = m_chatBtn.x() - chatCard.x() - 28;
+            for (int i = 0; i < qMax(1, int(chat.size())); ++i) {
+                const QString line = chat.isEmpty() ? QStringLiteral("No messages yet. F5, F6 and F7 send quick ones during a race.") : chat[i];
+                p.drawText(QRect(chatCard.x() + 14, chatCard.y() + 5 + i * 14, lineW, 14), Qt::AlignLeft | Qt::AlignVCenter,
+                           p.fontMetrics().elidedText(line, Qt::ElideRight, lineW));
+            }
+            currentY += chatCard.height() + 8;
         }
 
         // Return button at bottom of multiplayer tab

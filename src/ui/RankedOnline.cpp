@@ -152,6 +152,9 @@ void RankedOnline::rebuild() {
     UiStack& stack = m_w.m_ui;
     const int focus = stack.top() ? stack.top()->focusIndex() : -1;
     const bool ours = stack.top() && stack.top()->title.startsWith(QLatin1String("RANKED"));
+    // A message or a roster change rebuilds the screen: whoever is typing keeps typing.
+    const auto* typing = ours ? dynamic_cast<UiTextField*>(stack.top()->focused()) : nullptr;
+    const QString typingIn = typing && typing->editing ? typing->label : QString();
     std::unique_ptr<UiScreen> next;
     if (m_screen == Screen::Browser) next = buildBrowser();
     else if (m_screen == Screen::Lobby) next = buildLobby();
@@ -159,6 +162,15 @@ void RankedOnline::rebuild() {
     if (ours) stack.pop();
     UiScreen* pushed = stack.push(std::move(next));
     if (ours && focus >= 0 && focus < pushed->count() && pushed->widget(focus)->focusable()) pushed->setFocus(focus);
+    if (!typingIn.isEmpty()) {
+        for (int i = 0; i < pushed->count(); ++i) {
+            auto* field = dynamic_cast<UiTextField*>(pushed->widget(i));
+            if (field && field->label == typingIn) {
+                pushed->setFocus(i);
+                field->editing = true;
+            }
+        }
+    }
     m_w.update();
 }
 
@@ -214,8 +226,7 @@ std::unique_ptr<UiScreen> RankedOnline::buildBrowser() {
     host->rect = QRect(lx, 434, half, 40);
     auto* board = s->add<UiButton>(QStringLiteral("LEADERBOARD"), [this] {
         setServer(m_server);
-        m_account.fetchLeaderboard(QStringLiteral("classic"));
-        showScreen(Screen::Board);
+        showBoard(-1);
     });
     board->rect = QRect(lx + half + 10, 434, half, 40);
     auto* back = s->add<UiButton>(QStringLiteral("BACK"), [this] { leaveSoon(); });
@@ -335,6 +346,15 @@ std::unique_ptr<UiScreen> RankedOnline::buildLobby() {
         m_account.fetchRooms();
     });
 
+    auto* say = s->add<UiTextField>(QStringLiteral("CHAT  (Enter sends)"), m_chatDraft, kChatMaxChars);
+    say->rect = QRect(lx, by + 50, qMin(lw, 640), 44);
+    say->onChange = [this](const QString& v) { m_chatDraft = v; };
+    say->onSubmit = [this] {
+        if (!m_chatDraft.trimmed().isEmpty()) m_room.sendChat(m_chatDraft.trimmed());
+        m_chatDraft.clear();
+        rebuildSoon();
+    };
+
     auto* info = s->add<UiCustom>(false, [this](QPainter& p, const QRect& r, bool) {
         p.save();
         p.setFont(QFont("Arial", 10, QFont::Bold));
@@ -347,10 +367,11 @@ std::unique_ptr<UiScreen> RankedOnline::buildLobby() {
         lines << (m_account.signedIn() ? QStringLiteral("THIS RACE IS RATED: THE SERVER DECIDES THE ORDER AND PAYS THE PRIZE") : QStringLiteral("NOT SIGNED IN: THIS RACE WILL NOT BE RATED"));
         for (const QString& c : m_chat) lines << c;
         p.setPen(QColor(255, 215, 80));
-        p.drawText(r, Qt::AlignLeft | Qt::AlignTop, lines.join(QLatin1Char('\n')));
+        // The page shrinks every row to fit the window; the chat lines may run below this last row.
+        p.drawText(r, Qt::AlignLeft | Qt::AlignTop | Qt::TextDontClip, lines.join(QLatin1Char('\n')));
         p.restore();
     });
-    info->rect = QRect(lx, by + 56, lw, 150);
+    info->rect = QRect(lx, by + 106, lw, 150);
     return s;
 }
 
@@ -366,19 +387,36 @@ QString RankedOnline::m_rosterRowText(int row) const {
     return QStringLiteral("P%1   %2   %3").arg(e.id + 1).arg(e.name.left(20) + mark, -34).arg(state);
 }
 
+QString RankedOnline::lapText(qint64 ms) {
+    return QStringLiteral("%1:%2").arg(ms / 60000).arg((ms % 60000) / 1000.0, 6, 'f', 3, QLatin1Char('0'));
+}
+
+void RankedOnline::showBoard(int track) {
+    m_boardTrack = track;
+    m_board.clear(); // the other board's rows must not show under this heading
+    m_boardTotal = 0;
+    m_account.fetchLeaderboard(QStringLiteral("classic"), track);
+    showScreen(Screen::Board);
+}
+
 std::unique_ptr<UiScreen> RankedOnline::buildBoard() {
     auto s = std::make_unique<UiScreen>();
     s->title = "RANKED LEADERBOARD";
     s->onBack = [this] { showScreen(Screen::Browser); };
-    const int w = m_w.width();
-    const int lx = qMax(24, w / 2 - 400), lw = qMin(800, w - 48);
+    const bool laps = m_boardTrack >= 0;
     QStringList rows;
-    for (const LeaderboardRow& r : m_board) rows << QStringLiteral("#%1   %2   %3   ±%4   %5 RACES").arg(r.rank, -3).arg(r.username.left(20), -22).arg(r.rating, 5).arg(r.rd).arg(r.races);
-    if (rows.isEmpty()) rows << QStringLiteral("NO RATED RACES YET");
-    auto* list = s->add<UiList>(rows, 0);
-    list->rect = QRect(lx, 130, lw, qMin(30, int(rows.size())) * 28);
-    auto* back = s->add<UiButton>(QStringLiteral("BACK"), [this] { showScreen(Screen::Browser); });
-    back->rect = QRect(lx, 130 + qMin(30, int(rows.size())) * 28 + 16, 200, 40);
+    for (const LeaderboardRow& r : m_board) {
+        rows << (laps ? QStringLiteral("#%1   %2   %3").arg(r.rank, -3).arg(r.username.left(20), -22).arg(lapText(r.lapMs))
+                      : QStringLiteral("#%1   %2   %3   ±%4   %5 RACES").arg(r.rank, -3).arg(r.username.left(20), -22).arg(r.rating, 5).arg(r.rd).arg(r.races));
+    }
+    if (rows.isEmpty()) rows << (laps ? QStringLiteral("NO LAPS ON %1 YET").arg(trackName(m_boardTrack).toUpper()) : QStringLiteral("NO RATED RACES YET"));
+    // One button steps through the boards: ratings, then the best laps of each track.
+    const int next = m_boardTrack >= 3 ? -1 : m_boardTrack + 1;
+    const QString current = laps ? QStringLiteral("BEST LAPS: %1").arg(trackName(m_boardTrack).toUpper()) : QStringLiteral("RATINGS");
+    s->add<UiButton>(current + QStringLiteral("  (NEXT BOARD)"), [this, next] { showBoard(next); });
+    s->add<UiButton>(QStringLiteral("BACK"), [this] { showScreen(Screen::Browser); });
+    const int shown = qMin(10, int(rows.size())); // what fits under the two buttons
+    s->add<UiList>(rows.mid(0, shown), 0);
     return s;
 }
 
@@ -530,6 +568,7 @@ void RankedOnline::onResult(const ServerRaceResult& r) {
     m_phase = Phase::Result;
     // The server's order replaces the local projection on the finish board.
     claimPayout();
+    submitBestLap();
     m_w.update();
 }
 
@@ -540,6 +579,17 @@ void RankedOnline::claimPayout() {
     }
     m_ratingBefore = myRatingFrom(m_board); // what the last board said (0 when it was never fetched)
     m_account.claimRace(m_result.raceId, m_myPosition);
+}
+
+// A ranked race is one lap, so a finisher's server time is a lap for the track's board.
+void RankedOnline::submitBestLap() {
+    if (!m_account.signedIn()) return;
+    for (const ServerResultRow& row : m_result.rows) {
+        if (row.id == m_room.myId() && row.finished()) {
+            m_account.submitBestLap(m_result.mode, m_result.track, m_w.m_engine.getPlayer().selectedCar, row.timeMs);
+            return;
+        }
+    }
 }
 
 void RankedOnline::fetchMyRating() {

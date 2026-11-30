@@ -111,6 +111,23 @@ void ServerAccount::claimRace(const QString& raceId, int position) {
     });
 }
 
+void ServerAccount::submitBestLap(const QString& mode, int track, int car, qint64 lapMs) {
+    if (!signedIn()) {
+        emit bestLapRefused(QStringLiteral("Sign in to the server first"));
+        return;
+    }
+    const QJsonObject body{{"mode", mode}, {"track", track}, {"carId", car}, {"lapMs", double(lapMs)}};
+    post(QStringLiteral("/api/best_lap"), body, [this](int status, const QJsonObject& o) {
+        if (status == 0) {
+            emit bestLapRefused(QStringLiteral("Could not reach the server"));
+        } else if (!o.value("ok").toBool()) {
+            emit bestLapRefused(o.value("error").toString(QStringLiteral("The server did not accept the lap")));
+        } else {
+            emit bestLapSaved(qint64(o.value("bestMs").toDouble()));
+        }
+    });
+}
+
 void ServerAccount::fetchRooms() {
     QNetworkRequest req{QUrl(m_base + QStringLiteral("/api/rooms"))};
     req.setTransferTimeout(6000);

@@ -43,8 +43,11 @@ public:
     ServerRoomClient& room() { return m_room; }
     ServerAccount& account() { return m_account; }
     const QString& status() const { return m_status; }
+    const QStringList& chatLines() const { return m_chat; } // the newest three messages of the room
     const ServerRaceResult& lastResult() const { return m_result; }
+    const QVector<LeaderboardRow>& board() const { return m_board; }
     int lastPayout() const { return m_payout; }
+    int boardTrack() const { return m_boardTrack; }
     int ratingBefore() const { return m_ratingBefore; }
     int ratingAfter() const { return m_ratingAfter; }
     // Fixes the server endpoint for the next calls (also what the screens' text field shows).
@@ -54,6 +57,7 @@ public:
     // Pure helpers, exposed for tests.
     static QString countdownText(qint64 msToGreen); // "3", "2", "1", "GO" (for a moment) or ""
     static QString roomRow(const ServerRoomInfo& r);
+    static QString lapText(qint64 ms); // "1:02.345"
 
 private slots:
     void onCountdown(const ServerCountdown& c);
@@ -76,6 +80,8 @@ private:
     void sendTelemetryNow();
     void feedRemoteCars(qint64 nowLocalMs);
     void claimPayout();
+    void submitBestLap();
+    void showBoard(int track); // -1: the rating ladder; 0 to 3: best laps on that track
     void fetchMyRating();
     void adoptServerProfile();
     int myRatingFrom(const QVector<LeaderboardRow>& rows) const;
@@ -95,7 +101,9 @@ private:
     int m_roomSel = 0, m_rosterSel = 0;
     QVector<LeaderboardRow> m_board;
     int m_boardTotal = 0;
+    int m_boardTrack = -1; // which board is on screen (see showBoard)
     QStringList m_chat;
+    QString m_chatDraft; // survives the rebuilds that roster and chat changes cause
 
     // Race state
     ServerCountdown m_countdown;

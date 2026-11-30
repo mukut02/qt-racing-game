@@ -326,6 +326,7 @@ void GameEngine::resetPlayer() {
     m_player.finishTime = 0.0;
     m_player.raceFinished = false;
     m_player.raceRewardClaimed = false;
+    m_player.raceEndedEarly = false;
     m_lastDailyBonus = 0;
     m_lastUnlocked.clear();
     m_forceFinish = false;
@@ -1911,7 +1912,9 @@ void GameEngine::clearAllRemotePlayers() {
             m_traffic.removeAt(i);
         }
     }
-    m_player.totalRacers = m_traffic.size() + 1;
+    if (!m_player.raceEndedEarly) {
+        m_player.totalRacers = m_traffic.size() + 1;
+    }
 }
 
 namespace {
@@ -2283,8 +2286,29 @@ bool GameEngine::checkPlayerFinish() {
     return true;
 }
 
+bool GameEngine::endRaceEarly() {
+    if (!m_player.raceGo || m_player.raceFinished) {
+        return false;
+    }
+    updateStandings(); // the order at this moment is the result
+    m_player.raceFinished = true;
+    m_player.raceEndedEarly = true;
+    m_player.finishTime = m_player.raceTime + m_player.penaltySeconds;
+    m_player.raceRewardClaimed = true; // an unfinished race pays nothing and is not recorded
+    m_player.lastRaceCoinsEarned = 0;
+    m_lastDailyBonus = 0;
+    m_lastUnlocked.clear();
+    discardRecording();
+    m_player.lastAnnouncement = QStringLiteral("HOST LEFT, RACE ENDED");
+    m_player.announcementTimer = 999.0;
+    return true;
+}
+
 // Update live race positions (1st to 8th) for player and all AI racers.
 void GameEngine::updateStandings() {
+    if (m_player.raceEndedEarly) {
+        return; // the other cars are gone: the result stays as it stood
+    }
     QVector<RaceStandingEntry> standings = getRaceStandings();
     for (const RaceStandingEntry& e : standings) {
         if (e.isPlayer) {

@@ -61,6 +61,7 @@ private slots:
             // Not the defaults: the joiner has to take these from the host.
             e.setDifficulty(DIFFICULTY_PRO);
             e.setWeather(WEATHER_RAIN);
+            e.setLaps(2);
             QVERIFY(net.startHostRoom("APEX-101", "1234"));
             if (role == "both") {
                 QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
@@ -72,13 +73,20 @@ private slots:
                 QVERIFY(joiner.waitForStarted());
             }
             QTRY_VERIFY_WITH_TIMEOUT(net.getPeers().size() == 1, 30000);
+            // Lobby chat both ways. A long message arrives cut to the limit.
+            QTRY_VERIFY_WITH_TIMEOUT(!net.chatLog().isEmpty() && net.chatLog().last().contains("hello from the joiner"), 15000);
+            QVERIFY(net.chatLog().last().startsWith("[P2]"));
+            net.sendChat(QString(500, 'x'));
+            QVERIFY(net.chatLog().last().endsWith(": " + QString(kChatMaxChars, 'x')));
             QTest::qWait(700);
             shot(w, "host_lobby");
             w.startNetworkRace();
         } else {
             net.joinRoom("APEX-101", "1234");
             QTRY_VERIFY_WITH_TIMEOUT(net.isClient(), 15000);
-            QTest::qWait(200);
+            net.sendChat("hello from\nthe joiner");
+            QTRY_VERIFY_WITH_TIMEOUT(!net.chatLog().isEmpty() && net.chatLog().last().endsWith(": " + QString(kChatMaxChars, 'x')), 15000);
+            QVERIFY(net.chatLog().first().contains("hello from the joiner"));
             shot(w, "join_lobby");
         }
 
@@ -89,6 +97,7 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(me.raceGo, 10000);
         QCOMPARE(int(e.getDifficulty()), int(DIFFICULTY_PRO));
         QCOMPARE(int(e.weather()), int(WEATHER_RAIN));
+        QCOMPARE(e.lapCount(), 2); // the joiner never chose it: it came with the host's countdown
         QTest::qWait(1200);
         QVERIFY2(me.raceTime > 0.9, "the clock runs from the green light, not from the first throttle");
         QCOMPARE(e.getTraffic().size(), 1); // humans only
@@ -131,6 +140,7 @@ private slots:
         QVERIFY(!w.isResultsOpen());
         QCOMPARE(e.getTraffic().size(), 1);
         QCOMPARE(int(e.getDifficulty()), int(DIFFICULTY_PRO));
+        QCOMPARE(e.lapCount(), 2);
 
         if (hosting) {
             QTest::qWait(1500);
@@ -140,8 +150,20 @@ private slots:
                 QCOMPARE(joiner.exitCode(), 0);
             }
         } else {
+            // The host leaves in the middle of the second race: it ends there, unpaid, with the result on screen.
+            const int coins = e.getProfile().coins;
             QTRY_VERIFY_WITH_TIMEOUT(!net.isConnected(), 15000);
             QTRY_VERIFY_WITH_TIMEOUT(opponent(w).isRemotePlayer == false, 5000); // no parked ghost after the host leaves
+            QVERIFY(me.raceFinished && me.raceEndedEarly);
+            QCOMPARE(me.totalRacers, 2);
+            QTRY_VERIFY_WITH_TIMEOUT(w.isResultsOpen(), 10000);
+            QTest::qWait(3500);
+            shot(w, "join_host_left");
+            QCOMPARE(me.totalRacers, 2);
+            QCOMPARE(me.lastRaceCoinsEarned, 0);
+            QCOMPARE(e.getProfile().coins, coins);
+            QTest::keyClick(&w, Qt::Key_Return);
+            QTRY_VERIFY_WITH_TIMEOUT(!w.isResultsOpen() && !me.raceFinished, 5000);
         }
     }
 };

@@ -23,7 +23,7 @@ Framing: desktop messages are one JSON object per line over TCP (`\n` terminated
 | `TRACK_SYNC` | host → all | `theme`, `tod` | on change | Clients trust the host |
 | `COUNTDOWN_START` | host → all | `duration`, `theme`, `tod` | once per race | Clients trust the host |
 | `RACE_RESTART` | host → all | none | on restart | Clients trust the host |
-| `CHAT` | peer → all | `sender`, `text` (quick chat presets) | on key press | None today (plan M6 adds limits) |
+| `CHAT` | peer → all | `sender`, `text` (typed in the lobby, or a quick preset) | on send | 200 characters, one line; 5 messages per 5 s per driver; the host drops messages from sockets that have not joined and writes `sender` itself |
 | `TELEM` | peer → others | `id`, `z`, `x`, `s` (speed), `st` (steer), `c` (car), `f` (flags), `ft` (finish time), `hp` | about 33 Hz over TCP, plus a UDP datagram every frame | None today |
 | `PING` / `PONG` | both ways | `id`, `t` | every 1.5 s | n/a |
 

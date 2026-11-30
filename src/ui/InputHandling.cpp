@@ -316,13 +316,13 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
             m_audio.toggleMute();
             break;
         case Qt::Key_F5:
-            NetworkManager::instance().sendQuickChat("Nice driving!");
+            NetworkManager::instance().sendChat("Nice driving!");
             break;
         case Qt::Key_F6:
-            NetworkManager::instance().sendQuickChat("Eat my dust!");
+            NetworkManager::instance().sendChat("Eat my dust!");
             break;
         case Qt::Key_F7:
-            NetworkManager::instance().sendQuickChat("See you at the finish line!");
+            NetworkManager::instance().sendChat("See you at the finish line!");
             break;
         case Qt::Key_Home:
             nudgeCockpitPitch(0.0, true);
@@ -663,6 +663,14 @@ void GameWindow::mousePressEvent(QMouseEvent* event) {
                     net.setRelayServerEndpoint(text.trimmed());
                     m_engine.getProfileMutable().relayServer = net.getRelayServerEndpoint();
                     m_engine.getProfileMutable().save();
+                    if (net.getRelayServerEndpoint().isEmpty()) {
+                        endNetCall();
+                    } else {
+                        beginNetCall(
+                            "Reaching the online server...", [] { NetworkManager::instance().retryRelay(); },
+                            [] { return NetworkManager::instance().isRelayConnected(); },
+                            "No online server answered at that address. Check it, and that the server is running.");
+                    }
                     update();
                 }
                 return;
@@ -745,7 +753,24 @@ void GameWindow::mousePressEvent(QMouseEvent* event) {
                     net.notifyTrackChange(
                         static_cast<int>(m_engine.getCurrentTheme()),
                         static_cast<int>(m_engine.getTimeOfDay()));
-                    net.startHostRoom(m_hostRoomId, m_hostRoomPassword, 7777, 7778);
+                    beginNetCall(
+                        QString("Opening room %1...").arg(m_hostRoomId),
+                        [this] {
+                            NetworkManager& n = NetworkManager::instance();
+                            if (n.isHost() && n.getRoomId() == m_hostRoomId.trimmed().toUpper()) {
+                                n.retryRelay(); // the room is already open: only the online server is missing
+                            } else if (!n.startHostRoom(m_hostRoomId, m_hostRoomPassword, 7777, 7778)) {
+                                m_net.active = false;
+                                m_net.failed = true;
+                                m_net.failure = "Could not open the room. Another game on this computer may be using port 7777 or 7778.";
+                            }
+                        },
+                        [] {
+                            const NetworkManager& n = NetworkManager::instance();
+                            return n.isHost() && (n.getRelayServerEndpoint().isEmpty() || n.isRelayHostLinked());
+                        },
+                        "The online server did not answer. The room is open on the local network only.");
+                    tickNetCall(); // a LAN-only room is open at once
                     update();
                     return;
                 }
@@ -795,6 +820,16 @@ void GameWindow::mousePressEvent(QMouseEvent* event) {
                         startNetworkRace();
                     }
                     update();
+                    return;
+                }
+                if (m_chatBtn.contains(pos)) {
+                    bool ok = false;
+                    const QString text = QInputDialog::getText(this, "Chat", QString("Message to the room (up to %1 characters):").arg(kChatMaxChars),
+                                                               QLineEdit::Normal, QString(), &ok);
+                    if (ok) {
+                        net.sendChat(text);
+                        update();
+                    }
                     return;
                 }
                 if (m_disconnectBtn.contains(pos)) {

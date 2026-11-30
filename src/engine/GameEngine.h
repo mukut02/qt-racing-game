@@ -221,6 +221,7 @@ struct PlayerCar {
     int lastRaceCleanBonus = 0;
     qreal lastRaceCoinMult = 1.0;
     bool raceRewardClaimed = false;
+    bool raceEndedEarly = false;  // the race was cut off (the LAN host left): the result is frozen as it stood
     bool adasEnabled = false;     // OFF by default so car drives straight unless ADAS ([2]/[G]) is enabled
     bool arGuidesEnabled = true;  // Toggleable 3D AR Bumper Trajectory Rails & Passing Brackets ([F])
     bool zBuffer3DMode = true;    // Toggleable Full-Depth 3D Z-Buffer & Polygon Shading Pipeline ([Z]/[L])
@@ -325,6 +326,9 @@ public:
     void eliminateLastRival();       // Elimination: the worst-placed rival is out
     qreal playerDistanceZ() const; // road covered including wrapped laps (clock-ended races rank by it)
     void requestFinish() { m_forceFinish = true; } // the rules end the race for the player on the next step
+    // Stops a running race where it is, keeping the current position. Nothing is paid or recorded. False when no race
+    // is running (still on the grid, or already finished).
+    bool endRaceEarly();
 
     // Championship (plan D6): the saved season for the signed-in player. A round is scored when a championship race ends.
     const ChampionshipSeries& championship() const { return m_series; }

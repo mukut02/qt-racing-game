@@ -150,6 +150,26 @@ GameWindow::GameWindow(QWidget* parent)
         m_engine.removeRemotePlayer(peerId);
         update();
     });
+    connect(&net, &NetworkManager::hostLeft, this, [this](bool duringRace) {
+        if (!duringRace || m_engine.getPlayer().raceFinished) {
+            return; // in the lobby, or the result is already in
+        }
+        if (m_pauseOpen) {
+            closePauseMenu();
+        }
+        if (m_engine.endRaceEarly()) { // mid-race: the results screen shows the order as it stood
+            m_showMainMenu = false;
+            m_isTransitioningToRace = false;
+            m_menuOpacity = 0.0;
+        } else { // still on the countdown: back to the lobby
+            m_engine.resetPlayer();
+            m_isTransitioningToRace = false;
+            m_showMainMenu = true;
+            m_menuOpacity = 1.0;
+            showMenuTab(2);
+        }
+        update();
+    });
     connect(&net, &NetworkManager::peerReadyChanged, this, [this](int, bool) {
         update();
     });
@@ -178,6 +198,7 @@ GameWindow::GameWindow(QWidget* parent)
         m_homeOpen = false;
         m_engine.setNetworkRace(true);
         m_engine.clearDaily();
+        m_banners.clear(); // a rematch starts without the last race's finish banner
         startTransitionToRace(true);
         m_engine.holdForNetworkStart();
         update();

@@ -431,7 +431,12 @@ int GameWindow::paintUiPage(QPainter& p, UiScreen* top, int topY) {
     if (top->title == "CONTROLS") {
         syncControlsScreen(top);
     }
-    const int itemH = qBound(18, (h - topY - 70) * 4 / (5 * qMax(1, top->count())), 60); // long lists shrink to fit
+    int rows = 0; // a list takes one row per item
+    for (int i = 0; i < top->count(); ++i) {
+        const auto* list = dynamic_cast<const UiList*>(top->widget(i));
+        rows += list ? qMax(1, int(list->items.size())) : 1;
+    }
+    const int itemH = qBound(18, (h - topY - 70) * 4 / (5 * qMax(1, rows)), 60); // long pages shrink to fit
     const int colW = qMin(420, w - 80);
     top->layoutColumn(QRect((w - colW) / 2, topY, colW, itemH), itemH, qMax(3, itemH / 4));
     top->paint(p);

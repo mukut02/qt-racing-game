@@ -73,7 +73,8 @@ private slots:
         bot.joinRoom("WIN-ROOM", "", "BotDriver", 2);
         QVERIFY(waitFor([&] { return bot.inRoom() && ranked->room().roster().size() == 2; }));
         QSignalSpy windowCount(&ranked->room(), &ServerRoomClient::countdown);
-        ranked->room().startRace(2.0);
+        // Long enough for the on-the-grid checks below even on a busy machine (2 s was not).
+        ranked->room().startRace(5.0);
         QVERIFY(waitFor([&] { return !windowCount.isEmpty() && !botCount.isEmpty(); }));
         const ServerCountdown cd = botCount.first().first().value<ServerCountdown>();
 
@@ -102,7 +103,7 @@ private slots:
         QCOMPARE(w.getEngine().getPlayer().worldZ, 0.0);
 
         // The green comes from the server's clock, not from the engine.
-        QVERIFY(waitFor([&] { return ranked->phase() == RankedOnline::Phase::Racing; }, 6000));
+        QVERIFY(waitFor([&] { return ranked->phase() == RankedOnline::Phase::Racing; }, 12000));
         QVERIFY(!w.getEngine().getPlayer().startActive);
         QVERIFY(w.getEngine().getPlayer().raceGo);
 
@@ -130,6 +131,50 @@ private slots:
         for (const NPCCar& n : w.getEngine().getTraffic()) QVERIFY(!n.isRemotePlayer); // the room's cars are gone
     }
 
+    void bestLapsShowOnTheTracksBoard() {
+        GameWindow w;
+        w.skipOnboarding();
+        w.resize(1280, 720);
+        w.setShowMainMenu(true);
+        RankedOnline* ranked = w.rankedOnline();
+        ranked->setServer(m_srv.endpoint());
+        ranked->open();
+        QSignalSpy signedIn(&ranked->account(), &ServerAccount::signedInOk);
+        const QString name = QStringLiteral("lapper%1").arg(QDateTime::currentMSecsSinceEpoch() % 100000);
+        ranked->account().registerAccount(name, "password123");
+        QVERIFY(waitFor([&] { return !signedIn.isEmpty(); }));
+
+        QSignalSpy refused(&ranked->account(), &ServerAccount::bestLapRefused);
+        ranked->account().submitBestLap("classic", 0, 0, 10); // faster than any car: the server says no
+        QVERIFY(waitFor([&] { return !refused.isEmpty(); }));
+        QSignalSpy saved(&ranked->account(), &ServerAccount::bestLapSaved);
+        ranked->account().submitBestLap("classic", 0, 0, 95500);
+        QVERIFY(waitFor([&] { return !saved.isEmpty(); }));
+        QCOMPARE(saved.first().first().toLongLong(), 95500);
+        QCOMPARE(RankedOnline::lapText(95500), QStringLiteral("1:35.500"));
+
+        // LEADERBOARD, then one step from the ratings to the first track's laps.
+        QTest::qWait(200);
+        for (int i = 0; i < 16 && w.homeFocusLabel() != "LEADERBOARD"; ++i) key(w, Qt::Key_Down);
+        QCOMPARE(w.homeFocusLabel(), QStringLiteral("LEADERBOARD"));
+        key(w, Qt::Key_Return);
+        QTRY_COMPARE(ranked->screen(), RankedOnline::Screen::Board);
+        QTest::qWait(300);
+        QVERIFY(w.homeFocusLabel().startsWith("RATINGS"));
+        key(w, Qt::Key_Return);
+        QTRY_COMPARE(ranked->boardTrack(), 0);
+        QVERIFY(waitFor([&] { return !ranked->board().isEmpty(); }));
+        QCOMPARE(ranked->board().first().lapMs, 95500);
+        QTest::qWait(200);
+        QPixmap shot(1280, 720);
+        w.render(&shot);
+        const QString shots = qEnvironmentVariable("APEX_SHOT_DIR");
+        if (!shots.isEmpty()) {
+            QDir().mkpath(shots);
+            shot.save(shots + "/ranked_best_laps.png");
+        }
+    }
+
     void theLobbyAndBrowserScreensDraw() {
         GameWindow w;
         w.skipOnboarding();
@@ -154,6 +199,20 @@ private slots:
         QVERIFY(waitFor([&] { return ranked->room().inRoom(); }));
         ranked->showLobbyForTest();
         QTest::qWait(200);
+        // Chat both ways, typed into the lobby's field. A message arriving mid-word rebuilds the screen: typing goes on.
+        QSignalSpy heard(&other, &ServerRoomClient::chatReceived);
+        for (int i = 0; i < 12 && !w.homeFocusLabel().startsWith("CHAT"); ++i) key(w, Qt::Key_Down);
+        QVERIFY(w.homeFocusLabel().startsWith("CHAT"));
+        key(w, Qt::Key_Return);
+        type(w, "hel");
+        other.sendChat("welcome in");
+        QVERIFY(waitFor([&] { return !ranked->chatLines().isEmpty() && ranked->chatLines().last().contains("welcome in"); }));
+        QTest::qWait(100);
+        type(w, "lo");
+        key(w, Qt::Key_Return);
+        QVERIFY(waitFor([&] { return !heard.isEmpty() && heard.last().at(2).toString() == "hello"; }));
+        QVERIFY(waitFor([&] { return ranked->chatLines().last().contains("hello"); }));
+        QTest::qWait(100);
         QPixmap b(1280, 720);
         w.render(&b);
         const QString shots = qEnvironmentVariable("APEX_SHOT_DIR");
