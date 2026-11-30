@@ -106,7 +106,9 @@ void paintTrackCard(QPainter& p, const QRect& r, const TrackCardInfo& c, bool cu
 void GameWindow::addMenuTabBar(UiScreen& s, const QRect& area) {
     auto* tabs = s.add<UiSegmented>(QString(), QStringList{"01  •  RACE SETUP", "02  •  GARAGE", "03  •  ONLINE MULTIPLAYER"},
                                     m_menuTab, [this](int i) {
-                                        if (i == m_menuTab) return;
+                                        if (i == m_menuTab) {
+                                            return;
+                                        }
                                         m_menuDeferred = [this, i] { showMenuTab(i); };
                                     });
     tabs->rect = area;
@@ -139,7 +141,9 @@ std::unique_ptr<UiScreen> GameWindow::buildRaceSetupScreen(const QRect& area) {
     const int curCar = m_engine.getPlayer().selectedCar;
     int carPos = 0;
     for (int i = 0; i < kCarCount; ++i) {
-        if (kCarDisplayOrder[i] == curCar) carPos = i;
+        if (kCarDisplayOrder[i] == curCar) {
+            carPos = i;
+        }
     }
     auto* car = s->add<UiSegmented>("CAR", QStringList(), carPos);
     car->rect = QRect(contentX, 230, contentW, 36);
@@ -153,7 +157,9 @@ std::unique_ptr<UiScreen> GameWindow::buildRaceSetupScreen(const QRect& area) {
     auto area_ptr = std::make_shared<QRect>(trackArea);
     auto hi = std::make_shared<int>(0);
     for (int i = 0; i < 4; ++i) {
-        if (trackCards()[i].theme == m_engine.getCurrentTheme()) *hi = i;
+        if (trackCards()[i].theme == m_engine.getCurrentTheme()) {
+            *hi = i;
+        }
     }
     auto pickTrack = [this](int i) {
         selectTrack(trackCards()[i].theme);
@@ -234,12 +240,16 @@ void GameWindow::showMenuTab(int tab) {
 }
 
 std::unique_ptr<UiScreen> GameWindow::buildMenuScreen(const QRect& area) {
-    if (m_menuTab == 1 && m_tuningOpen) return buildTuningScreen(area);
+    if (m_menuTab == 1 && m_tuningOpen) {
+        return buildTuningScreen(area);
+    }
     return m_menuTab == 1 ? buildGarageScreen(area) : buildRaceSetupScreen(area);
 }
 
 void GameWindow::setMenuScreen(std::unique_ptr<UiScreen> s, int focus) {
-    if (focus >= 0) s->setFocus(focus);
+    if (focus >= 0) {
+        s->setFocus(focus);
+    }
     m_menuUi = UiStack();
     m_menuUi.sound = [this](UiSound x) {
         switch (x) {
@@ -253,7 +263,9 @@ void GameWindow::setMenuScreen(std::unique_ptr<UiScreen> s, int focus) {
 }
 
 void GameWindow::flushMenuDeferred() {
-    if (!m_menuDeferred) return;
+    if (!m_menuDeferred) {
+        return;
+    }
     auto job = std::move(m_menuDeferred);
     m_menuDeferred = nullptr;
     job();
@@ -267,10 +279,18 @@ bool GameWindow::menuUiShown() const {
 QString GameWindow::menuFocusLabel() const {
     const UiScreen* t = m_menuUi.top();
     const UiWidget* f = t ? t->focused() : nullptr;
-    if (const auto* b = dynamic_cast<const UiButton*>(f)) return b->label;
-    if (const auto* g = dynamic_cast<const UiToggle*>(f)) return g->label;
-    if (const auto* s = dynamic_cast<const UiSlider*>(f)) return s->label;
-    if (const auto* c = dynamic_cast<const UiCustom*>(f)) return c->label;
+    if (const auto* b = dynamic_cast<const UiButton*>(f)) {
+        return b->label;
+    }
+    if (const auto* g = dynamic_cast<const UiToggle*>(f)) {
+        return g->label;
+    }
+    if (const auto* s = dynamic_cast<const UiSlider*>(f)) {
+        return s->label;
+    }
+    if (const auto* c = dynamic_cast<const UiCustom*>(f)) {
+        return c->label;
+    }
     if (const auto* seg = dynamic_cast<const UiSegmented*>(f)) {
         return seg->label.isEmpty() ? seg->options.value(seg->index) : seg->label;
     }
@@ -278,9 +298,15 @@ QString GameWindow::menuFocusLabel() const {
 }
 
 void GameWindow::syncRaceSetup(UiScreen* top) {
-    if (!top || top->title != "RACE SETUP") return;
-    if (auto* diff = dynamic_cast<UiSegmented*>(top->widget(kDiff))) diff->setIndex(int(m_engine.getDifficulty()));
-    if (auto* tod = dynamic_cast<UiSegmented*>(top->widget(kTod))) tod->setIndex(int(m_engine.getTimeOfDay()));
+    if (!top || top->title != "RACE SETUP") {
+        return;
+    }
+    if (auto* diff = dynamic_cast<UiSegmented*>(top->widget(kDiff))) {
+        diff->setIndex(int(m_engine.getDifficulty()));
+    }
+    if (auto* tod = dynamic_cast<UiSegmented*>(top->widget(kTod))) {
+        tod->setIndex(int(m_engine.getTimeOfDay()));
+    }
     if (auto* car = dynamic_cast<UiSegmented*>(top->widget(kCar))) {
         const PlayerProfile& prof = m_engine.getProfile();
         const int curCar = m_engine.getPlayer().selectedCar;
@@ -288,10 +314,15 @@ void GameWindow::syncRaceSetup(UiScreen* top) {
         for (int i = 0; i < kCarCount; ++i) {
             const int c = kCarDisplayOrder[i];
             QString state;
-            if (c == curCar) state = QStringLiteral("EQUIPPED");
-            else if (prof.ownsCar(c)) state = QStringLiteral("OWNED");
-            else if (prof.wins < kCars[c].unlockWins) state = QStringLiteral("LOCKED  %1 WINS").arg(kCars[c].unlockWins);
-            else state = QStringLiteral("LOCKED  %1 COINS").arg(kCars[c].price);
+            if (c == curCar) {
+                state = QStringLiteral("EQUIPPED");
+            } else if (prof.ownsCar(c)) {
+                state = QStringLiteral("OWNED");
+            } else if (prof.wins < kCars[c].unlockWins) {
+                state = QStringLiteral("LOCKED  %1 WINS").arg(kCars[c].unlockWins);
+            } else {
+                state = QStringLiteral("LOCKED  %1 COINS").arg(kCars[c].price);
+            }
             labels << QString::fromLatin1(kCars[c].name) + QStringLiteral("  •  ") + state;
         }
         car->options = labels;
@@ -305,7 +336,9 @@ void GameWindow::renderMenuUi(QPainter& p) {
         setMenuScreen(buildMenuScreen(QRect(0, 0, width(), height())), f);
     }
     UiScreen* top = m_menuUi.top();
-    if (!top) return;
+    if (!top) {
+        return;
+    }
     syncRaceSetup(top);
     syncTuning(top);
     // A veil under the menu, so the attract-mode race does not show through the controls.

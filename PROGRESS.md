@@ -59,10 +59,8 @@ Real problems (not fixed):
 - **After a short steering tap the car keeps drifting a little.** At 100 km/h a 0.2 s tap moves it 0.07 lane-units at release and about 0.17 once it settles. Needs a feel decision.
 - **First-person view is cut to the chase view when the finish orbit starts.**
 - **Endurance ends at the finish line after about 75 to 100 s**, not at its 240 s clock, so the pit lane matters little until Endurance becomes clock-based.
-- **The Low graphics preset saves almost nothing.** Render scale draws the full frame and then shrinks it; the world and the overlay need splitting (R4b).
 - **Desktop races are not rated and multiplayer rewards do not apply to them:** the web client never sends a race id, and the desktop client does not use the new server features (reconnect, ready check, kick, room list, ratings) yet.
 - **First-race hints** on desktop now name the bound keys and the lessons follow rebinds (fixed 2026-11-30, not seen by eye). The web client does not read `keybindings.json`.
-- **Replays do not record** upgraded cars or qualifying and rolling starts (replay setup forces a standing start).
 - **`tst_title_flow` must not run at the same time as other tests** (they share the profile database).
 - The optional golden screenshot compare (`APEX_GOLDEN_DIR`) reports small differences; the baselines in `docs/baseline/` were refreshed after the last visual changes, and the default screenshot test passes.
 
@@ -74,11 +72,8 @@ Unverified (built and tested, but not seen or measured on real use):
 ## What is left
 
 Doable here, not started or partial:
-- Liveries, garage turntable and purchases/upgrades saved and validated on the server (D13).
-- Replay viewer screen and a timed qualifying lap UI (D7, D12).
 - Desktop-client side of the new multiplayer features (M4 to M8); room tod and host weather (D9).
-- Rest of game feel: overtake chime, drift effects, ticker animation (G7); HUD priority order (G8).
-- World drawn at internal resolution (R4b); multi-threaded road drawing (R7, experiment only; the road is 3.1 ms of a 13.3 ms frame, merge rule in `plan.md`).
+- Multi-threaded road drawing (R7, experiment only; the road is 3.1 ms of a 13.3 ms frame, merge rule in `plan.md`).
 - Account screen moves to the UI kit, together with the online tab (owner chose to keep the old overlay for now).
 
 Needs the owner, hardware or a push:
@@ -125,6 +120,12 @@ HUD restyle (nitro meter and upcoming-corner cue, `src/render/HudRenderer.cpp` o
 Corner cue direction (owner's report): it pointed the wrong way, because the HUD read a positive curve as left while the road renderer draws it to the right. Fixed in `HudRenderer.cpp`; checked by eye on one sharp bend each way (`../hud-shots/turn_positive_curve.png`, `turn_negative_curve.png`). No tests run.
 
 Crash sound by impact (AU4) and colour-blind road guides (G15): the whole build, tests included, compiles with no warnings; guides looked at with the colour-blind setting on (`../hud-shots/guides_colour_blind.png`). No tests run, and the crash sound was not listened to.
+
+Lit scenery at night (D9, `SceneryRenderer.cpp`): builds with no warnings; two night views looked at (`../hud-shots/night_scenery_0.png`, `_1.png`). No tests run; frame time not measured.
+
+README media (J2): `tools/make_media.sh` ran; the GIF is 4.5 MB and its frames and stills were looked at. No tests run, including `tst_screenshots`, which uses the changed capture tool.
+
+Q3 braces: 29 .cpp files, checked mechanically to differ only in braces and whitespace; the whole build compiles. No tests run. Render scale (R4b) was already in place; its stale notes were corrected.
 
 **Nobody has checked yet**
 - Nitro by hand: the Alt key on your desktop (some window managers take Alt), the roar and chimes, the blue exhaust glow, the HUD meter, how the boost feels against the numbers in `data/feel.json` "nitro".

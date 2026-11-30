@@ -24,14 +24,18 @@ void GameWindow::updateCaptions(qreal rawDt) {
     // The same slip value the audio mixer feeds the tyre squeal (see the frame loop).
     in.slip = qAbs(p.steerAngle) * qBound(0.0, (p.speed - 60.0) / 120.0, 1.0) * (p.isBraking ? 1.0 : 0.6);
     for (const NPCCar& n : m_engine.getTraffic()) {
-        if (n.isOncoming) continue;
+        if (n.isOncoming) {
+            continue;
+        }
         in.rivals.append({n.x - p.x, n.worldZ - p.worldZ});
     }
     m_captions.update(rawDt, in);
 }
 
 void GameWindow::renderCaptions(QPainter& p) {
-    if (!m_captionsOn || m_captions.visible().isEmpty()) return;
+    if (!m_captionsOn || m_captions.visible().isEmpty()) {
+        return;
+    }
     const qreal s = qBound(0.75, m_hudScale, 1.5);
     QFont f = p.font();
     f.setBold(true);

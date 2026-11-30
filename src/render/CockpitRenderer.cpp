@@ -41,7 +41,9 @@ void RasterRenderer::renderSidewaysPOV(QPainter& p, const GameEngine& engine, in
     int bgOffset = (int)(m_cameraHeading * 420.0 + (lookLeft ? -w * 0.55 : w * 0.55)) % bgW;
     p.drawImage(QRect(-bgOffset, 0, bgW, h * 0.65), bg);
     p.drawImage(QRect(-bgOffset + bgW, 0, bgW, h * 0.65), bg);
-    if (bgOffset > 0) p.drawImage(QRect(-bgOffset - bgW, 0, bgW, h * 0.65), bg);
+    if (bgOffset > 0) {
+        p.drawImage(QRect(-bgOffset - bgW, 0, bgW, h * 0.65), bg);
+    }
 
     // 2. Ground and asphalt scrolling sideways.
     int dir = lookLeft ? -1 : 1;
@@ -130,8 +132,12 @@ void RasterRenderer::renderSidewaysPOV(QPainter& p, const GameEngine& engine, in
     // 3. Adjacent NPC Cars Passing / Cruising Alongside
     for (const NPCCar& npc : traffic) {
         qreal relZ = npc.worldZ - player.worldZ;
-        if (relZ < -totalTrackLen / 2) relZ += totalTrackLen;
-        if (relZ > totalTrackLen / 2) relZ -= totalTrackLen;
+        if (relZ < -totalTrackLen / 2) {
+            relZ += totalTrackLen;
+        }
+        if (relZ > totalTrackLen / 2) {
+            relZ -= totalTrackLen;
+        }
 
         qreal lateralDist = npc.x - player.x;
         bool inTargetLane = lookLeft ? (lateralDist < -0.15) : (lateralDist > 0.15);
@@ -294,7 +300,9 @@ void RasterRenderer::renderDynamicGlassReflections(QPainter& p, const GameEngine
     p.setPen(Qt::NoPen);
     p.drawPolygon(glassZone);
 
-    if (!m_hud.glassEffects) return;
+    if (!m_hud.glassEffects) {
+        return;
+    }
 
     // 3. Glass layers (K1). The windshield opening in base 1280 x 720 units, the same outline the glass effects use.
     const qreal gsx = w / 1280.0, gsy = h / 720.0;
@@ -350,15 +358,21 @@ void RasterRenderer::renderDynamicGlassReflections(QPainter& p, const GameEngine
     }
     const qreal travelled = qMax(0.0, player.worldZ - m_dirtPrevZ);
     m_dirtPrevZ = player.worldZ;
-    if (player.wipersActive && player.wiperDirection > 0 && m_prevWiperDir < 0) m_dirt = 0.0; // a wiper pass: clean
+    if (player.wipersActive && player.wiperDirection > 0 && m_prevWiperDir < 0) {
+        m_dirt = 0.0; // a wiper pass: clean
+    }
     m_prevWiperDir = player.wiperDirection;
     m_dirt = qMin(dirtCap, m_dirt + travelled / 60000.0 * 0.5);
-    if (rainy) m_dirt *= std::exp(-m_frameDt * 0.6); // rain washes the glass down
+    if (rainy) {
+        m_dirt *= std::exp(-m_frameDt * 0.6); // rain washes the glass down
+    }
     m_dirt = qBound(0.0, m_dirt, 0.6);
 
     // Reflection strength: strong at night (the cabin light is on), faint by day, weaker in rain and fog.
     qreal reflectionOpacity = night ? 1.0 : 0.5;
-    if (rainy || foggy) reflectionOpacity *= 0.5;
+    if (rainy || foggy) {
+        reflectionOpacity *= 0.5;
+    }
 
     p.save();
     p.setClipPath(glass);
@@ -487,7 +501,9 @@ void RasterRenderer::renderNightHeadlights(QPainter& p, const GameEngine& engine
 // squeezed or stretched). The strip wraps at the image edge by drawing a second piece. startX is a source column in any range.
 static void drawSkyStrip(QPainter& p, const QImage& bg, qreal dx, qreal dy, qreal dw, qreal dh, qreal startX, qreal scale) {
     const qreal bgW = bg.width();
-    if (bgW <= 0.0 || scale <= 0.0 || dw <= 0.0) return;
+    if (bgW <= 0.0 || scale <= 0.0 || dw <= 0.0) {
+        return;
+    }
     const qreal q = startX / bgW;
     qreal sx = (q - qFloor(q)) * bgW;
     qreal x = 0.0;
@@ -835,7 +851,9 @@ void RasterRenderer::renderSideMirrors(QPainter& p, const GameEngine& engine, in
 
 const QImage& RasterRenderer::dashboardFor(TimeOfDay tod) const {
     const QImage& base = RasterAssets::instance().getDashboard();
-    if (tod == TIME_DAY) return base;
+    if (tod == TIME_DAY) {
+        return base;
+    }
     QImage& cache = (tod == TIME_NIGHT) ? m_dashNight : m_dashSunset;
     if (cache.size() != base.size()) {
         cache = base.convertToFormat(QImage::Format_ARGB32_Premultiplied);
@@ -1047,12 +1065,13 @@ void RasterRenderer::renderDashboardInstruments(QPainter& p, const GameEngine& e
     p.restore();
 
     QString gearStr;
-    if (player.gear == -1)
+    if (player.gear == -1) {
         gearStr = "R";
-    else if (player.gear == 0)
+    } else if (player.gear == 0) {
         gearStr = "N";
-    else
+    } else {
         gearStr = QString("D%1").arg(player.gear);
+    }
 
     p.setFont(numFont);
     p.setPen(isNight ? QColor(255, 160, 40) : QColor(0, 240, 255));
@@ -1165,7 +1184,9 @@ void RasterRenderer::renderSteeringWheel(QPainter& p, const GameEngine& engine, 
             p.setBrush(QColor(40, 43, 52)); // padded knuckle band
             p.drawRoundedRect(QRectF(-30, -20, 60, 14), 7, 7);
             p.setBrush(QColor(20, 22, 27)); // four fingers wrapped over the rim
-            for (int f = 0; f < 4; ++f) p.drawRoundedRect(QRectF(-30 + f * 15.5, 10, 13, 26), 6, 6);
+            for (int f = 0; f < 4; ++f) {
+                p.drawRoundedRect(QRectF(-30 + f * 15.5, 10, 13, 26), 6, 6);
+            }
             p.setBrush(QColor(34, 37, 45)); // thumb resting on the inside of the rim
             p.drawRoundedRect(QRectF(side > 0 ? -44 : 30, -6, 16, 28), 7, 7);
             p.setPen(QPen(QColor(88, 94, 108, 150), 1.6)); // stitching highlight
@@ -1279,9 +1300,13 @@ void RasterRenderer::renderWindshieldEffects(QPainter& p, const GameEngine& engi
     // Crash sparks, glass shards and smoke across the windshield.
     const QVector<CrashSpark>& sparks = engine.getSparks();
     for (const CrashSpark& spk : sparks) {
-        if (spk.life <= 0) continue;
+        if (spk.life <= 0) {
+            continue;
+        }
         qreal relZ = spk.worldZ - player.worldZ;
-        if (relZ < -150 || relZ > 1350) continue; // Close-range collision impact particles
+        if (relZ < -150 || relZ > 1350) {
+            continue; // Close-range collision impact particles
+        }
 
         qreal progress = 1.0 - (spk.life / spk.maxLife);
         qreal screenX = (w * 0.5) + (spk.x - player.x) * (w * 0.65) + (spk.vx * progress * 600.0);

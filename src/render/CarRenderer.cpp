@@ -38,11 +38,15 @@ static QRect sideSpriteBounds(const QImage& img) {
     static QHash<qint64, QRect> cache;
     const qint64 key = img.cacheKey();
     const auto it = cache.constFind(key);
-    if (it != cache.constEnd()) return it.value();
+    if (it != cache.constEnd()) {
+        return it.value();
+    }
     int x0 = img.width(), y0 = img.height(), x1 = -1, y1 = -1;
     for (int y = 0; y < img.height(); ++y) {
         for (int x = 0; x < img.width(); ++x) {
-            if (qAlpha(img.pixel(x, y)) <= 16) continue;
+            if (qAlpha(img.pixel(x, y)) <= 16) {
+                continue;
+            }
             x0 = qMin(x0, x);
             y0 = qMin(y0, y);
             x1 = qMax(x1, x);
@@ -115,13 +119,23 @@ void RasterRenderer::renderSideWindowsAndAdjacentCars(QPainter& p, const GameEng
     const QVector<NPCCar>& traffic = engine.getRenderTraffic();
     const int totalTrackLen = engine.getTrack().trackLength();
     for (const NPCCar& npc : traffic) {
-        if (npc.isGhost) continue;
+        if (npc.isGhost) {
+            continue;
+        }
         qreal relZ = npc.worldZ - player.worldZ;
-        if (relZ < -totalTrackLen / 2) relZ += totalTrackLen;
-        if (relZ > totalTrackLen / 2) relZ -= totalTrackLen;
-        if (relZ < -650.0 || relZ > 1550.0) continue;
+        if (relZ < -totalTrackLen / 2) {
+            relZ += totalTrackLen;
+        }
+        if (relZ > totalTrackLen / 2) {
+            relZ -= totalTrackLen;
+        }
+        if (relZ < -650.0 || relZ > 1550.0) {
+            continue;
+        }
         const qreal lat = npc.x - player.x;
-        if (qAbs(lat) < 0.30 || qAbs(lat) > 1.6) continue; // same lane, or too far out to see
+        if (qAbs(lat) < 0.30 || qAbs(lat) > 1.6) {
+            continue; // same lane, or too far out to see
+        }
 
         const bool truck = npc.type == VEHICLE_TRUCK_SEMI;
         const qreal halfLen = truck ? 1100.0 : 520.0;
@@ -129,7 +143,9 @@ void RasterRenderer::renderSideWindowsAndAdjacentCars(QPainter& p, const GameEng
         const qreal D = qAbs(lat) * roadWidth; // sideways distance to the car, base units
         const qreal thetaNose = qRadiansToDegrees(std::atan2(D, relZ + halfLen));
         const qreal thetaTail = qRadiansToDegrees(std::atan2(D, relZ - halfLen));
-        if (thetaNose > 96.0) continue;
+        if (thetaNose > 96.0) {
+            continue;
+        }
 
         const bool left = lat < 0;
         const qreal xNose = windowX(thetaNose);
@@ -146,7 +162,9 @@ void RasterRenderer::renderSideWindowsAndAdjacentCars(QPainter& p, const GameEng
     std::sort(sideCars.begin(), sideCars.end(), [](const SideCar& a, const SideCar& b) { return a.dist > b.dist; });
     for (const SideCar& sc : sideCars) {
         const QImage& sprite = RasterAssets::instance().getVehicleSide(sc.npc->type, !sc.left);
-        if (sprite.isNull()) continue;
+        if (sprite.isNull()) {
+            continue;
+        }
         p.save();
         p.setClipPath(sc.left ? leftPath : rightPath);
         p.drawImage(sc.target, sprite, QRectF(sideSpriteBounds(sprite)));
@@ -161,16 +179,28 @@ void RasterRenderer::renderBlindSpotWarnings(QPainter& p, const GameEngine& engi
     const int totalTrackLen = engine.getTrack().trackLength();
     bool left = false, right = false;
     for (const NPCCar& npc : engine.getRenderTraffic()) {
-        if (npc.isGhost) continue;
+        if (npc.isGhost) {
+            continue;
+        }
         qreal relZ = npc.worldZ - player.worldZ;
-        if (relZ < -totalTrackLen / 2) relZ += totalTrackLen;
-        if (relZ > totalTrackLen / 2) relZ -= totalTrackLen;
-        if (relZ < -900.0 || relZ > 260.0) continue;
+        if (relZ < -totalTrackLen / 2) {
+            relZ += totalTrackLen;
+        }
+        if (relZ > totalTrackLen / 2) {
+            relZ -= totalTrackLen;
+        }
+        if (relZ < -900.0 || relZ > 260.0) {
+            continue;
+        }
         const qreal lat = npc.x - player.x;
-        if (qAbs(lat) < 0.2 || qAbs(lat) > 1.1) continue;
+        if (qAbs(lat) < 0.2 || qAbs(lat) > 1.1) {
+            continue;
+        }
         (lat < 0 ? left : right) = true;
     }
-    if (!left && !right) return;
+    if (!left && !right) {
+        return;
+    }
     const qreal pulse = m_hud.reducedMotion ? 1.0 : 0.65 + 0.35 * std::sin(m_rainAnimTime * 9.0);
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
@@ -192,20 +222,28 @@ void RasterRenderer::renderBlindSpotWarnings(QPainter& p, const GameEngine& engi
         p.setFont(QFont("Arial", 9, QFont::Black));
         p.drawText(QRectF(c.x() - 8, c.y() - 4, 16, 16), Qt::AlignCenter, "!");
     };
-    if (left) warn(true);
-    if (right) warn(false);
+    if (left) {
+        warn(true);
+    }
+    if (right) {
+        warn(false);
+    }
     p.restore();
 }
 
 // The projected road surface at `depth` units ahead of the race-flow camera: the centre line x, the surface y and the road
 // width on screen, from the segments renderRoad just projected. False when the depth is beyond what was drawn.
 bool RasterRenderer::roadAtDepth(const PlayerCar& player, qreal segLen, qreal depth, qreal& screenX, qreal& screenY, qreal& screenW) const {
-    if (m_forwardSegments.isEmpty() || segLen <= 0.0) return false;
+    if (m_forwardSegments.isEmpty() || segLen <= 0.0) {
+        return false;
+    }
     const qreal camZ = player.worldZ + m_rig.zOffset;
     const qreal sub = camZ - std::floor(camZ / segLen) * segLen;
     const qreal segPos = (sub + depth) / segLen;
     const int idx = static_cast<int>(std::floor(segPos));
-    if (idx < 0 || idx >= m_forwardSegments.size() - 1) return false;
+    if (idx < 0 || idx >= m_forwardSegments.size() - 1) {
+        return false;
+    }
     const qreal f = qBound(0.0, segPos - idx, 1.0);
     const RoadSegment& s = m_forwardSegments[idx];
     screenX = s.p1.screenX + (s.p2.screenX - s.p1.screenX) * f;
@@ -288,11 +326,15 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
     // Nitro: a blue exhaust glow behind the car while it burns.
     if (player.nitroActive && !m_hud.reducedMotion) {
         const qreal gs = rigged ? rigScale : 1.0;
-        for (int side = -1; side <= 1; side += 2) drawGlow(p, QPointF(carCenterX + side * W * 0.22 * gs, carBottomY - 26.0 * gs), QColor(70, 160, 255), qRound(52 * gs), 0.9);
+        for (int side = -1; side <= 1; side += 2) {
+            drawGlow(p, QPointF(carCenterX + side * W * 0.22 * gs, carBottomY - 26.0 * gs), QColor(70, 160, 255), qRound(52 * gs), 0.9);
+        }
     }
 
     p.translate(carCenterX, carBottomY);
-    if (rigged) p.scale(rigScale, rigScale);
+    if (rigged) {
+        p.scale(rigScale, rigScale);
+    }
 
     // Deep multi-layer ground contact AO shadow stays anchored on the road surface (+bumpUpwardPx below car)
     {
@@ -406,7 +448,9 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
             // 6 Aerodynamic Red Strakes
             p.setPen(QPen(QColor(215, 38, 48), 2.0));
             for (int s = -3; s <= 3; ++s) {
-                if (s == 0) continue;
+                if (s == 0) {
+                    continue;
+                }
                 p.drawLine(QPointF(s * 22.0, -36), QPointF(s * 20.0, -10));
             }
 
@@ -498,7 +542,9 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
             // 4 Vertical aerodynamic Venturi strakes
             p.setPen(QPen(QColor(185, 165, 120, 175), 2.0));
             for (int fin = -2; fin <= 2; ++fin) {
-                if (fin == 0) continue;
+                if (fin == 0) {
+                    continue;
+                }
                 qreal fx = fin * 30.0;
                 p.drawLine(QPointF(fx, -34), QPointF(fx, -11));
             }
@@ -1172,7 +1218,9 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
 // the car goes. A fixed function of the animation clock and the index, so it needs no random numbers.
 void RasterRenderer::renderRainSpray(QPainter& p, const GameEngine& engine, int w, int h) const {
     const PlayerCar& player = engine.getRenderPlayer();
-    if (engine.weather() != WEATHER_RAIN || player.speed < 50.0) return;
+    if (engine.weather() != WEATHER_RAIN || player.speed < 50.0) {
+        return;
+    }
     const int puffs = qBound(6, int(player.speed / 12.0), 22);
     p.save();
     p.setPen(Qt::NoPen);

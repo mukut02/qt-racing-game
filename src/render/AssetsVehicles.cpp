@@ -175,7 +175,9 @@ QImage RasterAssets::createVehicleSprite(VehicleType type, bool rearView, bool b
             qreal v = (py - carY) / (qreal)qMax(1, carHeight); // [0..1] top to bottom
             for (int px = xMin; px <= xMax; ++px) {
                 int alpha = qAlpha(scan[px]);
-                if (alpha < 8) continue;
+                if (alpha < 8) {
+                    continue;
+                }
 
                 qreal u = (px - cx) / (qreal)qMax(1.0, carWidth * 0.5); // [-1..1] left to right
                 // Reconstruct 3D multi-volume automotive surface normal N = (nx, ny, nz)
@@ -800,7 +802,9 @@ QImage RasterAssets::createSideVehicleSprite(VehicleType type, bool facingLeft) 
                 qreal v = (py - roofY) / (qreal)qMax(1, (H - 42) - roofY);
                 for (int px = 16; px < W - 16; ++px) {
                     int alpha = qAlpha(scan[px]);
-                    if (alpha < 8) continue;
+                    if (alpha < 8) {
+                        continue;
+                    }
                     qreal u = (px - W * 0.5) / (W * 0.45);
                     // Include 3D wheel-arch flare curvature at front & rear axles (u ~ +/- 0.55)
                     qreal archFlare = 0.32 * (qExp(-qPow((u + 0.52) / 0.18, 2.0)) - qExp(-qPow((u - 0.52) / 0.18, 2.0)));

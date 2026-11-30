@@ -71,14 +71,18 @@ struct Store {
                 }
             }
             const QJsonArray lv = o["liveries"].toArray();
-            if (lv.size() != kLiveriesPerCar) qFatal("GameData: cars.json liveries must list %d entries", kLiveriesPerCar);
+            if (lv.size() != kLiveriesPerCar) {
+                qFatal("GameData: cars.json liveries must list %d entries", kLiveriesPerCar);
+            }
             for (int i = 0; i < kLiveriesPerCar; ++i) {
                 const QJsonObject l = lv[i].toObject();
                 c.liveries[i].name = keep(l["name"].toString());
                 c.liveries[i].price = l["price"].toInt();
                 c.liveries[i].unlockWins = l["unlockWins"].toInt();
                 c.liveries[i].recolour = !l["body"].isNull() && i > 0;
-                if (c.liveries[i].recolour) c.liveries[i].bodyRgb = rgb(l["body"].toString());
+                if (c.liveries[i].recolour) {
+                    c.liveries[i].bodyRgb = rgb(l["body"].toString());
+                }
             }
             c.unlockWins = o["unlockWins"].toInt(0);
             const QJsonObject tg = o["target"].toObject();
@@ -201,7 +205,9 @@ struct Store {
             k.tickerRows = j["tickerRows"].toInt(k.tickerRows);
             k.tickerSeconds = j["tickerSeconds"].toDouble(k.tickerSeconds);
             const QJsonArray chime = j["overtakeChimeHz"].toArray();
-            for (int i = 0; i < 3 && i < chime.size(); ++i) k.overtakeChimeHz[i] = chime[i].toDouble(k.overtakeChimeHz[i]);
+            for (int i = 0; i < 3 && i < chime.size(); ++i) {
+                k.overtakeChimeHz[i] = chime[i].toDouble(k.overtakeChimeHz[i]);
+            }
             k.overtakeNoteSeconds = j["overtakeNoteSeconds"].toDouble(k.overtakeNoteSeconds);
             k.overtakePulseSeconds = j["overtakePulseSeconds"].toDouble(k.overtakePulseSeconds);
             k.driftSquealMinSlipDeg = j["driftSquealMinSlipDeg"].toDouble(k.driftSquealMinSlipDeg);
@@ -226,7 +232,9 @@ struct Store {
             n.slipPenalty = nj["slipPenalty"].toDouble(n.slipPenalty);
             n.bleedKmhPerS = nj["bleedKmhPerS"].toDouble(n.bleedKmhPerS);
             const QJsonArray rs = nj["rivalStrength"].toArray();
-            for (int i = 0; i < 3 && i < rs.size(); ++i) n.rivalStrength[i] = rs[i].toDouble(n.rivalStrength[i]);
+            for (int i = 0; i < 3 && i < rs.size(); ++i) {
+                n.rivalStrength[i] = rs[i].toDouble(n.rivalStrength[i]);
+            }
             n.rivalBurstSeconds = nj["rivalBurstSeconds"].toDouble(n.rivalBurstSeconds);
             n.rivalFillSeconds = nj["rivalFillSeconds"].toDouble(n.rivalFillSeconds);
         }
@@ -287,8 +295,12 @@ struct Store {
             const char* partKeys[kUpgradePartCount] = {"tyres", "brakes", "aero", "engine"};
             for (int part = 0; part < kUpgradePartCount; ++part) {
                 const QJsonArray prices = up[partKeys[part]].toArray();
-                if (prices.size() != kUpgradeLevels) qFatal("GameData: economy.json upgradePrices.%s must list %d prices", partKeys[part], kUpgradeLevels);
-                for (int lv = 0; lv < kUpgradeLevels; ++lv) economy.upgradePrices[part][lv] = prices[lv].toInt();
+                if (prices.size() != kUpgradeLevels) {
+                    qFatal("GameData: economy.json upgradePrices.%s must list %d prices", partKeys[part], kUpgradeLevels);
+                }
+                for (int lv = 0; lv < kUpgradeLevels; ++lv) {
+                    economy.upgradePrices[part][lv] = prices[lv].toInt();
+                }
             }
         }
         const QJsonObject mm = e["modeMultipliers"].toObject();
@@ -311,13 +323,17 @@ const Store& store() {
 const CarTable kCars;
 
 int upgradePrice(int part, int level) {
-    if (part < 0 || part >= kUpgradePartCount || level < 1 || level > kUpgradeLevels) return 0;
+    if (part < 0 || part >= kUpgradePartCount || level < 1 || level > kUpgradeLevels) {
+        return 0;
+    }
     return economy().upgradePrices[part][level - 1];
 }
 
 quint64 factoryLiveryMask() {
     quint64 m = 0;
-    for (int car = 0; car < kCarCount; ++car) m |= quint64(1) << (car * kLiveriesPerCar);
+    for (int car = 0; car < kCarCount; ++car) {
+        m |= quint64(1) << (car * kLiveriesPerCar);
+    }
     return m;
 }
 

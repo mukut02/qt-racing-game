@@ -8,6 +8,14 @@ An arcade racing game for the desktop and the browser. Pick a supercar, line up 
 - **Play on the desktop:** build it below; press Enter twice to be on the grid.
 - **Everything the game can do:** [docs/features.md](docs/features.md).
 
+![Ten seconds from the cockpit, with a nitro burst](docs/media/drive.gif)
+
+| Chase camera | Night |
+|---|---|
+| ![Chase camera at sunset](docs/media/chase.png) | ![Lit scenery at night](docs/media/night.png) |
+
+These pictures come from the game itself: after a build, `tools/make_media.sh` (needs `ffmpeg`) makes them again.
+
 ## Basic controls
 
 | Action | Keys |

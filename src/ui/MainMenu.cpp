@@ -485,7 +485,9 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
                     QString rId = hosts[hi].roomId;
                     QString dispChip = hosts[hi].isWanRelay ? QString("%1 [ONLINE]").arg(rId) : rId;
                     int cw = qMax(76, dispChip.length() * 7 + 18);
-                    if (chipX + cw > discBox.right() - 6) break;
+                    if (chipX + cw > discBox.right() - 6) {
+                        break;
+                    }
                     QRect chipRect(chipX, discBox.y() + 4, cw, 24);
                     bool isSelectedRoom = (m_joinRoomId.compare(rId, Qt::CaseInsensitive) == 0);
                     p.setBrush(isSelectedRoom ? QColor(40, 230, 115, 55) : QColor(24, 36, 52));

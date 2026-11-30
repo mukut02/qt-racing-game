@@ -644,7 +644,9 @@ void RasterAssets::generateSteeringWheel() {
 
         // Recessed 5-LED shift-light array on top carbon rim
         for (int i = -2; i <= 2; ++i) {
-            if (i == 0) continue; // Leave 12-o'clock center for gold stripe
+            if (i == 0) {
+                continue; // Leave 12-o'clock center for gold stripe
+            }
             qreal ang = qDegreesToRadians(90.0 - i * 7.5);
             qreal lr = (outerR + innerR) * 0.5;
             QPointF lp(center.x() + lr * qCos(ang), center.y() - lr * qSin(ang));

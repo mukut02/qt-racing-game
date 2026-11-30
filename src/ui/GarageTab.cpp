@@ -133,7 +133,9 @@ std::unique_ptr<UiScreen> GameWindow::buildGarageScreen(const QRect& area) {
         [this](int k, const QString&) {
             int pos = 0;
             for (int i = 0; i < kCarCount; ++i) {
-                if (kCarDisplayOrder[i] == m_previewCarIdx) pos = i;
+                if (kCarDisplayOrder[i] == m_previewCarIdx) {
+                    pos = i;
+                }
             }
             if (k == Qt::Key_Left || k == Qt::Key_A) {
                 m_previewCarIdx = kCarDisplayOrder[qMax(0, pos - 1)];
@@ -469,7 +471,9 @@ void GameWindow::paintGaragePreview(QPainter& p, const QRect& R) {
         const int baseW = qRound(bw * qBound(0.05, baseFrac, 1.0));
         const int totW = qRound(bw * qBound(0.05, totalFrac, 1.0));
         p.fillRect(QRect(bx, by + 19, qMin(baseW, totW), 9), col);
-        if (totW > baseW) p.fillRect(QRect(bx + baseW, by + 19, totW - baseW, 9), QColor(45, 245, 135));
+        if (totW > baseW) {
+            p.fillRect(QRect(bx + baseW, by + 19, totW - baseW, 9), QColor(45, 245, 135));
+        }
     };
     const int barY = R.y() + 26;
     drawDynoBar(barY, "TOP SPEED", QString("%1 KM/H (+%2)").arg((int)combSpeed).arg((int)eSpec.topSpeedBonus),

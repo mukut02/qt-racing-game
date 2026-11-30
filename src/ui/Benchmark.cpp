@@ -25,12 +25,16 @@ void GameWindow::benchmarkTick(double frameSeconds) {
     FrameProfiler& prof = FrameProfiler::instance();
     driveAttractMode(); // the same autopilot as the title screen
     m_benchElapsed += frameSeconds;
-    if (m_benchElapsed < m_benchSeconds) return;
+    if (m_benchElapsed < m_benchSeconds) {
+        return;
+    }
 
     m_benchActive = false;
     const std::vector<double>& frames = prof.recorded();
     double sum = 0;
-    for (double f : frames) sum += f;
+    for (double f : frames) {
+        sum += f;
+    }
     const double avg = frames.empty() ? 0.0 : sum / double(frames.size());
 
     QFile out(m_benchPath);
