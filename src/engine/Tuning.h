@@ -65,6 +65,13 @@ constexpr int kStartLights = 5;
 constexpr double kStartHoldMinS = 0.2; // random hold after the last light, drawn from the engine RNG
 constexpr double kStartHoldMaxS = 1.0;
 
+// --- Steering (plan K8): the nose turns first, then the car goes where it points. Mirrored in web/js/physics.js. ---
+constexpr double kMaxYawRad = 0.14;         // heading away from the road direction at full lock
+constexpr double kYawTurnInPerS = 16.0;     // how quickly the nose follows the wheel
+constexpr double kYawStraightenPerS = 32.0; // how quickly it straightens when the wheel comes back
+constexpr double kRollingKmh = 45.0;        // below this the sideways movement fades to nothing with the speed
+constexpr double kGripSlipDamping = 4.5;    // how quickly a slide dies once the handbrake is released
+
 // --- Effects ---
 constexpr double kGravityParticles = 420.0; // downward acceleration of sparks and debris, world units per second squared
 

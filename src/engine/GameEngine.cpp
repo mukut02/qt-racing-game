@@ -238,6 +238,7 @@ void GameEngine::resetPlayer() {
     m_player.speed = 0;
     m_player.steerAngle = 0;
     m_player.steerTarget = 0;
+    m_player.heading = 0;
     m_player.steerKey = 0;
     m_player.gear = 1;
     m_player.rpm = 900;
@@ -649,6 +650,8 @@ void GameEngine::updateRenderState(qreal alpha) {
         m_renderPlayer.x = lerp(m_prevPlayer.x, m_player.x);
         m_renderPlayer.speed = lerp(m_prevPlayer.speed, m_player.speed);
         m_renderPlayer.steerAngle = lerp(m_prevPlayer.steerAngle, m_player.steerAngle);
+        m_renderPlayer.heading = lerp(m_prevPlayer.heading, m_player.heading);
+        m_renderPlayer.slipAngle = lerp(m_prevPlayer.slipAngle, m_player.slipAngle);
         m_renderPlayer.pitchG = lerp(m_prevPlayer.pitchG, m_player.pitchG);
         m_renderPlayer.rollG = lerp(m_prevPlayer.rollG, m_player.rollG);
         m_renderPlayer.verticalOffset = lerp(m_prevPlayer.verticalOffset, m_player.verticalOffset);
@@ -825,12 +828,12 @@ void GameEngine::setWebPage(int page) {
 void GameEngine::applySteering(qreal dt) {
     // 1. Steering dynamics (easier, highly responsive, smooth, and natural)
     // Keys ramp: slow build-up through the centre (3.5/s while |steerKey| < 0.35, for fine control), then 7/s to full lock.
-    // Reversing and releasing both take 12/s. The analog axis (gamepad, wheel) is added on top and is not ramped.
+    // Reversing takes 12/s and releasing 24/s, so a tap leaves little carry. The analog axis (gamepad, wheel) is added on top and is not ramped.
     // Mirrored in web/js/physics.js.
     const qreal keyDir = (m_input.has(InputFrame::SteerRight) ? 1.0 : 0.0) - (m_input.has(InputFrame::SteerLeft) ? 1.0 : 0.0);
     const qreal keyRate = (keyDir != 0.0) ? ((m_player.steerKey * keyDir < 0.0) ? 12.0
                                                 : (qAbs(m_player.steerKey) < 0.35 ? 3.5 : 7.0))
-                                          : 12.0;
+                                          : 24.0;
     const qreal keyStep = keyRate * dt;
     m_player.steerKey = (qAbs(keyDir - m_player.steerKey) <= keyStep) ? keyDir : m_player.steerKey + (keyDir > m_player.steerKey ? keyStep : -keyStep);
     m_player.steerTarget = qBound(-1.0, m_player.steerKey + m_input.steer / 127.0, 1.0);
@@ -840,13 +843,23 @@ void GameEngine::applySteering(qreal dt) {
     qreal steerInterpolationSpeed = (m_player.steerTarget == 0) ? 22.0 : (20.0 * steerSpeedFactor);
     m_player.steerAngle += (m_player.steerTarget - m_player.steerAngle) * steerInterpolationSpeed * dt;
 
-    // Lateral response: a soft curve gives finer control near centre (0.40 + 0.60 * |steer|), and the gain rises with
-    // speed but is capped at 2.25 lane-units per second, so the car stays calm at high speed. steerAngle itself stays
-    // raw (drift, ADAS and wheel drawing use it). Mirrored in web/js/physics.js.
-    const qreal veff = qMax(45.0, m_player.speed);
-    const qreal lateralGain = qMin(2.7 * veff / (veff + 40.0), 2.25);
-    const qreal shaped = m_player.steerAngle * (0.40 + 0.60 * qAbs(m_player.steerAngle));
-    qreal lateralSpeed = shaped * m_player.gripMultiplier * weatherGrip() * lateralGain * dt;
+    // The car turns before it moves (plan K8): the steering input (the ramped keys or the analog axis) sets the heading the
+    // nose swings toward, and the sideways movement comes from that heading. It does not go through the smoothed
+    // steerAngle as well: two delays in a row would keep the car moving after a tap. A soft curve (0.40 + 0.60 * |steer|)
+    // gives finer control near centre. The gain rises with speed but is capped at 2.25 lane-units per second, so the car
+    // stays calm at high speed, and it fades to nothing as the car stops: a standing car cannot move sideways.
+    // steerAngle (drift and wheel drawing) is unchanged.
+    // Mirrored in web/js/physics.js.
+    const qreal shaped = m_player.steerTarget * (0.40 + 0.60 * qAbs(m_player.steerTarget));
+    const qreal yawTarget = shaped * tuning::kMaxYawRad;
+    const bool straightening = qAbs(yawTarget) < qAbs(m_player.heading) || yawTarget * m_player.heading < 0.0;
+    const qreal yawRate = straightening ? tuning::kYawStraightenPerS : tuning::kYawTurnInPerS;
+    m_player.heading += (yawTarget - m_player.heading) * qMin(1.0, yawRate * dt);
+
+    const qreal veff = qMax(tuning::kRollingKmh, qAbs(m_player.speed));
+    const qreal rolling = qMin(1.0, qAbs(m_player.speed) / tuning::kRollingKmh);
+    const qreal lateralGain = qMin(2.7 * veff / (veff + 40.0), 2.25) * rolling;
+    qreal lateralSpeed = m_player.heading / tuning::kMaxYawRad * m_player.gripMultiplier * weatherGrip() * lateralGain * dt;
     if (m_player.airborne) {
         lateralSpeed *= 0.35; // almost no steering with the wheels in the air (mirrored in web/js/physics.js)
     }
@@ -1449,11 +1462,11 @@ void GameEngine::updateDrift(qreal dt) {
     }
     const bool hand = p.isHandbraking && p.speed > 40.0;
     const qreal speedNorm = p.speed / 150.0;
-    // Handbrake: strong forcing and little recovery. Normal driving: gentle forcing, quick recovery.
-    // Normal driving forces the slip angle only gently: even full lock at 300 km/h settles at about 0.11 rad, under the
-    // drift threshold, so steering alone never scores a drift. (Mirrored in web/js/physics.js.)
-    qreal forcing = p.steerAngle * speedNorm * (hand ? 3.0 : 0.12);
-    qreal damping = hand ? 0.8 : 2.2;
+    // Handbrake: strong forcing and little recovery. Normal driving has gripping tyres: no side-slip builds up, so a
+    // steering tap leaves nothing pushing the car afterwards, and a slide left over from a drift dies away quickly.
+    // (Mirrored in web/js/physics.js.)
+    qreal forcing = hand ? p.steerAngle * speedNorm * 3.0 : 0.0;
+    qreal damping = hand ? 0.8 : tuning::kGripSlipDamping;
     if (p.steerAngle * p.slipAngle < 0) {
         damping *= 2.5; // counter-steer: the car straightens up fast
     }
@@ -2500,6 +2513,7 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
                 m_player.pitchG = -0.85;
                 m_player.rollG = (lateralOffset >= 0 ? 0.95 : -0.95);
                 m_player.steerAngle += (lateralOffset >= 0 ? 0.45 : -0.45);
+                m_player.heading += (lateralOffset >= 0 ? 0.45 : -0.45) * tuning::kMaxYawRad; // the hit knocks the nose round
                 m_player.lateralRecoil = (lateralOffset >= 0 ? 0.35 : -0.35);
 
                 // NPC knocked backwards and deflected towards shoulder
@@ -2519,6 +2533,7 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
                 m_player.pitchG = -0.65;
                 m_player.rollG = (lateralOffset >= 0 ? 0.60 : -0.60);
                 m_player.steerAngle += (lateralOffset >= 0 ? 0.35 : -0.35);
+                m_player.heading += (lateralOffset >= 0 ? 0.35 : -0.35) * tuning::kMaxYawRad; // the hit knocks the nose round
                 m_player.lateralRecoil = (lateralOffset >= 0 ? 0.25 : -0.25) / mass;
 
                 // NPC shoved by impact momentum (speeds were set by the contact response above)
@@ -2535,6 +2550,7 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
                 m_player.impactCameraShake = feel().sideswipeShake;
                 m_player.rollG = (lateralOffset >= 0 ? 0.35 : -0.35);
                 m_player.steerAngle += (lateralOffset >= 0 ? 0.22 : -0.22);
+                m_player.heading += (lateralOffset >= 0 ? 0.22 : -0.22) * tuning::kMaxYawRad; // the hit knocks the nose round
                 m_player.lateralRecoil = (lateralOffset >= 0 ? 0.18 : -0.18);
 
                 // NPC fishtails from lateral glance
@@ -2627,7 +2643,7 @@ private:
 quint64 GameEngine::stateHash() const {
     StateHasher h;
     const PlayerCar& p = m_player;
-    for (qreal v : {p.worldZ, p.x, p.speed, p.steerAngle, p.steerTarget, p.steerKey, p.rpm, p.boostBar, p.pitchG, p.rollG, p.roadBanking,
+    for (qreal v : {p.worldZ, p.x, p.speed, p.steerAngle, p.steerTarget, p.steerKey, p.heading, p.rpm, p.boostBar, p.pitchG, p.rollG, p.roadBanking,
                     p.vibration, p.verticalOffset, p.verticalVelocity, p.airHeight, p.airVy, p.airTime, p.landingShake, p.comboTimer, p.distanceTraveled, p.raceTime, p.finishTime}) {
         h.add(v);
     }
