@@ -176,6 +176,11 @@ struct FeelData {
         qreal kerbShakePx = 2, kerbShakeSeconds = 0.2, kerbCooldownSeconds = 0.4, kerbMinKmh = 60;
         qreal bannerMinSeconds = 0.6, bannerMaxSeconds = 4.0, tickerSeconds = 2.0;
         int tickerRows = 3;
+        // Overtake chime and pulse, drift sound, smoke and meter, ticker animation (plan G7).
+        qreal overtakeChimeHz[3] = {660, 830, 1040};
+        qreal overtakeNoteSeconds = 0.07, overtakePulseSeconds = 0.9;
+        qreal driftSquealMinSlipDeg = 8, driftSquealFullSlipDeg = 35, driftSmokeMaxAlpha = 0.5, driftMeterFadeSeconds = 1.2;
+        qreal tickerInSeconds = 0.18, tickerOutSeconds = 0.4, tickerSlidePx = 36;
     } juice;
 };
 const FeelData& feel();

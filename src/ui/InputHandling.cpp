@@ -807,7 +807,7 @@ void GameWindow::mousePressEvent(QMouseEvent* event) {
     QRect screenRect(sx, sy, sw, sh);
 
     // Top HUD Camera View Switch Button
-    QRect camSwitchBtn(292, 6, 148, 22);
+    QRect camSwitchBtn(276, 30, 180, 16); // the camera pill in the top bar's last row (RasterRenderer::renderHUD)
     if (camSwitchBtn.contains(pos)) {
         m_engine.toggleCameraView();
         update();

@@ -331,6 +331,10 @@ std::unique_ptr<UiScreen> GameWindow::buildGameplayScreen() {
         QSettings().setValue("gameplay/assist", v);
         m_engine.setAdasEnabled(v);
     });
+    s->add<UiToggle>("WINDSHIELD SPEED HOLOGRAM (COVERS THE ROAD)", m_windshieldHud, [this](bool v) {
+        m_windshieldHud = v;
+        QSettings().setValue("gameplay/windshieldHud", v);
+    });
     s->add<UiButton>("BACK", [this] { m_ui.popLater(); });
     return s;
 }
