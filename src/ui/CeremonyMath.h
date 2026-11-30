@@ -78,6 +78,11 @@ inline qreal splitCrossTime(qreal z0, qreal z1, qreal t0, qreal splitZ) {
     return t0 + qBound(0.0, (splitZ - z0) / (z1 - z0), 1.0) * FixedStepper::kSimDt;
 }
 
+// Dip to black over the cut from the cockpit to the orbit camera: 0 outside half a window either side of cutAt, 1 on it.
+inline qreal cutDip(qreal t, qreal cutAt, qreal half = 0.3) {
+    return qMax(0.0, 1.0 - qAbs(t - cutAt) / half);
+}
+
 } // namespace ceremony
 
 #endif // CEREMONYMATH_H

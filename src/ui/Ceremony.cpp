@@ -180,10 +180,21 @@ void GameWindow::checkSplitCrossing(qreal z0, qreal z1, qreal t0) {
 }
 
 void GameWindow::renderCeremonyOverlays(QPainter& p) {
-    if (m_showTitle || m_showMainMenu || m_resultsOpen) {
+    if (m_showTitle || m_showMainMenu) {
         return;
     }
     const FeelData::Ceremony& c = feel().ceremony;
+    // From the cockpit, the finish orbit is a change of camera: a short dip to black hides the cut (plan G6). Drawn under
+    // the results screen. The same switches that allow the orbit allow the dip.
+    if (m_ceremonyOn && !m_reducedMotion && !m_viewer.active() && !m_engine.getPlayer().thirdPersonView && m_sinceFinish >= 0.0) {
+        const qreal dip = ceremony::cutDip(m_sinceFinish, c.finishSlowHoldSeconds + c.finishSlowEaseSeconds);
+        if (dip > 0.0) {
+            p.fillRect(rect(), QColor(0, 0, 0, qRound(255 * dip)));
+        }
+    }
+    if (m_resultsOpen) {
+        return;
+    }
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
     const int w = width(), h = height();
