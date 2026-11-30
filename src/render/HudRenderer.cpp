@@ -799,7 +799,8 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         const qreal aheadCurve = aheadSeg.curve;
         if (qAbs(aheadCurve) > 0.6) {
             const bool sharp = qAbs(aheadCurve) > 1.8;
-            drawTurnCue(p, cueRect, aheadCurve > 0, sharp, sharp ? badColor() : warnColor(), player.raceTime, m_hud.reducedMotion);
+            // A positive curve bends the road to the right on screen (RoadRenderer adds it to the road's x).
+            drawTurnCue(p, cueRect, aheadCurve < 0, sharp, sharp ? badColor() : warnColor(), player.raceTime, m_hud.reducedMotion);
         } else if (player.crestWarning) {
             const QColor cue(255, 195, 45);
             hudPanel(p, cueRect, cue, QColor(48, 38, 14, 230));
