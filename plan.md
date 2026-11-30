@@ -696,7 +696,7 @@ docs/
 ### D9 Weather and time of day
 **Depends on:** E8, R2  **Size:** M
 - [x] *(`Weather` in the engine: rain scales steering and braking by 0.8, turns the wipers on, draws streaks and glass beads that clear faster with the wipers on, and puffs of spray behind the player in the chase view. Rivals get no spray. A WEATHER button on the Home menu cycles it and saves the choice. Wipers now start off and come on with rain. Rain no longer appears automatically on the Neon or night tracks. Tests in `tst_weather`.)* Rain lowers grip (about 0.8×) and adds spray particles behind cars, droplets on the cockpit glass and active wipers (the wiper code exists).
-- [ ] *(Fog is done: the road draws 36 segments instead of 80, with denser fog and a veil at the horizon. The night headlight cones already existed; lit scenery is not done.)* Fog shortens draw distance and increases fog density. Night needs headlight cones and lit scenery.
+- [x] *(Fog: the road draws 36 segments instead of 80, with denser fog and a veil at the horizon. Night: headlight cones, and since 2026-11-30 streetlights cast a beam and a pool of light, billboards and hoardings glow, signs stay bright and other scenery is dimmed; looked at on screen.)* Fog shortens draw distance and increases fog density. Night needs headlight cones and lit scenery.
 - [ ] Use the multiplayer room `tod` field. Let the host choose weather too.
 - *(Data model only: `RaceSetup` in `src/engine/RaceSetup.h` carries mode, start style, time of day and weather, and `GameEngine::applyRaceSetup()` applies it; tested in `tst_qualifying`. The room message and the host's choice belong to the net and server workers.)*
 - [ ] Cache the sky and backdrop per theme and time of day (**R2**).

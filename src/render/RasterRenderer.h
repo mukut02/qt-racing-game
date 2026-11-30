@@ -112,6 +112,12 @@ private:
     // tinted, never the see-through glass.
     const QImage& dashboardFor(TimeOfDay tod) const;
     mutable QImage m_dashNight, m_dashSunset;
+    // Lit scenery at night (plan D9). Lamps, signs and gantries make their own light; everything else is dimmed once and
+    // cached. The glow goes behind a sign and in front of a streetlight, both in the sprite's own coordinates.
+    const QImage& sceneryFor(SceneryType type, TimeOfDay tod) const;
+    mutable QHash<int, QImage> m_sceneryNight;
+    void drawSignHalo(QPainter& p, SceneryType type, int w, int h) const;
+    void drawLampLight(QPainter& p, int w, int h) const;
     // Cached soft glow sprites, drawn additively: a light that blooms without building a gradient every frame.
     const QImage& glowSprite(const QColor& c, int radius) const;
     void drawGlow(QPainter& p, const QPointF& centre, const QColor& c, int radius, qreal strength, bool additive = true) const;

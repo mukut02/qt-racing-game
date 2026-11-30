@@ -29,6 +29,7 @@ struct RenderableSprite {
     int racerId = 0;
     bool isRemotePlayer = false;
     qreal hopLift = 0;        // px the car is lifted over a crest (the sprite only; its contact shadow stays on the road)
+    SceneryType scenery = SCENERY_PALM_TREE; // what a non-car sprite is (night lighting)
 };
 
 // Render-only crest hop for rival cars. A rival at speed v gets the take-off test that GameEngine::updateAirborne applies to
@@ -56,6 +57,65 @@ static qreal rivalCrestHopPx(const Track& track, qreal worldZ, qreal speedKmh) {
     return 0.0;
 }
 
+static bool isLitSign(SceneryType t) {
+    return t == SCENERY_BILLBOARD_1 || t == SCENERY_BILLBOARD_2 || t == SCENERY_HOARDING_NEON || t == SCENERY_HIGHWAY_GANTRY;
+}
+
+const QImage& RasterRenderer::sceneryFor(SceneryType type, TimeOfDay tod) const {
+    const QImage& day = RasterAssets::instance().getScenery(type);
+    if (tod != TIME_NIGHT || isLitSign(type)) return day;
+    auto it = m_sceneryNight.find(type);
+    if (it != m_sceneryNight.end()) return it.value();
+    QImage dim = day.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+    QPainter g(&dim);
+    g.setCompositionMode(QPainter::CompositionMode_SourceAtop); // only the object's own pixels, never the see-through ones
+    g.fillRect(dim.rect(), QColor(6, 10, 28, 135));
+    g.end();
+    return m_sceneryNight.insert(type, dim).value();
+}
+
+void RasterRenderer::drawSignHalo(QPainter& p, SceneryType type, int w, int h) const {
+    if (type == SCENERY_HIGHWAY_GANTRY || w < 8) return; // the gantry spans the road: a halo that wide would be a fog bank
+    const QColor c = type == SCENERY_HOARDING_NEON ? QColor(255, 70, 200) : QColor(110, 180, 255);
+    const qreal r = w * 0.72;
+    p.save();
+    p.setCompositionMode(QPainter::CompositionMode_Plus);
+    p.translate(0, h * 0.34);
+    p.scale(1.0, qMin(1.0, h * 0.5 / r)); // an ellipse around the sign face
+    QRadialGradient g(0, 0, r);
+    g.setColorAt(0.0, QColor(c.red(), c.green(), c.blue(), 120));
+    g.setColorAt(0.6, QColor(c.red(), c.green(), c.blue(), 40));
+    g.setColorAt(1.0, QColor(c.red(), c.green(), c.blue(), 0));
+    p.setPen(Qt::NoPen);
+    p.setBrush(g);
+    p.drawEllipse(QPointF(0, 0), r, r);
+    p.restore();
+}
+
+void RasterRenderer::drawLampLight(QPainter& p, int w, int h) const {
+    if (h < 14) return;
+    const QPointF lamp(-w / 2.0 + w * 0.83, h * 0.16); // where the streetlight sprite draws its luminaire
+    const qreal poolRx = w * 0.95, poolRy = qMax(2.0, h * 0.045);
+    p.save();
+    p.setCompositionMode(QPainter::CompositionMode_Plus);
+    p.setPen(Qt::NoPen);
+    QLinearGradient beam(lamp, QPointF(lamp.x(), h));
+    beam.setColorAt(0.0, QColor(255, 215, 140, 75));
+    beam.setColorAt(1.0, QColor(255, 200, 120, 8));
+    p.setBrush(beam);
+    p.drawPolygon(QPolygonF({lamp + QPointF(-w * 0.07, 0), lamp + QPointF(w * 0.07, 0), QPointF(lamp.x() + poolRx, h), QPointF(lamp.x() - poolRx, h)}));
+    p.translate(lamp.x(), h);
+    p.scale(1.0, poolRy / poolRx);
+    QRadialGradient pool(0, 0, poolRx);
+    pool.setColorAt(0.0, QColor(255, 210, 135, 110));
+    pool.setColorAt(1.0, QColor(255, 190, 100, 0));
+    p.setBrush(pool);
+    p.drawEllipse(QPointF(0, 0), poolRx, poolRx);
+    p.restore();
+    // Radius in steps of 4 px keeps the glow cache small.
+    drawGlow(p, lamp, QColor(255, 220, 150), qBound(4, qRound(h * 0.14 / 4.0) * 4, 96), 0.95);
+}
+
 void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine, int w, int h, bool isMirror, qreal mirrorOffsetAngle) {
     APEX_PROFILE(Scenery);
     Q_UNUSED(mirrorOffsetAngle);
@@ -78,7 +138,7 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
         qreal projScale = s.p1.scale * (w / 2.0);
 
         auto addScenery = [&](SceneryType st, qreal lateralOffset) {
-            const QImage& sImg = RasterAssets::instance().getScenery(st);
+            const QImage& sImg = sceneryFor(st, engine.getTimeOfDay());
             qreal screenX = s.p1.screenX + (lateralOffset * s.p1.screenW);
             qreal screenY = s.p1.screenY;
 
@@ -124,6 +184,7 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
                 rs.screenY = screenY;
                 rs.scale = s.p1.scale;
                 rs.sprite = sImg;
+                rs.scenery = st;
                 rs.width = sw;
                 rs.height = sh;
                 rs.anchorYRatio = 1.0; // Foundation rests on ground
@@ -294,7 +355,10 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
         }
 
         QRect destRect(-s.width / 2, 0, s.width, s.height);
+        const bool nightScenery = !s.isCar && engine.getTimeOfDay() == TIME_NIGHT;
+        if (nightScenery && isLitSign(s.scenery)) drawSignHalo(p, s.scenery, s.width, s.height);
         p.drawImage(destRect, s.sprite);
+        if (nightScenery && s.scenery == SCENERY_STREETLIGHT) drawLampLight(p, s.width, s.height);
 
         // Real-Time 3D Phong Specular Sun/Moon Rim & Volumetric Canopy Highlight on Surroundings
         if (!s.isCar && s.width >= 32 && s.camZ < 1900.0) {
