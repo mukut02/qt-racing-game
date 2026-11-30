@@ -161,6 +161,7 @@ public:
     }
     void syncMenuScreenSize();
     std::unique_ptr<UiScreen> buildRaceSetupScreen(const QRect& area);
+    std::unique_ptr<UiScreen> buildChampionshipScreen(const QRect& area); // the season screen (plan D6)
     void addMenuTabBar(UiScreen& s, const QRect& area);
     std::unique_ptr<UiScreen> buildMenuScreen(const QRect& area); // the screen for m_menuTab (0 race setup, 1 garage)
     std::unique_ptr<UiScreen> buildGarageScreen(const QRect& area);

@@ -127,6 +127,8 @@ README media (J2): `tools/make_media.sh` ran; the GIF is 4.5 MB and its frames a
 
 Q3 braces: 29 .cpp files, checked mechanically to differ only in braces and whitespace; the whole build compiles. No tests run. Render scale (R4b) was already in place; its stale notes were corrected.
 
+Championship season screen (D6): builds with no warnings; looked at with two sample rounds (`../hud-shots/championship_season.png`). No tests run and no season was played through. `tools/make_media.sh` now uses its own profile database (the profile lives beside the executable, so redirecting the data folder alone was not enough).
+
 **Nobody has checked yet**
 - Nitro by hand: the Alt key on your desktop (some window managers take Alt), the roar and chimes, the blue exhaust glow, the HUD meter, how the boost feels against the numbers in `data/feel.json` "nitro".
 - Playing by hand: the overtake chime, the drift squeal, the drift smoke and score meter, the TV replay camera's cuts, the render-scale presets on a real screen, the new HUD in motion.

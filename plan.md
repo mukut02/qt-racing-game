@@ -666,7 +666,7 @@ docs/
 ### D6 Race modes
 **Depends on:** E7, G6  **Files:** new `src/engine/RaceRules.{h,cpp}`  **Size:** L
 - [x] *(`src/engine/RaceRules.{h,cpp}`: interface with onStart, onTick, onEvent, isFinished, scoreFor, resultsTable; the engine owns one and calls it at fixed points. 10 tests in `tst_race_rules`.)* Add a `RaceRules` interface: `onStart`, `onTick`, `onEvent`, `isFinished`, `scoreFor(driver)`, `resultsTable()`.
-- [ ] *(Classic, Time Trial (no rivals; ghost waits for D7) and Elimination (last place out every 20 s) were done earlier. Drift (90 s, no rivals, the score is the engine's drift points), Endurance (four extra rivals, 4-minute clock) and Championship (four rounds, points table, standings saved per player) are done and tested in `tst_race_modes`. Endurance tyres and fuel (**D8**) are done. Still open: the track picker and season screen (UI).)* Modes:
+- [ ] *(Classic, Time Trial (no rivals; ghost waits for D7) and Elimination (last place out every 20 s) were done earlier. Drift (90 s, no rivals, the score is the engine's drift points), Endurance (four extra rivals, 4-minute clock) and Championship (four rounds, points table, standings saved per player) are done and tested in `tst_race_modes`. Endurance tyres and fuel (**D8**) are done. Since 2026-11-30 Race Setup in Championship mode is a season screen: next circuit, standings, race and new season; after a round both Next and Retry go on to the next circuit. Seen in a picture with sample results; not played through. Still open: a track picker for the other modes beyond Race Setup's circuit cards.)* Modes:
   - **Classic** (today's mode).
   - **Time Trial** (no rivals, ghost from **D7**).
   - **Elimination** (last place out every N seconds).

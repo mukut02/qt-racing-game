@@ -100,6 +100,50 @@ void paintTrackCard(QPainter& p, const QRect& r, const TrackCardInfo& c, bool cu
     p.drawText(foot, Qt::AlignCenter, current ? "SELECTED CIRCUIT  •  ENTER TO RACE" : "SELECT CIRCUIT");
     p.restore();
 }
+
+// The season so far: one row per driver, most points first. The player's row is always shown, even from far down.
+void paintSeasonTable(QPainter& p, const QRect& r, const ChampionshipSeries& series) {
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setBrush(QColor(12, 17, 26, 232));
+    p.setPen(QPen(QColor(38, 50, 68), 1.0));
+    p.drawRoundedRect(r, 7, 7);
+    p.setFont(QFont("Arial", 11, QFont::Bold));
+    p.setPen(Qt::white);
+    p.drawText(r.adjusted(14, 8, -14, 0), Qt::AlignLeft | Qt::AlignTop,
+               series.complete() ? QStringLiteral("FINAL STANDINGS")
+                                 : QString("STANDINGS AFTER %1 OF %2 ROUNDS").arg(series.round()).arg(ChampionshipSeries::kRounds));
+    const QVector<ChampionshipEntry> table = series.table();
+    if (table.isEmpty()) {
+        p.setFont(QFont("Arial", 9));
+        p.setPen(QColor(150, 170, 195));
+        p.drawText(r.adjusted(14, 40, -14, -10), Qt::AlignCenter | Qt::TextWordWrap,
+                   "No points yet.\nFour rounds, one on each circuit: 25-18-15-12-10-8-6-4-2-1.");
+        p.restore();
+        return;
+    }
+    const int rowH = 22, top = r.top() + 38, rows = qMax(1, (r.bottom() - 8 - top) / rowH);
+    int me = 0;
+    for (int i = 0; i < table.size(); ++i) {
+        if (table[i].name == QLatin1String(ChampionshipSeries::kPlayerName)) {
+            me = i;
+        }
+    }
+    for (int row = 0; row < qMin(rows, int(table.size())); ++row) {
+        const int i = (row == rows - 1 && me >= rows) ? me : row; // keep the player in view
+        const bool mine = i == me;
+        const QRect line(r.left() + 10, top + row * rowH, r.width() - 20, rowH - 3);
+        if (mine) {
+            p.fillRect(line, QColor(0, 150, 200, 70));
+        }
+        p.setFont(QFont("Arial", 9, mine || i == 0 ? QFont::Bold : QFont::Normal));
+        p.setPen(i == 0 ? QColor(255, 206, 70) : (mine ? QColor(190, 245, 255) : QColor(205, 218, 235)));
+        p.drawText(line.adjusted(8, 0, 0, 0), Qt::AlignLeft | Qt::AlignVCenter, QString("%1.  %2").arg(i + 1).arg(table[i].name));
+        p.drawText(line.adjusted(0, 0, -8, 0), Qt::AlignRight | Qt::AlignVCenter,
+                   QString("%1 WIN%2     %3 PTS").arg(table[i].wins).arg(table[i].wins == 1 ? "" : "S").arg(table[i].points));
+    }
+    p.restore();
+}
 } // namespace
 
 // The tab bar shared by the menu screens. Switching tabs replaces the screen, so it is queued, not run in place.
@@ -223,6 +267,83 @@ std::unique_ptr<UiScreen> GameWindow::buildRaceSetupScreen(const QRect& area) {
     return s;
 }
 
+// Race Setup in Championship mode (plan D6): the season picks the circuit, so there is no circuit choice, only the next
+// round beside the standings.
+std::unique_ptr<UiScreen> GameWindow::buildChampionshipScreen(const QRect& area) {
+    const int w = area.width(), h = area.height();
+    auto s = std::make_unique<UiScreen>();
+    s->title = "CHAMPIONSHIP";
+    s->onBack = [this] { m_menuDeferred = [this] { openHome(); }; };
+    const int contentW = qMin(1160, w - 48);
+    const int contentX = (w - contentW) / 2;
+
+    // Between races the season's next circuit is already loaded, so the M shortcut starts the right round too.
+    const PlayerCar& p = m_engine.getPlayer();
+    if (!m_engine.championship().complete() && (p.raceFinished || p.raceTime <= 0.0) &&
+        m_engine.getCurrentTheme() != m_engine.championship().nextTrack()) {
+        selectTrack(m_engine.championship().nextTrack());
+    }
+
+    addMenuTabBar(*s, QRect((w - 878) / 2, 53, 878, 28));
+
+    auto* diff = s->add<UiSegmented>("DIFFICULTY",
+                                     QStringList{"ROOKIE  •  1.0x COINS", "PRO CIRCUIT  •  1.5x COINS", "WORLD CHAMPIONSHIP  •  2.5x COINS"},
+                                     int(m_engine.getDifficulty()),
+                                     [this](int i) { m_engine.setDifficulty(static_cast<GameDifficulty>(i)); });
+    diff->rect = QRect(contentX, 110, contentW, 36);
+
+    const int bodyY = 170, bodyH = qMax(240, qMin(340, h - bodyY - 110));
+    const int cardW = (contentW - kTrackGap) * 2 / 5;
+    auto* body = s->add<UiCustom>(
+        false,
+        [this, cardW](QPainter& p, const QRect& r, bool) {
+            const ChampionshipSeries& series = m_engine.championship();
+            const TrackTheme next = series.nextTrack(); // the last circuit once the season is over
+            for (int i = 0; i < 4; ++i) {
+                if (trackCards()[i].theme == next) {
+                    const int purse = qRound(500 * difficultyCoinMultiplier(static_cast<int>(m_engine.getDifficulty())));
+                    paintTrackCard(p, QRect(r.left(), r.top(), cardW, r.height()), trackCards()[i], !series.complete(), false, false,
+                                   purse, m_engine.getTimeOfDay());
+                }
+            }
+            paintSeasonTable(p, r.adjusted(cardW + kTrackGap, 0, 0, 0), series);
+        },
+        [](int, const QString&) { return false; }, [](const QPoint&) { return false; });
+    body->rect = QRect(contentX, bodyY, contentW, bodyH);
+
+    const bool done = m_engine.championship().complete();
+    const int actY = bodyY + bodyH + 16, actH = 40, mainW = 340, sideW = 260, backW = 160, gap = 14;
+    const int actX = (w - (mainW + sideW + backW + 2 * gap)) / 2;
+    auto* race = s->add<UiButton>(done ? QString("SEASON COMPLETE")
+                                       : QString("RACE ROUND %1 OF %2").arg(m_engine.championship().round() + 1).arg(ChampionshipSeries::kRounds),
+                                  [this] {
+                                      if (m_engine.championship().complete()) {
+                                          return;
+                                      }
+                                      selectTrack(m_engine.championship().nextTrack());
+                                      startTransitionToRace(false);
+                                  });
+    race->rect = QRect(actX, actY, mainW, actH);
+    // Resetting throws the season away, so it takes two presses.
+    auto armed = std::make_shared<bool>(done);
+    auto* fresh = s->add<UiButton>("NEW SEASON");
+    fresh->onActivate = [this, fresh, armed] {
+        if (!*armed) {
+            *armed = true;
+            fresh->label = "PRESS AGAIN TO RESET";
+            return;
+        }
+        m_engine.resetChampionship();
+        m_menuDeferred = [this] { showMenuTab(0); };
+    };
+    fresh->rect = QRect(actX + mainW + gap, actY, sideW, actH);
+    auto* back = s->add<UiButton>("BACK", [this] { m_menuDeferred = [this] { openHome(); }; });
+    back->rect = QRect(actX + mainW + sideW + 2 * gap, actY, backW, actH);
+
+    s->setFocus(done ? 4 : 3); // widget order: tabs, difficulty, panel, race, new season, back
+    return s;
+}
+
 void GameWindow::showMenuTab(int tab) {
     m_menuTab = tab;
     m_tuningOpen = false; // a tab always opens its own first screen; openTuning() sets the flag after this
@@ -243,7 +364,11 @@ std::unique_ptr<UiScreen> GameWindow::buildMenuScreen(const QRect& area) {
     if (m_menuTab == 1 && m_tuningOpen) {
         return buildTuningScreen(area);
     }
-    return m_menuTab == 1 ? buildGarageScreen(area) : buildRaceSetupScreen(area);
+    if (m_menuTab == 1) {
+        return buildGarageScreen(area);
+    }
+    const bool season = m_engine.raceMode() == RaceMode::Championship && !NetworkManager::instance().isConnected();
+    return season ? buildChampionshipScreen(area) : buildRaceSetupScreen(area);
 }
 
 void GameWindow::setMenuScreen(std::unique_ptr<UiScreen> s, int focus) {
