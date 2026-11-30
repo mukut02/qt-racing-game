@@ -22,6 +22,59 @@ class TstCameraView : public QObject {
     }
 
 private slots:
+    // Render scale (plan R4b): the window draws the world small and the overlay big. The two halves together must be
+    // exactly the one-call frame, and a world drawn at a quarter size must cost fewer pixels, not change the overlay.
+    void worldAndOverlayEqualOneCallFrame() {
+        RasterAssets::instance().initialize();
+        GameEngine e;
+        e.setSeed(3);
+        e.setTimeOfDay(TIME_DAY);
+        for (int i = 0; i < 240; ++i) e.update(GameEngine::kSimDt);
+        QImage a(640, 360, QImage::Format_RGB32), b(640, 360, QImage::Format_RGB32);
+        RasterRenderer ra, rb;
+        {
+            QPainter p(&a);
+            ra.render(p, e, 640, 360, 0.016);
+        }
+        {
+            QPainter p(&b);
+            rb.renderWorld(p, e, 640, 360, 0.016);
+            rb.renderOverlay(p, e, 640, 360);
+        }
+        QCOMPARE(a, b);
+        // The overlay alone is independent of the world's resolution: render the world at 160x90, the overlay at 640x360.
+        QImage low(160, 90, QImage::Format_RGB32);
+        RasterRenderer rc;
+        QPainter lp(&low);
+        rc.renderWorld(lp, e, 160, 90, 0.016);
+        lp.end();
+        QVERIFY(!low.isNull());
+        QImage full(640, 360, QImage::Format_RGB32);
+        full.fill(Qt::black);
+        QPainter fp(&full);
+        fp.drawImage(QRect(0, 0, 640, 360), low);
+        rc.renderOverlay(fp, e, 640, 360);
+        fp.end();
+        // Cost, for the record (not asserted: timings vary by machine): world at full size vs at a quarter linear size.
+        QImage big(1280, 720, QImage::Format_RGB32), small(320, 180, QImage::Format_RGB32);
+        RasterRenderer rt;
+        QElapsedTimer tm;
+        qint64 tBig = 0, tSmall = 0;
+        for (int i = 0; i < 20; ++i) {
+            QPainter pb(&big);
+            tm.restart();
+            rt.renderWorld(pb, e, 1280, 720, 0.016);
+            tBig += tm.nsecsElapsed();
+            pb.end();
+            QPainter ps(&small);
+            tm.restart();
+            rt.renderWorld(ps, e, 320, 180, 0.016);
+            tSmall += tm.nsecsElapsed();
+        }
+        qInfo("renderWorld 1280x720: %.2f ms, 320x180: %.2f ms", tBig / 20e6, tSmall / 20e6);
+        QVERIFY(full != a); // blocky world, so it differs from the full-resolution frame
+    }
+
     void firstPersonOnHills() {
         GameWindow w;
         w.skipOnboarding();

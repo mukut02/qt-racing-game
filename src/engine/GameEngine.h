@@ -314,6 +314,7 @@ public:
     bool tyresFuelEnabled() const { return m_tyresFuel; }
     void removeRivals();             // Time Trial: an empty road
     void eliminateLastRival();       // Elimination: the worst-placed rival is out
+    qreal playerDistanceZ() const; // road covered including wrapped laps (clock-ended races rank by it)
     void requestFinish() { m_forceFinish = true; } // the rules end the race for the player on the next step
 
     // Championship (plan D6): the saved season for the signed-in player. A round is scored when a championship race ends.
@@ -563,6 +564,7 @@ private:
     void finishRecording();
     Weather m_weather = WEATHER_CLEAR;
     bool m_forceFinish = false;
+    int m_playerLaps = 0; // times the player's worldZ has wrapped past the end of the road
     bool m_tyresFuel = false; // set by resetPlayer() from the race rules (plan D8)
 
     // Simulation randomness (traffic, AI, damage). Cosmetic effects use m_fxRng so visuals never

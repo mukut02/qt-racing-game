@@ -71,6 +71,10 @@ public:
 
     // Main render call
     void render(QPainter& painter, const GameEngine& engine, int screenWidth, int screenHeight, qreal dt = 0.016);
+    // render() = renderWorld() + renderOverlay(). The window draws the world into a smaller image for the render-scale
+    // presets (plan R4b) and the overlay at full size on top. Call renderWorld first each frame: it advances render state.
+    void renderWorld(QPainter& painter, const GameEngine& engine, int screenWidth, int screenHeight, qreal dt = 0.016);
+    void renderOverlay(QPainter& painter, const GameEngine& engine, int screenWidth, int screenHeight);
     void renderThirdPersonPlayerCar(QPainter& p, const GameEngine& engine, int w, int h);
     // The projected road surface at a distance ahead of the race-flow camera (plan G6). False when that depth is not drawn.
     bool roadAtDepth(const PlayerCar& player, qreal segLen, qreal depth, qreal& screenX, qreal& screenY, qreal& screenW) const;

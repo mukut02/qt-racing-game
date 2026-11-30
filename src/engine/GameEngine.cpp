@@ -246,6 +246,7 @@ void GameEngine::resetPlayer() {
     m_lastDailyBonus = 0;
     m_lastUnlocked.clear();
     m_forceFinish = false;
+    m_playerLaps = 0;
     m_player.lastRaceCoinsEarned = 0;
     // Endurance tyres and fuel (plan D8): the model runs only under the Endurance rules.
     m_tyresFuel = m_rules && m_rules->usesTyresAndFuel();
@@ -899,6 +900,7 @@ qreal GameEngine::integrateMotion(const RoadSegment& currentSeg, qreal accel, qr
     int totalTrackLength = m_track.trackLength();
     if (m_player.worldZ >= totalTrackLength) {
         m_player.worldZ -= totalTrackLength;
+        ++m_playerLaps;
     } else if (m_player.worldZ < 0) {
         // Reversing behind the start line used to wrap to the far end of the track, which counted as crossing the finish
         // line. The car now stops at the line. (Mirrored in web/js/physics.js.)
@@ -1595,7 +1597,7 @@ constexpr qreal kLaneCoords[4] = {-0.75, -0.25, 0.25, 0.75};
 
 // A network player's car is moved by packets; the engine only decides whether it has finished.
 void GameEngine::updateRemoteRival(NPCCar& npc) {
-    if (!npc.hasFinished && npc.worldZ >= m_player.finishLineZ) {
+    if (!npc.hasFinished && npc.worldZ >= m_player.finishLineZ && m_rules->endsAtFinishLine()) {
         npc.hasFinished = true;
         if (npc.finishTime <= 0) npc.finishTime = m_player.raceTime;
     }
@@ -1832,7 +1834,7 @@ void GameEngine::advanceRival(NPCCar& npc, qreal dt) {
     npc.worldZ += worldSpeed;
 
     // Check if this AI racer crossed the Finish Line
-    if (!npc.hasFinished && npc.worldZ >= m_player.finishLineZ) {
+    if (!npc.hasFinished && npc.worldZ >= m_player.finishLineZ && m_rules->endsAtFinishLine()) {
         npc.hasFinished = true;
         npc.finishTime = qMax(0.1, m_player.raceTime);
     }
@@ -1859,17 +1861,28 @@ void GameEngine::advanceRival(NPCCar& npc, qreal dt) {
 
 // Marks the player as finished when the line is crossed and projects finish times for rivals still racing.
 // Returns true on the tick the player finishes.
+qreal GameEngine::playerDistanceZ() const {
+    return m_playerLaps * static_cast<qreal>(m_track.trackLength()) + m_player.worldZ;
+}
+
 bool GameEngine::checkPlayerFinish() {
-    if (m_player.raceFinished || (m_player.worldZ < m_player.finishLineZ && !m_forceFinish)) return false;
+    const bool crossedLine = m_player.worldZ >= m_player.finishLineZ && m_rules->endsAtFinishLine();
+    if (m_player.raceFinished || (!crossedLine && !m_forceFinish)) return false;
     m_player.raceFinished = true;
     m_player.finishTime = qMax(0.1, m_player.raceTime) + m_player.penaltySeconds; // penalties count against the finish time
     // Ended by the rules before the line (Elimination, player last): everyone still on track finished ahead of the player.
     const bool endedByRules = m_forceFinish && m_player.worldZ < m_player.finishLineZ && m_rules->rivalsFinishAhead();
 
     // Compute projected finish times for any AI racers still behind the finish line
+    const qreal playerDistance = playerDistanceZ();
     for (int i = 0; i < m_traffic.size(); ++i) {
         NPCCar& npc = m_traffic[i];
-        if (!npc.hasFinished) {
+        if (!npc.hasFinished && !m_rules->endsAtFinishLine()) {
+            // Clock race: whoever covered more road is ahead. The gap in road units becomes a gap in seconds.
+            const qreal unitsPerSec = (qMax(165.0, npc.speed) / 3.6) * tuning::kWorldUnitsPerMps + tuning::kLowSpeedFlowBoost;
+            npc.finishTime = m_player.finishTime + (playerDistance - npc.worldZ) / unitsPerSec + i * 0.0001;
+            npc.hasFinished = true;
+        } else if (!npc.hasFinished) {
             qreal remZ = qMax(40.0, m_player.finishLineZ - npc.worldZ);
             qreal estSpd = qMax(165.0, npc.speed);
             qreal unitsPerSec = (estSpd / 3.6) * tuning::kWorldUnitsPerMps + tuning::kLowSpeedFlowBoost;
