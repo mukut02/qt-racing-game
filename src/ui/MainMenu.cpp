@@ -1,4 +1,5 @@
 #include "GameWindow.h"
+#include "GarageStats.h"
 #include <QPainter>
 #include <QPainterPath>
 #include <QMouseEvent>
@@ -294,25 +295,29 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
         int curCar = m_engine.getPlayer().selectedCar;
         int halfW = (paneW - 28) / 2;
         int mpCarBtnW = (halfW - 3 * 6) / 4;
-        for (int c = 0; c < 4; ++c) {
+        // The lobby shows four cars at a time, sliding with the equipped one (the same window as the Garage row).
+        const int firstCar = garage::carWindowFirst(curCar, 4);
+        for (int k = 0; k < 4; ++k) {
+            const int c = kCarDisplayOrder[firstCar + k];
             const CarSpec& cs = kCars[c];
             QColor col(cs.accentRgb);
             bool owned = prof.ownsCar(c);
-            m_mpCarButtons[c] = QRect(paneX + 8 + c * (mpCarBtnW + 6), currentY + 6, mpCarBtnW, 30);
+            m_mpCarButtons[k] = QRect(paneX + 8 + k * (mpCarBtnW + 6), currentY + 6, mpCarBtnW, 30);
             bool isSel = (curCar == c);
-            bool isHov = m_mpCarButtons[c].contains(m_mousePos);
+            bool isHov = m_mpCarButtons[k].contains(m_mousePos);
             p.setBrush(isSel ? QColor(20, 30, 46) : (isHov ? QColor(22, 30, 44) : QColor(15, 21, 32)));
             p.setPen(QPen(isSel ? col : (isHov ? col.darker(120) : QColor(42, 54, 72)), isSel ? 1.6 : 1.0));
-            p.drawRoundedRect(m_mpCarButtons[c], 4, 4);
+            p.drawRoundedRect(m_mpCarButtons[k], 4, 4);
 
             const QImage& vImg = RasterAssets::instance().getVehicle(cs.sprite, true, false, false, false);
-            QRect iconR(m_mpCarButtons[c].x() + 4, m_mpCarButtons[c].y() + 4, 26, 20);
+            QRect iconR(m_mpCarButtons[k].x() + 4, m_mpCarButtons[k].y() + 4, 26, 20);
             p.drawImage(iconR, vImg);
 
             p.setFont(QFont("Arial", 6, QFont::Bold));
             p.setPen(isSel ? col : (owned ? Qt::white : QColor(255, 205, 65)));
             QString label = owned ? QString::fromLatin1(cs.name) : QString("🔒 %1").arg(cs.name);
-            p.drawText(m_mpCarButtons[c].adjusted(32, 0, -3, 0), Qt::AlignVCenter | Qt::AlignLeft, label);
+            p.drawText(m_mpCarButtons[k].adjusted(32, 0, -3, 0), Qt::AlignVCenter | Qt::AlignLeft,
+                       p.fontMetrics().elidedText(label, Qt::ElideRight, m_mpCarButtons[k].width() - 35));
         }
 
         const char* mpTrackNames[4] = {"PACIFIC COAST", "ALPINE SUMMIT", "NEO CITY", "RED ROCK"};
@@ -567,7 +572,7 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
                     p.drawRoundedRect(sRect, 5, 5);
                     p.fillRect(QRect(sx, sy + 6, 3, slotH - 12), QColor(0, 230, 255));
 
-                    int myCarIdx = qBound(0, m_engine.getPlayer().selectedCar, 3);
+                    int myCarIdx = qBound(0, m_engine.getPlayer().selectedCar, kCarCount - 1);
                     const QImage& carImg = RasterAssets::instance().getVehicle(kCars[myCarIdx].sprite, true, false, false, false);
                     p.drawImage(QRect(sx + 8, sy + 8, 44, 34), carImg);
 
@@ -585,7 +590,7 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
                     p.drawRoundedRect(sRect, 5, 5);
                     p.fillRect(QRect(sx, sy + 6, 3, slotH - 12), QColor(255, 200, 50));
 
-                    int peerCarIdx = qBound(0, pr.carModel, 3);
+                    int peerCarIdx = qBound(0, pr.carModel, kCarCount - 1);
                     const QImage& carImg = RasterAssets::instance().getVehicle(kCars[peerCarIdx].sprite, true, false, false, false);
                     p.drawImage(QRect(sx + 8, sy + 8, 44, 34), carImg);
 

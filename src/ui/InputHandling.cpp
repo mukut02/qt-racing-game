@@ -1,4 +1,5 @@
 #include "GameWindow.h"
+#include "GarageStats.h"
 #include <QSettings>
 #include "FxRandom.h"
 #include <QPainter>
@@ -649,9 +650,10 @@ void GameWindow::mousePressEvent(QMouseEvent* event) {
             }
 
             // Multiplayer Lobby Supercar Selector (respects unlocked cars)
-            for (int c = 0; c < 4; ++c) {
-                if (m_mpCarButtons[c].contains(pos)) {
-                    handleCarSelectionOrPurchase(c);
+            const int firstCar = garage::carWindowFirst(m_engine.getPlayer().selectedCar, 4);
+            for (int k = 0; k < 4; ++k) {
+                if (m_mpCarButtons[k].contains(pos)) {
+                    handleCarSelectionOrPurchase(kCarDisplayOrder[firstCar + k]);
                     return;
                 }
             }

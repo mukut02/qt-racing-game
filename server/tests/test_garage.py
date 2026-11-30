@@ -2,12 +2,12 @@
 import apex_relay_server as srv
 import pytest
 
-CARS = 4
+CARS = 14
 PARTS = 4
 TYRES, BRAKES, AERO, ENGINE = range(4)
 
 
-def make_user(coins=50_000, cars=0b1111, wins=0):
+def make_user(coins=50_000, cars=0b1111, wins=0):  # the four original cars; the new ones are gated by wins
     assert srv.db_register_user("Racer1", "secret123")["ok"]
     conn = srv.get_db()
     conn.execute("UPDATE users SET coins = ?, owned_cars = ?, wins = ?", (coins, cars, wins))
@@ -22,6 +22,11 @@ def state():
 def save(**fields):
     token = srv.db_login_user("Racer1", "secret123")["token"]
     return srv.db_save_profile(dict(fields), token)
+
+
+def equipped(*first):
+    """A carLiveries list for all cars: the given choices for the first cars, factory paint (0) for the rest."""
+    return list(first) + [0] * (CARS - len(first))
 
 
 def levels(**by_index):
@@ -94,12 +99,12 @@ def test_unlock_and_upgrade_in_one_save_is_priced_together():
     assert s["coins"] == 10_000 - 4000 - prices()["tyres"][0]
 
 
-@pytest.mark.parametrize("bad", ["3", [0] * 15, [0] * 17, [4] * 16, [-1] * 16, [True] * 16, [1.5] * 16, None, {"a": 1}])
+@pytest.mark.parametrize("bad", ["3", [0] * 55, [0] * 57, [4] * 56, [-1] * 56, [True] * 56, [1.5] * 56, None, {"a": 1}])
 def test_malformed_upgrade_lists_change_nothing(bad):
     make_user(coins=20_000)
     save(carUpgrades=bad, coins=20_000)
     s = state()
-    assert s["carUpgrades"] == [0] * 16
+    assert s["carUpgrades"] == [0] * (CARS * PARTS)
     assert s["coins"] == 20_000
 
 
@@ -107,7 +112,7 @@ def test_paid_livery_costs_its_price_and_can_be_equipped():
     make_user(coins=10_000)
     price = srv.car_defs()[0]["liveries"][1]["price"]
     mask = state()["ownedLiveries"] | (1 << 1)           # car 0, livery 1
-    save(ownedLiveries=mask, carLiveries=[1, 0, 0, 0], coins=10_000)
+    save(ownedLiveries=mask, carLiveries=equipped(1), coins=10_000)
     s = state()
     assert s["ownedLiveries"] & (1 << 1)
     assert s["carLiveries"][0] == 1
@@ -116,8 +121,8 @@ def test_paid_livery_costs_its_price_and_can_be_equipped():
 
 def test_cannot_equip_a_livery_that_is_not_owned():
     make_user()
-    save(carLiveries=[2, 3, 1, 1], coins=50_000)
-    assert state()["carLiveries"] == [0, 0, 0, 0]
+    save(carLiveries=equipped(2, 3, 1, 1), coins=50_000)
+    assert state()["carLiveries"] == equipped()
 
 
 def test_win_gated_livery_needs_the_wins_and_costs_nothing():
@@ -125,13 +130,13 @@ def test_win_gated_livery_needs_the_wins_and_costs_nothing():
     gated = srv.car_defs()[0]["liveries"][3]
     assert gated["unlockWins"] > 0 and gated["price"] == 0
     mask = state()["ownedLiveries"] | (1 << 3)
-    save(ownedLiveries=mask, carLiveries=[3, 0, 0, 0], coins=50_000)
+    save(ownedLiveries=mask, carLiveries=equipped(3), coins=50_000)
     assert not state()["ownedLiveries"] & (1 << 3)        # not enough wins: refused
     conn = srv.get_db()
     conn.execute("UPDATE users SET wins = ?", (gated["unlockWins"],))
     conn.commit()
     conn.close()
-    save(ownedLiveries=mask, carLiveries=[3, 0, 0, 0], coins=50_000)
+    save(ownedLiveries=mask, carLiveries=equipped(3), coins=50_000)
     s = state()
     assert s["ownedLiveries"] & (1 << 3)
     assert s["carLiveries"][0] == 3
@@ -147,7 +152,7 @@ def test_livery_of_an_unowned_car_is_refused():
 
 def test_unknown_livery_bits_are_dropped_and_factory_paint_cannot_be_removed():
     make_user()
-    save(ownedLiveries=0xFFFFFFFF & ~1, coins=50_000)      # everything but car 0's factory bit
+    save(ownedLiveries=0xFFFFFFFFFFFFFFFF & ~1, coins=50_000)      # everything but car 0's factory bit
     s = state()
     assert s["ownedLiveries"] & 1                          # factory paint stays
     assert s["ownedLiveries"] < (1 << (CARS * 4))          # no bits beyond the real cars
@@ -162,7 +167,7 @@ def full_price():
 
 def test_everything_is_charged_in_full_when_affordable():
     upgrades, liveries = full_price()
-    make_user(coins=upgrades + liveries + 1000, wins=100)
+    make_user(coins=upgrades + liveries + 1000, wins=100, cars=(1 << CARS) - 1)
     save(carUpgrades=[3] * (CARS * PARTS), ownedLiveries=(1 << (CARS * 4)) - 1, coins=upgrades + liveries + 1000)
     s = state()
     assert s["carUpgrades"] == [3] * (CARS * PARTS)
@@ -172,7 +177,7 @@ def test_everything_is_charged_in_full_when_affordable():
 
 def test_claiming_everything_without_the_coins_gets_nothing():
     upgrades, liveries = full_price()
-    make_user(coins=upgrades + liveries - 1, wins=100)
+    make_user(coins=upgrades + liveries - 1, wins=100, cars=(1 << CARS) - 1)
     save(carUpgrades=[3] * (CARS * PARTS), ownedLiveries=(1 << (CARS * 4)) - 1, coins=upgrades + liveries - 1)
     s = state()
     assert s["carUpgrades"] == [0] * (CARS * PARTS)
@@ -213,4 +218,4 @@ def test_data_files_agree_with_the_server_constants():
     assert all(len(c["liveries"]) == srv.LIVERIES_PER_CAR for c in cars)
     assert all(c["liveries"][0]["price"] == 0 and c["liveries"][0]["body"] is None for c in cars)
     assert set(srv.economy()["upgradePrices"]) == set(srv.UPGRADE_PARTS)
-    assert srv.garage_car_count() * srv.LIVERIES_PER_CAR <= 32
+    assert srv.garage_car_count() * srv.LIVERIES_PER_CAR <= 63   # the livery mask must fit SQLite's signed 64-bit integer

@@ -32,6 +32,16 @@ inline CarStats statsFor(int car, int engine, const CarUpgrades& up, qreal stock
     return s;
 }
 
+// The car rows (Garage, multiplayer lobby) show `shown` of the kCarCount cars at a time. This is the display position of
+// the first one shown: the previewed car sits one place in from the left, clamped to the ends of the list.
+inline int carWindowFirst(int previewCarIdx, int shown) {
+    int pos = 0;
+    for (int i = 0; i < kCarCount; ++i) {
+        if (kCarDisplayOrder[i] == previewCarIdx) pos = i;
+    }
+    return qBound(0, pos - 1, qMax(0, kCarCount - shown));
+}
+
 // What one more level of `part` would do: the stats with the next level in place (same stats when maxed out).
 inline CarStats statsAfterNext(int car, int engine, const CarUpgrades& up, int part, qreal stockBrakeRate) {
     CarUpgrades n = up;

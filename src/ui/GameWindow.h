@@ -404,7 +404,7 @@ private:
 
     QRect m_resumeBtn;
 
-    QRect m_mpCarButtons[4];
+    QRect m_mpCarButtons[4]; // the four lobby car buttons on screen (a sliding window of the kCarCount cars)
     QRect m_mpTrackButtons[4];
     QRect m_readyBtn;
     QRect m_startMpBtn;

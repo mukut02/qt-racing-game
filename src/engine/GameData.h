@@ -37,11 +37,20 @@ struct LiverySpec {
     quint32 bodyRgb = 0;   // the body's new mid-tone
 };
 
+// What a car is aiming at (data/cars.json "target"), in the game'"'"'s own units: 0-100 km/h seconds on the flat and the top
+// speed it settles at. Zero for the four original cars, whose numbers are frozen (golden trace). tst_car_physics checks
+// the simulated car against it.
+struct CarTarget {
+    qreal zeroTo100 = 0;
+    qreal topSpeed = 0;
+};
+
 struct CarSpec {
     const char* name;
     const char* tagline;
     const char* feature; // Signature handling trait
     int price;           // 0 = unlocked from the start
+    int unlockWins;      // career wins needed before the car can be bought (0 = none)
     qreal maxSpeed;      // km/h (before engine bonus)
     qreal accel;         // base acceleration
     qreal grip;          // steering / cornering multiplier
@@ -50,6 +59,7 @@ struct CarSpec {
     VehicleType sprite;  // visual model (matches renderer car index)
     qreal upgrade[kUpgradePartCount][kUpgradeLevels]; // multiplier at level 1..3 per part (data/cars.json "upgrades")
     LiverySpec liveries[kLiveriesPerCar];             // data/cars.json "liveries"
+    CarTarget target;                                 // data/cars.json "target" (zero for the original four)
 };
 
 // Synthesised engine voice (data/engines.json "sound"), used by the audio layer.
@@ -81,7 +91,7 @@ struct EngineSpec {
 // The values live in data/*.json, embedded as Qt resources and loaded on first use (GameData.cpp).
 // The counts stay compile-time constants because the menus lay out a fixed number of cards; the loader refuses
 // to start if a data file disagrees.
-static const int kCarCount = 4;
+static const int kCarCount = 14;
 static const int kEngineCount = 5;
 
 struct CarTable {
@@ -150,7 +160,7 @@ const EconomyData& economy();
 // Coins for taking `part` to `level` (1..3) from the level below; 0 for an invalid request.
 int upgradePrice(int part, int level);
 // Bit mask with the factory-paint bit (livery 0) of every car: what an account always owns.
-quint32 factoryLiveryMask();
+quint64 factoryLiveryMask(); // bit car * kLiveriesPerCar; 14 cars x 4 liveries needs 56 bits
 
 // Game-feel strengths from data/feel.json (plan G7): how hard impacts shake the camera, how long flashes last.
 // Presentation only; the simulation reads none of these, so tuning them never changes a replay.

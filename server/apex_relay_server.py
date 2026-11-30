@@ -245,6 +245,7 @@ def cors_headers_for(headers: dict) -> dict:
 #  Telemetry sanity checks (plan S9). The game trusts each client for its own car, so the server only drops
 #  what is physically impossible: too fast for any car, a jump further than top speed allows, or off the road.
 # ----------------------------------------------------------------------------
+PHYSICS_SPEED_CAP_KMH = 250.0   # the simulation clamps every car to 180..250 km/h (GameEngine::integrateMotion)
 SPEED_TOLERANCE = 1.10          # allowed over the fastest car + engine
 DISTANCE_TOLERANCE = 1.5        # allowed over top speed * elapsed time (network jitter and bursts)
 ROAD_LIMIT_X = 1.35             # |x| beyond this is off the road (the clients clamp at 1.25)
@@ -255,7 +256,7 @@ STRIKE_FORGIVE_SECONDS = 30.0   # a clean stretch this long clears the strikes
 def max_car_speed_kmh() -> float:
     cars = max(c["maxSpeed"] for c in load_data("cars")["cars"])
     engines = max(e["topSpeedBonus"] for e in load_data("engines")["engines"])
-    return cars + engines
+    return min(PHYSICS_SPEED_CAP_KMH, cars + engines)
 
 
 def max_world_units_per_second(speed_kmh: float) -> float:
@@ -1002,6 +1003,20 @@ def economy() -> dict:
     return load_data("economy")
 
 
+def car_unlock_wins() -> tuple:
+    """Career wins each car needs before it can be bought (data/cars.json "unlockWins", 0 when absent)."""
+    return tuple(c.get("unlockWins", 0) for c in sorted(load_data("cars")["cars"], key=lambda c: c["id"]))
+
+
+def limit_car_unlocks(old_mask: int, req_mask: int, wins: int) -> int:
+    """req_mask without the NEW car bits whose win requirement the account has not met (cars already owned stay owned)."""
+    mask = req_mask
+    for i, need in enumerate(car_unlock_wins()):
+        if (mask >> i) & 1 and not (old_mask >> i) & 1 and wins < need:
+            mask &= ~(1 << i)
+    return mask
+
+
 def purchase_cost(old_mask: int, new_mask: int, prices) -> int:
     """Total price of the unlock bits that are set in new_mask but not in old_mask."""
     return sum(price for i, price in enumerate(prices)
@@ -1095,7 +1110,7 @@ def sanitize_garage(row, data: dict, owned_cars: int, wins: int):
                 levels[i] = lv
 
     old_mask = (row["owned_liveries"] | factory_livery_mask()) & livery_mask_limit()
-    req_mask = as_int(data.get("ownedLiveries"), 0, 0xFFFFFFFF, old_mask)
+    req_mask = as_int(data.get("ownedLiveries"), 0, 0xFFFFFFFFFFFFFFFF, old_mask)
     mask = old_mask
     for car in car_defs():
         for idx in range(LIVERIES_PER_CAR):
@@ -1259,6 +1274,7 @@ def db_save_profile(data: dict, token: str = None):
             position, ceiling = 0, 0
 
         req_oc = as_int(data.get("ownedCars"), 0, 0xFFFFFFFF, row["owned_cars"]) | 1
+        req_oc = limit_car_unlocks(row["owned_cars"], req_oc, row["wins"])
         req_oe = as_int(data.get("ownedEngines"), 0, 0xFFFFFFFF, row["owned_engines"]) | 1
         cost = (purchase_cost(row["owned_cars"], req_oc, car_prices())
                 + purchase_cost(row["owned_engines"], req_oe, engine_prices()))

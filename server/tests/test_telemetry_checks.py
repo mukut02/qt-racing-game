@@ -27,7 +27,10 @@ async def got_telem(client, timeout=0.4):
 
 
 def test_limits_come_from_the_data_files():
-    assert srv.max_car_speed_kmh() == 206 + 30
+    cars = max(c["maxSpeed"] for c in srv.load_data("cars")["cars"])
+    engines = max(e["topSpeedBonus"] for e in srv.load_data("engines")["engines"])
+    assert srv.max_car_speed_kmh() == min(250.0, cars + engines)   # never above the physics' own 250 km/h clamp
+    assert srv.max_car_speed_kmh() <= 250.0
 
 
 async def test_plausible_telemetry_is_relayed(server):

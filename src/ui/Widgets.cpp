@@ -233,12 +233,18 @@ bool UiList::click(const QPoint& pos) {
 
 // ---------------- Segmented choice
 void UiSegmented::setIndex(int i) { index = qBound(0, i, int(options.size()) - 1); }
+int UiSegmented::visibleCount() const { return qMin(int(options.size()), qMax(1, maxVisible)); }
+int UiSegmented::firstVisible() const {
+    // Keep the chosen option one place in from the left edge, so Left and Right both show what is coming.
+    return qBound(0, index - 1, qMax(0, int(options.size()) - visibleCount()));
+}
 int UiSegmented::segmentAt(const QPoint& pos) const {
     if (options.isEmpty() || !rect.contains(pos)) {
         return -1;
     }
-    const int segW = rect.width() / options.size();
-    return qBound(0, (pos.x() - rect.left()) / qMax(1, segW), int(options.size()) - 1);
+    const int vis = visibleCount();
+    const int segW = rect.width() / vis;
+    return firstVisible() + qBound(0, (pos.x() - rect.left()) / qMax(1, segW), vis - 1);
 }
 void UiSegmented::paint(QPainter& p, bool focused) const {
     p.save();
@@ -260,15 +266,25 @@ void UiSegmented::paint(QPainter& p, bool focused) const {
         p.setFont(QFont("Arial", 9, QFont::Bold));
     }
     const int gap = 6;
-    const int segW = (rect.width() - gap * (n - 1)) / n;
-    for (int i = 0; i < n; ++i) {
-        const QRect r(rect.left() + i * (segW + gap), rect.top(), segW, rect.height());
+    const int vis = visibleCount();
+    const int first = firstVisible();
+    const int segW = (rect.width() - gap * (vis - 1)) / vis;
+    if (vis < n) { // windowed: say where in the list the choice is
+        p.setFont(QFont("Arial", 7, QFont::Bold));
+        p.setPen(QColor(175, 195, 220));
+        p.drawText(QRect(rect.left(), rect.top() - 17, rect.width(), 15), Qt::AlignRight | Qt::AlignVCenter,
+                   QString("%1 / %2   ←  →").arg(index + 1).arg(n));
+        p.setFont(QFont("Arial", 9, QFont::Bold));
+    }
+    for (int k = 0; k < vis; ++k) {
+        const int i = first + k;
+        const QRect r(rect.left() + k * (segW + gap), rect.top(), segW, rect.height());
         const bool sel = (i == index);
         p.setBrush(sel ? (focused ? QColor(0, 200, 235, 95) : QColor(0, 200, 235, 45)) : QColor(16, 23, 36, 225));
         p.setPen(QPen(sel && focused ? QColor(0, 235, 255) : (sel ? QColor(0, 185, 220) : QColor(52, 68, 92)), sel ? 1.8 : 1.0));
         p.drawRoundedRect(r, 6, 6);
         p.setPen(!enabled ? QColor(110, 118, 132) : (sel ? QColor(230, 250, 255) : QColor(170, 186, 210)));
-        p.drawText(r, Qt::AlignCenter, options[i]);
+        p.drawText(r.adjusted(4, 0, -4, 0), Qt::AlignCenter, p.fontMetrics().elidedText(options[i], Qt::ElideRight, r.width() - 8));
     }
     p.restore();
 }

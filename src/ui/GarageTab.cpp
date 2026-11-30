@@ -1,4 +1,5 @@
 #include "GameWindow.h"
+#include "GarageStats.h"
 #include <QPainter>
 #include <QPainterPath>
 #include <QMouseEvent>
@@ -38,6 +39,14 @@ void GameWindow::handleCarSelectionOrPurchase(int carIdx) {
                                  .arg(spec.feature);
         m_garageBannerIsError = false;
         m_garageBannerTimer = 5.0;
+    } else if (prof.wins < spec.unlockWins) {
+        m_garageBannerText = QString("LOCKED SUPERCAR: %1 NEEDS %2 CAREER WINS (YOU HAVE %3) AND %4 COINS")
+                                 .arg(spec.name)
+                                 .arg(spec.unlockWins)
+                                 .arg(prof.wins)
+                                 .arg(spec.price);
+        m_garageBannerIsError = true;
+        m_garageBannerTimer = 4.5;
     } else {
         int needed = spec.price - prof.coins;
         m_garageBannerText = QString("LOCKED SUPERCAR: %1 REQUIRES %2 COINS (NEED %3 MORE COINS — RACE TO EARN!)")
@@ -87,7 +96,12 @@ void GameWindow::handleEngineSelectionOrPurchase(int engineIdx) {
 
 namespace {
 constexpr int kCardGap = 8;
-// Card i of `n` across the area (the car row has 4, the engine row 5).
+// The car row shows kCarRowCards of the kCarCount cars at a time, sliding so the previewed car is always on screen
+// (stateless: the first card shown depends only on where the preview sits in the display order).
+constexpr int kCarRowCards = 4;
+int carRowFirst(int previewCarIdx) { return garage::carWindowFirst(previewCarIdx, kCarRowCards); }
+
+// Card i of `n` across the area (the car row shows 4 at a time, the engine row 5).
 QRect garageCardRect(const QRect& area, int i, int n) {
     const int cw = (area.width() - (n - 1) * kCardGap) / n;
     return QRect(area.left() + i * (cw + kCardGap), area.top(), cw, area.height());
@@ -136,9 +150,10 @@ std::unique_ptr<UiScreen> GameWindow::buildGarageScreen(const QRect& area) {
             return false;
         },
         [this, carRect](const QPoint& pos) {
-            for (int i = 0; i < kCarCount; ++i) {
-                if (garageCardRect(*carRect, i, kCarCount).contains(pos)) {
-                    handleCarSelectionOrPurchase(kCarDisplayOrder[i]);
+            const int first = carRowFirst(m_previewCarIdx);
+            for (int i = 0; i < kCarRowCards; ++i) {
+                if (garageCardRect(*carRect, i, kCarRowCards).contains(pos)) {
+                    handleCarSelectionOrPurchase(kCarDisplayOrder[first + i]);
                     return true;
                 }
             }
@@ -232,21 +247,23 @@ void GameWindow::paintCarRow(QPainter& p, const QRect& area, bool focused) {
     p.save();
     p.setFont(QFont("Arial", 8, QFont::Black));
     p.setPen(QColor(0, 230, 255));
-    p.drawText(QRect(area.left(), area.top() - 18, 400, 14), Qt::AlignLeft | Qt::AlignVCenter, "01  •  SUPERCAR LINEUP (4 CHASSIS)");
+    p.drawText(QRect(area.left(), area.top() - 18, 400, 14), Qt::AlignLeft | Qt::AlignVCenter, QString("01  •  SUPERCAR LINEUP (%1 CHASSIS  •  %2-%3 SHOWN, ←/→ SCROLLS)").arg(kCarCount).arg(carRowFirst(m_previewCarIdx) + 1).arg(carRowFirst(m_previewCarIdx) + kCarRowCards));
     if (focused) {
         p.setBrush(Qt::NoBrush);
         p.setPen(QPen(QColor(0, 235, 255), 2.0));
         p.drawRoundedRect(area.adjusted(-4, -4, 4, 4), 8, 8);
     }
-    for (int i = 0; i < kCarCount; ++i) {
+    const int firstShown = carRowFirst(m_previewCarIdx);
+    for (int i = firstShown; i < firstShown + kCarRowCards; ++i) {
         const int cIdx = kCarDisplayOrder[i];
         const CarSpec& cs = kCars[cIdx];
         const QColor accent(cs.accentRgb);
         const bool owned = prof.ownsCar(cIdx);
         const bool isEquipped = (equipped == cIdx);
         const bool previewed = (m_previewCarIdx == cIdx);
-        const bool canAfford = (prof.coins >= cs.price);
-        const QRect card = garageCardRect(area, i, kCarCount);
+        const bool winsMissing = prof.wins < cs.unlockWins;
+        const bool canAfford = (prof.coins >= cs.price) && !winsMissing;
+        const QRect card = garageCardRect(area, i - firstShown, kCarRowCards);
 
         QLinearGradient cg(card.topLeft(), card.bottomRight());
         if (isEquipped) {
@@ -265,7 +282,12 @@ void GameWindow::paintCarRow(QPainter& p, const QRect& area, bool focused) {
         p.drawImage(QRect(card.x() + 10, card.y() + (card.height() - 44) / 2, 58, 44), spr);
 
         const int tx = card.x() + 74, tw = card.width() - 82;
-        p.setFont(QFont("Arial", 8, QFont::Black));
+        // Long names (BUGATTI CHIRON SS 300+) shrink to fit beside the badge instead of running under it.
+        QFont nameFont("Arial", 8, QFont::Black);
+        while (nameFont.pointSize() > 5 && QFontMetrics(nameFont).horizontalAdvance(QString::fromUtf8(cs.name)) > tw - 104) {
+            nameFont.setPointSize(nameFont.pointSize() - 1);
+        }
+        p.setFont(nameFont);
         p.setPen(owned ? Qt::white : QColor(195, 205, 220));
         p.drawText(QRect(tx, card.y() + 5, tw - 100, 16), Qt::AlignLeft | Qt::AlignVCenter, QString::fromUtf8(cs.name));
 
@@ -288,7 +310,7 @@ void GameWindow::paintCarRow(QPainter& p, const QRect& area, bool focused) {
             p.setPen(QPen(canAfford ? QColor(255, 210, 60) : QColor(165, 75, 85), 1.2));
             p.drawRoundedRect(badge, 4, 4);
             p.setPen(canAfford ? QColor(255, 225, 85) : QColor(255, 130, 135));
-            p.drawText(badge, Qt::AlignCenter, QString("LOCKED  %1 COINS").arg(cs.price));
+            p.drawText(badge, Qt::AlignCenter, winsMissing ? QString("LOCKED  %1 WINS").arg(cs.unlockWins) : QString("LOCKED  %1 COINS").arg(cs.price));
         }
 
         p.setFont(QFont("Arial", 7, QFont::Bold));

@@ -46,7 +46,9 @@ private slots:
         QCOMPARE(upgradePrice(UpgradeTyres, 1), 900);
         QCOMPARE(upgradePrice(UpgradeEngine, 3), 8500);
         QCOMPARE(upgradePrice(UpgradeEngine, 4), 0);
-        QCOMPARE(factoryLiveryMask(), quint32(0x1111));
+        quint64 expectFactory = 0;
+        for (int c = 0; c < kCarCount; ++c) expectFactory |= quint64(1) << (c * kLiveriesPerCar);
+        QCOMPARE(factoryLiveryMask(), expectFactory);
     }
 
     void upgradesAreBoughtOneLevelAtATimeAndKept() {

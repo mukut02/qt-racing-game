@@ -112,6 +112,7 @@ std::unique_ptr<UiScreen> GameWindow::buildTuningScreen(const QRect& area) {
         if (kCarDisplayOrder[i] == m_previewCarIdx) pos = i;
     auto* pick = s->add<UiSegmented>("CAR", carNames, pos, [this](int i) { m_previewCarIdx = kCarDisplayOrder[i]; });
     pick->rect = QRect(rx, 150, rw, 34);
+    pick->maxVisible = 3; // 14 cars: a sliding window of three names fits the column
 
     // The turntable: Left and Right turn it by hand, it keeps turning by itself after a pause.
     auto* stage = s->add<UiCustom>(
