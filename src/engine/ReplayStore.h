@@ -3,6 +3,7 @@
 
 #include <QString>
 #include <optional>
+#include <QVector>
 
 #include "Replay.h"
 
@@ -18,6 +19,13 @@ QString fileFor(const ReplaySetup& setup);
 // time it beat, or 0 when there was no earlier run. True when `r` is now the best.
 bool saveIfBest(const Replay& r, double* previousBest = nullptr);
 std::optional<Replay> loadBest(const ReplaySetup& setup);
+
+// Every valid saved run in the folder, fastest first. Damaged files are skipped.
+struct StoredReplay {
+    QString path;
+    Replay replay;
+};
+QVector<StoredReplay> listAll();
 
 } // namespace ReplayStore
 

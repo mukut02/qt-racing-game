@@ -54,6 +54,17 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
         update();
         return;
     }
+    if (m_viewer.active()) { // the replay list and playback keys; nothing reaches the car (plan D7)
+        if (!event->isAutoRepeat() || event->key() == Qt::Key_Left || event->key() == Qt::Key_Right) m_viewer.handleKey(event->key(), m_engine);
+        if (m_viewer.exitRequested()) closeReplayViewer();
+        update();
+        return;
+    }
+    if (m_qualifying.state() == QualifyingSession::State::Done) { // the result card: start the race, drive again, or leave (plan D12)
+        if (!event->isAutoRepeat()) handleQualifyingAction(m_qualifying.handleKey(event->key()));
+        update();
+        return;
+    }
     if (m_flybyActive) { // any key skips the fly-by, and the key is used up: no throttle, no false start (plan G6)
         if (!event->isAutoRepeat()) endFlyby();
         update();

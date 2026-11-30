@@ -17,6 +17,8 @@
 #include "KeyBindings.h"
 #include "JuiceMath.h"
 #include "CaptionMath.h"
+#include "ReplayViewer.h"
+#include "QualifyingSession.h"
 #include <QColor>
 #include <QRect>
 #include <functional>
@@ -295,6 +297,9 @@ public:
     void checkSplitCrossing(qreal z0, qreal z1, qreal t0);
     void renderCeremonyOverlays(QPainter& p);
 public:
+    const ReplayViewer& replayViewer() const { return m_viewer; }
+    void showReplayViewer() { openReplayViewer(); } // the Home menu's REPLAYS button (plan D7)
+    const QualifyingSession& qualifyingSession() const { return m_qualifying; }
     qreal timeScale() const { return m_timeScale; }
     // The engine's event hook (plan E7, G7): audio and game feel react here. Public so tests can send events.
     void onEngineEvent(const EngineEvent& ev);
@@ -311,6 +316,13 @@ public:
     QString garageBannerText() const { return m_garageBannerText; } // plan G3 B2 (tests)
     bool garageBannerIsError() const { return m_garageBannerIsError; }
 private:
+    // Replay viewer and the timed qualifying lap (plan D7, D12). Their code is in ReplayViewer.cpp and QualifyingSession.cpp.
+    ReplayViewer m_viewer;
+    QualifyingSession m_qualifying;
+    void openReplayViewer();
+    void closeReplayViewer();
+    void cycleStartStyle();
+    void handleQualifyingAction(QualifyingSession::Action a);
     void resultsAction(int action);
     bool handleResultsKey(QKeyEvent* e);
     void renderResultsOverlay(QPainter& p);

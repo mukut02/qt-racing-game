@@ -16,8 +16,11 @@ struct ReplaySetup {
     qint32 theme = 0, timeOfDay = 0, difficulty = 1, mode = 0, weather = 0;
     qint32 car = 0, engine = 0;
     bool startSequence = true; // the race began with the five lights
+    qint32 startStyle = 0;     // StartStyle: standing, rolling or qualifying grid
+    double qualifyingLap = 0;  // the player's qualifying lap in seconds (0 = none); places the player on the grid
+    QByteArray upgrades;       // upgrade levels of every car, kUpgradePartCount bytes per car; empty = all stock
     bool operator==(const ReplaySetup& o) const {
-        return seed == o.seed && theme == o.theme && timeOfDay == o.timeOfDay && difficulty == o.difficulty && mode == o.mode &&
+        return startStyle == o.startStyle && qualifyingLap == o.qualifyingLap && upgrades == o.upgrades && seed == o.seed && theme == o.theme && timeOfDay == o.timeOfDay && difficulty == o.difficulty && mode == o.mode &&
                weather == o.weather && car == o.car && engine == o.engine && startSequence == o.startSequence;
     }
 };
@@ -83,6 +86,8 @@ public:
     explicit ReplayPlayback(const Replay& r) : m_replay(r), m_player(r) {}
     // Puts the engine into the recorded race at its start. Playback starts paused.
     void start(GameEngine& e);
+    // Gives the engine back the garage (upgrade levels) it had before start(), so watching a replay changes nothing.
+    void stop(GameEngine& e);
     void play() { m_playing = !finished(); }
     void pause() { m_playing = false; }
     bool playing() const { return m_playing; }
@@ -91,6 +96,10 @@ public:
     // Advances by `realDt` seconds of wall time: steps the engine at speed x kSimDt. Does nothing while paused.
     void advance(GameEngine& e, qreal realDt);
     bool finished() const { return m_player.atEnd(); }
+    qreal progress() const { return m_replay.ticks ? qreal(m_player.tick()) / m_replay.ticks : 0.0; }
+    qreal durationSeconds() const;
+    // Moves to a fraction (0..1) of the race by re-simulating from the start. Keeps the play/pause state.
+    void seek(GameEngine& e, qreal fraction);
     quint32 tick() const { return m_player.tick(); }
 
 private:
@@ -99,6 +108,8 @@ private:
     bool m_playing = false;
     qreal m_speed = 1.0;
     qreal m_owed = 0.0; // simulated seconds not yet stepped
+    QByteArray m_savedUpgrades;
+    bool m_hasSaved = false;
 };
 
 #endif // REPLAY_H
