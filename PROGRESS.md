@@ -57,7 +57,6 @@ How the work was done: Opus planned each chunk, Haiku workers built it in their 
 
 Real problems (not fixed):
 - **After a short steering tap the car keeps drifting a little.** At 100 km/h a 0.2 s tap moves it 0.07 lane-units at release and about 0.17 once it settles. Needs a feel decision.
-- **First-person view is cut to the chase view when the finish orbit starts.**
 - **Endurance ends at the finish line after about 75 to 100 s**, not at its 240 s clock, so the pit lane matters little until Endurance becomes clock-based.
 - **Desktop races are not rated and multiplayer rewards do not apply to them:** the web client never sends a race id, and the desktop client does not use the new server features (reconnect, ready check, kick, room list, ratings) yet.
 - **First-race hints** on desktop now name the bound keys and the lessons follow rebinds (fixed 2026-11-30, not seen by eye). The web client does not read `keybindings.json`.
@@ -65,7 +64,7 @@ Real problems (not fixed):
 - The optional golden screenshot compare (`APEX_GOLDEN_DIR`) reports small differences; the baselines in `docs/baseline/` were refreshed after the last visual changes, and the default screenshot test passes.
 
 Unverified (built and tested, but not seen or measured on real use):
-- Rival hop over crests (no test or picture), the new tyre/fuel HUD line placement (cockpit one may sit near the screen edge), overlays at sizes other than 1280x720, text sharpness at 2x scale, fractional DPI and monitor dragging, mouse switching between Race Setup and Garage, focus loss during the fly-by, kerb-streak reduced-motion gating (code only), rival slowdown in Endurance (no dedicated test).
+- Rival hop over crests (no test or picture), menus in a window smaller than about 1024x600 (they run off the edges), text sharpness at 2x scale, fractional DPI and monitor dragging, mouse switching between Race Setup and Garage, focus loss during the fly-by, kerb-streak reduced-motion gating (code only), rival slowdown in Endurance (no dedicated test).
 - The speed zoom is small (about 4 percent); raise `fovSpeedMax` in `data/feel.json` if you want it stronger.
 - Mode payout multipliers for Drift (0.6), Endurance (0.9) and Championship (1.0) were the worker's picks, all at or below the Classic worst case; the owner should confirm.
 
@@ -128,6 +127,8 @@ README media (J2): `tools/make_media.sh` ran; the GIF is 4.5 MB and its frames a
 Q3 braces: 29 .cpp files, checked mechanically to differ only in braces and whitespace; the whole build compiles. No tests run. Render scale (R4b) was already in place; its stale notes were corrected.
 
 Championship season screen (D6): builds with no warnings; looked at with two sample rounds (`../hud-shots/championship_season.png`). No tests run and no season was played through. `tools/make_media.sh` now uses its own profile database (the profile lives beside the executable, so redirecting the data folder alone was not enough).
+
+Polish pass after the multiplayer merge (452abdb): kerb and boost cues from engine events, achievement pop-ups, a fade over the finish camera cut, dashboard car screen and chase tyre readout relaid out, cockpit captions above the dashboard, narrow-window menu tabs and season buttons, braces in the last non-networking .cpp files (checked mechanically). `ctest -E tst_title_flow` 55 of 55 and `tst_title_flow` pass (one out-of-date menu step fixed in the test). While another build loaded the machine, three results-screen cases and `tst_ranked_online` failed, and passed on rerun. pytest and node were not run. Pictures looked at: pop-ups, endurance at 1024x600, season screen at 640x360. The finish fade was not watched.
 
 **Nobody has checked yet**
 - Nitro by hand: the Alt key on your desktop (some window managers take Alt), the roar and chimes, the blue exhaust glow, the HUD meter, how the boost feels against the numbers in `data/feel.json` "nitro".

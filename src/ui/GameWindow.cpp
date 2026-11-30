@@ -33,15 +33,21 @@ GameWindow::GameWindow(QWidget* parent)
     }
     {
         const int savedMode = QSettings().value("game/raceMode", 0).toInt();
-        if (savedMode > 0 && savedMode < kRaceModeCount) m_engine.setRaceMode(static_cast<RaceMode>(savedMode));
+        if (savedMode > 0 && savedMode < kRaceModeCount) {
+            m_engine.setRaceMode(static_cast<RaceMode>(savedMode));
+        }
     }
     {
         const int savedStyle = QSettings().value("game/startStyle", 0).toInt();
-        if (savedStyle > 0 && savedStyle < kStartStyleCount) m_engine.setStartStyle(static_cast<StartStyle>(savedStyle));
+        if (savedStyle > 0 && savedStyle < kStartStyleCount) {
+            m_engine.setStartStyle(static_cast<StartStyle>(savedStyle));
+        }
     }
     {
         const int savedWeather = QSettings().value("game/weather", 0).toInt();
-        if (savedWeather > 0 && savedWeather < kWeatherCount) m_engine.setWeather(static_cast<Weather>(savedWeather));
+        if (savedWeather > 0 && savedWeather < kWeatherCount) {
+            m_engine.setWeather(static_cast<Weather>(savedWeather));
+        }
     }
     m_ranked = new RankedOnline(*this);
     m_hudScale = QSettings().value("access/hudScale", 1.0).toDouble();
@@ -53,7 +59,9 @@ GameWindow::GameWindow(QWidget* parent)
     {
         // Gameplay defaults (plan G10): the difficulty a new session starts on and whether the steering assist is on.
         const int diff = QSettings().value("gameplay/difficulty", int(m_engine.getDifficulty())).toInt();
-        if (diff >= 0 && diff <= int(DIFFICULTY_PRO) && diff != int(m_engine.getDifficulty())) m_engine.setDifficulty(static_cast<GameDifficulty>(diff));
+        if (diff >= 0 && diff <= int(DIFFICULTY_PRO) && diff != int(m_engine.getDifficulty())) {
+            m_engine.setDifficulty(static_cast<GameDifficulty>(diff));
+        }
         m_engine.setAdasEnabled(QSettings().value("gameplay/assist", false).toBool());
         m_engine.getPlayerMutable().arGuidesEnabled = QSettings().value("gameplay/racingLine", true).toBool(); // the green and yellow guides
     }
@@ -65,7 +73,9 @@ GameWindow::GameWindow(QWidget* parent)
     {
         // The infotainment tab the player last chose by hand; absent means the GPS default.
         const int savedTab = QSettings().value("cockpit/infoTab", -1).toInt();
-        if (savedTab >= 0 && savedTab < 4) m_engine.setInfotainmentDefault(static_cast<InfotainmentMode>(savedTab));
+        if (savedTab >= 0 && savedTab < 4) {
+            m_engine.setInfotainmentDefault(static_cast<InfotainmentMode>(savedTab));
+        }
     }
 
     // Initialize procedural raster assets
@@ -123,7 +133,9 @@ GameWindow::GameWindow(QWidget* parent)
         update();
     });
     connect(&net, &NetworkManager::hostDiscovered, this, [this](const DiscoveredHost&) {
-        if (m_showMainMenu) update();
+        if (m_showMainMenu) {
+            update();
+        }
     });
     connect(&net, &NetworkManager::peerJoined, this, [this](int peerId, const QString& peerName) {
         m_engine.getPlayerMutable().lastAnnouncement = QString("DRIVER [P%1] %2 JOINED ROOM").arg(peerId + 1).arg(peerName);
@@ -156,7 +168,9 @@ GameWindow::GameWindow(QWidget* parent)
         m_engine.setWeather(static_cast<Weather>(qBound(0, weather, 2)));
     });
     connect(&net, &NetworkManager::countdownStarted, this, [this](qreal) {
-        if (m_pauseOpen) closePauseMenu(); // the next race starts for everybody, whatever this screen shows
+        if (m_pauseOpen) {
+            closePauseMenu(); // the next race starts for everybody, whatever this screen shows
+        }
         m_resultsOpen = false;
         m_showTitle = false;
         m_homeOpen = false;
@@ -197,7 +211,9 @@ GameWindow::GameWindow(QWidget* parent)
 }
 
 void GameWindow::startTransitionToRace(bool resetPlayerFirst) {
-    if (NetworkManager::instance().isConnected() && m_engine.raceMode() != RaceMode::Classic) m_engine.setRaceMode(RaceMode::Classic); // online races are Classic
+    if (NetworkManager::instance().isConnected() && m_engine.raceMode() != RaceMode::Classic) {
+        m_engine.setRaceMode(RaceMode::Classic); // online races are Classic
+    }
     prepareFirstRace();
     if (resetPlayerFirst) {
         m_engine.resetPlayer();
@@ -206,11 +222,17 @@ void GameWindow::startTransitionToRace(bool resetPlayerFirst) {
         }
     }
     if (m_showMainMenu && !NetworkManager::instance().isConnected() && !m_showTitle) {
-        if (m_qualifying.active()) m_qualifying.cancel(m_engine);
-        if (m_engine.startStyle() == StartStyle::Qualifying) m_qualifying.begin(m_engine); // a solo timed lap sets the grid first (plan D12)
+        if (m_qualifying.active()) {
+            m_qualifying.cancel(m_engine);
+        }
+        if (m_engine.startStyle() == StartStyle::Qualifying) {
+            m_qualifying.begin(m_engine); // a solo timed lap sets the grid first (plan D12)
+        }
         prepareGhost();
         m_engine.beginStartSequence(); // offline: the five-lights start
-        if (flybyAllowed()) beginFlyby(); // the fly-by runs before the lights (plan G6)
+        if (flybyAllowed()) {
+            beginFlyby(); // the fly-by runs before the lights (plan G6)
+        }
     }
     if (m_showMainMenu) {
         m_isTransitioningToRace = true;
@@ -269,13 +291,22 @@ void GameWindow::onGameLoop() {
     const qreal dt = qBound(0.001, rawDt, tuning::kMaxFrameDt);
     m_lastDt = dt;
     FrameProfiler::instance().endFrame(rawDt * 1000.0);
-    if (m_benchActive) benchmarkTick(rawDt);
+    if (m_benchActive) {
+        benchmarkTick(rawDt);
+    }
     m_menuAnimTime += dt;
     if (m_showMainMenu && m_tuningOpen) { // the tuning turntable keeps turning unless the player just turned it
-        if (m_tuningHold > 0.0) m_tuningHold -= dt;
-        else m_tuningTurn += 22.0 * dt;
-        if (m_tuningTurn >= 360.0) m_tuningTurn -= 360.0;
-        if (m_tuningTurn < 0.0) m_tuningTurn += 360.0;
+        if (m_tuningHold > 0.0) {
+            m_tuningHold -= dt;
+        } else {
+            m_tuningTurn += 22.0 * dt;
+        }
+        if (m_tuningTurn >= 360.0) {
+            m_tuningTurn -= 360.0;
+        }
+        if (m_tuningTurn < 0.0) {
+            m_tuningTurn += 360.0;
+        }
     }
 
     // Smooth Menu-to-Race Fade & Ignition Transition
@@ -300,9 +331,14 @@ void GameWindow::onGameLoop() {
     updateResults(dt);
     updateOnboarding();
     if (m_flybyActive) {
-        if (m_showMainMenu && !m_isTransitioningToRace) endFlyby(); // the menu came back: the fly-by is over
-        else if (!m_showMainMenu && !m_pauseOpen) m_flybyT += dt;  // the clock waits for the menu fade and for pause
-        if (m_flybyActive && m_flybyT >= m_flybyDur) endFlyby();
+        if (m_showMainMenu && !m_isTransitioningToRace) {
+            endFlyby(); // the menu came back: the fly-by is over
+        } else if (!m_showMainMenu && !m_pauseOpen) {
+            m_flybyT += dt; // the clock waits for the menu fade and for pause
+        }
+        if (m_flybyActive && m_flybyT >= m_flybyDur) {
+            endFlyby();
+        }
     }
     if (m_showTitle) {
         m_titleTime += dt;
@@ -311,14 +347,18 @@ void GameWindow::onGameLoop() {
     bool activeGameplay = (!m_showMainMenu || m_isTransitioningToRace);
     if (m_viewer.active()) { // the replay viewer drives the engine itself (plan D7)
         m_viewer.update(m_engine, rawDt);
-        if (m_viewer.exitRequested()) closeReplayViewer();
+        if (m_viewer.exitRequested()) {
+            closeReplayViewer();
+        }
     }
     const bool viewing = m_viewer.active();
 
     // Hold vehicles on starting grid during pre-race 3-2-1 countdown
     if (m_engine.networkRace() != net.isConnected()) {
         m_engine.setNetworkRace(net.isConnected());
-        if (!net.isConnected()) m_engine.clearAllRemotePlayers(); // the host left: no parked ghost cars
+        if (!net.isConnected()) {
+            m_engine.clearAllRemotePlayers(); // the host left: no parked ghost cars
+        }
     }
     bool countdownLocked = net.isConnected() && (net.getCountdownTimer() > 0.0);
     if (countdownLocked) {
@@ -336,7 +376,9 @@ void GameWindow::onGameLoop() {
         net.sendTelemetry(m_engine.getPlayer());
     }
 
-    if (m_ranked && m_ranked->raceActive()) m_ranked->update(rawDt); // the server holds the start; remote cars and telemetry
+    if (m_ranked && m_ranked->raceActive()) {
+        m_ranked->update(rawDt); // the server holds the start; remote cars and telemetry
+    }
     updateCeremonyClock(rawDt);
     if (activeGameplay) {
         if (m_engine.isPaused() || m_flybyActive || viewing) {
@@ -349,7 +391,9 @@ void GameWindow::onGameLoop() {
                 const PlayerCar& before = m_engine.getPlayer();
                 const qreal z0 = before.worldZ, t0 = before.raceTime;
                 m_engine.update(GameEngine::kSimDt);
-                if (timeSplits) checkSplitCrossing(z0, m_engine.getPlayer().worldZ, t0); // reads only (plan G6)
+                if (timeSplits) {
+                    checkSplitCrossing(z0, m_engine.getPlayer().worldZ, t0); // reads only (plan G6)
+                }
             }
         }
         m_engine.updateRenderState(m_stepper.alpha());
@@ -367,11 +411,15 @@ void GameWindow::onGameLoop() {
         int used = 0;
         QVector<const NPCCar*> near;
         for (const NPCCar& n : m_engine.getTraffic()) {
-            if (qAbs(n.worldZ - p.worldZ) < 1500.0) near.append(&n);
+            if (qAbs(n.worldZ - p.worldZ) < 1500.0) {
+                near.append(&n);
+            }
         }
         std::sort(near.begin(), near.end(), [&](const NPCCar* a, const NPCCar* b) { return qAbs(a->worldZ - p.worldZ) < qAbs(b->worldZ - p.worldZ); });
         for (const NPCCar* n : near) {
-            if (used >= kRivalVoices) break;
+            if (used >= kRivalVoices) {
+                break;
+            }
             const qreal dz = n->worldZ - p.worldZ;
             const qreal closing = (p.speed - n->speed) * (dz > 0 ? 1.0 : -1.0) / 3.6; // m/s, positive when approaching
             voices[used].pan = float(qBound(-1.0, (n->x - p.x) * 1.5, 1.0));
@@ -433,7 +481,9 @@ void GameWindow::paintEvent(QPaintEvent* event) {
         ho.bannerAge = m_banners.centreAge();
         ho.ticker = m_banners.ticker();
         ho.tickerAges.clear();
-        for (const auto& row : m_banners.tickerRows()) ho.tickerAges.append(row.age);
+        for (const auto& row : m_banners.tickerRows()) {
+            ho.tickerAges.append(row.age);
+        }
         ho.tickerSeconds = feel().juice.tickerSeconds;
         ho.tickerInSeconds = feel().juice.tickerInSeconds;
         ho.tickerOutSeconds = feel().juice.tickerOutSeconds;
@@ -455,7 +505,9 @@ void GameWindow::paintEvent(QPaintEvent* event) {
         const int lowW = qMax(64, width() / pSize);
         const int lowH = qMax(36, height() / pSize);
         static QImage s_lowImg;
-        if (s_lowImg.size() != QSize(lowW, lowH)) s_lowImg = QImage(lowW, lowH, QImage::Format_RGB32);
+        if (s_lowImg.size() != QSize(lowW, lowH)) {
+            s_lowImg = QImage(lowW, lowH, QImage::Format_RGB32);
+        }
         {
             QPainter lp(&s_lowImg);
             m_renderer.renderWorld(lp, m_engine, lowW, lowH, m_lastDt);
@@ -494,7 +546,9 @@ void GameWindow::paintEvent(QPaintEvent* event) {
     if (m_pauseOpen) {
         renderPauseOverlay(painter);
     }
-    if (m_ranked) m_ranked->paintOverlay(painter, rect()); // countdown, reconnect notice and the server result card
+    if (m_ranked) {
+        m_ranked->paintOverlay(painter, rect()); // countdown, reconnect notice and the server result card
+    }
     m_qualifying.paint(painter, rect(), m_engine); // the timed lap and its result card (plan D12)
     m_viewer.paint(painter, rect(), m_engine);     // the replay list and the playback bar (plan D7)
 
@@ -505,7 +559,9 @@ void GameWindow::paintEvent(QPaintEvent* event) {
         qreal easedOpacity = clamped * clamped * (3.0 - 2.0 * clamped);
         painter.setOpacity(easedOpacity);
         renderMainMenuOverlay(painter);
-        if (m_homeOpen) renderHome(painter);
+        if (m_homeOpen) {
+            renderHome(painter);
+        }
         painter.restore();
     }
 
@@ -517,7 +573,9 @@ void GameWindow::paintEvent(QPaintEvent* event) {
     // Network debug readout (ping, jitter, interpolation buffer, packet loss). Developer-only: APEX_DEV=1.
     if (m_devMode && m_devOverlay) {
         QString text = QString("DEV  frame %1 ms (%2 fps)  seed %3  speed %4 km/h\n").arg(m_lastDt * 1000.0, 0, 'f', 1).arg(m_lastDt > 0 ? 1.0 / m_lastDt : 0.0, 0, 'f', 0).arg(m_engine.seed()).arg(m_engine.getPlayer().speed, 0, 'f', 0);
-        if (NetworkManager::instance().isConnected()) text += NetworkManager::instance().debugStatsText();
+        if (NetworkManager::instance().isConnected()) {
+            text += NetworkManager::instance().debugStatsText();
+        }
         painter.setPen(QColor(120, 255, 160));
         painter.setFont(QFont("monospace", 9));
         const FrameProfiler& prof = FrameProfiler::instance();
@@ -534,10 +592,14 @@ void GameWindow::paintEvent(QPaintEvent* event) {
         // Rubber-banding per rival (plan D2): the current top-speed scale, 1.00 = no adjustment.
         QString rubber;
         for (const NPCCar& n : m_engine.getTraffic()) {
-            if (n.racerName.isEmpty() || n.isRemotePlayer) continue;
+            if (n.racerName.isEmpty() || n.isRemotePlayer) {
+                continue;
+            }
             rubber += QString("%1 x%2  ").arg(n.racerName.left(8)).arg(n.rubberFactor, 0, 'f', 3);
         }
-        if (!rubber.isEmpty()) text += "rubber: " + rubber + "\n";
+        if (!rubber.isEmpty()) {
+            text += "rubber: " + rubber + "\n";
+        }
         // Rolling 120-frame graph: one bar per frame, full height = 33 ms, the green line is 16.7 ms (60 fps).
         const QRect graph(10, height() - 190, 360, 60);
         painter.fillRect(graph, QColor(0, 0, 0, 140));
@@ -631,9 +693,13 @@ void GameWindow::prepareGhost() {
 
 // Called once when the race ends: keep the run if it is the best one for this track and car.
 void GameWindow::saveFinishedRun() {
-    if (m_replaySaved) return;
+    if (m_replaySaved) {
+        return;
+    }
     const Replay& r = m_engine.lastReplay();
-    if (!r.isValid()) return;
+    if (!r.isValid()) {
+        return;
+    }
     m_replaySaved = true;
     m_newBest = ReplayStore::saveIfBest(r, &m_previousBest);
 }
@@ -666,7 +732,9 @@ void GameWindow::onEngineEvent(const EngineEvent& ev) {
         // The banner is the engine's CRASH IMPACT text (priority 3).
         m_audio.playCrash(ev.value);
         rumble(ev.value, 120);
-        if (m_captionsOn) m_captions.trigger(captions::Cue::Crash);
+        if (m_captionsOn) {
+            m_captions.trigger(captions::Cue::Crash);
+        }
         if (ev.value >= j.hitStopMinSeverity && m_hitStopCool <= 0.0 && hitStopAllowed()) {
             m_hitStopLeft = j.hitStopSeconds;
             m_hitStopCool = j.hitStopCooldownSeconds;
@@ -686,13 +754,17 @@ void GameWindow::onEngineEvent(const EngineEvent& ev) {
         }
         break;
     case EngineEvent::NitroEnd:
-        if (raceLive() && ev.a == 1) m_audio.playBeep(160.0, 0.12); // ran dry
+        if (raceLive() && ev.a == 1) {
+            m_audio.playBeep(160.0, 0.12); // ran dry
+        }
         break;
     case EngineEvent::Overtake:
         if (raceLive()) { // a rising three-note chime, a pulse on the position badge, and the engine's banner text
             const QVector<qreal> notes = juice::overtakeNotes(ev.a, j);
             m_chimes.clear();
-            for (int i = 0; i < notes.size(); ++i) m_chimes.append({i * j.overtakeNoteSeconds, notes[i], j.overtakeNoteSeconds * 1.6});
+            for (int i = 0; i < notes.size(); ++i) {
+                m_chimes.append({i * j.overtakeNoteSeconds, notes[i], j.overtakeNoteSeconds * 1.6});
+            }
             m_overtakeAge = 0.0;
             m_overtakeGained = ev.a;
         }
@@ -727,7 +799,9 @@ void GameWindow::onEngineEvent(const EngineEvent& ev) {
         }
         break;
     case EngineEvent::BoostStart:
-        if (raceLive()) m_audio.playBeep(330.0, 0.08); // the draft or nitro taking hold
+        if (raceLive()) {
+            m_audio.playBeep(330.0, 0.08); // the draft or nitro taking hold
+        }
         break;
     case EngineEvent::Finish:
         if (raceLive()) {
@@ -766,15 +840,23 @@ void GameWindow::updateJuice(qreal rawDt) {
     }
     if (m_overtakeAge >= 0.0) {
         m_overtakeAge += rawDt;
-        if (m_overtakeAge >= j.overtakePulseSeconds) m_overtakeAge = -1.0;
+        if (m_overtakeAge >= j.overtakePulseSeconds) {
+            m_overtakeAge = -1.0;
+        }
     }
 
     // The drift meter: in while sliding, out after the drift ends; the banked score lingers on it.
     const bool driftingNow = live && p.isDrifting && p.driftScore > 1.0;
     m_driftMeterAlpha = juice::approach(m_driftMeterAlpha, driftingNow ? 1.0 : 0.0, rawDt, driftingNow ? 14.0 : 5.0);
-    if (m_driftMeterAlpha < 0.01) m_driftMeterAlpha = 0.0;
-    if (!driftingNow && m_driftBankedAlpha > 0.0) m_driftBankedAlpha = qMax(0.0, m_driftBankedAlpha - rawDt / qMax(0.1, j.driftMeterFadeSeconds));
-    if (driftingNow) m_driftBankedAlpha = 0.0;
+    if (m_driftMeterAlpha < 0.01) {
+        m_driftMeterAlpha = 0.0;
+    }
+    if (!driftingNow && m_driftBankedAlpha > 0.0) {
+        m_driftBankedAlpha = qMax(0.0, m_driftBankedAlpha - rawDt / qMax(0.1, j.driftMeterFadeSeconds));
+    }
+    if (driftingNow) {
+        m_driftBankedAlpha = 0.0;
+    }
     m_driftSquealShown = live ? juice::driftSquealLevel(p.slipAngle, p.speed, j) : 0.0;
 
     // The finish chime's second tone.
@@ -790,7 +872,9 @@ void GameWindow::updateJuice(qreal rawDt) {
     // keeps the normal lens.
     if (m_pulseAge >= 0.0) {
         m_pulseAge += rawDt;
-        if (m_pulseAge >= j.fovPulseSeconds) m_pulseAge = -1.0;
+        if (m_pulseAge >= j.fovPulseSeconds) {
+            m_pulseAge = -1.0;
+        }
     }
     const qreal fovTarget = (live && !m_reducedMotion) ? juice::fovFactor(p.speed, m_boostOn, m_pulseAge, j) : 1.0;
     m_fovShown = juice::approach(m_fovShown, fovTarget, rawDt, j.fovSmoothingPerSecond);

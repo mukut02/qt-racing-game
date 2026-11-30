@@ -63,7 +63,9 @@ void GameWindow::openHome() {
         update();
     });
     home->add<UiButton>("RANKED ONLINE", [this] {
-        if (m_ranked) m_ranked->open();
+        if (m_ranked) {
+            m_ranked->open();
+        }
         update();
     });
     auto* styleBtn = home->add<UiButton>(QString("START: ") + startStyleName(m_engine.startStyle()));
@@ -128,10 +130,14 @@ std::unique_ptr<UiScreen> GameWindow::buildBestLapsScreen() {
     s->title = "BEST LAPS";
     QStringList rows;
     for (const ReplayStore::StoredReplay& r : ReplayStore::listAll()) {
-        if (rows.size() >= 8) break;
+        if (rows.size() >= 8) {
+            break;
+        }
         rows << QStringLiteral("%1   %2").arg(r.replay.finishTime, 7, 'f', 2).arg(ReplayViewer::describe(r.replay).left(40));
     }
-    if (rows.isEmpty()) rows << QStringLiteral("NO FINISHED RACES YET");
+    if (rows.isEmpty()) {
+        rows << QStringLiteral("NO FINISHED RACES YET");
+    }
     s->add<UiList>(rows, 0);
     s->add<UiButton>("BACK", [this] { m_ui.popLater(); });
     return s;
@@ -166,7 +172,9 @@ void GameWindow::cycleRaceMode() {
 
 void GameWindow::renderHome(QPainter& p) {
     UiScreen* top = m_ui.top();
-    if (!top) return;
+    if (!top) {
+        return;
+    }
     const int w = width(), h = height();
     p.save();
     p.fillRect(rect(), QColor(4, 8, 16, 235));
@@ -248,7 +256,9 @@ void GameWindow::handleQualifyingAction(QualifyingSession::Action a) {
         case QualifyingSession::Action::StartRace:
             if (m_qualifying.confirm(m_engine)) {
                 m_engine.beginStartSequence(); // the grid is built from the lap
-                if (flybyAllowed()) beginFlyby();
+                if (flybyAllowed()) {
+                    beginFlyby();
+                }
             }
             break;
         case QualifyingSession::Action::Retry:

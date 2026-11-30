@@ -1508,7 +1508,9 @@ void GameEngine::beginHeldStart() {
 
 // Runs the lights. Returns after changing state; update() strips the throttle while the sequence is active.
 void GameEngine::updateStartSequence(qreal dt) {
-    if (m_heldStart) return; // the caller owns the green light
+    if (m_heldStart) {
+        return; // the caller owns the green light
+    }
     PlayerCar& p = m_player;
     if (m_startStyle == StartStyle::Rolling) {
         p.startTimer += dt;
@@ -2199,7 +2201,9 @@ bool GameEngine::checkPlayerFinish() {
     const qreal playerDistance = playerDistanceZ();
     for (int i = 0; i < m_traffic.size(); ++i) {
         NPCCar& npc = m_traffic[i];
-        if (npc.isRemotePlayer) continue; // another player's result comes from their own game, never a projection
+        if (npc.isRemotePlayer) {
+            continue; // another player's result comes from their own game, never a projection
+        }
         if (!npc.hasFinished && !m_rules->endsAtFinishLine()) {
             // Clock race: whoever covered more road is ahead. The gap in road units becomes a gap in seconds.
             const qreal unitsPerSec = (qMax(165.0, npc.speed) / 3.6) * tuning::kWorldUnitsPerMps + tuning::kLowSpeedFlowBoost;

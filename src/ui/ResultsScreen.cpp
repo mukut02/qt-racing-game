@@ -8,7 +8,9 @@
 
 bool GameWindow::promotionEarned() const {
     const PlayerCar& p = m_engine.getPlayer();
-    if (NetworkManager::instance().isConnected()) return false; // the host picks the tier for a network race
+    if (NetworkManager::instance().isConnected()) {
+        return false; // the host picks the tier for a network race
+    }
     return p.raceFinished && p.currentPosition <= 3 && m_engine.getDifficulty() != DIFFICULTY_PRO;
 }
 

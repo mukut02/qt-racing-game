@@ -47,7 +47,9 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
     if (m_rebindIndex >= 0) { // a Controls row is waiting for a key (plan G10); nothing else sees it
         handleRebindKey(event);
         if (UiScreen* t = m_ui.top()) {
-            if (t->title == "CONTROLS") syncControlsScreen(t); // the row shows the new key straight away
+            if (t->title == "CONTROLS") {
+                syncControlsScreen(t); // the row shows the new key straight away
+            }
         }
         update();
         return;
@@ -61,31 +63,45 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
         return;
     }
     if (m_viewer.active()) { // the replay list and playback keys; nothing reaches the car (plan D7)
-        if (!event->isAutoRepeat() || event->key() == Qt::Key_Left || event->key() == Qt::Key_Right) m_viewer.handleKey(event->key(), m_engine);
-        if (m_viewer.exitRequested()) closeReplayViewer();
+        if (!event->isAutoRepeat() || event->key() == Qt::Key_Left || event->key() == Qt::Key_Right) {
+            m_viewer.handleKey(event->key(), m_engine);
+        }
+        if (m_viewer.exitRequested()) {
+            closeReplayViewer();
+        }
         update();
         return;
     }
     if (m_qualifying.state() == QualifyingSession::State::Done) { // the result card: start the race, drive again, or leave (plan D12)
-        if (!event->isAutoRepeat()) handleQualifyingAction(m_qualifying.handleKey(event->key()));
+        if (!event->isAutoRepeat()) {
+            handleQualifyingAction(m_qualifying.handleKey(event->key()));
+        }
         update();
         return;
     }
     if (m_flybyActive) { // any key skips the fly-by, and the key is used up: no throttle, no false start (plan G6)
-        if (!event->isAutoRepeat()) endFlyby();
+        if (!event->isAutoRepeat()) {
+            endFlyby();
+        }
         update();
         return;
     }
-    if (m_resultsOpen && handleResultsKey(event)) return;
+    if (m_resultsOpen && handleResultsKey(event)) {
+        return;
+    }
     noteOnboardingKey(event->key());
-    if (m_pauseOpen && handlePauseKey(event)) return;
+    if (m_pauseOpen && handlePauseKey(event)) {
+        return;
+    }
     if (event->key() == Qt::Key_F12 && m_devMode) { // developer overlay
         m_devOverlay = !m_devOverlay;
         update();
         return;
     }
     if (event->key() == Qt::Key_F11) { // full screen toggle (plan R6): back to the last windowed or borderless mode
-        if (!event->isAutoRepeat()) applyWindowMode(m_windowMode == 2 ? m_lastWindowedMode : 2);
+        if (!event->isAutoRepeat()) {
+            applyWindowMode(m_windowMode == 2 ? m_lastWindowedMode : 2);
+        }
         update();
         return;
     }
@@ -166,7 +182,9 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
         case Qt::Key_Plus:
         case Qt::Key_PageUp:
         case Qt::Key_Minus: {
-            if (event->isAutoRepeat() && m_pitchRepeat.isValid() && m_pitchRepeat.elapsed() < 60) return;
+            if (event->isAutoRepeat() && m_pitchRepeat.isValid() && m_pitchRepeat.elapsed() < 60) {
+                return;
+            }
             const bool down = event->key() == Qt::Key_PageDown || event->key() == Qt::Key_Equal || event->key() == Qt::Key_Plus;
             m_pitchRepeat.restart();
             nudgeCockpitPitch(down ? +0.03 : -0.03, false);
@@ -185,7 +203,9 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
     // action's default key, and a default key that was moved away does nothing (plan G10).
     bool movedAway = false;
     const int key = m_keys.canonicalKey(event->key(), &movedAway);
-    if (movedAway) return;
+    if (movedAway) {
+        return;
+    }
     switch (key) {
         case Qt::Key_W:
         case Qt::Key_Up:
@@ -397,7 +417,9 @@ void GameWindow::keyReleaseEvent(QKeyEvent* event) {
 
     bool movedAway = false;
     const int key = m_keys.canonicalKey(event->key(), &movedAway);
-    if (movedAway) return;
+    if (movedAway) {
+        return;
+    }
     switch (key) {
         case Qt::Key_W:
         case Qt::Key_Up:
@@ -444,7 +466,9 @@ void GameWindow::keyReleaseEvent(QKeyEvent* event) {
 void GameWindow::focusOutEvent(QFocusEvent* event) {
     Q_UNUSED(event);
     endFlyby(); // losing focus ends the fly-by first, then pauses as usual
-    if (!m_showMainMenu && !m_showTitle && !m_pauseOpen && !m_isTransitioningToRace) openPauseMenu(); // losing focus pauses
+    if (!m_showMainMenu && !m_showTitle && !m_pauseOpen && !m_isTransitioningToRace) {
+        openPauseMenu(); // losing focus pauses
+    }
     m_keyGas = false;
     m_keyBrake = false;
     m_mouseGas = false;
@@ -837,15 +861,18 @@ void GameWindow::mousePressEvent(QMouseEvent* event) {
         for (int i = 0; i < 4; ++i) {
             QRect r(startX + i * (btnW + btnGap), btnY, btnW, btnH);
             if (r.contains(pos)) {
-                if (!m_devMode && (i == 0 || i == 3)) break; // developer toggles are hidden for players
-                if (i == 0)
+                if (!m_devMode && (i == 0 || i == 3)) {
+                    break; // developer toggles are hidden for players
+                }
+                if (i == 0) {
                     m_engine.toggleZBuffer3DMode();
-                else if (i == 1)
+                } else if (i == 1) {
                     m_engine.toggleAdas();
-                else if (i == 2)
+                } else if (i == 2) {
                     m_engine.toggleArGuides();
-                else if (i == 3)
+                } else if (i == 3) {
                     m_engine.cyclePixelSize(1);
+                }
                 update();
                 return;
             }
@@ -982,8 +1009,12 @@ void GameWindow::mouseReleaseEvent(QMouseEvent* event) {
 
 void GameWindow::mouseMoveEvent(QMouseEvent* event) {
     m_mousePos = event->pos();
-    if (m_homeOpen) m_ui.mouseMove(m_mousePos);
-    if (menuUiOn()) m_menuUi.mouseMove(m_mousePos);
+    if (m_homeOpen) {
+        m_ui.mouseMove(m_mousePos);
+    }
+    if (menuUiOn()) {
+        m_menuUi.mouseMove(m_mousePos);
+    }
     if (!m_showMainMenu) {
         int w = width();
         int h = height();
@@ -1016,8 +1047,12 @@ void GameWindow::nudgeCockpitPitch(qreal delta, bool reset) {
     PlayerCar& p = m_engine.getPlayerMutable();
     const int steps = qRound((m_cockpitPitch - 0.06) / 0.03);
     QString text = QString::asprintf("COCKPIT TILT %+d / +7", steps);
-    if (qAbs(m_cockpitPitch - 0.27) < 1e-9) text += " (MAX)";
-    if (qAbs(m_cockpitPitch + 0.12) < 1e-9) text += " (MIN)";
+    if (qAbs(m_cockpitPitch - 0.27) < 1e-9) {
+        text += " (MAX)";
+    }
+    if (qAbs(m_cockpitPitch + 0.12) < 1e-9) {
+        text += " (MIN)";
+    }
     p.lastAnnouncement = text + "  HOME RESETS";
     p.announcementTimer = 1.2;
     update();
