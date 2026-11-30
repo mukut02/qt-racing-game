@@ -546,7 +546,127 @@ static void hudText(QPainter& p, const QRect& r, const QString& s, int pointSize
 // when the window is too narrow to hold it.
 static QRect hudNitroSlot(int w) {
     const int x0 = w / 2 + 170, x1 = w - 16 - 124 - 112 - 10; // right of the centre pod, left of the hits count
-    return x1 - x0 >= 90 ? QRect(x0, 33, qMin(170, x1 - x0), 13) : QRect();
+    return x1 - x0 >= 90 ? QRect(x0, 30, qMin(170, x1 - x0), 17) : QRect();
+}
+
+static QColor hudMix(const QColor& a, const QColor& b, qreal t) {
+    const qreal k = qBound(0.0, t, 1.0);
+    return QColor(qRound(a.red() + (b.red() - a.red()) * k), qRound(a.green() + (b.green() - a.green()) * k),
+                  qRound(a.blue() + (b.blue() - a.blue()) * k), qRound(a.alpha() + (b.alpha() - a.alpha()) * k));
+}
+
+// A slanted block, leaning forward like the segments of an arcade boost gauge.
+static QPolygonF hudSlant(qreal x, qreal top, qreal width, qreal height, qreal skew) {
+    return QPolygonF({QPointF(x + skew, top), QPointF(x + skew + width, top), QPointF(x + width, top + height), QPointF(x, top + height)});
+}
+
+struct NitroMeterState {
+    qreal bar = 0;      // 0..1
+    qreal relockAt = 0; // a dry bar unlocks again at this level
+    bool burning = false;
+    bool locked = false;
+    qreal time = 0; // drives the pulses; frozen when the race clock is
+    bool still = false; // reduced motion: no pulse, sweep or flash
+    QColor bad;         // the locked colour (follows the colour-blind setting)
+};
+
+// Nitro meter: slanted segments from deep blue to ice white. Burning pulses a glow and runs a highlight along the lit
+// segments; a dry bar turns red, says WAIT and marks the level where it unlocks; a full bar flashes and says MAX.
+static void drawNitroMeter(QPainter& p, const QRect& r, const NitroMeterState& s) {
+    const qreal bar = qBound(0.0, s.bar, 1.0);
+    const bool full = !s.burning && !s.locked && bar >= 0.999;
+    const qreal wave = s.still ? 1.0 : 0.5 + 0.5 * qSin(s.time * (s.burning ? 16.0 : 7.0)); // 0..1
+    const QColor ice(210, 248, 255);
+    const QColor accent = s.locked ? s.bad : (s.burning || full ? hudMix(QColor(0, 200, 255), ice, wave) : QColor(0, 170, 255));
+
+    p.save();
+    if (s.burning || full) { // soft glow: wider and fainter strokes around the panel
+        for (int ring = 3; ring >= 1; --ring) {
+            p.setBrush(Qt::NoBrush);
+            p.setPen(QPen(QColor(0, 220, 255, qRound((18 + 40 * wave) / ring)), ring * 1.6));
+            p.drawRoundedRect(r, 5, 5);
+        }
+    }
+    hudPanel(p, r, accent, s.burning ? QColor(8, 40, 66, 235) : (s.locked ? QColor(40, 12, 16, 230) : QColor(14, 20, 30, 230)));
+    if (s.burning || full) {
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(accent, 1.4));
+        p.drawRoundedRect(r, 5, 5);
+    }
+
+    // Lightning bolt, then the state word.
+    const qreal bx = r.left() + 7, by = r.top() + 3, bh = r.height() - 6;
+    p.setPen(Qt::NoPen);
+    p.setBrush(accent);
+    p.drawPolygon(QPolygonF({QPointF(bx + 5, by), QPointF(bx, by + bh * 0.58), QPointF(bx + 3.5, by + bh * 0.58), QPointF(bx + 2.5, by + bh),
+                             QPointF(bx + 8, by + bh * 0.40), QPointF(bx + 4.5, by + bh * 0.40)}));
+    const QString word = s.locked ? "WAIT" : (full ? "MAX" : "NITRO");
+    hudText(p, QRect(r.left() + 18, r.top(), 38, r.height()), word, 7, QFont::Black, s.locked ? hudMix(s.bad, Qt::white, 0.35 * wave) : ice,
+            Qt::AlignLeft | Qt::AlignVCenter);
+
+    const qreal left = r.left() + 57, trackW = r.right() - 5 - left, top = r.top() + 3.5, height = r.height() - 7;
+    const qreal skew = 4.0, gap = 2.0;
+    const int count = qBound(5, int(trackW / 9.0), 12);
+    const qreal pitch = (trackW - skew + gap) / count, segW = pitch - gap;
+    const qreal sweep = std::fmod(s.time * 22.0, count + 4.0) - 2.0; // the highlight's position, in segments
+    p.setPen(Qt::NoPen); // hudText left its pen behind, which would outline every segment
+    for (int i = 0; i < count; ++i) {
+        const qreal x = left + i * pitch;
+        p.setBrush(s.locked ? QColor(70, 28, 34) : QColor(30, 42, 60));
+        p.drawPolygon(hudSlant(x, top, segW, height, skew));
+        const qreal fill = qBound(0.0, bar * count - i, 1.0);
+        if (fill <= 0.0) continue;
+        const qreal along = qreal(i) / qMax(1, count - 1);
+        QColor c = along < 0.6 ? hudMix(QColor(35, 105, 255), QColor(0, 225, 255), along / 0.6)
+                               : hudMix(QColor(0, 225, 255), ice, (along - 0.6) / 0.4);
+        if (s.locked) c = hudMix(s.bad.darker(165), s.bad, along);
+        if (s.burning && !s.still) c = hudMix(c, Qt::white, 1.0 - qAbs(sweep - i) / 2.0);
+        if (full) c = hudMix(c, Qt::white, s.still ? 0.25 : 0.75 * wave);
+        p.setBrush(c);
+        p.drawPolygon(hudSlant(x, top, segW * fill, height, skew));
+    }
+    if (s.locked) { // where the bar unlocks
+        const qreal x = left + qBound(0.0, s.relockAt, 1.0) * (trackW - skew);
+        p.setPen(QPen(Qt::white, 1.6));
+        p.drawLine(QPointF(x + skew + 0.5, r.top() + 2), QPointF(x - 0.5, r.bottom() - 1));
+    }
+    p.restore();
+}
+
+// Upcoming-corner cue: solid chevrons pointing the way the corner turns (two for a bend, three for a sharp one), lit in
+// sequence toward that side, over a panel that brightens on that side and names it.
+static void drawTurnCue(QPainter& p, const QRect& r, bool isLeft, bool sharp, const QColor& cue, qreal time, bool still) {
+    const qreal dir = isLeft ? -1.0 : 1.0;
+    p.save();
+    QLinearGradient wash(isLeft ? r.right() : r.left(), 0, isLeft ? r.left() : r.right(), 0);
+    wash.setColorAt(0.0, QColor(14, 20, 30, 230));
+    wash.setColorAt(1.0, hudMix(QColor(14, 20, 30, 235), cue, 0.45));
+    p.setBrush(wash);
+    p.setPen(QPen(cue, 1.3));
+    p.drawRoundedRect(r, 5, 5);
+    p.setPen(Qt::NoPen);
+    p.setBrush(cue); // the accent stripe sits on the side the road goes
+    p.drawRoundedRect(QRectF(isLeft ? r.left() + 1.5 : r.right() - 3.5, r.top() + 2.5, 3.0, r.height() - 5.0), 1.5, 1.5);
+
+    const int n = sharp ? 3 : 2;
+    const qreal cy = r.top() + r.height() / 2.0, mid = r.left() + r.width() / 2.0, half = r.height() / 2.0 - 2.5;
+    const qreal phase = std::fmod(time * (sharp ? 10.0 : 7.0), n + 1.0);
+    for (int k = 0; k < n; ++k) { // k counts toward the turn, so the light runs that way
+        const qreal x = mid + dir * (k - (n - 1) / 2.0) * 13.0;
+        const qreal lit = still ? 1.0 : qMax(0.0, 1.0 - qAbs(phase - k));
+        QColor c = hudMix(cue, Qt::white, still ? 0.0 : 0.65 * lit);
+        c.setAlpha(qRound(195 + 60 * lit));
+        p.setPen(QPen(QColor(5, 8, 14, 200), 0.8));
+        p.setBrush(c);
+        p.drawPolygon(QPolygonF({QPointF(x - dir * 6, cy - half), QPointF(x, cy - half), QPointF(x + dir * 7, cy), QPointF(x, cy + half),
+                                 QPointF(x - dir * 6, cy + half), QPointF(x + dir * 1, cy)}));
+    }
+    if (r.width() >= 180) {
+        const QString word = QString(sharp ? "SHARP " : "") + (isLeft ? "LEFT" : "RIGHT");
+        hudText(p, r.adjusted(12, 0, -12, 0), word, 7, QFont::Black, hudMix(cue, Qt::white, 0.55),
+                (isLeft ? Qt::AlignLeft : Qt::AlignRight) | Qt::AlignVCenter);
+    }
+    p.restore();
 }
 
 void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int h) {
@@ -674,29 +794,16 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
                             QFont::Bold, k == 0 && me > 0 ? QColor(235, 242, 255) : QColor(190, 205, 225), Qt::AlignCenter);
             }
         }
-        const QRect cueRect(cx - centreW / 2, 32, centreW, 15);
+        const QRect cueRect(cx - centreW / 2, 30, centreW, 17);
         const RoadSegment& aheadSeg = engine.getTrack().findSegment(player.worldZ + 550.0);
         const qreal aheadCurve = aheadSeg.curve;
-        if (qAbs(aheadCurve) > 0.6 || player.crestWarning) {
+        if (qAbs(aheadCurve) > 0.6) {
             const bool sharp = qAbs(aheadCurve) > 1.8;
-            const QColor cue = qAbs(aheadCurve) > 0.6 ? (sharp ? badColor() : warnColor()) : QColor(255, 195, 45);
-            p.setBrush(QColor(cue.red(), cue.green(), cue.blue(), 40));
-            p.setPen(QPen(cue, 1.3));
-            p.drawRoundedRect(cueRect, 4, 4);
-            if (qAbs(aheadCurve) > 0.6) {
-                // Chevrons that point the way the corner turns: two for a bend, three for a hairpin.
-                const bool isLeft = aheadCurve > 0;
-                const int n = sharp ? 3 : 2;
-                p.setPen(QPen(cue, 2.0, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-                for (int k = 0; k < n; ++k) {
-                    const qreal off = (k - (n - 1) / 2.0) * 14.0 * (isLeft ? -1.0 : 1.0);
-                    const qreal x = cx + off, d = isLeft ? -3.5 : 3.5;
-                    p.drawLine(QPointF(x - d, cueRect.center().y() - 4), QPointF(x + d, cueRect.center().y()));
-                    p.drawLine(QPointF(x + d, cueRect.center().y()), QPointF(x - d, cueRect.center().y() + 4));
-                }
-            } else {
-                hudText(p, cueRect, "▲ CREST", 7, QFont::Black, cue, Qt::AlignCenter);
-            }
+            drawTurnCue(p, cueRect, aheadCurve > 0, sharp, sharp ? badColor() : warnColor(), player.raceTime, m_hud.reducedMotion);
+        } else if (player.crestWarning) {
+            const QColor cue(255, 195, 45);
+            hudPanel(p, cueRect, cue, QColor(48, 38, 14, 230));
+            hudText(p, cueRect, "▲ CREST", 7, QFont::Black, cue, Qt::AlignCenter);
         } else if (player.raceTime < 12.0 && !player.raceFinished) {
             hudText(p, cueRect, "[Y] REPAIR   [N] LIGHTS   [M] MENU", 7, QFont::Bold, QColor(120, 140, 168), Qt::AlignCenter);
         }
@@ -812,23 +919,11 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         p.restore();
     }
 
-    // Nitro meter (Alt): in the top bar's bottom row (hudNitroSlot). It fills slowly, glows white-blue while it burns, and
-    // shows WAIT after running dry. Hidden after the finish or when the window is too narrow.
+    // Nitro meter (Alt): in the top bar's bottom row (hudNitroSlot). Hidden after the finish or when the window is too
+    // narrow.
     const QRect nitroSlot = hudNitroSlot(w);
     if (!player.raceFinished && !nitroSlot.isNull()) {
-        const bool burning = player.nitroActive;
-        const QColor edge = burning ? QColor(150, 220, 255) : (player.nitroLocked ? badColor() : QColor(70, 120, 170));
-        const QRect track(nitroSlot.left() + 46, nitroSlot.top() + 2, nitroSlot.width() - 46, nitroSlot.height() - 4);
-        p.save();
-        hudText(p, QRect(nitroSlot.left(), nitroSlot.top(), 44, nitroSlot.height()), player.nitroLocked ? "WAIT" : "NITRO", 7, QFont::Black,
-                burning ? QColor(210, 240, 255) : QColor(150, 190, 225), Qt::AlignLeft | Qt::AlignVCenter);
-        p.fillRect(track, QColor(26, 34, 48));
-        p.fillRect(QRect(track.left(), track.top(), qRound(track.width() * qBound(0.0, player.nitroBar, 1.0)), track.height()),
-                   burning ? QColor(190, 235, 255) : (player.nitroLocked ? badColor() : QColor(60, 150, 235)));
-        p.setBrush(Qt::NoBrush);
-        p.setPen(QPen(edge, burning ? 1.6 : 1.0));
-        p.drawRect(track);
-        p.restore();
+        drawNitroMeter(p, nitroSlot, {player.nitroBar, feel().nitro.relockBar, player.nitroActive, player.nitroLocked, player.raceTime, m_hud.reducedMotion, badColor()});
     }
 
     // -------------------------------------------------------------------------

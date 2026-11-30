@@ -120,6 +120,8 @@ Checked by reading the code, no build needed: "AR GAP" is the developer-HUD name
 
 Nitro (Alt), added on `plan/hill-physics`: builds with no warnings; fast ctest 51 of 51 (new `tst_nitro`: 12 cases, and `tst_physics_golden` now also checks a nitro trace); `node --test tests/js/physics.test.mjs` 9 of 9 (the original golden trace replays unchanged, and a new nitro trace replays bit for bit against `web/js/physics.js`); the server tests touching speed limits pass (`test_race_authority`, `test_telemetry_checks`, `test_tamper`, `test_crossplay`; the full pytest run and `tst_title_flow` were not run). `physics_trace.csv` and `segments.csv` did not change when regenerated, which is the proof that a race without nitro is unchanged.
 
+HUD restyle (nitro meter and upcoming-corner cue, `src/render/HudRenderer.cpp` only, no physics change): builds with no warnings; pictures looked at for charging, burning, WAIT and MAX, with left, right and sharp corners (`../hud-shots/hud_nitro_turn_states.png`). No tests run; the animations were not watched in motion.
+
 **Nobody has checked yet**
 - Nitro by hand: the Alt key on your desktop (some window managers take Alt), the roar and chimes, the blue exhaust glow, the HUD meter, how the boost feels against the numbers in `data/feel.json` "nitro".
 - Playing by hand: the overtake chime, the drift squeal, the drift smoke and score meter, the TV replay camera's cuts, the render-scale presets on a real screen, the new HUD in motion.
