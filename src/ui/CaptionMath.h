@@ -113,7 +113,7 @@ public:
         m_squeal = squeal;
         if (in.gear != m_gear && in.gear > 0 && m_gear > 0) push(Cue::GearShift, kShiftCooldown);
         m_gear = in.gear;
-        Cue rc;
+        Cue rc{};
         const bool rival = nearestRivalCue(in.rivals, &rc);
         if (rival && (!m_rival || rc != m_rivalCue)) push(rc, kCooldownSeconds);
         m_rival = rival;
