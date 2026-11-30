@@ -322,6 +322,15 @@ std::unique_ptr<UiScreen> GameWindow::buildGameplayScreen() {
         m_mph = v;
         QSettings().setValue("gameplay/mph", v);
     });
+    s->add<UiSegmented>("DEFAULT DIFFICULTY", QStringList{"ROOKIE", "PRO CIRCUIT", "WORLD CHAMP."},
+                        QSettings().value("gameplay/difficulty", int(m_engine.getDifficulty())).toInt(), [this](int i) {
+                            QSettings().setValue("gameplay/difficulty", i);
+                            m_engine.setDifficulty(static_cast<GameDifficulty>(i));
+                        });
+    s->add<UiToggle>("STEERING ASSIST ON AT START", QSettings().value("gameplay/assist", false).toBool(), [this](bool v) {
+        QSettings().setValue("gameplay/assist", v);
+        m_engine.setAdasEnabled(v);
+    });
     s->add<UiButton>("BACK", [this] { m_ui.popLater(); });
     return s;
 }

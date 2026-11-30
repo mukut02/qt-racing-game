@@ -396,6 +396,7 @@ public:
     const PlayerProfile& getProfile() const { return m_profile; }
     PlayerProfile& getProfileMutable() { return m_profile; }
     void toggleAdas();
+    void setAdasEnabled(bool on) { m_player.adasEnabled = on; } // quiet: the Gameplay setting, no announcement
     void toggleArGuides();
     void toggleZBuffer3DMode();
     void setPixelSizePreset(int presetIdx);

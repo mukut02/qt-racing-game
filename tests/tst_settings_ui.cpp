@@ -322,6 +322,30 @@ private slots:
         QCOMPARE(clamped.scaleMode(), 1);
     }
 
+    // Plan G10: the Gameplay page sets the default difficulty and the steering assist, and a new session starts there.
+    void gameplayDefaultsApplyAndPersist() {
+        {
+            GameWindow w;
+            w.resize(1280, 720);
+            w.show();
+            pump(100);
+            QCOMPARE(int(w.getEngine().getDifficulty()), int(GameDifficulty(DIFFICULTY_NORMAL)));
+            QVERIFY(!w.getEngine().getPlayer().adasEnabled);
+            openSettingsPage(w, "GAMEPLAY");
+            focusLabel(w, "STEERING ASSIST");
+            QTest::keyClick(&w, Qt::Key_Return);
+            QVERIFY(w.getEngine().getPlayer().adasEnabled);
+            QCOMPARE(QSettings().value("gameplay/assist").toBool(), true);
+        }
+        QSettings().setValue("gameplay/difficulty", int(DIFFICULTY_PRO));
+        GameWindow again; // a new session starts with both
+        QCOMPARE(int(again.getEngine().getDifficulty()), int(DIFFICULTY_PRO));
+        QVERIFY(again.getEngine().getPlayer().adasEnabled);
+        QSettings().setValue("gameplay/difficulty", 9); // out of range is ignored
+        GameWindow clamped;
+        QVERIFY(int(clamped.getEngine().getDifficulty()) <= int(DIFFICULTY_PRO));
+    }
+
     // Plan R5: under QT_SCALE_FACTOR=2 the pixel-preset frame is rendered at device pixels, and each low-res pixel is
     // pSize logical pixels (pSize x DPR device pixels) with no blur. Skipped at DPR 1, where the other tests cover it.
     void hidpiPixelBlocksAreDeviceAligned() {

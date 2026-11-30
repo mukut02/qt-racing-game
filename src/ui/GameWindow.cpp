@@ -43,6 +43,12 @@ GameWindow::GameWindow(QWidget* parent)
     m_colorBlind = QSettings().value("access/colorBlind", false).toBool();
     m_reducedMotion = QSettings().value("access/reducedMotion", false).toBool();
     m_mph = QSettings().value("gameplay/mph", false).toBool();
+    {
+        // Gameplay defaults (plan G10): the difficulty a new session starts on and whether the steering assist is on.
+        const int diff = QSettings().value("gameplay/difficulty", int(m_engine.getDifficulty())).toInt();
+        if (diff >= 0 && diff <= int(DIFFICULTY_PRO) && diff != int(m_engine.getDifficulty())) m_engine.setDifficulty(static_cast<GameDifficulty>(diff));
+        m_engine.setAdasEnabled(QSettings().value("gameplay/assist", false).toBool());
+    }
     m_postFx = QSettings().value("graphics/postfx", true).toBool();
     m_ceremonyOn = qEnvironmentVariable("APEX_CEREMONY") != QStringLiteral("0"); // plan G6
     m_flybyEnabled = QSettings().value("ceremony/flyby", true).toBool();
