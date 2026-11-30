@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- Multiplayer: lobby chat (LAN and ranked), a ranked spectator view, a best-lap board per track, path labels (LAN or online), a spinner while hosting or reaching the online server, and a LAN or relay race that ends cleanly when the host leaves.
 - Lap races: 1 to 5 laps chosen on Race Setup, Championship or the LAN lobby, with a lap counter, lap times, best lap, a final-lap call and lap times on the results screen.
 - Fixed-timestep simulation with render interpolation; seeded, reproducible races; `InputFrame` and `stateHash()`.
 - Data files (`data/*.json`) for cars, engines, tracks, rivals and the economy, with schemas.

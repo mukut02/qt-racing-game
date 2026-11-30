@@ -1069,7 +1069,7 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
             // Driver Name
             p.setFont(QFont("Arial", 7, QFont::Bold));
             p.setPen(e.isPlayer ? QColor(145, 250, 255) : Qt::white);
-            QString shortName = e.isPlayer ? QString("YOU • %1").arg(player.carModelName) : e.name;
+            QString shortName = e.isPlayer && player.watchingName.isEmpty() ? QString("YOU • %1").arg(player.carModelName) : e.name;
             p.drawText(QRect(rBox.left() + 31, ry, 108, 23), Qt::AlignVCenter | Qt::AlignLeft, shortName);
 
             // Live Gap to Leader

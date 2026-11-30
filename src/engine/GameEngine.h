@@ -222,6 +222,7 @@ struct PlayerCar {
     qreal lastRaceCoinMult = 1.0;
     bool raceRewardClaimed = false;
     bool raceEndedEarly = false;  // the race was cut off (the LAN host left): the result is frozen as it stood
+    QString watchingName;         // a spectator's view: the driver it rides with (empty: this is our own car)
     bool adasEnabled = false;     // OFF by default so car drives straight unless ADAS ([2]/[G]) is enabled
     bool arGuidesEnabled = true;  // Toggleable 3D AR Bumper Trajectory Rails & Passing Brackets ([F])
     bool zBuffer3DMode = true;    // Toggleable Full-Depth 3D Z-Buffer & Polygon Shading Pipeline ([Z]/[L])
@@ -444,6 +445,15 @@ public:
         m_replay = Replay();
     }
     void greenForNetworkStart() { m_player.raceGo = true; }
+    // Watching a race (plan M6): there is no car of our own. The view rides with another driver, whose position comes
+    // from followDriver(); nothing is simulated, finished or paid.
+    void setSpectating(bool on) {
+        m_spectating = on;
+        if (!on) m_player.watchingName.clear();
+    }
+    bool spectating() const { return m_spectating; }
+    // Moves the view to `car`. `jump` cuts to it (a newly chosen driver) instead of easing towards it.
+    void followDriver(const NPCCar& car, int position, int racers, bool jump);
     void toggleCameraView() { m_player.thirdPersonView = !m_player.thirdPersonView; }
     void setThirdPersonView(bool active) { m_player.thirdPersonView = active; }
     bool isThirdPersonView() const { return m_player.thirdPersonView; }
@@ -617,6 +627,7 @@ private:
     DailyChallenge m_daily;
     bool m_dailyActive = false;
     bool m_networkRace = false;
+    bool m_spectating = false;
     bool m_heldStart = false;
     int m_lastDailyBonus = 0;
     QVector<AchievementDef> m_lastUnlocked;

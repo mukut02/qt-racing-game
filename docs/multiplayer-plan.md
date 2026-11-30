@@ -13,8 +13,9 @@ change builds and its check passes.
   busy. The test checked "still on the grid" inside a 2 s countdown, the one window a loaded machine can miss; it is 5 s now.)*
 - [x] 6. Ranked online: send the race time as a best lap, and show a best-lap board per track (M8).
 - [x] 7. Spinner and plain reason while hosting and while reaching the relay (G12).
-- [ ] 8. Watch a ranked race as a spectator (M6).
-- [ ] 9. Five-minute relay load test with the numbers written down (M10).
+- [x] 8. Watch a ranked race as a spectator (M6).
+- [x] 9. Five-minute relay load test with the numbers written down (M10). *(Run locally, in [loadtest.md](loadtest.md): 50 rooms
+  x 8 players saturates one server process; the 50 ms latency target is not met on this laptop.)*
 
 ## Checks and delivery
 

@@ -239,20 +239,9 @@ std::unique_ptr<UiScreen> RankedOnline::buildBrowser() {
     auto* list = s->add<UiList>(rows.isEmpty() ? QStringList{QStringLiteral("NO ROOMS YET: HOST ONE")} : rows, qBound(0, m_roomSel, qMax(0, int(rows.size()) - 1)));
     list->rect = QRect(rx, 130, rw, rowH * qMax(1, int(list->items.size())));
     list->onSelect = [this](int i) { m_roomSel = i; };
-    list->onActivate = [this] {
-        if (m_rooms.isEmpty()) return;
-        const ServerRoomInfo& r = m_rooms[qBound(0, m_roomSel, int(m_rooms.size()) - 1)];
-        if (r.locked) {
-            setStatus(QStringLiteral("THAT RACE IS RUNNING: WAIT FOR IT TO END"));
-            return;
-        }
-        setServer(m_server);
-        m_room.setAccountToken(m_account.token());
-        const QString name = m_account.signedIn() ? m_account.username() : m_w.m_engine.getProfile().username;
-        m_room.joinRoom(r.roomId, m_roomPass, name.isEmpty() ? QStringLiteral("Driver") : name, m_w.m_engine.getPlayer().selectedCar);
-        setStatus(QStringLiteral("JOINING %1...").arg(r.roomId));
-        showScreen(Screen::Lobby);
-    };
+    list->onActivate = [this] { joinListedRoom(false); };
+    auto* watch = s->add<UiButton>(QStringLiteral("WATCH SELECTED ROOM"), [this] { joinListedRoom(true); });
+    watch->rect = QRect(rx + 230, 130 + rowH * qMax(1, int(list->items.size())) + 12, 240, 38);
     auto* refresh = s->add<UiButton>(QStringLiteral("REFRESH LIST"), [this] {
         setServer(m_server);
         m_account.fetchRooms();
@@ -270,6 +259,40 @@ std::unique_ptr<UiScreen> RankedOnline::buildBrowser() {
     });
     statusLine->rect = QRect(lx, 556, w - lx * 2, 26);
     return s;
+}
+
+void RankedOnline::joinListedRoom(bool spectator) {
+    if (m_rooms.isEmpty()) return;
+    const ServerRoomInfo& r = m_rooms[qBound(0, m_roomSel, int(m_rooms.size()) - 1)];
+    if (r.locked && !spectator) {
+        setStatus(QStringLiteral("THAT RACE IS RUNNING: WAIT FOR IT TO END"));
+        return;
+    }
+    setServer(m_server);
+    m_room.setAccountToken(m_account.token());
+    const QString name = m_account.signedIn() ? m_account.username() : m_w.m_engine.getProfile().username;
+    m_room.joinRoom(r.roomId, m_roomPass, name.isEmpty() ? QStringLiteral("Driver") : name, m_w.m_engine.getPlayer().selectedCar, spectator);
+    setStatus(spectator ? QStringLiteral("JOINING %1 TO WATCH (FROM THE NEXT START)...").arg(r.roomId) : QStringLiteral("JOINING %1...").arg(r.roomId));
+    showScreen(Screen::Lobby);
+}
+
+bool RankedOnline::watching() const {
+    for (const ServerRosterEntry& e : m_room.roster())
+        if (e.id == m_room.myId()) return e.role == QLatin1String("spectator");
+    return false;
+}
+
+void RankedOnline::followNextDriver(int step) {
+    QVector<int> ids;
+    for (const ServerRosterEntry& e : m_room.roster())
+        if (e.role != QLatin1String("spectator")) ids << e.id;
+    if (ids.isEmpty()) {
+        m_followId = -1;
+        return;
+    }
+    const int at = qMax(0, int(ids.indexOf(m_followId)));
+    m_followId = ids[((at + step) % ids.size() + ids.size()) % ids.size()];
+    m_followJump = true;
 }
 
 std::unique_ptr<UiScreen> RankedOnline::buildLobby() {
@@ -329,7 +352,9 @@ std::unique_ptr<UiScreen> RankedOnline::buildLobby() {
         x += bw + gap;
         return b;
     };
-    addBtn(amReady ? QStringLiteral("NOT READY") : QStringLiteral("READY"), [this, amReady] { m_room.setReady(!amReady); rebuildSoon(); });
+    if (!watching()) {
+        addBtn(amReady ? QStringLiteral("NOT READY") : QStringLiteral("READY"), [this, amReady] { m_room.setReady(!amReady); rebuildSoon(); });
+    }
     if (m_room.isHost()) {
         addBtn(QStringLiteral("READY CHECK (30 s)"), [this] { m_room.startReadyCheck(30); });
         addBtn(QStringLiteral("START NOW"), [this] { m_room.startRace(); });
@@ -364,7 +389,8 @@ std::unique_ptr<UiScreen> RankedOnline::buildLobby() {
             lines << QStringLiteral("READY CHECK: %1 s LEFT. THE RACE STARTS WHEN EVERYONE IS READY.").arg(qMax<qint64>(0, left));
         }
         if (!m_status.isEmpty()) lines << m_status;
-        lines << (m_account.signedIn() ? QStringLiteral("THIS RACE IS RATED: THE SERVER DECIDES THE ORDER AND PAYS THE PRIZE") : QStringLiteral("NOT SIGNED IN: THIS RACE WILL NOT BE RATED"));
+        if (watching()) lines << QStringLiteral("YOU ARE WATCHING: THE VIEW OPENS WHEN THE HOST STARTS A RACE");
+        else lines << (m_account.signedIn() ? QStringLiteral("THIS RACE IS RATED: THE SERVER DECIDES THE ORDER AND PAYS THE PRIZE") : QStringLiteral("NOT SIGNED IN: THIS RACE WILL NOT BE RATED"));
         for (const QString& c : m_chat) lines << c;
         p.setPen(QColor(255, 215, 80));
         // The page shrinks every row to fit the window; the chat lines may run below this last row.
@@ -463,6 +489,9 @@ void RankedOnline::beginRace(const ServerCountdown& c) {
         m_saved.valid = true;
         m_saved.mode = int(e.raceMode());
         m_saved.laps = e.laps();
+        m_saved.car = e.getPlayer().selectedCar;
+        m_saved.carName = e.getPlayer().carModelName;
+        m_saved.chase = e.isThirdPersonView();
     }
     m_w.m_ui = UiStack();
     m_w.m_homeOpen = false;
@@ -484,6 +513,12 @@ void RankedOnline::beginRace(const ServerCountdown& c) {
     PlayerCar& p = e.getPlayerMutable();
     p.x = gx;
     p.worldZ = qMax(0.0, gz);
+    e.setSpectating(watching());
+    if (watching()) {
+        e.setThirdPersonView(true); // the chase view shows the driver being watched; C switches to their cockpit
+        m_followId = -1;
+        followNextDriver(0);
+    }
     m_phase = Phase::Countdown;
     m_screen = Screen::Lobby;
     m_w.update();
@@ -493,6 +528,13 @@ void RankedOnline::endRace() {
     GameEngine& e = m_w.m_engine;
     e.clearAllRemotePlayers();
     if (e.heldStart()) e.resetPlayer(); // left during the countdown: nobody else will give this car a green
+    if (e.spectating()) {
+        e.setSpectating(false);
+        e.getPlayerMutable().selectedCar = m_saved.car;
+        e.getPlayerMutable().carModelName = m_saved.carName;
+        e.setThirdPersonView(m_saved.chase);
+        e.resetPlayer();
+    }
     if (m_saved.valid) {
         e.setRaceMode(static_cast<RaceMode>(m_saved.mode));
         e.setLaps(m_saved.laps);
@@ -503,6 +545,15 @@ void RankedOnline::endRace() {
 
 void RankedOnline::feedRemoteCars(qint64 nowLocalMs) {
     GameEngine& e = m_w.m_engine;
+    if (e.spectating()) {
+        bool stillThere = false;
+        for (const ServerRosterEntry& r : m_room.roster()) stillThere = stillThere || (r.id == m_followId && r.role != QLatin1String("spectator"));
+        if (!stillThere) followNextDriver(0); // they left: ride with someone else
+    }
+    NPCCar followed;
+    int followedCar = 0, ahead = 0, racers = 0;
+    bool haveFollowed = false;
+    QVector<NPCCar> cars;
     for (const ServerRosterEntry& r : m_room.roster()) {
         if (r.id == m_room.myId() || r.role == QLatin1String("spectator")) continue;
         NPCCar car;
@@ -528,12 +579,31 @@ void RankedOnline::feedRemoteCars(qint64 nowLocalMs) {
         car.x = car.targetX = x;
         car.speed = speed;
         car.type = kCars[qBound(0, carIdx, kCarCount - 1)].sprite;
-        car.racerName = QStringLiteral("[P%1] %2").arg(r.id + 1).arg(r.name);
+        car.racerName = r.name; // the standings add the [P number] themselves
         car.hasFinished = finished;
         car.finishTime = ft;
         car.hazardLights = !r.connected; // a car whose driver dropped sits there with its hazards on
+        ++racers;
+        if (e.spectating() && r.id == m_followId) { // this car is the camera: it is not drawn a second time
+            followed = car;
+            followed.racerName = QStringLiteral("[P%1] %2").arg(r.id + 1).arg(r.name);
+            followedCar = qBound(0, carIdx, kCarCount - 1);
+            haveFollowed = true;
+            e.removeRemotePlayer(r.id);
+            continue;
+        }
+        cars << car;
         e.setRemotePlayerCar(r.id, car);
     }
+    if (!haveFollowed) return;
+    for (const NPCCar& other : cars) { // ahead: finished sooner, or further down the road
+        const bool finishedSooner = other.hasFinished && (!followed.hasFinished || other.finishTime < followed.finishTime);
+        if (finishedSooner || (!followed.hasFinished && !other.hasFinished && other.worldZ > followed.worldZ)) ++ahead;
+    }
+    e.getPlayerMutable().selectedCar = followedCar;
+    e.getPlayerMutable().carModelName = QString::fromLatin1(kCars[followedCar].name);
+    e.followDriver(followed, ahead + 1, racers, m_followJump);
+    m_followJump = false;
 }
 
 void RankedOnline::sendTelemetryNow() {
@@ -554,7 +624,7 @@ void RankedOnline::update(qreal) {
         m_phase = Phase::Racing;
     }
     const qint64 nowLocal = m_room.localMs();
-    if (nowLocal - m_lastTelemMs >= kTelemetryIntervalMs) {
+    if (!e.spectating() && nowLocal - m_lastTelemMs >= kTelemetryIntervalMs) {
         m_lastTelemMs = nowLocal;
         if (m_phase == Phase::Racing || m_phase == Phase::Result || p.raceFinished) sendTelemetryNow();
         else m_room.sendTelemetry(0, p.x, 0, p.selectedCar, false, 0); // on the grid
@@ -573,7 +643,7 @@ void RankedOnline::onResult(const ServerRaceResult& r) {
 }
 
 void RankedOnline::claimPayout() {
-    if (!m_account.signedIn() || m_result.raceId.isEmpty()) {
+    if (!m_account.signedIn() || m_result.raceId.isEmpty() || m_w.m_engine.spectating()) {
         m_claimDone = true;
         return;
     }
@@ -624,6 +694,10 @@ bool RankedOnline::handleKey(int key) {
         leave();
         return true;
     }
+    if (m_w.m_engine.spectating() && (key == Qt::Key_Left || key == Qt::Key_Right)) {
+        followNextDriver(key == Qt::Key_Right ? 1 : -1);
+        return true;
+    }
     return false; // driving keys go to the car
 }
 
@@ -651,7 +725,20 @@ void RankedOnline::paintOverlay(QPainter& p, const QRect& r) const {
         }
         p.setFont(QFont("Arial", 11, QFont::Bold));
         p.setPen(QColor(0, 235, 255));
-        p.drawText(QRect(0, 12, r.width(), 24), Qt::AlignCenter, m_account.signedIn() ? QStringLiteral("RANKED RACE") : QStringLiteral("UNRATED RACE (NOT SIGNED IN)"));
+        if (!m_w.m_engine.spectating()) { // a watcher gets its own line below
+            p.drawText(QRect(0, 12, r.width(), 24), Qt::AlignCenter, m_account.signedIn() ? QStringLiteral("RANKED RACE") : QStringLiteral("UNRATED RACE (NOT SIGNED IN)"));
+        }
+    }
+    if (m_w.m_engine.spectating() && m_phase != Phase::Result) {
+        QString name = QStringLiteral("NOBODY");
+        for (const ServerRosterEntry& e : m_room.roster())
+            if (e.id == m_followId) name = QStringLiteral("[P%1] %2").arg(e.id + 1).arg(e.name);
+        const QRect box(r.width() / 2 - 300, 60, 600, 30);
+        p.setBrush(QColor(4, 8, 16, 210));
+        p.setPen(QPen(QColor(0, 235, 255), 1.2));
+        p.drawRoundedRect(box, 6, 6);
+        p.setFont(QFont("Arial", 11, QFont::Bold));
+        p.drawText(box, Qt::AlignCenter, QStringLiteral("WATCHING %1    LEFT / RIGHT: DRIVER    ESC: LEAVE").arg(name));
     }
     if (m_room.state() == ServerRoomClient::State::Reconnecting) {
         p.setBrush(QColor(4, 8, 16, 220));
@@ -673,7 +760,7 @@ void RankedOnline::paintOverlay(QPainter& p, const QRect& r) const {
         p.drawText(QRect(card.x(), card.y() + 14, card.width(), 20), Qt::AlignCenter, m_account.signedIn() ? QStringLiteral("RANKED RESULT: DECIDED BY THE SERVER") : QStringLiteral("RESULT: DECIDED BY THE SERVER (UNRATED)"));
         p.setFont(QFont("Arial", 40, QFont::Black));
         p.setPen(m_myPosition == 1 ? QColor(255, 215, 70) : Qt::white);
-        p.drawText(QRect(card.x(), card.y() + 40, card.width(), 64), Qt::AlignCenter, m_myPosition > 0 ? QStringLiteral("P%1").arg(m_myPosition) : QStringLiteral("DNF"));
+        p.drawText(QRect(card.x(), card.y() + 40, card.width(), 64), Qt::AlignCenter, m_myPosition > 0 ? QStringLiteral("P%1").arg(m_myPosition) : (m_w.m_engine.spectating() ? QStringLiteral("WATCHED") : QStringLiteral("DNF")));
         p.setFont(QFont("Arial", 11, QFont::Bold));
         int y = card.y() + 116;
         for (const ServerResultRow& row : m_result.rows) {
@@ -687,7 +774,8 @@ void RankedOnline::paintOverlay(QPainter& p, const QRect& r) const {
         }
         p.setPen(QColor(80, 240, 150));
         QString pay;
-        if (!m_account.signedIn()) pay = QStringLiteral("Sign in to the server to be rated and paid for ranked races.");
+        if (m_w.m_engine.spectating()) pay = QStringLiteral("You watched this race.");
+        else if (!m_account.signedIn()) pay = QStringLiteral("Sign in to the server to be rated and paid for ranked races.");
         else if (!m_claimDone) pay = QStringLiteral("Claiming the server's prize...");
         else if (m_payout > 0) pay = QStringLiteral("SERVER PRIZE: +%1 COINS").arg(m_payout);
         else pay = QStringLiteral("No prize (already claimed, or no prize for this finish)");

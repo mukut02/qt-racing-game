@@ -131,6 +131,72 @@ private slots:
         for (const NPCCar& n : w.getEngine().getTraffic()) QVERIFY(!n.isRemotePlayer); // the room's cars are gone
     }
 
+    void aSpectatorRidesWithADriverAndSendsNothing() {
+        ServerRoomClient host, second;
+        host.setEndpoint(m_srv.endpoint());
+        second.setEndpoint(m_srv.endpoint());
+        host.hostRoom("WATCH-1", "", "Alpha", 1, 0, 0, "Watched room");
+        QVERIFY(waitFor([&] { return host.inRoom(); }));
+        second.joinRoom("WATCH-1", "", "Bravo", 2);
+        QVERIFY(waitFor([&] { return second.inRoom(); }));
+
+        GameWindow w;
+        w.skipOnboarding();
+        w.resize(1280, 720);
+        w.setShowMainMenu(true);
+        RankedOnline* ranked = w.rankedOnline();
+        ranked->setServer(m_srv.endpoint());
+        ranked->open();
+        const int myCar = w.getEngine().getPlayer().selectedCar;
+        const int coins = w.getEngine().getProfile().coins;
+        ranked->room().joinRoom("WATCH-1", "", "Fan", 0, true);
+        QVERIFY(waitFor([&] { return ranked->room().inRoom() && ranked->watching(); }));
+        ranked->showLobbyForTest();
+
+        host.setReady(true);
+        second.setReady(true);
+        QSignalSpy count(&ranked->room(), &ServerRoomClient::countdown);
+        host.startRace(2.0);
+        QVERIFY(waitFor([&] { return !count.isEmpty(); }));
+        QVERIFY(w.getEngine().spectating());
+        QSignalSpy heard(&host, &ServerRoomClient::peerTelemetry);
+        auto drive = [&] {
+            host.sendTelemetry(0, -0.25, 0, 1, false, 0);
+            second.sendTelemetry(0, 0.75, 0, 2, false, 0);
+            QTest::qWait(60);
+        };
+        for (int i = 0; i < 12; ++i) drive();
+
+        // The view is the first driver's: their place on the road, their car, and only the other car drawn.
+        QCOMPARE(ranked->followedId(), host.myId());
+        QVERIFY(qAbs(w.getEngine().getPlayer().x - -0.25) < 0.02);
+        QCOMPARE(w.getEngine().getPlayer().selectedCar, 1);
+        QCOMPARE(w.getEngine().getTraffic().size(), 1);
+        QCOMPARE(w.getEngine().getRaceStandings().size(), 2);
+        for (const RaceStandingEntry& s : w.getEngine().getRaceStandings())
+            QVERIFY2(s.name.count("[P") == 1 && !s.name.contains("YOU"), qPrintable(s.name));
+        key(w, Qt::Key_Right);
+        for (int i = 0; i < 4; ++i) drive();
+        QCOMPARE(ranked->followedId(), second.myId());
+        QVERIFY(qAbs(w.getEngine().getPlayer().x - 0.75) < 0.02);
+        QCOMPARE(w.getEngine().getTraffic().size(), 1);
+        for (const PeerTelemetry& tel : [&] { QVector<PeerTelemetry> v; for (const auto& call : heard) v << call.first().value<PeerTelemetry>(); return v; }())
+            QVERIFY(tel.id == second.myId()); // the watcher sends no car
+        const QString shots = qEnvironmentVariable("APEX_SHOT_DIR");
+        if (!shots.isEmpty()) {
+            QDir().mkpath(shots);
+            QPixmap watchingShot(1280, 720);
+            w.render(&watchingShot);
+            watchingShot.save(shots + "/ranked_watching.png");
+        }
+
+        key(w, Qt::Key_Escape);
+        QVERIFY(!ranked->raceActive());
+        QVERIFY(!w.getEngine().spectating());
+        QCOMPARE(w.getEngine().getPlayer().selectedCar, myCar);
+        QCOMPARE(w.getEngine().getProfile().coins, coins);
+    }
+
     void bestLapsShowOnTheTracksBoard() {
         GameWindow w;
         w.skipOnboarding();

@@ -686,6 +686,15 @@ void GameEngine::update(qreal dt) {
     m_prevPlayer = m_player;
     m_prevTraffic = m_traffic;
 
+    if (m_spectating) {
+        if (m_player.raceGo) {
+            m_player.raceTime += dt;
+        }
+        m_player.announcementTimer = qMax(0.0, m_player.announcementTimer - dt);
+        updateGearAndRpm(dt); // the dials and the engine note follow the watched car
+        return;
+    }
+
     InputFrame heldInput = m_input;
     if (m_player.startActive) {
         updateStartSequence(dt);
@@ -1821,7 +1830,7 @@ QVector<RaceStandingEntry> GameEngine::getRaceStandings() const {
     list.reserve(m_traffic.size() + 1);
 
     RaceStandingEntry playerEntry;
-    playerEntry.name = QString("[YOU] %1").arg(m_player.carModelName);
+    playerEntry.name = m_player.watchingName.isEmpty() ? QString("[YOU] %1").arg(m_player.carModelName) : m_player.watchingName;
     playerEntry.isPlayer = true;
     playerEntry.hasFinished = m_player.raceFinished;
     playerEntry.finishTime = m_player.finishTime;
@@ -1890,6 +1899,20 @@ void GameEngine::setRemotePlayerCar(int peerId, const NPCCar& remoteCar) {
         newCar.isRemotePlayer = true;
         m_traffic.append(newCar);
         m_player.totalRacers = m_traffic.size() + 1;
+    }
+}
+
+void GameEngine::followDriver(const NPCCar& car, int position, int racers, bool jump) {
+    const qreal blend = jump ? 1.0 : 0.45; // the same smoothing the other remote cars get
+    m_player.worldZ += (car.worldZ - m_player.worldZ) * blend;
+    m_player.x += (car.x - m_player.x) * blend;
+    m_player.speed = car.speed;
+    m_player.watchingName = car.racerName;
+    m_player.currentPosition = position;
+    m_player.totalRacers = racers;
+    if (jump) {
+        m_prevPlayer.worldZ = m_player.worldZ; // no interpolation across the cut
+        m_prevPlayer.x = m_player.x;
     }
 }
 

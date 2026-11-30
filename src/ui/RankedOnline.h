@@ -44,6 +44,8 @@ public:
     ServerAccount& account() { return m_account; }
     const QString& status() const { return m_status; }
     const QStringList& chatLines() const { return m_chat; } // the newest three messages of the room
+    bool watching() const;                                  // this seat is a spectator's
+    int followedId() const { return m_followId; }           // the driver a spectator's view rides with (-1: none)
     const ServerRaceResult& lastResult() const { return m_result; }
     const QVector<LeaderboardRow>& board() const { return m_board; }
     int lastPayout() const { return m_payout; }
@@ -79,6 +81,8 @@ private:
     void setStatus(const QString& s);
     void sendTelemetryNow();
     void feedRemoteCars(qint64 nowLocalMs);
+    void joinListedRoom(bool spectator);
+    void followNextDriver(int step);
     void claimPayout();
     void submitBestLap();
     void showBoard(int track); // -1: the rating ladder; 0 to 3: best laps on that track
@@ -108,6 +112,8 @@ private:
     // Race state
     ServerCountdown m_countdown;
     bool m_greenSent = false, m_finishSent = false;
+    int m_followId = -1;
+    bool m_followJump = true;
     qint64 m_lastTelemMs = 0;
     QHash<int, PeerTelemetry> m_peers;
     QHash<int, bool> m_peerConnected;
@@ -120,6 +126,9 @@ private:
         bool valid = false;
         int mode = 0;
         int laps = 1;
+        int car = 0; // a spectator's view borrows the watched driver's car
+        QString carName;
+        bool chase = true;
     } m_saved;
 };
 

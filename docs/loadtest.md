@@ -38,12 +38,24 @@ delay, not relay time. An earlier run of the same shape, before the lobby-only r
 p95 of about 350 ms with no drops. Treat the 50 x 8 figures as "over the limit of one Python process on this box",
 not as the relay's latency.
 
+### The full five-minute run (plan shape, local)
+
+50 rooms x 8 players, 30 Hz, 300 s, on the development laptop (12 cores; one server process, one load process).
+
+| Sent | Received / expected | Dropped | p50 / p95 / p99 ms | Server CPU | Server RSS |
+|---|---|---|---|---|---|
+| 3,600,000 | 23,577,058 / 25,200,000 | 1,622,942 (6.4%, see caveats) | 8,095 / 26,064 / 30,613 | 99.3% of one core | 48 MB |
+
+All 50 rooms set up, memory stayed at 48 MB, and the server logged no errors and no `slow_client_dropped`. The latency
+target is **not met**: both processes sat at one full core for the whole run, so the queues grew for five minutes.
+One server process on this laptop cannot carry this shape.
+
 ## What the local runs say
 
 - At 10 x 4 the relay is far inside the targets: p95 3 ms, about one eighth of a core, 31 MB.
 - One process saturates somewhere around 80,000 to 85,000 telemetry deliveries per second on this box. The 50 x 8
   shape at 30 Hz needs 840,000 deliveries per 10 s, so it is beyond that ceiling.
-- The plan's p95 target at 50 x 8 is not shown by a local run. It needs either the Render instance with the load
+- The plan's p95 target at 50 x 8 is not met locally. It needs either the Render instance with the load
   generator on a separate machine, or more than one server process (rooms split across processes).
 
 ## Hotspots fixed
@@ -66,6 +78,7 @@ Found by running the 50 x 8 shape locally and reading the server's behaviour und
   `slow_client_dropped` in run B.
 - **The client is part of the measurement.** Latency is measured on the same machine, and the client parses every
   delivered frame in Python. At 50 x 8 the client was at 100% CPU, so its queueing is included.
-- **The full 5-minute run was not done.** It needs the Render instance or a separate load machine.
+- **The five-minute run is local only.** A measurement of the deployed relay needs the Render instance and a separate
+  load machine.
 - **Clients and server share the clock.** A remote run has to use a different latency method (for example, the
   server's own timestamps).

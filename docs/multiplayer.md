@@ -10,6 +10,10 @@ Both computers need the same version of the game.
 4. Host: **start the race**. Everyone gets the host's track, difficulty and weather, a countdown, and no AI cars.
 5. After the finish only the host can start the next race (Enter on the results screen).
 
+**TYPE A MESSAGE** under the player list chats with the room (200 characters, 5 messages per 5 seconds); F5, F6 and F7
+send quick messages during a race. If the host leaves, closes the game or goes silent for 10 seconds during a race, the
+race ends there: the results screen shows the order at that moment, and nothing is paid or recorded.
+
 If the room is not found: click **Direct host address** on the joiner and type the host's IP and port (for example
 `192.168.1.19:7777`; the host's lobby shows its IP). A firewall on the host has to allow TCP 7777 and UDP 7778 and
 7779. Guest and public Wi-Fi networks often block devices from seeing each other.
@@ -19,7 +23,8 @@ If the room is not found: click **Direct host address** on the joiner and type t
 1. Run the relay on a machine both players can reach (a cloud host, or a home PC with TCP port 7779 forwarded):
    `python3 server/apex_relay_server.py` (`PORT` sets another port; standard library only).
 2. Both players: in the multiplayer screen click **Online server** and type `host:port`.
-3. Create and join the room as above.
+3. Create and join the room as above. The lobby shows which path it is on, and says so if the server does not answer
+   (the room stays open on the local network).
 
 ## Checking it
 
@@ -35,7 +40,7 @@ players, only through a relay (Linux, needs unprivileged user namespaces).
 | **Online (relay server)** | Desktop to desktop over the internet | Both sides connect out to the relay (`server/apex_relay_server.py`, TCP) which pipes the sockets together | Friends on different networks. The host needs no open port. |
 | **Browser (WebSocket)** | Browser to browser | WebSocket `/ws` on the same server, rooms kept in server memory | Playing the web build. Browsers and desktop players are not in the same rooms today (plan M9 covers cross-play). |
 
-In the UI, Multiplayer should say "Online (internet)" or "Local network (LAN)" with a one-line explanation each. The labels are not changed yet (they belong to the menu rebuild, plan G3).
+The multiplayer screen names the path it is on: "local network (LAN)" or "online (internet)".
 
 How a LAN or relay session works:
 
@@ -45,7 +50,7 @@ How a LAN or relay session works:
 4. Everyone exchanges `READY`, `CAR_SYNC` and `TRACK_SYNC`. The host sends `COUNTDOWN_START`.
 5. During the race each player sends its own `TELEM` (and a UDP datagram). Every game simulates its own car and shows the others from the latest packets (client authority).
 
-Message details, field lists and rates are in [protocol.md](protocol.md). Known gaps, in plan order: telemetry is not sanity-checked (S9), room passwords still travel in the clear (S8), remote cars are smoothed but not time-stamped (M3), and a dropped connection ends the race (M4).
+Message details, field lists and rates are in [protocol.md](protocol.md). Known gaps: LAN and relay telemetry is not sanity-checked (S9 covers server rooms), chat and telemetry are not encrypted (S6), and a dropped connection ends a LAN or relay race (only ranked rooms resume a seat).
 
 ## Ranked online (desktop in a server room)
 
@@ -56,5 +61,9 @@ account the race is played but not rated or paid. The screens are: the room list
 join, the lobby (roster with ready and reconnect states, ready check, force start, kick and ban for the host), the race
 with the server's 3-2-1-GO, the server's result card with the prize and your rating, and the leaderboard. A dropped
 connection is resumed for 14 s with the resume token, and the car sits ghosted with its hazards on meanwhile.
+The lobby has a chat field (type, then Enter). **WATCH SELECTED ROOM** takes one of four spectator seats: from the
+next start you ride along with a driver (Left and Right switch, C switches between their cockpit and the chase view),
+you send no car, and you are neither rated nor paid. A signed-in finisher's race time is also sent as a best lap;
+**LEADERBOARD** steps through the ratings and each track's best laps.
 The wire messages are in [protocol-additions-m4-m10.md](protocol-additions-m4-m10.md). Peer-to-peer and LAN rooms are
 unchanged and unrated.
