@@ -33,7 +33,9 @@ bool UiButton::key(int k, const QString&) {
 // ---------------- Toggle
 void UiToggle::set(bool v) {
     value = v;
-    if (onChange) onChange(value);
+    if (onChange) {
+        onChange(value);
+    }
 }
 void UiToggle::paint(QPainter& p, bool focused) const {
     p.save();
@@ -56,7 +58,9 @@ bool UiToggle::key(int k, const QString&) {
 // ---------------- Slider
 void UiSlider::set(qreal v) {
     value = qBound(min, v, max);
-    if (onChange) onChange(value);
+    if (onChange) {
+        onChange(value);
+    }
 }
 void UiSlider::paint(QPainter& p, bool focused) const {
     p.save();
@@ -88,7 +92,9 @@ bool UiSlider::key(int k, const QString&) {
 }
 bool UiSlider::click(const QPoint& pos) {
     const QRect bar(rect.right() - 190, rect.center().y() - 5, 170, 10);
-    if (pos.x() < bar.left() - 8) return false; // the label area does nothing
+    if (pos.x() < bar.left() - 8) {
+        return false; // the label area does nothing
+    }
     const qreal t = qBound(0.0, qreal(pos.x() - bar.left()) / bar.width(), 1.0);
     set(min + t * (max - min));
     return true;
@@ -103,14 +109,20 @@ void UiTextField::paint(QPainter& p, bool focused) const {
     p.drawText(rect.adjusted(14, 0, 0, 0), Qt::AlignLeft | Qt::AlignVCenter, label);
     p.setPen(textColor(enabled));
     QString shown = password ? QString(value.size(), QChar(0x2022)) : value;
-    if (editing) shown += "_";
+    if (editing) {
+        shown += "_";
+    }
     p.drawText(rect.adjusted(0, 0, -16, 0), Qt::AlignRight | Qt::AlignVCenter, shown);
     p.restore();
 }
 void UiTextField::append(const QString& text) {
     for (const QChar c : text) {
-        if (value.size() >= maxLength) break;
-        if (c.isPrint()) value += c;
+        if (value.size() >= maxLength) {
+            break;
+        }
+        if (c.isPrint()) {
+            value += c;
+        }
     }
 }
 bool UiTextField::key(int k, const QString& text) {
@@ -121,7 +133,9 @@ bool UiTextField::key(int k, const QString& text) {
             editing = true;
             return true;
         }
-        if (!(editOnFocus && (printable || paste))) return false; // a plain field: the keys go to the screen
+        if (!(editOnFocus && (printable || paste))) {
+            return false; // a plain field: the keys go to the screen
+        }
         editing = true;                                            // an account field: typing starts the edit
     }
     // Tab and the arrow keys stop the edit and go to the screen, so focus can leave the field.
@@ -131,7 +145,9 @@ bool UiTextField::key(int k, const QString& text) {
     }
     if (k == Qt::Key_Return || k == Qt::Key_Enter) {
         editing = false;
-        if (onSubmit) onSubmit();
+        if (onSubmit) {
+            onSubmit();
+        }
         return true;
     }
     if (k == Qt::Key_Escape) {
@@ -148,7 +164,9 @@ bool UiTextField::key(int k, const QString& text) {
     } else {
         return true; // while editing every other key belongs to the field
     }
-    if (onChange) onChange(value);
+    if (onChange) {
+        onChange(value);
+    }
     return true;
 }
 
@@ -173,36 +191,60 @@ void UiList::paint(QPainter& p, bool focused) const {
     p.restore();
 }
 bool UiList::key(int k, const QString&) {
-    if (items.isEmpty()) return false;
+    if (items.isEmpty()) {
+        return false;
+    }
     int ni = index;
-    if (k == Qt::Key_Left || k == Qt::Key_A) ni = qMax(0, index - 1);
-    else if (k == Qt::Key_Right || k == Qt::Key_D) ni = qMin(int(items.size()) - 1, index + 1);
-    else if (k == Qt::Key_Return || k == Qt::Key_Enter || k == Qt::Key_Space) {
-        if (onActivate) onActivate();
+    if (k == Qt::Key_Left || k == Qt::Key_A) {
+        ni = qMax(0, index - 1);
+    } else if (k == Qt::Key_Right || k == Qt::Key_D) {
+        ni = qMin(int(items.size()) - 1, index + 1);
+    } else if (k == Qt::Key_Return || k == Qt::Key_Enter || k == Qt::Key_Space) {
+        if (onActivate) {
+            onActivate();
+        }
         return true;
-    } else return false;
+    } else {
+        return false;
+    }
     if (ni != index) {
         index = ni;
-        if (onSelect) onSelect(index);
+        if (onSelect) {
+            onSelect(index);
+        }
     }
     return true;
 }
 bool UiList::click(const QPoint& pos) {
     const int rh = rowHeight();
-    if (rh <= 0) return false;
+    if (rh <= 0) {
+        return false;
+    }
     const int i = qBound(0, (pos.y() - rect.top()) / rh, int(items.size()) - 1);
     index = i;
-    if (onSelect) onSelect(index);
-    if (onActivate) onActivate();
+    if (onSelect) {
+        onSelect(index);
+    }
+    if (onActivate) {
+        onActivate();
+    }
     return true;
 }
 
 // ---------------- Segmented choice
 void UiSegmented::setIndex(int i) { index = qBound(0, i, int(options.size()) - 1); }
+int UiSegmented::visibleCount() const { return qMin(int(options.size()), qMax(1, maxVisible)); }
+int UiSegmented::firstVisible() const {
+    // Keep the chosen option one place in from the left edge, so Left and Right both show what is coming.
+    return qBound(0, index - 1, qMax(0, int(options.size()) - visibleCount()));
+}
 int UiSegmented::segmentAt(const QPoint& pos) const {
-    if (options.isEmpty() || !rect.contains(pos)) return -1;
-    const int segW = rect.width() / options.size();
-    return qBound(0, (pos.x() - rect.left()) / qMax(1, segW), int(options.size()) - 1);
+    if (options.isEmpty() || !rect.contains(pos)) {
+        return -1;
+    }
+    const int vis = visibleCount();
+    const int segW = rect.width() / vis;
+    return firstVisible() + qBound(0, (pos.x() - rect.left()) / qMax(1, segW), vis - 1);
 }
 void UiSegmented::paint(QPainter& p, bool focused) const {
     p.save();
@@ -224,42 +266,64 @@ void UiSegmented::paint(QPainter& p, bool focused) const {
         p.setFont(QFont("Arial", 9, QFont::Bold));
     }
     const int gap = 6;
-    const int segW = (rect.width() - gap * (n - 1)) / n;
-    for (int i = 0; i < n; ++i) {
-        const QRect r(rect.left() + i * (segW + gap), rect.top(), segW, rect.height());
+    const int vis = visibleCount();
+    const int first = firstVisible();
+    const int segW = (rect.width() - gap * (vis - 1)) / vis;
+    if (vis < n) { // windowed: say where in the list the choice is
+        p.setFont(QFont("Arial", 7, QFont::Bold));
+        p.setPen(QColor(175, 195, 220));
+        p.drawText(QRect(rect.left(), rect.top() - 17, rect.width(), 15), Qt::AlignRight | Qt::AlignVCenter,
+                   QString("%1 / %2   ←  →").arg(index + 1).arg(n));
+        p.setFont(QFont("Arial", 9, QFont::Bold));
+    }
+    for (int k = 0; k < vis; ++k) {
+        const int i = first + k;
+        const QRect r(rect.left() + k * (segW + gap), rect.top(), segW, rect.height());
         const bool sel = (i == index);
         p.setBrush(sel ? (focused ? QColor(0, 200, 235, 95) : QColor(0, 200, 235, 45)) : QColor(16, 23, 36, 225));
         p.setPen(QPen(sel && focused ? QColor(0, 235, 255) : (sel ? QColor(0, 185, 220) : QColor(52, 68, 92)), sel ? 1.8 : 1.0));
         p.drawRoundedRect(r, 6, 6);
         p.setPen(!enabled ? QColor(110, 118, 132) : (sel ? QColor(230, 250, 255) : QColor(170, 186, 210)));
-        p.drawText(r, Qt::AlignCenter, options[i]);
+        p.drawText(r.adjusted(4, 0, -4, 0), Qt::AlignCenter, p.fontMetrics().elidedText(options[i], Qt::ElideRight, r.width() - 8));
     }
     p.restore();
 }
 bool UiSegmented::key(int k, const QString&) {
-    if (options.isEmpty()) return false;
+    if (options.isEmpty()) {
+        return false;
+    }
     if (k == Qt::Key_Left || k == Qt::Key_A || k == Qt::Key_Right || k == Qt::Key_D) {
         const int ni = qBound(0, index + ((k == Qt::Key_Left || k == Qt::Key_A) ? -1 : 1), int(options.size()) - 1);
         if (ni != index) {
             index = ni;
-            if (onChange) onChange(index);
+            if (onChange) {
+                onChange(index);
+            }
         }
         return true;
     }
     if (k == Qt::Key_Return || k == Qt::Key_Enter || k == Qt::Key_Space) {
-        if (onActivate) onActivate();
+        if (onActivate) {
+            onActivate();
+        }
         return true;
     }
     return false;
 }
 bool UiSegmented::click(const QPoint& pos) {
     const int i = segmentAt(pos);
-    if (i < 0) return false;
+    if (i < 0) {
+        return false;
+    }
     if (i != index) {
         index = i;
-        if (onChange) onChange(index);
+        if (onChange) {
+            onChange(index);
+        }
     }
-    if (onActivate) onActivate();
+    if (onActivate) {
+        onActivate();
+    }
     return true;
 }
 
@@ -277,13 +341,19 @@ bool UiScreen::editingField() const {
     return f && f->editing;
 }
 void UiScreen::setFocus(int i) {
-    if (i < 0 || i >= count() || !m_widgets[i]->focusable() || i == m_focus) return;
-    if (auto* old = dynamic_cast<UiTextField*>(focused())) old->editing = false; // leaving a field ends its edit
+    if (i < 0 || i >= count() || !m_widgets[i]->focusable() || i == m_focus) {
+        return;
+    }
+    if (auto* old = dynamic_cast<UiTextField*>(focused())) {
+        old->editing = false; // leaving a field ends its edit
+    }
     m_focus = i;
     play(UiSound::Focus);
 }
 void UiScreen::moveFocus(int dir) {
-    if (m_widgets.empty()) return;
+    if (m_widgets.empty()) {
+        return;
+    }
     int i = m_focus;
     for (int n = 0; n < count(); ++n) {
         i = (i + dir + count()) % count();
@@ -297,7 +367,9 @@ bool UiScreen::handleKey(int k, const QString& text) {
     // The focused widget sees the key first. A text field being edited takes everything except Tab and the arrows.
     if (UiWidget* f = focused()) {
         if (f->key(k, text)) {
-            if (k == Qt::Key_Return || k == Qt::Key_Enter || k == Qt::Key_Space) play(UiSound::Activate);
+            if (k == Qt::Key_Return || k == Qt::Key_Enter || k == Qt::Key_Space) {
+                play(UiSound::Activate);
+            }
             return true;
         }
     }
@@ -314,14 +386,18 @@ bool UiScreen::handleKey(int k, const QString& text) {
         case Qt::Key_Escape:
         case Qt::Key_Backspace:
             play(UiSound::Back);
-            if (onBack) onBack();
+            if (onBack) {
+                onBack();
+            }
             return true;
         default:
             return false;
     }
 }
 void UiScreen::mouseMove(const QPoint& pos) {
-    if (editingField()) return; // hovering must not pull the keyboard away from a field being typed in
+    if (editingField()) {
+        return; // hovering must not pull the keyboard away from a field being typed in
+    }
     for (int i = 0; i < count(); ++i) {
         if (m_widgets[i]->rect.contains(pos)) {
             setFocus(i);
@@ -334,7 +410,9 @@ bool UiScreen::mousePress(const QPoint& pos) {
         UiWidget* w = m_widgets[i].get();
         if (w->enabled && w->rect.contains(pos)) {
             setFocus(i);
-            if (w->click(pos)) play(UiSound::Activate);
+            if (w->click(pos)) {
+                play(UiSound::Activate);
+            }
             return true;
         }
     }
@@ -343,27 +421,37 @@ bool UiScreen::mousePress(const QPoint& pos) {
 void UiScreen::paint(QPainter& p) const {
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
-    for (int i = 0; i < count(); ++i) m_widgets[i]->paint(p, i == m_focus);
+    for (int i = 0; i < count(); ++i) {
+        m_widgets[i]->paint(p, i == m_focus);
+    }
     p.restore();
 }
 
 // ---------------- Stack
 UiScreen* UiStack::push(std::unique_ptr<UiScreen> s) {
-    if (!s->sound) s->sound = sound;
+    if (!s->sound) {
+        s->sound = sound;
+    }
     m_screens.push_back(std::move(s));
     return m_screens.back().get();
 }
 void UiStack::pop() {
-    if (!m_screens.empty()) m_screens.pop_back();
+    if (!m_screens.empty()) {
+        m_screens.pop_back();
+    }
 }
 bool UiStack::handleKey(int k, const QString& text) {
     UiScreen* t = top();
-    if (!t) return false;
+    if (!t) {
+        return false;
+    }
     const bool wasBack = (k == Qt::Key_Escape || k == Qt::Key_Backspace);
     const UiWidget* f = t->focused();
     const bool wasEditing = f && dynamic_cast<const UiTextField*>(f) && static_cast<const UiTextField*>(f)->editing; // before the key is applied
     const bool handled = t->handleKey(k, text);
-    if (handled && wasBack && !wasEditing && !t->onBack) pop(); // no custom handler: Esc simply goes back
+    if (handled && wasBack && !wasEditing && !t->onBack) {
+        pop(); // no custom handler: Esc simply goes back
+    }
     applyPendingPop();
     return handled;
 }

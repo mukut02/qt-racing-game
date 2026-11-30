@@ -33,6 +33,8 @@ struct CrashSpark {
 };
 
 struct NPCCar {
+    qreal nitroBar = 0.5;   // rivals' nitro (data/feel.json, per difficulty): 0..1
+    qreal nitroBurst = 0.0; // seconds of burn left in the current burst
     int id = 0;
     VehicleType type = VEHICLE_SEDAN_SILVER;
     qreal worldZ = 0;
@@ -120,6 +122,12 @@ struct PlayerCar {
     qreal rpm = 900; // 800 to 8000
     qreal targetRpm = 900;
     qreal boostBar = 0.0; // 0.0 to 1.0 (turbo boost)
+    // Nitro (Alt): a separate bar from the turbo gauge above. Fills over time, burns while held with the throttle down.
+    qreal nitroBar = 0.3;        // 0..1 (start value from data/feel.json)
+    bool nitroActive = false;    // burning this tick
+    bool nitroLocked = false;    // ran dry: unavailable until the bar refills to nitro.relockBar
+    bool nitroOverCap = false;   // above the normal top speed because of nitro, bleeding back down
+    bool nitroEverUsed = false;  // part of the state hash only once the player has used it (so unused races hash as before)
 
     // Cockpit dynamic suspension & track momentum
     qreal pitchG = 0;      // Acceleration squat / braking dive / hill crest pitch
@@ -314,6 +322,7 @@ public:
     bool tyresFuelEnabled() const { return m_tyresFuel; }
     void removeRivals();             // Time Trial: an empty road
     void eliminateLastRival();       // Elimination: the worst-placed rival is out
+    qreal playerDistanceZ() const; // road covered including wrapped laps (clock-ended races rank by it)
     void requestFinish() { m_forceFinish = true; } // the rules end the race for the player on the next step
 
     // Championship (plan D6): the saved season for the signed-in player. A round is scored when a championship race ends.
@@ -327,12 +336,24 @@ public:
     StartStyle startStyle() const { return m_startStyle; }
     void setStartStyle(StartStyle style) { m_startStyle = style; }
     qreal qualifyingLap() const { return m_qualifyingLap; }
+    // The simulated qualifying laps of the first `rivals` grid drivers for this seed, in roster order (plan D12). The pole
+    // time is the smallest.
+    QVector<qreal> qualifyingField(int rivals) const { return qualifyingFieldFor(rivals); }
+    // True while a replay is being played back: nothing is paid, saved or unlocked, because the race was already run.
+    bool playbackMode() const { return m_playbackMode; }
+    void setPlaybackMode(bool on) { m_playbackMode = on; }
+    // Off during a qualifying lap: the lap is practice for the grid, so it pays no coins.
+    void setRewardsEnabled(bool on) { m_rewardsEnabled = on; }
     void setQualifyingLap(qreal seconds) { m_qualifyingLap = seconds > 0.0 ? seconds : 0.0; }
 
     // Car upgrades (plan D13): levels per car and part. Applied to the selected car in applyCarAndEngineSpecs().
     const CarUpgrades& carUpgrades(int car) const { return m_upgrades[qBound(0, car, kCarCount - 1)]; }
     void setCarUpgrades(int car, const CarUpgrades& u);
+    // Puts the signed-in account's bought upgrade levels into the engine (call after sign-in and after a purchase).
+    void syncGarageFromProfile();
     bool hasUpgrades(int car) const;
+    bool hasAnyUpgrades() const;
+    QVector<qreal> qualifyingFieldFor(int count) const;
 
     void setTrackTheme(TrackTheme theme);
     void setTimeOfDay(TimeOfDay tod) { m_timeOfDay = tod; }
@@ -375,6 +396,7 @@ public:
     void setLookLeft(bool active);
     void setLookRight(bool active);
     void setHorn(bool active);
+    void setNitro(bool active); // Alt: burn nitro while the throttle is down
     void toggleWipers() { m_player.wipersActive = !m_player.wipersActive; }
     Weather weather() const { return m_weather; }
     void setWeather(Weather w) {
@@ -396,6 +418,7 @@ public:
     const PlayerProfile& getProfile() const { return m_profile; }
     PlayerProfile& getProfileMutable() { return m_profile; }
     void toggleAdas();
+    void setAdasEnabled(bool on) { m_player.adasEnabled = on; } // quiet: the Gameplay setting, no announcement
     void toggleArGuides();
     void toggleZBuffer3DMode();
     void setPixelSizePreset(int presetIdx);
@@ -406,7 +429,8 @@ public:
     // Fixed-step simulation. update() must always be called with kSimDt; the window accumulates real
     // time and steps the engine (see FixedStepper.h).
     static constexpr qreal kSimDt = 1.0 / 120.0;
-    static constexpr qreal kPaceLapSeconds = 45.0; // rolling start: the pace-car lap before green
+    static constexpr qreal kPaceLapSeconds = 8.0;  // rolling start: the pace lap before green (the whole field rolls at kPaceKmh)
+    static constexpr qreal kPaceKmh = 70.0;
 
     // Deterministic randomness. setSeed() pins the seed that the next resetPlayer() will use, so the same
     // seed gives the same traffic grid. Without it, every race picks a fresh seed (logged at race start).
@@ -504,6 +528,8 @@ private:
     void applyAssists(qreal dt);
     qreal updateRoadTelemetry(const RoadSegment& currentSeg, const RoadSegment& nextSeg);
     qreal computeAcceleration(qreal slope, qreal dt);
+    qreal nitroAcceleration(qreal dt);
+    void nitroIdle(qreal dt);
     qreal integrateMotion(const RoadSegment& currentSeg, qreal accel, qreal dt);
     void updateAirborne(qreal worldSpeed, qreal dt);
     qreal smoothRoadSlope(qreal z) const;
@@ -538,8 +564,12 @@ private:
 
     void seedGenerators();
     void notify(const EngineEvent& e) const {
-        if (m_eventListener) m_eventListener(e);
-        if (m_rules) m_rules->onEvent(const_cast<GameEngine&>(*this), e); // the rules may react; notify is only called from the engine itself
+        if (m_eventListener) {
+            m_eventListener(e);
+        }
+        if (m_rules) {
+            m_rules->onEvent(const_cast<GameEngine&>(*this), e); // the rules may react; notify is only called from the engine itself
+        }
     }
     std::function<void(const EngineEvent&)> m_eventListener;
     std::unique_ptr<RaceRules> m_rules;
@@ -551,6 +581,9 @@ private:
     QString championshipPath() const;
     StartStyle m_startStyle = StartStyle::Standing;
     qreal m_qualifyingLap = 0.0;
+    bool m_playbackMode = false;
+    int m_paceShown = -1; // the pace-lap countdown second last put on the banner
+    bool m_rewardsEnabled = true;
     CarUpgrades m_upgrades[kCarCount];
     Replay m_replay;
     bool m_recording = false;
@@ -563,6 +596,7 @@ private:
     void finishRecording();
     Weather m_weather = WEATHER_CLEAR;
     bool m_forceFinish = false;
+    int m_playerLaps = 0; // times the player's worldZ has wrapped past the end of the road
     bool m_tyresFuel = false; // set by resetPlayer() from the race rules (plan D8)
 
     // Simulation randomness (traffic, AI, damage). Cosmetic effects use m_fxRng so visuals never

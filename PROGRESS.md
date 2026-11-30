@@ -94,3 +94,42 @@ node --test tests/js/physics.test.mjs                # web physics replay
 APEX_RIVAL_SAFETY_REPORT=1 ./build/tests/tst_rival_safety   # prints the rival contact table
 ```
 Run the game: `./build/ApexVelocity` (keys are in [`docs/controls.md`](docs/controls.md); the test list is in [`docs/tests.md`](docs/tests.md)).
+
+## Checks done (so later work does not repeat them)
+
+Gate = `ctest --test-dir <build> -E tst_title_flow`, `pytest server/tests -q`, `node --test tests/js/physics.test.mjs`. "Title flow" = `tst_title_flow` (about 3 minutes). Everything ran offscreen on one Linux machine. The owner asked to stop running the full gate while working; full testing comes after the play-test.
+
+| Branch (commit checked) | What passed |
+|---|---|
+| `work/endurance` (c03a94f) | ctest 43 of 43 without title flow, pytest 287, node 5 of 5. Title flow not run on this branch. |
+| `work/replay` (33389f3) | ctest 45 of 45, title flow 34 passed and 1 skipped, pytest 287, node 5 of 5 |
+| `work/garage` (db63db7) | ctest 45 of 45, title flow 34 and 1 skipped, pytest 314, node 5 of 5 |
+| `work/hud` (f1c9fa7) | ctest 44 of 44, node 5 of 5, title flow 34 and 1 skipped on the second full run (the first run had 3 results-screen failures that passed alone and on the rerun: a timing flake). pytest was not run on this branch, which has no server change. |
+| `work/multiplayer` (4df220f, not merged) | ctest 45 of 45, title flow 34 and 1 skipped, pytest 300, node 5 of 5, `tst_server_room` (real Python server) 3 runs in a row, all 13 passed. The later "one store" commit (cad8392) was only built. |
+| `work/rest`, `work/d10-achievements`, `work/g15-captions`, `work/s6-lan-hmac`, `work/polish` | Checked by their own worker, not re-run here. |
+| `plan/hill-physics` after merging rest, d10, g15, s6, endurance, replay, garage, hud (80f00af, plus one warning fix) | ctest 50 of 50, pytest 326, node 5 of 5, title flow 34 and 1 skipped |
+| `plan/hill-physics` after merging work/ui-polish and work/cars | Merged locally, not pushed. Conflicts fixed: nitro meter moved into the new HUD slot, relay speed limit is the 250 km/h physics cap times the nitro bonus. Built and the game launches; no tests run (owner asked to save usage). |
+| `work/cars` (not merged, see commit) | Ten real hypercars added (ids 4 to 13). Builds with no warnings. Fast ctest (`-E tst_title_flow`) 51 of 51, including `tst_physics_golden` and the new `tst_car_physics` (every new car's simulated 0-100 within 0.02 s of its target and top speed equal to its target). Also ran pytest 327 (the server and its tests changed) and node physics 5 of 5. Title flow not run; nothing looked at by eye (garage with 14 cars, tuning, lobby, web). |
+| `plan/hill-physics` after merging `work/leftovers` and `work/polish` (7c3dfd1) | Builds with no warnings, ctest 50 of 50 (without title flow), and the game starts and keeps running for 8 seconds offscreen. pytest, node and title flow were not re-run on this commit. |
+
+Pictures looked at (not automated judgement): replay bar, qualifying card, tuning screens, chase-view liveries, ranked lobby and room list, HUD at 1280x720 and 1920x1080 on both cameras.
+
+After the owner's play-test: Settings > Gameplay > RACING LINE GUIDES (saved as `gameplay/racingLine`, default on) added on `plan/hill-physics`; it builds with no warnings and the fast ctest passes 50 of 50. The toggle itself has no test and was not clicked by hand.
+
+Checked by reading the code, no build needed: "AR GAP" is the developer-HUD name (`--dev`) of the same switch as RACING LINE GUIDES (`arGuidesEnabled`, key F or 3). It is not a separate setting, so turning it off hiding the green and yellow markers is intended. No code change.
+
+Nitro (Alt), added on `plan/hill-physics`: builds with no warnings; fast ctest 51 of 51 (new `tst_nitro`: 12 cases, and `tst_physics_golden` now also checks a nitro trace); `node --test tests/js/physics.test.mjs` 9 of 9 (the original golden trace replays unchanged, and a new nitro trace replays bit for bit against `web/js/physics.js`); the server tests touching speed limits pass (`test_race_authority`, `test_telemetry_checks`, `test_tamper`, `test_crossplay`; the full pytest run and `tst_title_flow` were not run). `physics_trace.csv` and `segments.csv` did not change when regenerated, which is the proof that a race without nitro is unchanged.
+
+HUD restyle (nitro meter and upcoming-corner cue, `src/render/HudRenderer.cpp` only, no physics change): builds with no warnings; pictures looked at for charging, burning, WAIT and MAX, with left, right and sharp corners (`../hud-shots/hud_nitro_turn_states.png`). No tests run; the animations were not watched in motion.
+
+Corner cue direction (owner's report): it pointed the wrong way, because the HUD read a positive curve as left while the road renderer draws it to the right. Fixed in `HudRenderer.cpp`; checked by eye on one sharp bend each way (`../hud-shots/turn_positive_curve.png`, `turn_negative_curve.png`). No tests run.
+
+Crash sound by impact (AU4) and colour-blind road guides (G15): the whole build, tests included, compiles with no warnings; guides looked at with the colour-blind setting on (`../hud-shots/guides_colour_blind.png`). No tests run, and the crash sound was not listened to.
+
+**Nobody has checked yet**
+- Nitro by hand: the Alt key on your desktop (some window managers take Alt), the roar and chimes, the blue exhaust glow, the HUD meter, how the boost feels against the numbers in `data/feel.json` "nitro".
+- Playing by hand: the overtake chime, the drift squeal, the drift smoke and score meter, the TV replay camera's cuts, the render-scale presets on a real screen, the new HUD in motion.
+- The rolling start (pace lap) and the chase-view livery colours were built and committed but have no test of their own.
+- The measured speed of Low against High on a real display (offscreen numbers only: world pass 18 ms at 1280x720 against 7 ms at 320x180).
+- Ranked online against a real server on another machine, and with two real game windows.
+- The merged tree under macOS and Windows, real gamepads, TLS.

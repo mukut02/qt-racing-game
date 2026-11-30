@@ -85,7 +85,7 @@ private slots:
         });
         e.beginStartSequence();
         QVERIFY(e.getPlayer().startActive);
-        QVERIFY(!e.isRecording()); // rolling races are not replayable
+        QVERIFY(e.isRecording()); // rolling races are recorded too (the setup carries the start style)
         e.setThrottle(true); // a throttle press during the pace lap is not a false start
         const int ticks = int((GameEngine::kPaceLapSeconds - 1.0) / GameEngine::kSimDt);
         for (int i = 0; i < ticks; ++i) e.update(GameEngine::kSimDt);
@@ -99,7 +99,7 @@ private slots:
         e.setEventListener(nullptr);
     }
 
-    void standingStartRecordsButQualifyingDoesNot() {
+    void everyStartStyleIsRecorded() {
         GameEngine e;
         e.setSeed(25);
         e.setStartStyle(StartStyle::Standing);
@@ -107,7 +107,8 @@ private slots:
         QVERIFY(e.isRecording());
         e.setStartStyle(StartStyle::Qualifying);
         e.beginStartSequence();
-        QVERIFY(!e.isRecording());
+        QVERIFY(e.isRecording());
+        QCOMPARE(e.lastReplay().setup.startStyle, qint32(StartStyle::Qualifying));
     }
 
     void raceSetupRoundTripsAndRejectsBadValues() {

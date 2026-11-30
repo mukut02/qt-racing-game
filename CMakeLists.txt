@@ -100,9 +100,14 @@ add_library(apex_ui STATIC
     src/ui/GarageTab.cpp
     src/ui/RankedOnline.h
     src/ui/RankedOnline.cpp
+    src/ui/TuningScreen.cpp
     src/ui/MainMenu.cpp
     src/ui/TitleScreen.cpp
     src/ui/PauseMenu.cpp
+    src/ui/ReplayViewer.h
+    src/ui/ReplayViewer.cpp
+    src/ui/QualifyingSession.h
+    src/ui/QualifyingSession.cpp
     src/ui/Widgets.cpp
     src/ui/RaceSetupScreen.cpp
     src/ui/KeyBindings.h
@@ -113,6 +118,7 @@ add_library(apex_ui STATIC
     src/ui/Onboarding.cpp
     src/ui/ResultsScreen.cpp
     src/ui/Ceremony.cpp
+    src/ui/Captions.cpp
     src/ui/Benchmark.cpp
     src/render/FrameProfiler.h
     src/net/SnapshotBuffer.h

@@ -8,7 +8,8 @@ When deployed on Render.com (or any cloud host):
   - GET /api/users     -> Lists registered driver usernames from SQLite (apex_accounts.db)
   - POST /api/register -> Creates a new driver account (Salted SHA-256 + 500 Starting Coins) in SQLite
   - POST /api/login    -> Authenticates driver username & passkey and loads Coins, Cars, Engines & Stats
-  - POST /api/save_profile -> Saves updated Coins, Unlocked Cars/Engines, and Race History to SQLite
+  - GET /api/achievements -> Server-held achievement progress for the signed-in driver (Bearer token)
+  - POST /api/save_profile -> Saves updated Coins, Unlocked Cars/Engines, car upgrades and liveries (all priced and validated here), and Race History to SQLite
   - WS /ws             -> RFC-6455 Browser WebSocket Multiplayer Lobby & 60Hz Telemetry Server
   - WS /relay & TCP    -> Desktop Qt C++ Client Reverse-Tunnel Relay Server
 """
@@ -100,7 +101,7 @@ MAX_WS_FRAME = 64 * 1024
 # Wire protocol version (plan M2). Clients send it as "v" in WS_HOST_ROOM / WS_JOIN_ROOM and in the desktop AUTH message.
 # A different (or missing) version is refused with code "version_mismatch". Keep in step with kProtocolVersion in
 # src/net/NetworkManager.h and PROTOCOL_VERSION in web/index.html.
-PROTOCOL_VERSION = 1
+PROTOCOL_VERSION = 2
 
 
 def version_mismatch_reply(prefix: str, sent) -> dict:
@@ -244,6 +245,7 @@ def cors_headers_for(headers: dict) -> dict:
 #  Telemetry sanity checks (plan S9). The game trusts each client for its own car, so the server only drops
 #  what is physically impossible: too fast for any car, a jump further than top speed allows, or off the road.
 # ----------------------------------------------------------------------------
+PHYSICS_SPEED_CAP_KMH = 250.0   # the simulation clamps every car to 180..250 km/h (GameEngine::integrateMotion)
 SPEED_TOLERANCE = 1.10          # allowed over the fastest car + engine
 DISTANCE_TOLERANCE = 1.5        # allowed over top speed * elapsed time (network jitter and bursts)
 ROAD_LIMIT_X = 1.35             # |x| beyond this is off the road (the clients clamp at 1.25)
@@ -254,7 +256,8 @@ STRIKE_FORGIVE_SECONDS = 30.0   # a clean stretch this long clears the strikes
 def max_car_speed_kmh() -> float:
     cars = max(c["maxSpeed"] for c in load_data("cars")["cars"])
     engines = max(e["topSpeedBonus"] for e in load_data("engines")["engines"])
-    return cars + engines
+    nitro = 1.0 + load_data("feel")["nitro"]["topSpeedBonus"]   # the Alt boost raises the top speed by this fraction
+    return min(PHYSICS_SPEED_CAP_KMH, cars + engines) * nitro   # the physics clamps the base speed, nitro scales it
 
 
 def max_world_units_per_second(speed_kmh: float) -> float:
@@ -414,9 +417,31 @@ def _migration_5_multiplayer(conn):
     conn.execute("CREATE INDEX idx_best_laps_track ON best_laps (mode, track, lap_ms)")
 
 
+def _migration_6_achievement_stats(conn):
+    """Per-account achievement counters, advanced only by race records the server accepted (plan D10/D15)."""
+    conn.execute("""
+        CREATE TABLE achievement_stats (
+            username TEXT NOT NULL COLLATE NOCASE,
+            stat TEXT NOT NULL,
+            value INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (username, stat)
+        );
+    """)
+
+
+def _migration_7_garage(conn):
+    """Car upgrades and liveries (plan D13). car_upgrades is a comma list of levels, four parts per car in car order
+    (tyres, brakes, aero, engine); owned_liveries is a bit mask with bit car * 4 + livery; car_liveries is the equipped
+    livery of each car, comma separated. Empty text means "all stock", so old rows need no backfill."""
+    conn.execute("ALTER TABLE users ADD COLUMN car_upgrades TEXT NOT NULL DEFAULT ''")
+    conn.execute("ALTER TABLE users ADD COLUMN owned_liveries INTEGER NOT NULL DEFAULT 0")
+    conn.execute("ALTER TABLE users ADD COLUMN car_liveries TEXT NOT NULL DEFAULT ''")
+
+
 # Ordered list: MIGRATIONS[i] upgrades the schema from version i to i + 1. Append only, never edit.
 MIGRATIONS = [_migration_1_base_schema, _migration_2_sessions, _migration_3_recovery_codes,
-              _migration_4_race_history_index, _migration_5_multiplayer]
+              _migration_4_race_history_index, _migration_5_multiplayer,
+              _migration_6_achievement_stats, _migration_7_garage]
 _MIGRATED_PATHS = set()
 
 
@@ -696,6 +721,7 @@ def db_delete_account(token: str, password: str) -> dict:
         conn.execute("DELETE FROM mp_results WHERE username = ? COLLATE NOCASE", (row["username"],))
         conn.execute("DELETE FROM mp_ratings WHERE username = ? COLLATE NOCASE", (row["username"],))
         conn.execute("DELETE FROM best_laps WHERE username = ? COLLATE NOCASE", (row["username"],))
+        conn.execute("DELETE FROM achievement_stats WHERE username = ? COLLATE NOCASE", (row["username"],))
         conn.execute("DELETE FROM sessions WHERE username = ? COLLATE NOCASE", (row["username"],))
         conn.execute("DELETE FROM users WHERE id = ?", (row["id"],))
         conn.commit()
@@ -846,7 +872,9 @@ def db_login_user(username: str, password: str):
             "selectedEngine": row["selected_engine"],
             "races": row["races_completed"],
             "wins": row["wins"],
-            "podiums": row["podiums"]
+            "podiums": row["podiums"],
+            "achievements": achievement_progress(conn, row),
+            **garage_fields(row)
         }
     finally:
         conn.close()
@@ -976,10 +1004,141 @@ def economy() -> dict:
     return load_data("economy")
 
 
+def car_unlock_wins() -> tuple:
+    """Career wins each car needs before it can be bought (data/cars.json "unlockWins", 0 when absent)."""
+    return tuple(c.get("unlockWins", 0) for c in sorted(load_data("cars")["cars"], key=lambda c: c["id"]))
+
+
+def limit_car_unlocks(old_mask: int, req_mask: int, wins: int) -> int:
+    """req_mask without the NEW car bits whose win requirement the account has not met (cars already owned stay owned)."""
+    mask = req_mask
+    for i, need in enumerate(car_unlock_wins()):
+        if (mask >> i) & 1 and not (old_mask >> i) & 1 and wins < need:
+            mask &= ~(1 << i)
+    return mask
+
+
 def purchase_cost(old_mask: int, new_mask: int, prices) -> int:
     """Total price of the unlock bits that are set in new_mask but not in old_mask."""
     return sum(price for i, price in enumerate(prices)
                if (new_mask >> i) & 1 and not (old_mask >> i) & 1)
+
+
+# ----------------------------------------------------------------------------
+#  Garage: upgrades and liveries (plan D13). The same rule as the unlock masks: the client sends the state it wants, the
+#  server prices the difference from data/cars.json and data/economy.json, and refuses what is not allowed.
+# ----------------------------------------------------------------------------
+UPGRADE_PARTS = ("tyres", "brakes", "aero", "engine")
+UPGRADE_MAX_LEVEL = 3
+LIVERIES_PER_CAR = 4
+
+
+def car_defs() -> list:
+    return sorted(load_data("cars")["cars"], key=lambda c: c["id"])
+
+
+def garage_car_count() -> int:
+    return len(car_defs())
+
+
+def parse_int_list(text, count: int, hi: int):
+    """A comma separated list of `count` ints in [0, hi]. Empty or malformed text gives all zeros."""
+    if isinstance(text, str) and text:
+        try:
+            vals = [int(x) for x in text.split(",")]
+        except ValueError:
+            vals = []
+        if len(vals) == count and all(0 <= v <= hi for v in vals):
+            return vals
+    return [0] * count
+
+
+def clean_int_list(value, count: int, hi: int):
+    """A client's list of `count` real ints in [0, hi], or None when it is not one."""
+    if not isinstance(value, list) or len(value) != count:
+        return None
+    if any(isinstance(v, bool) or not isinstance(v, int) or v < 0 or v > hi for v in value):
+        return None
+    return list(value)
+
+
+def upgrade_cost(old, new) -> int:
+    """Coins to take the four-parts-per-car level list `old` to `new` (levels only count upward)."""
+    prices = economy()["upgradePrices"]
+    total = 0
+    for i, (a, b) in enumerate(zip(old, new)):
+        part = UPGRADE_PARTS[i % len(UPGRADE_PARTS)]
+        for level in range(a + 1, b + 1):
+            total += prices[part][level - 1]
+    return total
+
+
+def factory_livery_mask() -> int:
+    return sum(1 << (car * LIVERIES_PER_CAR) for car in range(garage_car_count()))
+
+
+def livery_mask_limit() -> int:
+    return (1 << (garage_car_count() * LIVERIES_PER_CAR)) - 1
+
+
+def livery_cost(old_mask: int, new_mask: int) -> int:
+    cars = car_defs()
+    total = 0
+    for car in cars:
+        for idx in range(LIVERIES_PER_CAR):
+            bit = car["id"] * LIVERIES_PER_CAR + idx
+            if (new_mask >> bit) & 1 and not (old_mask >> bit) & 1:
+                total += car["liveries"][idx]["price"]
+    return total
+
+
+def sanitize_garage(row, data: dict, owned_cars: int, wins: int):
+    """What the client may have, as (levels, liveries mask, equipped liveries), all upward-only and legal.
+
+    Upgrades: levels never go down, stay within 0..3, and only exist on owned cars. Liveries: a bit that is new needs
+    an owned car and, for the unlock-by-wins ones, enough career wins; unknown bits are dropped; factory paint is
+    always owned. The equipped livery of each car must be owned. Prices are not checked here: save_profile adds them up
+    and refuses the whole garage change when the coins do not cover it.
+    """
+    cars = garage_car_count()
+    old_levels = parse_int_list(row["car_upgrades"], cars * len(UPGRADE_PARTS), UPGRADE_MAX_LEVEL)
+    req = clean_int_list(data.get("carUpgrades"), cars * len(UPGRADE_PARTS), UPGRADE_MAX_LEVEL)
+    levels = list(old_levels)
+    if req is not None:
+        for i, lv in enumerate(req):
+            car = i // len(UPGRADE_PARTS)
+            if lv > old_levels[i] and (owned_cars >> car) & 1:
+                levels[i] = lv
+
+    old_mask = (row["owned_liveries"] | factory_livery_mask()) & livery_mask_limit()
+    req_mask = as_int(data.get("ownedLiveries"), 0, 0xFFFFFFFFFFFFFFFF, old_mask)
+    mask = old_mask
+    for car in car_defs():
+        for idx in range(LIVERIES_PER_CAR):
+            bit = car["id"] * LIVERIES_PER_CAR + idx
+            if (req_mask >> bit) & 1 and not (old_mask >> bit) & 1:
+                livery = car["liveries"][idx]
+                if (owned_cars >> car["id"]) & 1 and wins >= livery["unlockWins"]:
+                    mask |= 1 << bit
+
+    old_equipped = parse_int_list(row["car_liveries"], cars, LIVERIES_PER_CAR - 1)
+    req_equipped = clean_int_list(data.get("carLiveries"), cars, LIVERIES_PER_CAR - 1)
+    equipped = list(old_equipped)
+    if req_equipped is not None:
+        for car, idx in enumerate(req_equipped):
+            if (mask >> (car * LIVERIES_PER_CAR + idx)) & 1:
+                equipped[car] = idx
+    return old_levels, levels, old_mask, mask, old_equipped, equipped
+
+
+def garage_fields(row) -> dict:
+    """The garage part of a login or save response."""
+    cars = garage_car_count()
+    return {
+        "carUpgrades": parse_int_list(row["car_upgrades"], cars * len(UPGRADE_PARTS), UPGRADE_MAX_LEVEL),
+        "ownedLiveries": (row["owned_liveries"] | factory_livery_mask()) & livery_mask_limit(),
+        "carLiveries": parse_int_list(row["car_liveries"], cars, LIVERIES_PER_CAR - 1),
+    }
 
 
 # A finished race cannot be claimed again sooner than this. The fastest legitimate race is the web build's shortest
@@ -1022,6 +1181,66 @@ def race_reward_ceiling(position: int, row) -> int:
     return ceiling
 
 
+# ----------------------------------------------------------------------------
+#  Achievement progress (plans D10, D15). Definitions come from data/achievements.json. races, wins and podiums are the
+#  account's validated counters; every stat grows by at most one per accepted race record, and only when the
+#  race's own facts allow it (a win-type stat needs first place). A client's claimed totals are never read.
+# ----------------------------------------------------------------------------
+_CORE_STATS = {"races": "races_completed", "wins": "wins", "podiums": "podiums"}
+
+
+def race_stat_increments(position: int, rr: dict) -> dict:
+    """The achievement stats one accepted race adds, from its placing and the record's context fields."""
+    if not 1 <= position < 99:        # 99 is as_int's fallback for a missing or bad placing
+        return {}
+    weather = rr.get("weather") if isinstance(rr.get("weather"), str) else ""
+    mode = rr.get("mode") if isinstance(rr.get("mode"), str) else ""
+    win = position == 1
+    inc = {
+        "races": 1, "wins": 1 if win else 0, "podiums": 1 if position <= 3 else 0,
+        "cleanRaces": 1 if as_int(rr.get("crashes"), 0, 1_000_000, 1) == 0 else 0,   # a missing count is not "clean"
+        "rainFinishes": 1 if weather == "rain" else 0,
+        "fogFinishes": 1 if weather == "fog" else 0,
+        "timeTrialFinishes": 1 if mode == "timeTrial" else 0,
+        "eliminationWins": 1 if win and mode == "elimination" else 0,
+        "proWins": 1 if win and rr.get("tier") == "pro" else 0,
+        "dailyCompleted": 1 if rr.get("daily") is True else 0,
+    }
+    return {k: v for k, v in inc.items() if v}
+
+
+def _bump_achievement_stats(conn, username: str, inc: dict):
+    for stat, n in inc.items():
+        conn.execute("INSERT INTO achievement_stats (username, stat, value) VALUES (?, ?, ?) "
+                     "ON CONFLICT (username, stat) DO UPDATE SET value = value + excluded.value", (username, stat, n))
+
+
+def achievement_progress(conn, row) -> list:
+    """Every definition with the account's server-held progress, target and unlocked flag."""
+    extra = {r["stat"]: r["value"] for r in conn.execute(
+        "SELECT stat, value FROM achievement_stats WHERE username = ? COLLATE NOCASE", (row["username"],))}
+    out = []
+    for d in load_data("achievements")["achievements"]:
+        stat = d["stat"]
+        value = extra.get(stat, 0)
+        if stat in _CORE_STATS:        # accounts from before this table keep the counters they already earned
+            value = max(value, row[_CORE_STATS[stat]])
+        out.append({"id": d["id"], "stat": stat, "progress": min(value, d["target"]), "target": d["target"],
+                    "unlocked": value >= d["target"]})
+    return out
+
+
+def db_achievements(token: str) -> dict:
+    conn = get_db()
+    try:
+        row = authenticate_token(conn, token)
+        if row is None:
+            return {"ok": False, "error": "Unauthorized"}
+        return {"ok": True, "achievements": achievement_progress(conn, row)}
+    finally:
+        conn.close()
+
+
 def db_save_profile(data: dict, token: str = None):
     """Authenticated by a session token. Password-based saves only work behind LEGACY_PASSWORD_SAVE=1."""
     conn = get_db()
@@ -1056,18 +1275,27 @@ def db_save_profile(data: dict, token: str = None):
             position, ceiling = 0, 0
 
         req_oc = as_int(data.get("ownedCars"), 0, 0xFFFFFFFF, row["owned_cars"]) | 1
+        req_oc = limit_car_unlocks(row["owned_cars"], req_oc, row["wins"])
         req_oe = as_int(data.get("ownedEngines"), 0, 0xFFFFFFFF, row["owned_engines"]) | 1
         cost = (purchase_cost(row["owned_cars"], req_oc, car_prices())
                 + purchase_cost(row["owned_engines"], req_oe, engine_prices()))
+
+        # Garage (plan D13): upgrades and liveries are priced from the data files like the unlocks. They are judged
+        # against the cars that will be owned if the unlocks go through.
+        wins_now = row["wins"]
+        old_lv, req_lv, old_ol, req_ol, old_eq, req_eq = sanitize_garage(row, data, req_oc, wins_now)
+        cost += upgrade_cost(old_lv, req_lv) + livery_cost(old_ol, req_ol)
 
         # Server-side accounting: coins can only rise by a bounded race reward and
         # fall by the price of what was newly unlocked. Never trust the client total.
         budget = row["coins"] + ceiling
         if cost > budget:
-            # Can't afford the claimed unlocks: keep the old ones.
+            # Can't afford the claimed unlocks, upgrades and liveries: keep all the old ones.
             oc, oe, cost = row["owned_cars"], row["owned_engines"], 0
+            lv, ol, eq = old_lv, old_ol, old_eq
         else:
             oc, oe = req_oc, req_oe
+            lv, ol, eq = req_lv, req_ol, req_eq
         max_coins = budget - cost
         coins = max(0, min(as_int(data.get("coins"), 0, 2_000_000_000, row["coins"]), max_coins))
 
@@ -1090,9 +1318,11 @@ def db_save_profile(data: dict, token: str = None):
             UPDATE users SET
                 coins = ?, owned_cars = ?, owned_engines = ?,
                 selected_car = ?, selected_engine = ?,
-                wins = ?, podiums = ?, races_completed = ?
+                wins = ?, podiums = ?, races_completed = ?,
+                car_upgrades = ?, owned_liveries = ?, car_liveries = ?
             WHERE id = ?
-        """, (coins, oc, oe, sc, se, wins, podiums, races, row["id"]))
+        """, (coins, oc, oe, sc, se, wins, podiums, races,
+              ",".join(str(v) for v in lv), ol, ",".join(str(v) for v in eq), row["id"]))
 
         if has_race:
             now = _now().isoformat()      # the same clock the rate limit reads
@@ -1103,6 +1333,7 @@ def db_save_profile(data: dict, token: str = None):
                   ceiling if mp is not None else max(0, min(as_int(rr.get("coinsEarned"), 0, 2_000_000_000, 0), ceiling)),
                   mp["car_id"] if mp is not None else as_int(rr.get("carId"), 0, 31, sc),
                   as_int(rr.get("engineId"), 0, 31, se), now))
+            _bump_achievement_stats(conn, row["username"], race_stat_increments(position, rr))
         conn.commit()
         return {"ok": True}
     finally:
@@ -2299,6 +2530,11 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
         await send_http_response(writer, "200 OK", "application/json; charset=utf-8", json.dumps(res).encode("utf-8"))
         return "CLOSED"
 
+    if path == "/api/achievements" and method == "GET":
+        res = await asyncio.to_thread(db_achievements, bearer_token(headers, {}))
+        await send_http_response(writer, "200 OK", "application/json; charset=utf-8", json.dumps(res).encode("utf-8"))
+        return "CLOSED"
+
     if path == "/api/logout" and method == "POST":
         try:
             payload = json.loads(body_bytes.decode("utf-8", errors="ignore"))
@@ -2313,7 +2549,7 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
 
     if path.startswith("/data/") and method == "GET":
         name = os.path.basename(path[len("/data/"):])
-        if name.endswith(".json") and name[:-5] in ("cars", "engines", "economy", "tracks", "drivers"):
+        if name.endswith(".json") and name[:-5] in ("cars", "engines", "economy", "tracks", "drivers", "keybindings"):
             try:
                 with open(os.path.join(data_dir(), name), "rb") as f:
                     await send_http_response(writer, "200 OK", "application/json; charset=utf-8", f.read())

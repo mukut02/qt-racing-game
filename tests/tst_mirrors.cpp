@@ -126,6 +126,36 @@ private slots:
     }
 
     // The road's projection for one cockpit or chase frame at a given FOV scale (plan G7). Seeded, so two renders match.
+    static QImage renderWithScenery(int level) {
+        seedFxRng(20260101);
+        GameEngine e;
+        e.setTrackTheme(THEME_SUNSET_COAST);
+        e.setTimeOfDay(TIME_DAY);
+        e.setRaceMode(RaceMode::TimeTrial);
+        PlayerCar& p = e.getPlayerMutable();
+        p.worldZ = 9000.0;
+        p.speed = 150.0;
+        RasterRenderer r;
+        r.setSceneryDensity(level);
+        QImage img(1280, 720, QImage::Format_RGB32);
+        QPainter painter(&img);
+        r.render(painter, e, 1280, 720, 0.016);
+        painter.end();
+        return img;
+    }
+
+    // Scenery density (plan R9): level 0 is the shipped look, thinner levels draw fewer roadside objects, and the
+    // setting is clamped to 0..2.
+    void sceneryDensityThinsTheRoadside() {
+        RasterAssets::instance().initialize();
+        const QImage full = renderWithScenery(0);
+        QCOMPARE(diffIn(full, renderWithScenery(0), QRect(0, 0, 1280, 720)), 0);
+        QVERIFY2(diffIn(full, renderWithScenery(2), QRect(0, 0, 1280, 720)) > 500, "sparse scenery drew the same frame");
+        RasterRenderer r;
+        r.setSceneryDensity(9);
+        QCOMPARE(r.sceneryDensity(), 2);
+    }
+
     static QImage renderWithFov(qreal fov, bool third) {
         seedFxRng(20260101);
         GameEngine e;
@@ -153,6 +183,34 @@ private slots:
         QCOMPARE(diffIn(a, b, QRect(480, 18, 320, 90)), 0); // the rear-view mirror (CockpitRenderer.cpp)
         QVERIFY2(diffIn(a, b, QRect(0, 300, 1280, 400)) > 1000, "the road did not change with the FOV scale");
         QCOMPARE(renderWithFov(1.0, true).width(), 1280); // the chase view renders at the same scale
+    }
+
+    // Scenery density (plan R9): the default draws everything, and thinning changes the frame.
+    static QImage renderWithDensity(int level, bool setIt) {
+        seedFxRng(20260101);
+        GameEngine e;
+        e.setTrackTheme(THEME_SUNSET_COAST);
+        e.setTimeOfDay(TIME_DAY);
+        e.setRaceMode(RaceMode::TimeTrial);
+        PlayerCar& p = e.getPlayerMutable();
+        p.thirdPersonView = true;
+        p.worldZ = 9000.0;
+        p.speed = 150.0;
+        RasterRenderer r;
+        if (setIt) r.setSceneryDensity(level);
+        QImage img(1280, 720, QImage::Format_RGB32);
+        QPainter painter(&img);
+        r.render(painter, e, 1280, 720, 0.016);
+        painter.end();
+        return img;
+    }
+
+    void sceneryDensityThinsOnlyWhenAsked() {
+        RasterAssets::instance().initialize();
+        const QImage dflt = renderWithDensity(0, false);
+        QCOMPARE(renderWithDensity(0, true), dflt); // FULL is the unchanged default
+        QCOMPARE(RasterRenderer().sceneryDensity(), 0);
+        QVERIFY2(diffIn(dflt, renderWithDensity(2, true), QRect(0, 0, 1280, 720)) > 500, "sparse scenery drew the same frame");
     }
 };
 

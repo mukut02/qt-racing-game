@@ -3,6 +3,8 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QDateTime>
+#include <QMessageAuthenticationCode>
+#include <QPasswordDigestor>
 #include "NetworkManager.h"
 #include "PlayerProfile.h"
 #include "GameData.h"
@@ -21,26 +23,46 @@ class TstNetworkAuth : public QObject {
         return QStringLiteral("TestRacer_%1").arg(QDateTime::currentMSecsSinceEpoch() % 1000000);
     }
 
-    // Connects to the test host, sends an AUTH packet and returns the first reply object.
-    QJsonObject authenticate(const QString& roomId, const QString& pass, QTcpSocket& sock, int version = kProtocolVersion) {
-        sock.connectToHost(QHostAddress::LocalHost, kTcpPort);
-        if (!sock.waitForConnected(3000)) {
-            return {};
-        }
+    static void sendLine(QTcpSocket& sock, const QJsonObject& o) {
+        sock.write(QJsonDocument(o).toJson(QJsonDocument::Compact) + "\n");
+        sock.flush();
+    }
+    static QJsonObject readReply(QTcpSocket& sock) {
+        if (!QTest::qWaitFor([&] { return sock.canReadLine(); }, 3000)) return {};
+        return QJsonDocument::fromJson(sock.readLine().trimmed()).object();
+    }
+    static QJsonObject authRequest(const QString& roomId, int version) {
         QJsonObject auth;
         auth["type"] = "AUTH";
         if (version >= 0) auth["v"] = version; // a negative version means "send no v at all" (an old client)
         auth["roomId"] = roomId;
-        auth["password"] = pass;
         auth["name"] = "TesterBot";
         auth["carModel"] = 1;
         auth["udpPort"] = 17780;
-        sock.write(QJsonDocument(auth).toJson(QJsonDocument::Compact) + "\n");
-        sock.flush();
-        if (!QTest::qWaitFor([&] { return sock.canReadLine(); }, 3000)) {
-            return {};
-        }
-        return QJsonDocument::fromJson(sock.readLine().trimmed()).object();
+        return auth;
+    }
+
+    // Runs the challenge handshake and returns the final reply. The password is only used to derive the proof.
+    // `challengeOut` receives the CHALLENGE message, `proofOut` the proof that was sent.
+    QJsonObject authenticate(const QString& roomId, const QString& pass, QTcpSocket& sock, int version = kProtocolVersion,
+                             QJsonObject* challengeOut = nullptr, QByteArray* proofOut = nullptr) {
+        sock.connectToHost(QHostAddress::LocalHost, kTcpPort);
+        if (!sock.waitForConnected(3000)) return {};
+        sendLine(sock, authRequest(roomId, version));
+        QJsonObject reply = readReply(sock);
+        if (reply["type"].toString() != "CHALLENGE") return reply; // refused before any challenge
+        if (challengeOut) *challengeOut = reply;
+        const QByteArray nonce = QByteArray::fromHex(reply["nonce"].toString().toLatin1());
+        // Independent re-implementation of the documented formula, so drift in the helper is caught.
+        const QByteArray key = QPasswordDigestor::deriveKeyPbkdf2(QCryptographicHash::Sha256, pass.toUtf8(),
+                                                                  roomId.toUpper().toUtf8(), 50000, 32);
+        const QByteArray proof = QMessageAuthenticationCode::hash(nonce, key, QCryptographicHash::Sha256).toHex();
+        if (proofOut) *proofOut = proof;
+        QJsonObject p;
+        p["type"] = "AUTH_PROOF";
+        p["proof"] = QString::fromLatin1(proof);
+        sendLine(sock, p);
+        return readReply(sock);
     }
 
 private slots:
@@ -146,12 +168,96 @@ private slots:
         QCOMPARE(reply["code"].toString(), QStringLiteral("version_mismatch"));
     }
 
+    void roomAuth_oldClientIsToldToUpdate_andNeverGetsChallenge() {
+        QTcpSocket sock;
+        QJsonObject challenge;
+        const QJsonObject reply = authenticate(kRoom, kPass, sock, 1, &challenge);
+        QCOMPARE(reply["code"].toString(), QStringLiteral("version_mismatch"));
+        QVERIFY(reply["reason"].toString().contains("Update required"));
+        QVERIFY(challenge.isEmpty());
+    }
+
+    void roomAuth_plaintextPasswordIsNotAccepted() {
+        // A v2 AUTH that carries the password in the clear gets a challenge, never a WELCOME.
+        QTcpSocket sock;
+        sock.connectToHost(QHostAddress::LocalHost, kTcpPort);
+        QVERIFY(sock.waitForConnected(3000));
+        QJsonObject a = authRequest(kRoom, kProtocolVersion);
+        a["password"] = kPass;
+        sendLine(sock, a);
+        QCOMPARE(readReply(sock)["type"].toString(), QStringLiteral("CHALLENGE"));
+    }
+
+    void roomAuth_proofWithoutChallengeIsRefused() {
+        QTcpSocket sock;
+        sock.connectToHost(QHostAddress::LocalHost, kTcpPort);
+        QVERIFY(sock.waitForConnected(3000));
+        QJsonObject p;
+        p["type"] = "AUTH_PROOF";
+        p["proof"] = "00";
+        sendLine(sock, p);
+        QCOMPARE(readReply(sock)["code"].toString(), QStringLiteral("WRONG_PASSWORD"));
+    }
+
+    void roomAuth_replayedNonceAndProofAreRefused() {
+        // First connection: a legitimate join, remembering the challenge and proof.
+        QTcpSocket good;
+        QJsonObject challenge1;
+        QByteArray proof1;
+        QCOMPARE(authenticate(kRoom, kPass, good, kProtocolVersion, &challenge1, &proof1)["type"].toString(),
+                 QStringLiteral("WELCOME"));
+
+        // Attacker replays the sniffed proof on a new connection: the host issues a different nonce.
+        QTcpSocket replay;
+        replay.connectToHost(QHostAddress::LocalHost, kTcpPort);
+        QVERIFY(replay.waitForConnected(3000));
+        sendLine(replay, authRequest(kRoom, kProtocolVersion));
+        const QJsonObject challenge2 = readReply(replay);
+        QCOMPARE(challenge2["type"].toString(), QStringLiteral("CHALLENGE"));
+        QVERIFY(challenge2["nonce"].toString() != challenge1["nonce"].toString());
+        QJsonObject p;
+        p["type"] = "AUTH_PROOF";
+        p["proof"] = QString::fromLatin1(proof1);
+        sendLine(replay, p);
+        QCOMPARE(readReply(replay)["code"].toString(), QStringLiteral("WRONG_PASSWORD"));
+    }
+
+    void roomAuth_nonceIsSingleUse() {
+        QTcpSocket sock;
+        sock.connectToHost(QHostAddress::LocalHost, kTcpPort);
+        QVERIFY(sock.waitForConnected(3000));
+        sendLine(sock, authRequest(kRoom, kProtocolVersion));
+        const QJsonObject ch = readReply(sock);
+        QCOMPARE(ch["type"].toString(), QStringLiteral("CHALLENGE"));
+        QJsonObject bad;
+        bad["type"] = "AUTH_PROOF";
+        bad["proof"] = "deadbeef";
+        sendLine(sock, bad);
+        QCOMPARE(readReply(sock)["code"].toString(), QStringLiteral("WRONG_PASSWORD")); // spends the nonce
+        // The right proof for the spent nonce is now useless.
+        QJsonObject good;
+        good["type"] = "AUTH_PROOF";
+        good["proof"] = QString::fromLatin1(NetworkManager::computeAuthProof(kPass, kRoom, QByteArray::fromHex(ch["nonce"].toString().toLatin1())));
+        sendLine(sock, good);
+        const QJsonObject r = readReply(sock);
+        QVERIFY(r["type"].toString() != QStringLiteral("WELCOME"));
+    }
+
+    void proofHelpers() {
+        const QByteArray n(16, 'x');
+        QCOMPARE(NetworkManager::computeAuthProof("pw", "room-1", n), NetworkManager::computeAuthProof("pw", "ROOM-1", n));
+        QVERIFY(NetworkManager::computeAuthProof("pw", "room", n) != NetworkManager::computeAuthProof("pw2", "room", n));
+        QVERIFY(NetworkManager::constantTimeEquals("abc", "abc"));
+        QVERIFY(!NetworkManager::constantTimeEquals("abc", "abd"));
+        QVERIFY(!NetworkManager::constantTimeEquals("abc", "abcd"));
+    }
+
     void roomAuth_validCredentials() {
         QTcpSocket sock;
         const QJsonObject reply = authenticate(kRoom, kPass, sock);
         QCOMPARE(reply["type"].toString(), QStringLiteral("WELCOME"));
         QCOMPARE(reply["roomId"].toString().toUpper(), kRoom);
-        QTRY_COMPARE_WITH_TIMEOUT(NetworkManager::instance().getConnectedPlayerCount(), 2, 3000);
+        QTRY_VERIFY_WITH_TIMEOUT(NetworkManager::instance().getConnectedPlayerCount() >= 2, 3000);
     }
 };
 

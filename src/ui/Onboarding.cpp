@@ -12,7 +12,9 @@ namespace {
 // The prompt text names the keys the player has bound now, so it follows rebinding (Settings).
 static QString promptKeys(const KeyBindings& kb, const char* id, const QString& alt) {
     const int i = kb.indexOf(QString::fromLatin1(id));
-    if (i < 0) return alt;
+    if (i < 0) {
+        return alt;
+    }
     const QString k = KeyBindings::keyName(kb.actions()[i].primary).toUpper();
     return alt.isEmpty() || alt.toUpper() == k ? k : k + QStringLiteral(" or ") + alt;
 }
@@ -23,7 +25,9 @@ bool GameWindow::onboardingActive() const {
 
 void GameWindow::prepareFirstRace() {
     // The first race is Rookie on the first (gentlest) circuit, offline only.
-    if (m_onboardingDone || m_onboardingPrepared || NetworkManager::instance().isConnected()) return;
+    if (m_onboardingDone || m_onboardingPrepared || NetworkManager::instance().isConnected()) {
+        return;
+    }
     m_onboardingPrepared = true;
     m_engine.setTrackTheme(THEME_SUNSET_COAST);
     m_engine.setDifficulty(DIFFICULTY_EASY);
@@ -35,24 +39,40 @@ void GameWindow::finishOnboarding() {
 }
 
 void GameWindow::noteOnboardingKey(int key) {
-    if (m_onboardingDone) return;
+    if (m_onboardingDone) {
+        return;
+    }
     bool dropped = false;
     const int k = m_keys.canonicalKey(key, &dropped); // the default key of the action this key is bound to now
-    if (dropped) return;
-    if (k == Qt::Key_S || k == Qt::Key_Down) m_obBraked = true;
-    if (k == Qt::Key_C || k == Qt::Key_V) m_obCamera = true;
+    if (dropped) {
+        return;
+    }
+    if (k == Qt::Key_S || k == Qt::Key_Down) {
+        m_obBraked = true;
+    }
+    if (k == Qt::Key_C || k == Qt::Key_V) {
+        m_obCamera = true;
+    }
 }
 
 void GameWindow::updateOnboarding() {
-    if (m_onboardingDone) return;
+    if (m_onboardingDone) {
+        return;
+    }
     const PlayerCar& p = m_engine.getPlayer();
     if (!m_showMainMenu && !m_showTitle && p.raceFinished) {
         finishOnboarding(); // the first race is over: the lessons were offered
         return;
     }
-    if (!onboardingActive() || p.startActive) return;
-    if (m_obStep == 0 && p.speed > 8.0) m_obStep = 1;
-    if (m_obStep == 1 && m_obBraked) m_obStep = 2;
+    if (!onboardingActive() || p.startActive) {
+        return;
+    }
+    if (m_obStep == 0 && p.speed > 8.0) {
+        m_obStep = 1;
+    }
+    if (m_obStep == 1 && m_obBraked) {
+        m_obStep = 2;
+    }
     if (m_obStep == 2 && m_obCamera) {
         m_obStep = 3;
         finishOnboarding();
@@ -60,7 +80,9 @@ void GameWindow::updateOnboarding() {
 }
 
 void GameWindow::renderOnboarding(QPainter& p) {
-    if (!onboardingActive() || m_engine.getPlayer().startActive || m_obStep > 2 || m_flybyActive) return;
+    if (!onboardingActive() || m_engine.getPlayer().startActive || m_obStep > 2 || m_flybyActive) {
+        return;
+    }
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
     p.setFont(QFont("Arial", qMax(12, height() / 40), QFont::Bold));

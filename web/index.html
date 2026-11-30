@@ -37,7 +37,7 @@ const W = 1280, H = 720;
 
 // Wire protocol version. Keep in step with PROTOCOL_VERSION in server/apex_relay_server.py and kProtocolVersion in
 // src/net/NetworkManager.h. The server refuses a different version with the code "version_mismatch".
-const PROTOCOL_VERSION = 1;
+const PROTOCOL_VERSION = 2;
 
 // Named gameplay constants. Mirrors namespace `tuning` in src/engine/Tuning.h (same names, same units)
 // until the shared data files land (plan E8). Change both together.
@@ -116,13 +116,22 @@ loadAsset('mirror_left', 'mirror_left.png');
 loadAsset('mirror_right', 'mirror_right.png');
 
 // ============================================================================
-//  1. GARAGE CATALOG: 4 SUPERCARS & 5 ENGINE POWERTRAINS + COIN ECONOMY
+//  1. GARAGE CATALOG: 14 SUPERCARS & 5 ENGINE POWERTRAINS + COIN ECONOMY
 // ============================================================================
 // Filled from /data/*.json by loadGameData() before the game loop starts (the same files the desktop game embeds
 // and the server reads). The arrays are filled in place so every reference stays valid.
 const CARS = [];
 const CAR_DISPLAY_ORDER = [];
 const ENGINES = [];
+// Driving keys come from /data/keybindings.json (plan G17), the same file the desktop game and docs/controls.md use.
+// These defaults apply until it loads, or if it cannot be fetched.
+const KEY_BINDINGS = { throttle: ['w', 'up'], brake: ['s', 'down'], steer_left: ['a', 'left'], steer_right: ['d', 'right'], handbrake: ['space'] };
+const keyId = e => (e.key === ' ' ? 'space' : e.key.startsWith('Arrow') ? e.key.slice(5).toLowerCase() : e.key.toLowerCase());
+function applyKeyBindings(doc) {
+  for (const a of (doc && doc.actions) || []) {
+    if (a.id in KEY_BINDINGS && Array.isArray(a.web) && a.web.length) KEY_BINDINGS[a.id] = a.web.map(n => String(n).toLowerCase());
+  }
+}
 const ECONOMY = { startingCoins: 500, basePayouts: [], defaultPayout: 70, cleanRaceBonus: 100,
                   difficultyMultipliers: [1, 1.5, 2.5], multiplayerMultiplier: 1.25 };
 
@@ -145,6 +154,7 @@ async function loadGameData() {
                    lowTorque: e.lowSpeedTorque, highBoost: e.highSpeedBoost, accent: e.accent });
   }
   Object.assign(ECONOMY, economy);
+  try { applyKeyBindings(await get('keybindings')); } catch (err) { console.warn('keybindings.json not loaded, using the defaults', err); }
   if (typeof DIFFICULTIES !== 'undefined') DIFFICULTIES.forEach((d, i) => { d.mult = ECONOMY.difficultyMultipliers[i] ?? d.mult; });
   profile.coins = ECONOMY.startingCoins;
 }
@@ -785,7 +795,8 @@ function updatePhysics(dt) {
       position: player.currentPosition,
       coinsEarned: totalCoins,
       carId: profile.selectedCar,
-      engineId: profile.selectedEngine
+      engineId: profile.selectedEngine,
+      crashes: player.crashCount
     });
     playTone(587.33, 0.18, 'triangle', 0.14);
     setTimeout(() => playTone(880, 0.32, 'triangle', 0.16), 150);
@@ -825,8 +836,22 @@ function hitRect(r) {
 }
 
 // Draw a 3D Phong & Gouraud shaded supercar using the exact exported C++ Qt6 RasterRenderer sprite
+// The four pre-rendered body sprites are indexed by the original four cars. A later car reuses the body of the car whose
+// desktop sprite type it shares (data/cars.json "sprite": 1 = GT-R, 0 = Vortex, 3 = Drift, 2 = Titan).
+const SPRITE_TO_ASSET = { 1: 0, 0: 1, 3: 2, 2: 3 };
+function spriteAssetIdx(carIdx) {
+  if (carIdx >= 0 && carIdx < 4) return carIdx;
+  const cs = CARS[carIdx];
+  return cs && SPRITE_TO_ASSET[cs.sprite] !== undefined ? SPRITE_TO_ASSET[cs.sprite] : 1;
+}
+// The car rows show 4 of the cars at a time (the Garage list, the quick-pick bar), sliding with the car in focus: the
+// same window as the desktop's garage::carWindowFirst.
+function carWindowFirst(focusCarIdx, shown) {
+  const pos = Math.max(0, CAR_DISPLAY_ORDER.indexOf(focusCarIdx));
+  return Math.max(0, Math.min(pos - 1, CAR_DISPLAY_ORDER.length - shown));
+}
 function draw3DSupercar(cx, cy, cw, ch, carIdx, isBraking = false, yawShift = 0, rollDeg = 0, spitFlames = false) {
-  const idx = ((carIdx % 4) + 4) % 4;
+  const idx = spriteAssetIdx(((carIdx % CARS.length) + CARS.length) % CARS.length);
   const spriteKey = isBraking ? `player_car_${idx}_brake` : `player_car_${idx}`;
   if (isImgReady(spriteKey)) {
     const img = ASSETS[spriteKey];
@@ -1259,7 +1284,7 @@ function renderWorldAndHUD() {
         const cy = ps.sy1;
         const cw = Math.max(18, ps.sw1 * 0.36);
         const ch = cw * 0.48;
-        draw3DSupercar(cx, cy, cw, ch, rv.carModel % 4, false, 0, 0, false);
+        draw3DSupercar(cx, cy, cw, ch, rv.carModel % CARS.length, false, 0, 0, false);
         if (cw > 34) {
           roundRect(cx - 48, cy - ch - 18, 96, 14, 3, "rgba(10,16,26,0.85)", rv.isRemote ? "#00e5ff" : "#ffc846", 1);
           ctx.fillStyle = rv.isRemote ? "#78f5ff" : "#ffe082";
@@ -1606,6 +1631,11 @@ function handleCarClick(carIdx) {
     menuState.bannerError = false;
     menuState.bannerTimer = 4.0;
     playTone(540, 0.08, 'sine', 0.1);
+  } else if (profile.wins < (cs.unlockWins || 0)) {
+    menuState.bannerText = `LOCKED SUPERCAR: ${cs.name} NEEDS ${cs.unlockWins} CAREER WINS (YOU HAVE ${profile.wins}) AND ${cs.price} COINS`;
+    menuState.bannerError = true;
+    menuState.bannerTimer = 4.5;
+    playTone(200, 0.14, 'sawtooth', 0.1);
   } else if (profile.coins >= cs.price) {
     profile.coins -= cs.price;
     profile.ownedCars |= (1 << carIdx);
@@ -1829,17 +1859,20 @@ function renderGarageTab(contentX, contentW, topY) {
 
   // LEFT COLUMN: 4 SUPERCARS
   ctx.textAlign = "left"; ctx.fillStyle = "#00e6ff"; ctx.font = "900 10px Arial";
-  ctx.fillText("01  •  SUPERCAR LINEUP (4 CHASSIS)", contentX, curY + 15);
+  const garageFirst = carWindowFirst(menuState.previewCar, 4);
+  ctx.fillText(`01  •  SUPERCAR LINEUP (${CARS.length} CHASSIS  •  ${garageFirst + 1}-${garageFirst + 4} SHOWN)`, contentX, curY + 15);
   uiRects.garageCarCards = [];
   const carCardY = curY + 24, carGap = 7, carCardH = Math.floor((panelH - 24 - 3 * carGap) / 4);
 
-  for (let i = 0; i < 4; i++) {
-    const cIdx = CAR_DISPLAY_ORDER[i];
+  for (let k = 0; k < 4; k++) {
+    const i = k;
+    const cIdx = CAR_DISPLAY_ORDER[garageFirst + k];
     const cs = CARS[cIdx];
     const owned = ownsCar(cIdx);
     const eq = (profile.selectedCar === cIdx);
     const prev = (menuState.previewCar === cIdx);
-    const canBuy = (profile.coins >= cs.price);
+    const winsMissing = profile.wins < (cs.unlockWins || 0);
+    const canBuy = (profile.coins >= cs.price) && !winsMissing;
     const card = { x: contentX, y: carCardY + i * (carCardH + carGap), w: leftW, h: carCardH };
     uiRects.garageCarCards.push({ rect: card, idx: cIdx });
 
@@ -1852,7 +1885,7 @@ function renderGarageTab(contentX, contentW, topY) {
 
     const tx = card.x + 74;
     ctx.textAlign = "left"; ctx.fillStyle = "#fff"; ctx.font = "900 11px Arial";
-    ctx.fillText(cs.name, tx, card.y + 18);
+    ctx.fillText(cs.name, tx, card.y + 18, card.w - 74 - 104);
 
     // Status Badge
     const bx = card.x + card.w - 96, by = card.y + 5;
@@ -1868,7 +1901,7 @@ function renderGarageTab(contentX, contentW, topY) {
       roundRect(bx, by, 88, 17, 4, canBuy ? "rgba(255,195,35,0.22)" : "rgba(45,30,36,0.75)",
                 canBuy ? "#ffd23c" : "#a54b55", 1.2);
       ctx.fillStyle = canBuy ? "#ffe155" : "#ff8287"; ctx.font = "bold 8px Arial"; ctx.textAlign = "center";
-      ctx.fillText(`🔒 ${cs.price} 🪙`, bx + 44, by + 12);
+      ctx.fillText(winsMissing ? `🔒 ${cs.unlockWins} WINS` : `🔒 ${cs.price} 🪙`, bx + 44, by + 12);
     }
 
     ctx.textAlign = "left"; ctx.fillStyle = cs.accent; ctx.font = "bold 9px Arial";
@@ -2294,8 +2327,9 @@ function renderMainMenuOverlay() {
   const carStartX = contentX + 248;
   const remW = uiRects.openGarageQuick.x - 12 - carStartX;
   const carBtnW = Math.floor((remW - 24) / 4);
+  const quickFirst = carWindowFirst(profile.selectedCar, 4);
   for (let i = 0; i < 4; i++) {
-    const cIdx = CAR_DISPLAY_ORDER[i];
+    const cIdx = CAR_DISPLAY_ORDER[quickFirst + i];
     const cs = CARS[cIdx];
     const owned = ownsCar(cIdx);
     const sel = (profile.selectedCar === cIdx);
@@ -2304,7 +2338,7 @@ function renderMainMenuOverlay() {
     roundRect(r.x, r.y, r.w, r.h, 5, sel ? "#141e2e" : "#0d121c", sel ? cs.accent : "#283446", sel ? 1.8 : 1);
     draw3DSupercar(r.x + 24, r.y + 34, 34, 22, cIdx, true, 0, 0, false);
     ctx.textAlign = "left"; ctx.fillStyle = sel ? cs.accent : (owned ? "#fff" : "#ffd241"); ctx.font = "bold 9px Arial";
-    ctx.fillText(cs.name, r.x + 46, r.y + 16);
+    ctx.fillText(cs.name, r.x + 46, r.y + 16, r.w - 50);
     ctx.fillStyle = owned ? "#91aac3" : "#ffc337"; ctx.font = "bold 8px Arial";
     ctx.fillText(owned ? `${cs.maxSpeed + ENGINES[profile.selectedEngine].topBonus} KM/H • OWNED` : `🔒 UNLOCK: ${cs.price} 🪙`, r.x + 46, r.y + 30);
   }
@@ -2585,11 +2619,12 @@ window.addEventListener('keydown', (e) => {
   }
 
   const k = e.key.toLowerCase();
-  if (k === 'w' || e.key === 'ArrowUp') keys.up = true;
-  if (k === 's' || e.key === 'ArrowDown') keys.down = true;
-  if (k === 'a' || e.key === 'ArrowLeft') keys.left = true;
-  if (k === 'd' || e.key === 'ArrowRight') keys.right = true;
-  if (e.key === ' ') keys.space = true;
+  const id = keyId(e);
+  if (KEY_BINDINGS.throttle.includes(id)) keys.up = true;
+  if (KEY_BINDINGS.brake.includes(id)) keys.down = true;
+  if (KEY_BINDINGS.steer_left.includes(id)) keys.left = true;
+  if (KEY_BINDINGS.steer_right.includes(id)) keys.right = true;
+  if (KEY_BINDINGS.handbrake.includes(id)) keys.space = true;
   if (k === 'c' || k === 'v') player.thirdPersonView = !player.thirdPersonView;
   if (k === 'n') menuState.tod = (menuState.tod + 1) % 3;
   if (k === '1' || k === 'z') player.zBuffer3DMode = !player.zBuffer3DMode;
@@ -2613,12 +2648,12 @@ window.addEventListener('keydown', (e) => {
 });
 
 window.addEventListener('keyup', (e) => {
-  const k = e.key.toLowerCase();
-  if (k === 'w' || e.key === 'ArrowUp') keys.up = false;
-  if (k === 's' || e.key === 'ArrowDown') keys.down = false;
-  if (k === 'a' || e.key === 'ArrowLeft') keys.left = false;
-  if (k === 'd' || e.key === 'ArrowRight') keys.right = false;
-  if (e.key === ' ') keys.space = false;
+  const id = keyId(e);
+  if (KEY_BINDINGS.throttle.includes(id)) keys.up = false;
+  if (KEY_BINDINGS.brake.includes(id)) keys.down = false;
+  if (KEY_BINDINGS.steer_left.includes(id)) keys.left = false;
+  if (KEY_BINDINGS.steer_right.includes(id)) keys.right = false;
+  if (KEY_BINDINGS.handbrake.includes(id)) keys.space = false;
 });
 
 // Initialize & Start 60 FPS Loop (resetRace() needs the garage data, so it runs after loadGameData())

@@ -18,11 +18,15 @@ void GameWindow::beginNetCall(const QString& label, std::function<void()> start)
     m_net.since.start();
     m_netRetryRect = QRect();
     m_netBackRect = QRect();
-    if (start) start(); // may fail at once (for example, a bad address); the failure is recorded in that case
+    if (start) {
+        start(); // may fail at once (for example, a bad address); the failure is recorded in that case
+    }
 }
 
 void GameWindow::failNetCall(const QString& reason) {
-    if (!m_net.active) return; // only the call we are waiting for counts; a denied peer on our host does not
+    if (!m_net.active) {
+        return; // only the call we are waiting for counts; a denied peer on our host does not
+    }
     m_net.active = false;
     m_net.failed = true;
     m_net.failure = plainNetReason(reason);
@@ -37,7 +41,9 @@ void GameWindow::endNetCall() {
 
 // Called every frame from the game loop.
 void GameWindow::tickNetCall() {
-    if (!m_net.active) return;
+    if (!m_net.active) {
+        return;
+    }
     if (NetworkManager::instance().isConnected()) {
         endNetCall(); // joined: the spinner's job is done
         m_lastCallFailed = false;
@@ -55,12 +61,24 @@ void GameWindow::tickNetCall() {
 
 QString GameWindow::plainNetReason(const QString& reason) {
     const QString s = reason.toLower();
-    if (s.contains("version")) return QStringLiteral("This game and the server run different versions. Update one of them.");
-    if (s.contains("passkey") || s.contains("password")) return QStringLiteral("The passkey is wrong for this room.");
-    if (s.contains("full")) return QStringLiteral("The room is full.");
-    if (s.contains("not found") || s.contains("no room") || s.contains("unknown room")) return QStringLiteral("No room with that ID was found.");
-    if (s.contains("refused") || s.contains("unreachable") || s.contains("connect")) return QStringLiteral("No server answered. Check the server address, and that the server is running.");
-    if (s.contains("denied")) return QStringLiteral("The room refused this player.");
+    if (s.contains("version")) {
+        return QStringLiteral("This game and the server run different versions. Update one of them.");
+    }
+    if (s.contains("passkey") || s.contains("password")) {
+        return QStringLiteral("The passkey is wrong for this room.");
+    }
+    if (s.contains("full")) {
+        return QStringLiteral("The room is full.");
+    }
+    if (s.contains("not found") || s.contains("no room") || s.contains("unknown room")) {
+        return QStringLiteral("No room with that ID was found.");
+    }
+    if (s.contains("refused") || s.contains("unreachable") || s.contains("connect")) {
+        return QStringLiteral("No server answered. Check the server address, and that the server is running.");
+    }
+    if (s.contains("denied")) {
+        return QStringLiteral("The room refused this player.");
+    }
     return QStringLiteral("The server said: %1").arg(reason);
 }
 
@@ -105,7 +123,9 @@ void GameWindow::renderNetCall(QPainter& p, const QRect& area) {
 
 // Retry starts the same call again; Back gives up. Returns true when the click was on one of the two.
 bool GameWindow::handleNetCallClick(const QPoint& pos) {
-    if (!m_net.failed) return false;
+    if (!m_net.failed) {
+        return false;
+    }
     if (m_netRetryRect.contains(pos)) {
         const QString label = m_net.label;
         const auto again = m_net.start;
@@ -121,7 +141,9 @@ bool GameWindow::handleNetCallClick(const QPoint& pos) {
 
 // Enter retries and Esc gives up, while the multiplayer tab of the main menu is open.
 bool GameWindow::handleNetCallKey(int key) {
-    if (!m_net.failed || !(m_showMainMenu && m_menuTab == 2)) return false;
+    if (!m_net.failed || !(m_showMainMenu && m_menuTab == 2)) {
+        return false;
+    }
     if (key == Qt::Key_Return || key == Qt::Key_Enter) {
         const QString label = m_net.label;
         const auto again = m_net.start;
@@ -154,6 +176,8 @@ QString GameWindow::networkBadgeText(QColor* color) const {
         text = QStringLiteral("NOT CHECKED: server set, no call yet");  // nothing has been asked of the server yet
         c = QColor(200, 206, 218);
     }
-    if (color) *color = c;
+    if (color) {
+        *color = c;
+    }
     return text;
 }

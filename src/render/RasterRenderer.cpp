@@ -33,6 +33,12 @@ RasterRenderer::RasterRenderer() {
 }
 
 void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int screenWidth, int screenHeight, qreal dt) {
+    renderWorld(painter, engine, screenWidth, screenHeight, dt);
+    renderOverlay(painter, engine, screenWidth, screenHeight);
+}
+
+// The 3D world, cockpit and post-effects: everything that can be drawn at a lower internal resolution (plan R4b).
+void RasterRenderer::renderWorld(QPainter& painter, const GameEngine& engine, int screenWidth, int screenHeight, qreal dt) {
     // Fast render hints for road & world (zero CPU antialiasing overhead on 3D meshes/polygons)
     painter.setRenderHint(QPainter::Antialiasing, false);
     painter.setRenderHint(QPainter::SmoothPixmapTransform, false);
@@ -165,7 +171,7 @@ void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int scr
             renderAnimatedWipers(painter, engine, screenWidth, screenHeight, rollOffset, pitchOffset);
 
             // Windshield Holographic Head-Up Display (HUD)
-            if (!m_hud.hideHud) renderWindshieldHolographicHUD(painter, engine, screenWidth, screenHeight, rollOffset, pitchOffset);
+            if (!m_hud.hideHud && m_hud.windshieldHud) renderWindshieldHolographicHUD(painter, engine, screenWidth, screenHeight, rollOffset, pitchOffset);
 
             renderSteeringWheel(painter, engine, screenWidth, screenHeight);
         }
@@ -174,7 +180,11 @@ void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int scr
     }
 
     if (m_hud.postFx) renderPostFX(painter, engine, screenWidth, screenHeight);
+}
 
+// CRT lines and the HUD: always drawn at full window resolution so text and instruments stay sharp.
+void RasterRenderer::renderOverlay(QPainter& painter, const GameEngine& engine, int screenWidth, int screenHeight) {
+    const PlayerCar& player = engine.getRenderPlayer();
     if (player.crtScanlines) {
         painter.save();
         painter.setPen(QPen(QColor(0, 0, 0, 60), 1));

@@ -37,13 +37,17 @@ public:
     void onStart(GameEngine&) override { m_timer = kPeriodSeconds; }
     void onTick(GameEngine& e, qreal dt) override {
         const PlayerCar& p = e.getPlayer();
-        if (p.raceFinished || p.startActive || !p.raceGo || p.raceTime <= 0.0) return;
+        if (p.raceFinished || p.startActive || !p.raceGo || p.raceTime <= 0.0) {
+            return;
+        }
         if (e.rivalCount() == 0) { // everyone else is out
             e.requestFinish();
             return;
         }
         m_timer -= dt;
-        if (m_timer > 0.0) return;
+        if (m_timer > 0.0) {
+            return;
+        }
         m_timer = kPeriodSeconds;
         if (p.currentPosition >= p.totalRacers) { // the player is last
             e.requestFinish();
@@ -69,10 +73,14 @@ public:
         m_banked = 0;
     }
     void onEvent(GameEngine&, const EngineEvent& ev) override {
-        if (ev.type == EngineEvent::DriftBanked) m_banked += ev.a;
+        if (ev.type == EngineEvent::DriftBanked) {
+            m_banked += ev.a;
+        }
     }
     void onTick(GameEngine& e, qreal) override {
-        if (!e.getPlayer().raceFinished && e.getPlayer().raceTime >= kSeconds) e.requestFinish();
+        if (!e.getPlayer().raceFinished && e.getPlayer().raceTime >= kSeconds) {
+            e.requestFinish();
+        }
     }
     int modeScore(const GameEngine& e) const override { return m_banked + qRound(e.getPlayer().driftScore); }
 
@@ -81,7 +89,7 @@ private:
 };
 
 // A longer race: four extra rivals (the roster caps the field) and a fixed clock, with tyre wear, fuel and pit stops
-// (plan D8). The race still ends at the finish line, as before; the clock is the fuel planning horizon.
+// (plan D8). The race ends on the clock, not at the line: the road keeps looping and the field is ranked by distance.
 class EnduranceRules : public RaceRules {
 public:
     static constexpr qreal kSeconds = tyrefuel::kEnduranceClockSeconds;
@@ -89,9 +97,12 @@ public:
     QString name() const override { return QStringLiteral("ENDURANCE"); }
     QString summary() const override { return QStringLiteral("Four extra rivals. Tyres, fuel and pit stops"); }
     int extraRivals() const override { return 4; }
+    bool endsAtFinishLine() const override { return false; }
     bool usesTyresAndFuel() const override { return true; }
     void onTick(GameEngine& e, qreal) override {
-        if (!e.getPlayer().raceFinished && e.getPlayer().raceTime >= kSeconds) e.requestFinish();
+        if (!e.getPlayer().raceFinished && e.getPlayer().raceTime >= kSeconds) {
+            e.requestFinish();
+        }
     }
 };
 

@@ -36,6 +36,10 @@ GameWindow::GameWindow(QWidget* parent)
         if (savedMode > 0 && savedMode < kRaceModeCount) m_engine.setRaceMode(static_cast<RaceMode>(savedMode));
     }
     {
+        const int savedStyle = QSettings().value("game/startStyle", 0).toInt();
+        if (savedStyle > 0 && savedStyle < kStartStyleCount) m_engine.setStartStyle(static_cast<StartStyle>(savedStyle));
+    }
+    {
         const int savedWeather = QSettings().value("game/weather", 0).toInt();
         if (savedWeather > 0 && savedWeather < kWeatherCount) m_engine.setWeather(static_cast<Weather>(savedWeather));
     }
@@ -44,7 +48,16 @@ GameWindow::GameWindow(QWidget* parent)
     m_highContrast = QSettings().value("access/highContrast", false).toBool();
     m_colorBlind = QSettings().value("access/colorBlind", false).toBool();
     m_reducedMotion = QSettings().value("access/reducedMotion", false).toBool();
+    m_captionsOn = QSettings().value("access/captions", false).toBool();
     m_mph = QSettings().value("gameplay/mph", false).toBool();
+    {
+        // Gameplay defaults (plan G10): the difficulty a new session starts on and whether the steering assist is on.
+        const int diff = QSettings().value("gameplay/difficulty", int(m_engine.getDifficulty())).toInt();
+        if (diff >= 0 && diff <= int(DIFFICULTY_PRO) && diff != int(m_engine.getDifficulty())) m_engine.setDifficulty(static_cast<GameDifficulty>(diff));
+        m_engine.setAdasEnabled(QSettings().value("gameplay/assist", false).toBool());
+        m_engine.getPlayerMutable().arGuidesEnabled = QSettings().value("gameplay/racingLine", true).toBool(); // the green and yellow guides
+    }
+    m_windshieldHud = QSettings().value("gameplay/windshieldHud", false).toBool();
     m_postFx = QSettings().value("graphics/postfx", true).toBool();
     m_ceremonyOn = qEnvironmentVariable("APEX_CEREMONY") != QStringLiteral("0"); // plan G6
     m_flybyEnabled = QSettings().value("ceremony/flyby", true).toBool();
@@ -61,10 +74,6 @@ GameWindow::GameWindow(QWidget* parent)
     // Initialize audio synthesizer
     m_audio.initialize();
 
-    // Connect signals
-    connect(&m_engine, &GameEngine::collisionOccurred, this, [this]() {
-        m_audio.playCrash();
-    });
     // Sounds and game feel that follow engine events (plan G6, E7 hook, G7 channels)
     m_engine.setEventListener([this](const EngineEvent& ev) { onEngineEvent(ev); });
 
@@ -77,6 +86,7 @@ GameWindow::GameWindow(QWidget* parent)
     // Guest play is the default: no sign-in wall. An account is offered from the menu ("sign in to save online").
     if (!m_engine.getProfile().isLoggedIn) {
         m_engine.getProfileMutable().loginGuest();
+        m_engine.syncGarageFromProfile();
         m_engine.setSelectedCar(m_engine.getProfile().selectedCar);
         m_engine.setSelectedEngine(m_engine.getProfile().selectedEngine);
         m_previewCarIdx = m_engine.getProfile().selectedCar;
@@ -183,6 +193,8 @@ void GameWindow::startTransitionToRace(bool resetPlayerFirst) {
         }
     }
     if (m_showMainMenu && !NetworkManager::instance().isConnected() && !m_showTitle) {
+        if (m_qualifying.active()) m_qualifying.cancel(m_engine);
+        if (m_engine.startStyle() == StartStyle::Qualifying) m_qualifying.begin(m_engine); // a solo timed lap sets the grid first (plan D12)
         prepareGhost();
         m_engine.beginStartSequence(); // offline: the five-lights start
         if (flybyAllowed()) beginFlyby(); // the fly-by runs before the lights (plan G6)
@@ -225,6 +237,12 @@ void GameWindow::onGameLoop() {
     FrameProfiler::instance().endFrame(rawDt * 1000.0);
     if (m_benchActive) benchmarkTick(rawDt);
     m_menuAnimTime += dt;
+    if (m_showMainMenu && m_tuningOpen) { // the tuning turntable keeps turning unless the player just turned it
+        if (m_tuningHold > 0.0) m_tuningHold -= dt;
+        else m_tuningTurn += 22.0 * dt;
+        if (m_tuningTurn >= 360.0) m_tuningTurn -= 360.0;
+        if (m_tuningTurn < 0.0) m_tuningTurn += 360.0;
+    }
 
     // Smooth Menu-to-Race Fade & Ignition Transition
     if (m_isTransitioningToRace) {
@@ -257,6 +275,11 @@ void GameWindow::onGameLoop() {
         driveAttractMode();
     }
     bool activeGameplay = (!m_showMainMenu || m_isTransitioningToRace);
+    if (m_viewer.active()) { // the replay viewer drives the engine itself (plan D7)
+        m_viewer.update(m_engine, rawDt);
+        if (m_viewer.exitRequested()) closeReplayViewer();
+    }
+    const bool viewing = m_viewer.active();
 
     // Hold vehicles on starting grid during pre-race 3-2-1 countdown
     bool countdownLocked = net.isConnected() && (net.getCountdownTimer() > 0.5);
@@ -264,7 +287,7 @@ void GameWindow::onGameLoop() {
         m_engine.setThrottle(false);
         m_engine.setBrake(false);
         m_engine.getPlayerMutable().speed = 0.0;
-    } else if (activeGameplay && !m_showTitle) {
+    } else if (activeGameplay && !m_showTitle && !viewing) {
         m_engine.setThrottle(m_keyGas || m_mouseGas);
         m_engine.setBrake(m_keyBrake || m_mouseBrake);
     }
@@ -278,7 +301,7 @@ void GameWindow::onGameLoop() {
     if (m_ranked && m_ranked->raceActive()) m_ranked->update(rawDt); // the server holds the start; remote cars and telemetry
     updateCeremonyClock(rawDt);
     if (activeGameplay) {
-        if (m_engine.isPaused() || m_flybyActive) {
+        if (m_engine.isPaused() || m_flybyActive || viewing) {
             m_stepper.reset(); // paused, or the fly-by is running: no stepping and no banked time (the lights wait too)
         } else if (!countdownLocked) {
             APEX_PROFILE(Sim);
@@ -297,7 +320,8 @@ void GameWindow::onGameLoop() {
         m_audio.setEngineVoice(p.selectedEngine);
         m_audio.updateEngine(p.rpm, p.isAccelerating, p.isBraking, p.speed);
         m_audio.setHorn(p.hornActive);
-        m_audio.setSurface(qAbs(p.steerAngle) * qBound(0.0, (p.speed - 60.0) / 120.0, 1.0) * (p.isBraking ? 1.0 : 0.6),
+        m_audio.setNitro(p.nitroActive && !m_engine.isPaused());
+        m_audio.setSurface(qMax(qAbs(p.steerAngle) * qBound(0.0, (p.speed - 60.0) / 120.0, 1.0) * (p.isBraking ? 1.0 : 0.6), m_driftSquealShown),
                            p.isOffroad || (qAbs(p.x) > 0.88 && qAbs(p.x) <= 1.04));
 
         // The three nearest rivals within earshot: pan from lateral offset, loudness from distance, Doppler from closing speed.
@@ -327,11 +351,12 @@ void GameWindow::onGameLoop() {
 
     // Synchronize procedural synthwave music and 16-band visualizer
     const InfotainmentState& info = m_engine.getInfotainment();
-    m_audio.updateMusic(info.currentTrack, info.isPlaying, info.volume);
+    m_audio.updateMusic(info.currentTrack, info.isPlaying, info.volume, raceLive(), !m_banners.centreText().isEmpty());
     qreal vizLevels[16];
     m_audio.getVisualizer(vizLevels, 16);
     m_engine.setVisualizerLevels(vizLevels, 16);
 
+    updateCaptions(rawDt);    // sound-cue captions (plan G15)
     updateJuice(rawDt);       // kerb and boost edges, decays, the FOV kick (plan G7)
     syncAnnouncements(rawDt); // announcements into the centre-banner queue (plan G7)
 
@@ -350,6 +375,7 @@ void GameWindow::paintEvent(QPaintEvent* event) {
         ho.broadcastPanels = m_broadcastOverride >= 0 ? m_broadcastOverride == 1 : chase;
         ho.resultsOpen = m_resultsOpen;
         ho.mph = m_mph;
+        ho.windshieldHud = m_windshieldHud;
         ho.postFx = m_postFx;
         ho.hudScale = m_hudScale;
         ho.cockpitPitch = m_cockpitPitch;
@@ -368,28 +394,35 @@ void GameWindow::paintEvent(QPaintEvent* event) {
         ho.bannerPrio = m_banners.centrePriority();
         ho.bannerAge = m_banners.centreAge();
         ho.ticker = m_banners.ticker();
+        ho.tickerAges.clear();
+        for (const auto& row : m_banners.tickerRows()) ho.tickerAges.append(row.age);
+        ho.tickerSeconds = feel().juice.tickerSeconds;
+        ho.tickerInSeconds = feel().juice.tickerInSeconds;
+        ho.tickerOutSeconds = feel().juice.tickerOutSeconds;
+        ho.tickerSlidePx = feel().juice.tickerSlidePx;
+        ho.overtakePulse = m_reducedMotion ? 0.0 : juice::overtakePulse(m_overtakeAge, feel().juice);
+        ho.overtakeGained = m_overtakeGained;
+        ho.driftMeterAlpha = m_driftMeterAlpha > 0.0 ? m_driftMeterAlpha : m_driftBankedAlpha;
+        ho.driftBankedPoints = m_driftBankedAlpha > 0.0 ? m_driftBankedPoints : 0;
+        ho.driftSmokeMaxAlpha = feel().juice.driftSmokeMaxAlpha;
         m_renderer.setHudOptions(ho);
         m_renderer.setCameraRig(cameraRigNow()); // the fly-by and orbit cameras (plan G6); inactive otherwise
     }
     if (pSize > 1 && (!m_showMainMenu || m_isTransitioningToRace)) {
-        // HiDPI (plan R5): the full frame is rendered at device pixels (logical size x DPR), so the HUD is crisp. The
-        // low-res frame stays at logical size / pSize, and the fit is done in device pixels. At DPR 1 every size and
-        // transform below equals the old path.
+        // Render scale (plan R4b): only the world is drawn at the internal resolution (logical size / pSize), so the
+        // Low presets really save fill time. The HUD and CRT lines are drawn afterwards at full window resolution, so
+        // text stays sharp. The fit of the low-res world is done in device pixels (plan R5).
         const qreal dpr = devicePixelRatioF();
         const QSize devSize(qRound(width() * dpr), qRound(height() * dpr));
-        static QImage s_fullImg;
-        if (s_fullImg.size() != devSize || s_fullImg.devicePixelRatio() != dpr) {
-            s_fullImg = QImage(devSize, QImage::Format_RGB32);
-            s_fullImg.setDevicePixelRatio(dpr);
-        }
+        const int lowW = qMax(64, width() / pSize);
+        const int lowH = qMax(36, height() / pSize);
+        static QImage s_lowImg;
+        if (s_lowImg.size() != QSize(lowW, lowH)) s_lowImg = QImage(lowW, lowH, QImage::Format_RGB32);
         {
-            QPainter fp(&s_fullImg);
-            m_renderer.render(fp, m_engine, width(), height(), m_lastDt);
+            QPainter lp(&s_lowImg);
+            m_renderer.renderWorld(lp, m_engine, lowW, lowH, m_lastDt);
         }
-
-        int lowW = qMax(64, width() / pSize);
-        int lowH = qMax(36, height() / pSize);
-        QImage lowImg = s_fullImg.scaled(lowW, lowH, Qt::IgnoreAspectRatio, Qt::FastTransformation);
+        const QImage& lowImg = s_lowImg;
 
         if (m_scaleMode == 1) {
             // Stretch (smooth): fill the window with a smooth upscale of the low-res frame (plan R4).
@@ -397,7 +430,6 @@ void GameWindow::paintEvent(QPaintEvent* event) {
             painter.drawImage(rect(), lowImg);
         } else {
             // Integer fit: the largest whole multiple that fits, centred, black letterbox around it (plan R4).
-            // Drawn in device pixels: the painter's logical transform is undone with scale(1/DPR).
             painter.fillRect(rect(), Qt::black);
             painter.save();
             painter.scale(1.0 / dpr, 1.0 / dpr);
@@ -405,6 +437,7 @@ void GameWindow::paintEvent(QPaintEvent* event) {
             painter.drawImage(integerFitRect(devSize, lowImg.size()), lowImg);
             painter.restore();
         }
+        m_renderer.renderOverlay(painter, m_engine, width(), height());
     } else {
         m_renderer.render(painter, m_engine, width(), height(), m_lastDt);
     }
@@ -414,6 +447,7 @@ void GameWindow::paintEvent(QPaintEvent* event) {
     }
     renderStartLights(painter);
     renderOnboarding(painter);
+    renderCaptions(painter);
     renderCeremonyOverlays(painter); // split pop-ups and the FINAL SECTOR banner (plan G6)
     if (m_resultsOpen) {
         renderResultsOverlay(painter);
@@ -422,6 +456,8 @@ void GameWindow::paintEvent(QPaintEvent* event) {
         renderPauseOverlay(painter);
     }
     if (m_ranked) m_ranked->paintOverlay(painter, rect()); // countdown, reconnect notice and the server result card
+    m_qualifying.paint(painter, rect(), m_engine); // the timed lap and its result card (plan D12)
+    m_viewer.paint(painter, rect(), m_engine);     // the replay list and the playback bar (plan D7)
 
     // Render Main Menu & Difficulty Overlay with smooth cubic fade opacity
     if (m_showMainMenu || m_menuOpacity > 0.005) {
@@ -588,8 +624,10 @@ void GameWindow::onEngineEvent(const EngineEvent& ev) {
         m_audio.playBeep(1100.0, 0.45);
         break;
     case EngineEvent::Collision:
-        // The crash sound is the existing playCrash() signal; the banner is the engine's CRASH IMPACT text (priority 3).
+        // The banner is the engine's CRASH IMPACT text (priority 3).
+        m_audio.playCrash(ev.value);
         rumble(ev.value, 120);
+        if (m_captionsOn) m_captions.trigger(captions::Cue::Crash);
         if (ev.value >= j.hitStopMinSeverity && m_hitStopCool <= 0.0 && hitStopAllowed()) {
             m_hitStopLeft = j.hitStopSeconds;
             m_hitStopCool = j.hitStopCooldownSeconds;
@@ -599,6 +637,33 @@ void GameWindow::onEngineEvent(const EngineEvent& ev) {
         if (raceLive()) {
             m_audio.playBeep(1500.0, 0.03);
             m_pulseAge = 0.0; // the FOV pulse (A6); the ticker gets the NEAR MISS text
+        }
+        break;
+    case EngineEvent::NitroStart:
+        if (raceLive()) {
+            m_audio.playBeep(420.0, 0.06);
+            m_chimes.append({0.06, 840.0, 0.08}); // two quick rising tones, then the roar
+            m_pulseAge = 0.0;                    // and the FOV pulse
+        }
+        break;
+    case EngineEvent::NitroEnd:
+        if (raceLive() && ev.a == 1) m_audio.playBeep(160.0, 0.12); // ran dry
+        break;
+    case EngineEvent::Overtake:
+        if (raceLive()) { // a rising three-note chime, a pulse on the position badge, and the engine's banner text
+            const QVector<qreal> notes = juice::overtakeNotes(ev.a, j);
+            m_chimes.clear();
+            for (int i = 0; i < notes.size(); ++i) m_chimes.append({i * j.overtakeNoteSeconds, notes[i], j.overtakeNoteSeconds * 1.6});
+            m_overtakeAge = 0.0;
+            m_overtakeGained = ev.a;
+        }
+        break;
+    case EngineEvent::DriftBanked:
+        if (raceLive() && ev.a > 0) { // the score the meter was showing is banked: it stays a moment, and the ticker records it
+            m_driftBankedPoints = ev.a;
+            m_driftBankedAlpha = 1.0;
+            m_banners.push(QStringLiteral("DRIFT +%1  x%2").arg(ev.a).arg(qMax(1, ev.b)), 2, 2.0);
+            m_audio.playBeep(980.0, 0.05);
         }
         break;
     case EngineEvent::Landing:
@@ -641,9 +706,32 @@ void GameWindow::updateJuice(qreal rawDt) {
     m_kerbShake = qMax(0.0, m_kerbShake - rawDt);
 
     // Boost: the slipstream draft at 0.6 or more. Its rising edge is a short chime; while it lasts the streaks run 1.5x.
-    const bool boostNow = live && p.slipstreamStrength >= 0.6;
+    const bool boostNow = live && (p.slipstreamStrength >= 0.6 || p.nitroActive); // slipstream or nitro
     if (boostNow && !m_boostOn) m_audio.playBeep(330.0, 0.08);
     m_boostOn = boostNow;
+
+    // The overtake phrase: each note plays when its delay has run out.
+    for (int i = 0; i < m_chimes.size();) {
+        m_chimes[i].delay -= rawDt;
+        if (m_chimes[i].delay <= 0.0) {
+            m_audio.playBeep(m_chimes[i].hz, m_chimes[i].seconds);
+            m_chimes.removeAt(i);
+        } else {
+            ++i;
+        }
+    }
+    if (m_overtakeAge >= 0.0) {
+        m_overtakeAge += rawDt;
+        if (m_overtakeAge >= j.overtakePulseSeconds) m_overtakeAge = -1.0;
+    }
+
+    // The drift meter: in while sliding, out after the drift ends; the banked score lingers on it.
+    const bool driftingNow = live && p.isDrifting && p.driftScore > 1.0;
+    m_driftMeterAlpha = juice::approach(m_driftMeterAlpha, driftingNow ? 1.0 : 0.0, rawDt, driftingNow ? 14.0 : 5.0);
+    if (m_driftMeterAlpha < 0.01) m_driftMeterAlpha = 0.0;
+    if (!driftingNow && m_driftBankedAlpha > 0.0) m_driftBankedAlpha = qMax(0.0, m_driftBankedAlpha - rawDt / qMax(0.1, j.driftMeterFadeSeconds));
+    if (driftingNow) m_driftBankedAlpha = 0.0;
+    m_driftSquealShown = live ? juice::driftSquealLevel(p.slipAngle, p.speed, j) : 0.0;
 
     // The finish chime's second tone.
     if (m_pendingBeepLeft >= 0.0) {

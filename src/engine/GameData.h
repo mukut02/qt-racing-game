@@ -17,10 +17,32 @@ constexpr int kUpgradeLevels = 3;
 struct CarUpgrades {
     int levels[kUpgradePartCount] = {0, 0, 0, 0};
     bool operator==(const CarUpgrades& o) const {
-        for (int i = 0; i < kUpgradePartCount; ++i)
-            if (levels[i] != o.levels[i]) return false;
+        for (int i = 0; i < kUpgradePartCount; ++i) {
+            if (levels[i] != o.levels[i]) {
+                return false;
+            }
+        }
         return true;
     }
+};
+
+// Liveries (plan D13): palette swaps of a car's body. Index 0 is the factory paint: free, never recoloured. A paid livery
+// costs coins; unlockWins also needs that many career wins (a win-gated livery is free once earned).
+constexpr int kLiveriesPerCar = 4;
+struct LiverySpec {
+    const char* name = "";
+    int price = 0;
+    int unlockWins = 0;
+    bool recolour = false; // false for the factory paint
+    quint32 bodyRgb = 0;   // the body's new mid-tone
+};
+
+// What a car is aiming at (data/cars.json "target"), in the game'"'"'s own units: 0-100 km/h seconds on the flat and the top
+// speed it settles at. Zero for the four original cars, whose numbers are frozen (golden trace). tst_car_physics checks
+// the simulated car against it.
+struct CarTarget {
+    qreal zeroTo100 = 0;
+    qreal topSpeed = 0;
 };
 
 struct CarSpec {
@@ -28,6 +50,7 @@ struct CarSpec {
     const char* tagline;
     const char* feature; // Signature handling trait
     int price;           // 0 = unlocked from the start
+    int unlockWins;      // career wins needed before the car can be bought (0 = none)
     qreal maxSpeed;      // km/h (before engine bonus)
     qreal accel;         // base acceleration
     qreal grip;          // steering / cornering multiplier
@@ -35,6 +58,8 @@ struct CarSpec {
     quint32 accentRgb;   // UI accent colour
     VehicleType sprite;  // visual model (matches renderer car index)
     qreal upgrade[kUpgradePartCount][kUpgradeLevels]; // multiplier at level 1..3 per part (data/cars.json "upgrades")
+    LiverySpec liveries[kLiveriesPerCar];             // data/cars.json "liveries"
+    CarTarget target;                                 // data/cars.json "target" (zero for the original four)
 };
 
 // Synthesised engine voice (data/engines.json "sound"), used by the audio layer.
@@ -66,7 +91,7 @@ struct EngineSpec {
 // The values live in data/*.json, embedded as Qt resources and loaded on first use (GameData.cpp).
 // The counts stay compile-time constants because the menus lay out a fixed number of cards; the loader refuses
 // to start if a data file disagrees.
-static const int kCarCount = 4;
+static const int kCarCount = 14;
 static const int kEngineCount = 5;
 
 struct CarTable {
@@ -128,9 +153,14 @@ struct EconomyData {
     int cleanRaceBonus = 100;
     qreal difficultyMultipliers[3] = {1.0, 1.5, 2.5};
     qreal multiplayerMultiplier = 1.25;
+    int upgradePrices[kUpgradePartCount][kUpgradeLevels] = {{900, 2400, 5200}, {800, 2200, 4800}, {1200, 3000, 6500}, {1500, 4000, 8500}}; // coins for level 1..3 (data/economy.json)
     qreal modeMultipliers[6] = {1.0, 0.5, 0.9, 0.6, 0.9, 1.0}; // Classic, Time Trial, Elimination, Drift, Endurance, Championship; each at most 1.0 (plan D6)
 };
 const EconomyData& economy();
+// Coins for taking `part` to `level` (1..3) from the level below; 0 for an invalid request.
+int upgradePrice(int part, int level);
+// Bit mask with the factory-paint bit (livery 0) of every car: what an account always owns.
+quint64 factoryLiveryMask(); // bit car * kLiveriesPerCar; 14 cars x 4 liveries needs 56 bits
 
 // Game-feel strengths from data/feel.json (plan G7): how hard impacts shake the camera, how long flashes last.
 // Presentation only; the simulation reads none of these, so tuning them never changes a replay.
@@ -159,7 +189,27 @@ struct FeelData {
         qreal kerbShakePx = 2, kerbShakeSeconds = 0.2, kerbCooldownSeconds = 0.4, kerbMinKmh = 60;
         qreal bannerMinSeconds = 0.6, bannerMaxSeconds = 4.0, tickerSeconds = 2.0;
         int tickerRows = 3;
+        // Overtake chime and pulse, drift sound, smoke and meter, ticker animation (plan G7).
+        qreal overtakeChimeHz[3] = {660, 830, 1040};
+        qreal overtakeNoteSeconds = 0.07, overtakePulseSeconds = 0.9;
+        qreal driftSquealMinSlipDeg = 8, driftSquealFullSlipDeg = 35, driftSmokeMaxAlpha = 0.5, driftMeterFadeSeconds = 1.2;
+        qreal tickerInSeconds = 0.18, tickerOutSeconds = 0.4, tickerSlidePx = 36;
     } juice;
+    // Nitro boost (data/feel.json "nitro"): the numbers of the Alt boost, for the player and the rivals.
+    struct Nitro {
+        qreal startBar = 0.3;        // the bar when a race starts (0..1)
+        qreal fillSeconds = 45;      // empty to full when not in use
+        qreal drainSeconds = 4;      // full to empty while in use
+        qreal relockBar = 0.15;      // after running dry it works again from this much
+        qreal accelKmhPerS = 55;     // extra drive at standstill, fading to 0 at the raised top speed
+        qreal topSpeedBonus = 0.10;  // the top speed rises by this fraction while it burns
+        qreal steerPenalty = 0.35;   // drive lost per unit of steering lock (traction)
+        qreal slipPenalty = 1.2;     // drive lost per radian of slip
+        qreal bleedKmhPerS = 14;     // speed above the normal top speed falls away at this rate once it stops
+        qreal rivalStrength[3] = {0, 0, 0.5}; // scale of the rivals' use per difficulty (0 = they never use it)
+        qreal rivalBurstSeconds = 2.0;
+        qreal rivalFillSeconds = 60;
+    } nitro;
 };
 const FeelData& feel();
 

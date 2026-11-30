@@ -47,8 +47,11 @@ void AudioGenerator::playBeep(qreal freq, qreal seconds) {
     m_beepSeconds = float(seconds); // picked up by the audio thread on its next buffer
 }
 
-void AudioGenerator::triggerCrash() {
-    m_crashTimer = 0.45; // 450ms crash sound
+void AudioGenerator::triggerCrash(qreal severity) {
+    const qreal hit = qBound(0.0, severity * 2.0, 1.0); // severity 0.5 (100 km/h closing) is already the full hit
+    m_crashLength = 0.30 + 0.30 * hit;
+    m_crashGain = 0.40 + 0.45 * hit;
+    m_crashTimer = m_crashLength;
 }
 
 void AudioGenerator::setHorn(bool active) {
@@ -62,7 +65,9 @@ void AudioGenerator::setMusic(int track, bool playing, qreal volume) {
 }
 
 void AudioGenerator::getVisualizer(qreal* levels, int count) {
-    if (!levels) return;
+    if (!levels) {
+        return;
+    }
     for (int i = 0; i < count && i < 16; ++i) {
         levels[i] = m_visualizer[i];
     }
@@ -84,7 +89,9 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
     const qreal h3 = 0.10 + 0.30 * m_voice.harmonicMix * load * (0.5 + 0.5 * m_voice.exhaustMix);
     const bool atLimiter = m_throttle && m_rpm >= m_voice.redlineRpm * 0.985;
     // A sharp RPM drop under throttle is a gear change: a short thump.
-    if (m_prevRpm - m_rpm > m_voice.redlineRpm * 0.08 && m_throttle) m_shiftTimer = 0.09;
+    if (m_prevRpm - m_rpm > m_voice.redlineRpm * 0.08 && m_throttle) {
+        m_shiftTimer = 0.09;
+    }
     m_prevRpm = m_rpm;
     const bool crackle = !m_throttle && rpmNorm > 0.55;
 
@@ -95,6 +102,9 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
     static const qreal leadNotesTrack1[8] = {440.00, 523.25, 659.25, 587.33, 523.25, 440.00, 392.00, 440.00}; // A minor Outrun
     static const qreal leadNotesTrack2[8] = {349.23, 440.00, 523.25, 587.33, 698.46, 587.33, 523.25, 440.00}; // F major Sunset
     static const qreal leadNotesTrack3[8] = {329.63, 392.00, 493.88, 587.33, 659.25, 587.33, 493.88, 392.00}; // E minor Overdrive
+
+    static const qreal leadNotesMenu[8] = {261.63, 329.63, 392.00, 329.63, 293.66, 349.23, 440.00, 349.23}; // C major, slow and soft
+    static const qreal bassNotesMenu[4] = {65.41, 87.31, 98.00, 73.42};
 
     static const qreal bassNotesTrack0[4] = {73.42, 87.31, 98.00, 110.00};
     static const qreal bassNotesTrack1[4] = {55.00, 65.41, 73.42, 82.41};
@@ -108,7 +118,9 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
     for (int i = 0; i < samplesToGenerate; ++i) {
         // 1. Engine sound synthesis (fundamental + harmonics + rumble)
         m_phaseEngine += (2.0 * M_PI * engineFreq) / sampleRate;
-        if (m_phaseEngine > 2.0 * M_PI) m_phaseEngine -= 2.0 * M_PI;
+        if (m_phaseEngine > 2.0 * M_PI) {
+            m_phaseEngine -= 2.0 * M_PI;
+        }
 
         qreal sampleEngine = qSin(m_phaseEngine) * 0.6 + qSin(m_phaseEngine * 2.0) * h2 + qSin(m_phaseEngine * 3.0) * h3;
 
@@ -117,8 +129,12 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
         qreal engineBus = (sampleEngine + noise) * engineVol;
         if (atLimiter) { // rev limiter: the fuel cut chops the note about 17 times a second
             m_limiterPhase += 17.0 / sampleRate;
-            if (m_limiterPhase >= 1.0) m_limiterPhase -= 1.0;
-            if (m_limiterPhase > 0.55) engineBus *= 0.15;
+            if (m_limiterPhase >= 1.0) {
+                m_limiterPhase -= 1.0;
+            }
+            if (m_limiterPhase > 0.55) {
+                engineBus *= 0.15;
+            }
         }
         if (m_shiftTimer > 0) {
             engineBus += qSin(m_phaseEngine * 0.5) * 0.35 * (m_shiftTimer / 0.09);
@@ -141,12 +157,23 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
             sfxBus += screechNoise;
         }
 
+        // Nitro roar: a hiss with a low rising-and-falling rumble under it, only while it burns.
+        if (m_nitro.load()) {
+            m_nitroPhase += (2.0 * M_PI * (110.0 + 30.0 * qSin(m_nitroPhase * 0.01))) / sampleRate;
+            if (m_nitroPhase > 2.0 * M_PI * 100.0) m_nitroPhase -= 2.0 * M_PI * 100.0;
+            sfxBus += ((m_rng.generate() % 1000) / 1000.0 - 0.5) * 0.20 + qSin(m_nitroPhase) * 0.10;
+        }
+
         // 3. Horn sound (400 Hz + 500 Hz dual-tone)
         if (m_horn) {
             m_phaseHorn1 += (2.0 * M_PI * 415.0) / sampleRate;
             m_phaseHorn2 += (2.0 * M_PI * 520.0) / sampleRate;
-            if (m_phaseHorn1 > 2.0 * M_PI) m_phaseHorn1 -= 2.0 * M_PI;
-            if (m_phaseHorn2 > 2.0 * M_PI) m_phaseHorn2 -= 2.0 * M_PI;
+            if (m_phaseHorn1 > 2.0 * M_PI) {
+                m_phaseHorn1 -= 2.0 * M_PI;
+            }
+            if (m_phaseHorn2 > 2.0 * M_PI) {
+                m_phaseHorn2 -= 2.0 * M_PI;
+            }
             sfxBus += (qSin(m_phaseHorn1) + qSin(m_phaseHorn2)) * 0.22;
         }
 
@@ -159,13 +186,17 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
         // Tyre squeal from slip: a thin, wavering high tone plus hiss
         if (m_slip.load() > 0.05f && m_speed > 30) {
             m_squealPhase += (2.0 * M_PI * (1500.0 + 500.0 * m_slip.load())) / sampleRate;
-            if (m_squealPhase > 2.0 * M_PI) m_squealPhase -= 2.0 * M_PI;
+            if (m_squealPhase > 2.0 * M_PI) {
+                m_squealPhase -= 2.0 * M_PI;
+            }
             sfxBus += (qSin(m_squealPhase) * 0.6 + ((m_rng.generate() % 1000) / 1000.0 - 0.5) * 0.4) * 0.12 * m_slip.load();
         }
         // Kerb / off-road rumble: low pulsing thump
         if (m_kerb.load()) {
             m_kerbPhase += (2.0 * M_PI * 24.0) / sampleRate;
-            if (m_kerbPhase > 2.0 * M_PI) m_kerbPhase -= 2.0 * M_PI;
+            if (m_kerbPhase > 2.0 * M_PI) {
+                m_kerbPhase -= 2.0 * M_PI;
+            }
             sfxBus += qSin(m_kerbPhase) * qSin(m_kerbPhase * 3.1) * 0.35;
         }
 
@@ -176,14 +207,16 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
         }
         if (m_beepLeft > 0) {
             m_beepPhase += (2.0 * M_PI * m_beepFreq.load()) / sampleRate;
-            if (m_beepPhase > 2.0 * M_PI) m_beepPhase -= 2.0 * M_PI;
+            if (m_beepPhase > 2.0 * M_PI) {
+                m_beepPhase -= 2.0 * M_PI;
+            }
             sfxBus += qSin(m_beepPhase) * 0.35 * qMin(1.0, m_beepLeft / 0.02);
             m_beepLeft -= 1.0 / sampleRate;
         }
 
         // 4. Crash impact sound
         if (m_crashTimer > 0) {
-            qreal crashNoise = ((m_rng.generate() % 1000) / 1000.0 - 0.5) * (m_crashTimer / 0.45) * 0.6;
+            qreal crashNoise = ((m_rng.generate() % 1000) / 1000.0 - 0.5) * (m_crashTimer / m_crashLength) * m_crashGain;
             sfxBus += crashNoise;
             m_crashTimer -= (1.0 / sampleRate);
         }
@@ -196,13 +229,16 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
             int chordIdx = (step / 8) % 4;
             int melodyIdx = step % 8;
 
-            int trackIdx = qBound(0, m_musicTrack, 3);
-            qreal bassFreq = (trackIdx == 0) ? bassNotesTrack0[chordIdx] : ((trackIdx == 1) ? bassNotesTrack1[chordIdx] : ((trackIdx == 2) ? bassNotesTrack2[chordIdx] : bassNotesTrack3[chordIdx]));
-            qreal leadFreq = (trackIdx == 0) ? leadNotesTrack0[melodyIdx] : ((trackIdx == 1) ? leadNotesTrack1[melodyIdx] : ((trackIdx == 2) ? leadNotesTrack2[melodyIdx] : leadNotesTrack3[melodyIdx]));
+            int trackIdx = qBound(0, m_musicTrack, musicmath::kMenuTrack);
+            m_duckGain = musicmath::stepDuck(m_duckGain, m_duckTarget.load(), 1.0 / sampleRate);
+            qreal bassFreq = (trackIdx == musicmath::kMenuTrack) ? bassNotesMenu[chordIdx] : (trackIdx == 0) ? bassNotesTrack0[chordIdx] : ((trackIdx == 1) ? bassNotesTrack1[chordIdx] : ((trackIdx == 2) ? bassNotesTrack2[chordIdx] : bassNotesTrack3[chordIdx]));
+            qreal leadFreq = (trackIdx == musicmath::kMenuTrack) ? leadNotesMenu[melodyIdx] : (trackIdx == 0) ? leadNotesTrack0[melodyIdx] : ((trackIdx == 1) ? leadNotesTrack1[melodyIdx] : ((trackIdx == 2) ? leadNotesTrack2[melodyIdx] : leadNotesTrack3[melodyIdx]));
 
             // Pumping 16th-note sawtooth bassline
             m_musicPhaseBass += (2.0 * M_PI * bassFreq) / sampleRate;
-            if (m_musicPhaseBass > 2.0 * M_PI) m_musicPhaseBass -= 2.0 * M_PI;
+            if (m_musicPhaseBass > 2.0 * M_PI) {
+                m_musicPhaseBass -= 2.0 * M_PI;
+            }
             qreal bassWave = (m_musicPhaseBass / M_PI) - 1.0;
             qreal bassEnv = qMax(0.0, 1.0 - stepProgress * 1.6);
             qreal bassSample = bassWave * bassEnv * 0.40;
@@ -210,7 +246,9 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
 
             // Singing melody lead synth with chorus harmonic
             m_musicPhaseLead += (2.0 * M_PI * leadFreq) / sampleRate;
-            if (m_musicPhaseLead > 2.0 * M_PI) m_musicPhaseLead -= 2.0 * M_PI;
+            if (m_musicPhaseLead > 2.0 * M_PI) {
+                m_musicPhaseLead -= 2.0 * M_PI;
+            }
             qreal leadWave = (qSin(m_musicPhaseLead) > 0 ? 0.35 : -0.35) + qSin(m_musicPhaseLead * 2.003) * 0.22;
             qreal leadEnv = qMax(0.0, 1.0 - stepProgress * 0.85);
             qreal leadSample = leadWave * leadEnv * 0.32;
@@ -221,7 +259,9 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
             if (step % 4 == 0) {
                 qreal kickFreq = 42.0 + 95.0 * qMax(0.0, 1.0 - stepProgress * 3.5);
                 m_musicPhaseKick += (2.0 * M_PI * kickFreq) / sampleRate;
-                if (m_musicPhaseKick > 2.0 * M_PI) m_musicPhaseKick -= 2.0 * M_PI;
+                if (m_musicPhaseKick > 2.0 * M_PI) {
+                    m_musicPhaseKick -= 2.0 * M_PI;
+                }
                 kickSample = qSin(m_musicPhaseKick) * qMax(0.0, 1.0 - stepProgress * 2.2) * 0.50;
                 curBassEnergy += qAbs(kickSample);
             }
@@ -230,7 +270,7 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
             qreal hihat = ((m_rng.generate() % 1000) / 1000.0 - 0.5) * qMax(0.0, 1.0 - stepProgress * 5.0) * 0.12;
             curHihatEnergy += qAbs(hihat);
 
-            qreal musicSample = (bassSample + leadSample + kickSample + hihat) * m_musicVolume;
+            qreal musicSample = (bassSample + leadSample + kickSample + hihat) * m_musicVolume * m_duckGain;
             musicBus += musicSample;
             m_musicSampleCount++;
         }
@@ -246,9 +286,13 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
         qreal left = totalSample, right = totalSample;
         for (int v = 0; v < 3; ++v) {
             const qreal g = m_rivalGain[v].load();
-            if (g <= 0.001) continue;
+            if (g <= 0.001) {
+                continue;
+            }
             m_rivalPhase[v] += (2.0 * M_PI * 96.0 * m_rivalPitch[v].load()) / sampleRate;
-            if (m_rivalPhase[v] > 2.0 * M_PI) m_rivalPhase[v] -= 2.0 * M_PI;
+            if (m_rivalPhase[v] > 2.0 * M_PI) {
+                m_rivalPhase[v] -= 2.0 * M_PI;
+            }
             const qreal tone = (qSin(m_rivalPhase[v]) * 0.6 + qSin(m_rivalPhase[v] * 2.0) * 0.3) * g * 0.35 * m_gainSfx.load() * master;
             const qreal pan = qBound(-1.0, qreal(m_rivalPan[v].load()), 1.0);
             left += tone * qSqrt(0.5 * (1.0 - pan));
@@ -270,14 +314,17 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
 
         for (int k = 0; k < 16; ++k) {
             qreal target = 0;
-            if (k < 4)
+            if (k < 4) {
                 target = bLvl * (0.8 + 0.2 * (k % 2));
-            else if (k < 11)
+            } else if (k < 11) {
                 target = lLvl * (0.75 + 0.25 * ((k * 3) % 4) / 4.0);
-            else
+            } else {
                 target = hLvl * (0.7 + 0.3 * (k % 3) / 3.0);
+            }
 
-            if (!m_musicPlaying) target = 0;
+            if (!m_musicPlaying) {
+                target = 0;
+            }
             m_visualizer[k] = m_visualizer[k] * 0.65 + target * 0.35;
         }
     }
@@ -308,7 +355,9 @@ void AudioSynthesizer::closeOutput() {
 }
 
 void AudioSynthesizer::initialize() {
-    if (m_initialized) return;
+    if (m_initialized) {
+        return;
+    }
     m_initialized = true;
     loadVolumes();
     if (!m_devices) {
@@ -418,19 +467,31 @@ void AudioSynthesizer::loadVolumes() {
 }
 
 void AudioSynthesizer::applyMixer() {
-    if (m_generator) m_generator->setBusGains(m_mixer.master, m_mixer.music, m_mixer.engine, m_mixer.sfx, m_mixer.muted);
+    if (m_generator) {
+        m_generator->setBusGains(m_mixer.master, m_mixer.music, m_mixer.engine, m_mixer.sfx, m_mixer.muted);
+    }
+}
+
+void AudioSynthesizer::setNitro(bool on) {
+    if (m_generator) m_generator->setNitro(on);
 }
 
 void AudioSynthesizer::setSurface(qreal slip, bool kerb) {
-    if (m_generator) m_generator->setSurface(slip, kerb);
+    if (m_generator) {
+        m_generator->setSurface(slip, kerb);
+    }
 }
 
 void AudioSynthesizer::setRivals(const RivalVoice* voices, int count) {
-    if (m_generator) m_generator->setRivals(voices, count);
+    if (m_generator) {
+        m_generator->setRivals(voices, count);
+    }
 }
 
 void AudioSynthesizer::setEngineVoice(int engineIndex) {
-    if (m_generator) m_generator->setEngineVoice(kEngines[qBound(0, engineIndex, kEngineCount - 1)].sound);
+    if (m_generator) {
+        m_generator->setEngineVoice(kEngines[qBound(0, engineIndex, kEngineCount - 1)].sound);
+    }
 }
 
 void AudioSynthesizer::updateEngine(qreal rpm, bool throttle, bool braking, qreal speed) {
@@ -440,12 +501,14 @@ void AudioSynthesizer::updateEngine(qreal rpm, bool throttle, bool braking, qrea
 }
 
 void AudioSynthesizer::playBeep(qreal freq, qreal seconds) {
-    if (m_generator) m_generator->playBeep(freq, seconds);
+    if (m_generator) {
+        m_generator->playBeep(freq, seconds);
+    }
 }
 
-void AudioSynthesizer::playCrash() {
+void AudioSynthesizer::playCrash(qreal severity) {
     if (m_generator) {
-        m_generator->triggerCrash();
+        m_generator->triggerCrash(severity);
     }
 }
 
@@ -455,9 +518,10 @@ void AudioSynthesizer::setHorn(bool active) {
     }
 }
 
-void AudioSynthesizer::updateMusic(int track, bool playing, qreal volume) {
+void AudioSynthesizer::updateMusic(int track, bool playing, qreal volume, bool raceLive, bool duck) {
     if (m_generator) {
-        m_generator->setMusic(track, playing, volume);
+        m_generator->setMusic(musicmath::trackFor(raceLive, track), playing, musicmath::volumeFor(raceLive, volume));
+        m_generator->setMusicDuck(duck && raceLive);
     }
 }
 
@@ -465,6 +529,8 @@ void AudioSynthesizer::getVisualizer(qreal* levels, int count) {
     if (m_generator) {
         m_generator->getVisualizer(levels, count);
     } else {
-        for (int i = 0; i < count; ++i) levels[i] = 0.0; // silent backend: flat visualizer, never uninitialised data
+        for (int i = 0; i < count; ++i) {
+            levels[i] = 0.0; // silent backend: flat visualizer, never uninitialised data
+        }
     }
 }

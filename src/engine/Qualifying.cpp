@@ -33,8 +33,11 @@ QVector<int> gridOrder(const QVector<qreal>& lapSeconds) {
 
 int fasterCount(const QVector<qreal>& lapSeconds, qreal lap) {
     int n = 0;
-    for (qreal t : lapSeconds)
-        if (t < lap) ++n;
+    for (qreal t : lapSeconds) {
+        if (t < lap) {
+            ++n;
+        }
+    }
     return n;
 }
 

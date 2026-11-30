@@ -1,6 +1,8 @@
 #include "ReplayStore.h"
 
 #include <QDir>
+#include <QFileInfo>
+#include <algorithm>
 #include <QFile>
 #include <QSaveFile>
 #include <QStandardPaths>
@@ -26,6 +28,20 @@ std::optional<Replay> loadBest(const ReplaySetup& setup) {
     Replay r;
     if (!Replay::fromBytes(f.readAll(), r) || !r.isValid()) return std::nullopt; // damaged files count as "no best"
     return r;
+}
+
+QVector<StoredReplay> listAll() {
+    QVector<StoredReplay> out;
+    const QDir dir(directory());
+    for (const QFileInfo& fi : dir.entryInfoList({"*.apxr"}, QDir::Files)) {
+        QFile f(fi.absoluteFilePath());
+        if (!f.open(QIODevice::ReadOnly) || f.size() > 8 * 1024 * 1024) continue;
+        Replay r;
+        if (!Replay::fromBytes(f.readAll(), r) || !r.isValid()) continue;
+        out.append({fi.absoluteFilePath(), r});
+    }
+    std::sort(out.begin(), out.end(), [](const StoredReplay& a, const StoredReplay& b) { return a.replay.finishTime < b.replay.finishTime; });
+    return out;
 }
 
 bool saveIfBest(const Replay& r, double* previousBest) {

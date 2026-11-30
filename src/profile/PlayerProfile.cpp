@@ -12,6 +12,7 @@
 #include <QFileInfo>
 #include <QDebug>
 #include <QRegularExpression>
+#include <QSet>
 
 static const char* kDbConnName = "ApexVelocityAccountsConnection";
 
@@ -75,6 +76,59 @@ void PlayerProfile::ensureDatabaseInitialized() {
         "  engine_id INTEGER NOT NULL,"
         "  played_at TEXT NOT NULL"
         ");"));
+
+    // Garage columns (plan D13), added to databases made before them. Empty text means stock and factory paint.
+    QSet<QString> have;
+    if (q.exec(QStringLiteral("PRAGMA table_info(users)"))) {
+        while (q.next()) have.insert(q.value(1).toString());
+    }
+    if (!have.contains(QStringLiteral("car_upgrades"))) q.exec(QStringLiteral("ALTER TABLE users ADD COLUMN car_upgrades TEXT NOT NULL DEFAULT ''"));
+    if (!have.contains(QStringLiteral("owned_liveries"))) q.exec(QStringLiteral("ALTER TABLE users ADD COLUMN owned_liveries INTEGER NOT NULL DEFAULT 0"));
+    if (!have.contains(QStringLiteral("car_liveries"))) q.exec(QStringLiteral("ALTER TABLE users ADD COLUMN car_liveries TEXT NOT NULL DEFAULT ''"));
+}
+
+namespace {
+// "1,0,2,..." with `count` ints each in 0..hi; anything else reads as all zeros (a damaged or older row means stock).
+QVector<int> parseIntList(const QString& text, int count, int hi) {
+    QVector<int> out(count, 0);
+    const QStringList parts = text.split(QLatin1Char(','), Qt::SkipEmptyParts);
+    if (parts.size() != count) return out;
+    QVector<int> vals;
+    for (const QString& p : parts) {
+        bool ok = false;
+        const int v = p.toInt(&ok);
+        if (!ok || v < 0 || v > hi) return out;
+        vals.append(v);
+    }
+    return vals;
+}
+QString joinInts(const int* v, int n) {
+    QStringList parts;
+    for (int i = 0; i < n; ++i) parts << QString::number(v[i]);
+    return parts.join(QLatin1Char(','));
+}
+} // namespace
+
+// Reads the garage columns of the signed-in account into the profile.
+void PlayerProfile::loadGarage(const QString& user) {
+    QSqlDatabase db = QSqlDatabase::database(QLatin1String(kDbConnName));
+    QSqlQuery q(db);
+    q.prepare(QStringLiteral("SELECT car_upgrades, owned_liveries, car_liveries FROM users WHERE username = :u COLLATE NOCASE"));
+    q.bindValue(QStringLiteral(":u"), user);
+    QString up, eq;
+    quint64 owned = 0;
+    if (q.exec() && q.next()) {
+        up = q.value(0).toString();
+        owned = q.value(1).toULongLong();
+        eq = q.value(2).toString();
+    }
+    const QVector<int> levels = parseIntList(up, kCarCount * kUpgradePartCount, kUpgradeLevels);
+    for (int car = 0; car < kCarCount; ++car)
+        for (int part = 0; part < kUpgradePartCount; ++part) carUpgradeLevel[car][part] = levels[car * kUpgradePartCount + part];
+    const quint64 limit = (kCarCount * kLiveriesPerCar >= 64) ? ~quint64(0) : ((quint64(1) << (kCarCount * kLiveriesPerCar)) - 1u);
+    ownedLiveries = (owned | factoryLiveryMask()) & limit;
+    const QVector<int> equipped = parseIntList(eq, kCarCount, kLiveriesPerCar - 1);
+    for (int car = 0; car < kCarCount; ++car) carLivery[car] = ownsLivery(car, equipped[car]) ? equipped[car] : 0;
 }
 
 QString PlayerProfile::hashPasswordWithSalt(const QString& salt, const QString& password) {
@@ -87,7 +141,9 @@ constexpr int kPbkdf2DefaultIterations = 600000;
 const QLatin1String kPbkdf2Prefix("pbkdf2_sha256");
 
 bool constantTimeEquals(const QByteArray& a, const QByteArray& b) {
-    if (a.size() != b.size()) return false;
+    if (a.size() != b.size()) {
+        return false;
+    }
     unsigned char diff = 0;
     for (int i = 0; i < a.size(); ++i) {
         diff |= static_cast<unsigned char>(a[i]) ^ static_cast<unsigned char>(b[i]);
@@ -115,7 +171,9 @@ QString PlayerProfile::encodePbkdf2(const QString& password) {
 
 bool PlayerProfile::needsUpgrade(const QString& stored) {
     const QStringList parts = stored.split(QLatin1Char('$'));
-    if (parts.size() != 4 || parts[0] != kPbkdf2Prefix) return true;
+    if (parts.size() != 4 || parts[0] != kPbkdf2Prefix) {
+        return true;
+    }
     return parts[1].toInt() < pbkdf2Iterations();
 }
 
@@ -126,7 +184,9 @@ bool PlayerProfile::verifyPassword(const QString& stored, const QString& legacyS
         const int iterations = parts[1].toInt(&ok);
         const QByteArray salt = QByteArray::fromBase64(parts[2].toLatin1());
         const QByteArray expected = QByteArray::fromBase64(parts[3].toLatin1());
-        if (!ok || iterations <= 0 || salt.isEmpty() || expected.isEmpty()) return false;
+        if (!ok || iterations <= 0 || salt.isEmpty() || expected.isEmpty()) {
+            return false;
+        }
         const QByteArray actual = QPasswordDigestor::deriveKeyPbkdf2(
             QCryptographicHash::Sha256, password.toUtf8(), salt, iterations, expected.size());
         return constantTimeEquals(actual, expected);
@@ -144,6 +204,10 @@ void PlayerProfile::resetToDefaults() {
     wins = 0;
     podiums = 0;
     totalEarned = kStartingCoins;
+    for (auto& car : carUpgradeLevel)
+        for (int& lv : car) lv = 0;
+    ownedLiveries = factoryLiveryMask();
+    for (int& l : carLivery) l = 0;
 }
 
 void PlayerProfile::load() {
@@ -285,13 +349,18 @@ bool PlayerProfile::loginAccount(const QString& user, const QString& password, Q
     ownedEngines = q.value(5).toUInt() | 1u;
     selectedCar = qBound(0, q.value(6).toInt(), kCarCount - 1);
     selectedEngine = qBound(0, q.value(7).toInt(), kEngineCount - 1);
-    if (!ownsCar(selectedCar)) selectedCar = 0;
-    if (!ownsEngine(selectedEngine)) selectedEngine = 0;
+    if (!ownsCar(selectedCar)) {
+        selectedCar = 0;
+    }
+    if (!ownsEngine(selectedEngine)) {
+        selectedEngine = 0;
+    }
     racesCompleted = q.value(8).toInt();
     wins = q.value(9).toInt();
     podiums = q.value(10).toInt();
     totalEarned = q.value(11).toLongLong();
     relayServer = q.value(12).toString();
+    loadGarage(dbUser);
 
     // Update last_login_at timestamp in database
     QSqlQuery up(db);
@@ -307,7 +376,9 @@ bool PlayerProfile::loginAccount(const QString& user, const QString& password, Q
 bool PlayerProfile::loginGuest() {
     ensureDatabaseInitialized();
     QSqlDatabase db = QSqlDatabase::database(QLatin1String(kDbConnName));
-    if (!db.isOpen()) return false;
+    if (!db.isOpen()) {
+        return false;
+    }
     // The guest row is created on first use with a fixed local secret. The normal forms refuse the name, so
     // nobody can reach it by typing "Guest", and it is never sent anywhere.
     const QString secret = QStringLiteral("guest-local-profile");
@@ -325,7 +396,9 @@ bool PlayerProfile::loginGuest() {
         ins.bindValue(QStringLiteral(":h"), encodePbkdf2(secret));
         ins.bindValue(QStringLiteral(":c"), kStartingCoins);
         ins.bindValue(QStringLiteral(":n"), now);
-        if (!ins.exec()) return false;
+        if (!ins.exec()) {
+            return false;
+        }
     }
     QString err;
     m_guestLoginInProgress = true;
@@ -348,7 +421,9 @@ QStringList PlayerProfile::listRegisteredUsernames() const {
     ensureDatabaseInitialized();
     QStringList list;
     QSqlDatabase db = QSqlDatabase::database(QLatin1String(kDbConnName));
-    if (!db.isOpen()) return list;
+    if (!db.isOpen()) {
+        return list;
+    }
 
     QSqlQuery q(db);
     if (q.exec(QStringLiteral("SELECT username FROM users WHERE username <> 'Guest' COLLATE NOCASE ORDER BY last_login_at DESC LIMIT 6"))) {
@@ -360,10 +435,14 @@ QStringList PlayerProfile::listRegisteredUsernames() const {
 }
 
 void PlayerProfile::save() const {
-    if (!isLoggedIn || username.isEmpty()) return;
+    if (!isLoggedIn || username.isEmpty()) {
+        return;
+    }
     ensureDatabaseInitialized();
     QSqlDatabase db = QSqlDatabase::database(QLatin1String(kDbConnName));
-    if (!db.isOpen()) return;
+    if (!db.isOpen()) {
+        return;
+    }
 
     QSqlQuery q(db);
     q.prepare(QStringLiteral(
@@ -377,8 +456,14 @@ void PlayerProfile::save() const {
         "  wins = :w, "
         "  podiums = :p, "
         "  total_earned = :te, "
-        "  relay_server = :relay "
+        "  relay_server = :relay, "
+        "  car_upgrades = :up, "
+        "  owned_liveries = :ol, "
+        "  car_liveries = :cl "
         "WHERE username = :u COLLATE NOCASE"));
+    q.bindValue(QStringLiteral(":up"), joinInts(&carUpgradeLevel[0][0], kCarCount * kUpgradePartCount));
+    q.bindValue(QStringLiteral(":ol"), ownedLiveries);
+    q.bindValue(QStringLiteral(":cl"), joinInts(carLivery, kCarCount));
     q.bindValue(QStringLiteral(":coins"), coins);
     q.bindValue(QStringLiteral(":oc"), ownedCars);
     q.bindValue(QStringLiteral(":oe"), ownedEngines);
@@ -394,8 +479,12 @@ void PlayerProfile::save() const {
 }
 
 bool PlayerProfile::buyCar(int idx) {
-    if (idx < 0 || idx >= kCarCount || ownsCar(idx)) return false;
-    if (coins < kCars[idx].price) return false;
+    if (idx < 0 || idx >= kCarCount || ownsCar(idx)) {
+        return false;
+    }
+    if (wins < kCars[idx].unlockWins || coins < kCars[idx].price) {
+        return false;
+    }
     coins -= kCars[idx].price;
     ownedCars |= (1u << idx);
     save();
@@ -403,24 +492,89 @@ bool PlayerProfile::buyCar(int idx) {
 }
 
 bool PlayerProfile::buyEngine(int idx) {
-    if (idx < 0 || idx >= kEngineCount || ownsEngine(idx)) return false;
-    if (coins < kEngines[idx].price) return false;
+    if (idx < 0 || idx >= kEngineCount || ownsEngine(idx)) {
+        return false;
+    }
+    if (coins < kEngines[idx].price) {
+        return false;
+    }
     coins -= kEngines[idx].price;
     ownedEngines |= (1u << idx);
     save();
     return true;
 }
 
+int PlayerProfile::upgradeLevel(int car, int part) const {
+    if (car < 0 || car >= kCarCount || part < 0 || part >= kUpgradePartCount) return 0;
+    return carUpgradeLevel[car][part];
+}
+
+CarUpgrades PlayerProfile::upgradesFor(int car) const {
+    CarUpgrades u;
+    for (int part = 0; part < kUpgradePartCount; ++part) u.levels[part] = upgradeLevel(car, part);
+    return u;
+}
+
+int PlayerProfile::nextUpgradePrice(int car, int part) const {
+    const int lv = upgradeLevel(car, part);
+    return lv >= kUpgradeLevels ? 0 : upgradePrice(part, lv + 1);
+}
+
+bool PlayerProfile::buyUpgrade(int car, int part) {
+    if (car < 0 || car >= kCarCount || part < 0 || part >= kUpgradePartCount || !ownsCar(car)) return false;
+    const int price = nextUpgradePrice(car, part);
+    if (price <= 0 || coins < price) return false;
+    coins -= price;
+    ++carUpgradeLevel[car][part];
+    save();
+    return true;
+}
+
+bool PlayerProfile::ownsLivery(int car, int idx) const {
+    if (car < 0 || car >= kCarCount || idx < 0 || idx >= kLiveriesPerCar) return false;
+    return (ownedLiveries >> (car * kLiveriesPerCar + idx)) & 1u;
+}
+
+bool PlayerProfile::liveryUnlocked(int car, int idx) const {
+    if (ownsLivery(car, idx)) return true;
+    if (car < 0 || car >= kCarCount || idx < 0 || idx >= kLiveriesPerCar) return false;
+    const LiverySpec& l = kCars[car].liveries[idx];
+    return ownsCar(car) && l.price == 0 && wins >= l.unlockWins;
+}
+
+bool PlayerProfile::buyLivery(int car, int idx) {
+    if (car < 0 || car >= kCarCount || idx < 0 || idx >= kLiveriesPerCar || ownsLivery(car, idx) || !ownsCar(car)) return false;
+    const LiverySpec& l = kCars[car].liveries[idx];
+    if (wins < l.unlockWins || coins < l.price) return false;
+    coins -= l.price;
+    ownedLiveries |= quint64(1) << (car * kLiveriesPerCar + idx);
+    save();
+    return true;
+}
+
+bool PlayerProfile::equipLivery(int car, int idx) {
+    if (!ownsLivery(car, idx)) return false;
+    carLivery[car] = idx;
+    save();
+    return true;
+}
+
 void PlayerProfile::addCoins(int amount) {
-    if (amount <= 0) return;
+    if (amount <= 0) {
+        return;
+    }
     coins += amount;
     totalEarned += amount;
 }
 
 void PlayerProfile::recordRace(int position, int coinsEarned) {
     racesCompleted++;
-    if (position == 1) wins++;
-    if (position >= 1 && position <= 3) podiums++;
+    if (position == 1) {
+        wins++;
+    }
+    if (position >= 1 && position <= 3) {
+        podiums++;
+    }
     addCoins(coinsEarned);
     save();
 

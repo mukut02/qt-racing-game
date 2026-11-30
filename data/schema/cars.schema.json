@@ -35,7 +35,8 @@
           "accent",
           "sprite",
           "web",
-          "upgrades"
+          "upgrades",
+          "liveries"
         ],
         "properties": {
           "id": {
@@ -160,6 +161,114 @@
                   "minimum": 1,
                   "maximum": 1.25
                 }
+              }
+            }
+          },
+          "liveries": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "description": "Palette swaps of the car's body. Index 0 is the factory paint (free, no recolour). A paid livery costs coins; unlockWins also requires that many career wins.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "name",
+                "price",
+                "unlockWins",
+                "body"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "price": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "unlockWins": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "body": {
+                  "anyOf": [
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^#[0-9A-Fa-f]{6}$"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "unlockWins": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Career wins needed before the car can be bought (absent or 0: only the price gates it)."
+          },
+          "real": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "powerKw",
+              "powerHp",
+              "massKg",
+              "zeroTo100",
+              "topSpeedKmh",
+              "drivetrain"
+            ],
+            "description": "The published specs of the real car this one is modelled on. Documentation and the input of tools/gen_hypercars.py; the game does not read it.",
+            "properties": {
+              "powerKw": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "powerHp": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "massKg": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "zeroTo100": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "topSpeedKmh": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "drivetrain": {
+                "enum": [
+                  "RWD",
+                  "AWD",
+                  "FWD",
+                  "MR"
+                ]
+              }
+            }
+          },
+          "target": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "zeroTo100",
+              "topSpeed"
+            ],
+            "description": "What the simulated car should do in the game's own units; tst_car_physics checks the real physics against it.",
+            "properties": {
+              "zeroTo100": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "topSpeed": {
+                "type": "number",
+                "exclusiveMinimum": 0
               }
             }
           }

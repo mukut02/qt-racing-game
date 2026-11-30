@@ -1,5 +1,6 @@
 #include "GameWindow.h"
 #include "RankedOnline.h"
+#include "GarageStats.h"
 #include <QSettings>
 #include "FxRandom.h"
 #include <QPainter>
@@ -56,6 +57,17 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
         return;
     }
     if (m_ranked && m_ranked->overlayActive() && !event->isAutoRepeat() && m_ranked->handleKey(event->key())) { // ranked race: Esc and the result card
+        update();
+        return;
+    }
+    if (m_viewer.active()) { // the replay list and playback keys; nothing reaches the car (plan D7)
+        if (!event->isAutoRepeat() || event->key() == Qt::Key_Left || event->key() == Qt::Key_Right) m_viewer.handleKey(event->key(), m_engine);
+        if (m_viewer.exitRequested()) closeReplayViewer();
+        update();
+        return;
+    }
+    if (m_qualifying.state() == QualifyingSession::State::Done) { // the result card: start the race, drive again, or leave (plan D12)
+        if (!event->isAutoRepeat()) handleQualifyingAction(m_qualifying.handleKey(event->key()));
         update();
         return;
     }
@@ -210,6 +222,9 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
             break;
         case Qt::Key_H:
             m_engine.setHorn(true);
+            break;
+        case Qt::Key_Alt: // nitro: hold with the throttle (rebindable in Settings > Controls)
+            m_engine.setNitro(true);
             break;
         case Qt::Key_N:
             m_engine.cycleTimeOfDay();
@@ -418,6 +433,9 @@ void GameWindow::keyReleaseEvent(QKeyEvent* event) {
         case Qt::Key_H:
             m_engine.setHorn(false);
             break;
+        case Qt::Key_Alt:
+            m_engine.setNitro(false);
+            break;
         default:
             QWidget::keyReleaseEvent(event);
             break;
@@ -437,6 +455,7 @@ void GameWindow::focusOutEvent(QFocusEvent* event) {
     m_engine.setSteerLeft(false);
     m_engine.setSteerRight(false);
     m_engine.setHandbrake(false);
+    m_engine.setNitro(false);
     m_engine.setLookBack(false);
     m_engine.setLookLeft(false);
     m_engine.setLookRight(false);
@@ -643,9 +662,10 @@ void GameWindow::mousePressEvent(QMouseEvent* event) {
             }
 
             // Multiplayer Lobby Supercar Selector (respects unlocked cars)
-            for (int c = 0; c < 4; ++c) {
-                if (m_mpCarButtons[c].contains(pos)) {
-                    handleCarSelectionOrPurchase(c);
+            const int firstCar = garage::carWindowFirst(m_engine.getPlayer().selectedCar, 4);
+            for (int k = 0; k < 4; ++k) {
+                if (m_mpCarButtons[k].contains(pos)) {
+                    handleCarSelectionOrPurchase(kCarDisplayOrder[firstCar + k]);
                     return;
                 }
             }
@@ -801,7 +821,7 @@ void GameWindow::mousePressEvent(QMouseEvent* event) {
     QRect screenRect(sx, sy, sw, sh);
 
     // Top HUD Camera View Switch Button
-    QRect camSwitchBtn(292, 6, 148, 22);
+    QRect camSwitchBtn(276, 30, 180, 16); // the camera pill in the top bar's last row (RasterRenderer::renderHUD)
     if (camSwitchBtn.contains(pos)) {
         m_engine.toggleCameraView();
         update();
@@ -813,7 +833,7 @@ void GameWindow::mousePressEvent(QMouseEvent* event) {
         int btnW = 132, btnH = 22, btnGap = 8;
         int totalW = 4 * btnW + 3 * btnGap;
         int startX = (w / 2) - totalW / 2;
-        int btnY = 56;
+        int btnY = 114; // under the rear-view mirror, matching RasterRenderer::renderHUD
         for (int i = 0; i < 4; ++i) {
             QRect r(startX + i * (btnW + btnGap), btnY, btnW, btnH);
             if (r.contains(pos)) {

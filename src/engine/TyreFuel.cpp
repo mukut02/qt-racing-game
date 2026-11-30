@@ -38,7 +38,9 @@ qreal pitStopSeconds(qreal fuelAdded) {
 }
 
 QString hudLine(int compound, qreal wear, qreal fuel, qreal pitStopLeft) {
-    if (pitStopLeft > 0.0) return QString("PIT %1 S").arg(pitStopLeft, 0, 'f', 1);
+    if (pitStopLeft > 0.0) {
+        return QString("PIT %1 S").arg(pitStopLeft, 0, 'f', 1);
+    }
     static const char kLetters[] = "SMH";
     const char letter = kLetters[qBound(0, compound, 2)];
     return QString("TYRE %1 %2%  FUEL %3").arg(QChar(letter)).arg(qRound(100.0 * (1.0 - wear))).arg(qRound(fuel));

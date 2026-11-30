@@ -3,7 +3,17 @@
     0,
     2,
     3,
-    1
+    1,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
   ],
   "cars": [
     {
@@ -45,7 +55,33 @@
           1.04,
           1.06
         ]
-      }
+      },
+      "liveries": [
+        {
+          "name": "FACTORY",
+          "price": 0,
+          "unlockWins": 0,
+          "body": null
+        },
+        {
+          "name": "ARCTIC WHITE",
+          "price": 1500,
+          "unlockWins": 0,
+          "body": "#E6EDF5"
+        },
+        {
+          "name": "DEEP COBALT",
+          "price": 2200,
+          "unlockWins": 0,
+          "body": "#2F5FD0"
+        },
+        {
+          "name": "CHAMPION",
+          "price": 0,
+          "unlockWins": 15,
+          "body": "#C9A227"
+        }
+      ]
     },
     {
       "id": 1,
@@ -86,7 +122,33 @@
           1.05,
           1.07
         ]
-      }
+      },
+      "liveries": [
+        {
+          "name": "FACTORY",
+          "price": 0,
+          "unlockWins": 0,
+          "body": null
+        },
+        {
+          "name": "MIDNIGHT",
+          "price": 2600,
+          "unlockWins": 0,
+          "body": "#2A2F45"
+        },
+        {
+          "name": "VOLT LIME",
+          "price": 3200,
+          "unlockWins": 0,
+          "body": "#9BE22A"
+        },
+        {
+          "name": "PODIUM GOLD",
+          "price": 0,
+          "unlockWins": 25,
+          "body": "#D9B43A"
+        }
+      ]
     },
     {
       "id": 2,
@@ -127,7 +189,33 @@
           1.04,
           1.06
         ]
-      }
+      },
+      "liveries": [
+        {
+          "name": "FACTORY",
+          "price": 0,
+          "unlockWins": 0,
+          "body": null
+        },
+        {
+          "name": "PURPLE TOUGE",
+          "price": 1800,
+          "unlockWins": 0,
+          "body": "#7A3FD0"
+        },
+        {
+          "name": "SAKURA PINK",
+          "price": 2400,
+          "unlockWins": 0,
+          "body": "#F07AA8"
+        },
+        {
+          "name": "DRIFT KING",
+          "price": 0,
+          "unlockWins": 20,
+          "body": "#F2F2F2"
+        }
+      ]
     },
     {
       "id": 3,
@@ -168,6 +256,832 @@
           1.03,
           1.05
         ]
+      },
+      "liveries": [
+        {
+          "name": "FACTORY",
+          "price": 0,
+          "unlockWins": 0,
+          "body": null
+        },
+        {
+          "name": "DESERT SAND",
+          "price": 2000,
+          "unlockWins": 0,
+          "body": "#C8A46A"
+        },
+        {
+          "name": "ROAD FLARE",
+          "price": 2800,
+          "unlockWins": 0,
+          "body": "#E8641E"
+        },
+        {
+          "name": "IRON GUARD",
+          "price": 0,
+          "unlockWins": 18,
+          "body": "#5B6572"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "MCLAREN 720S",
+      "tagline": "Carbon-tub British supercar",
+      "feature": "LIGHT CARBON TUB - sharp and quick, the first step up from the originals",
+      "price": 42000,
+      "unlockWins": 3,
+      "maxSpeed": 212.2,
+      "accel": 119.5,
+      "grip": 1.03,
+      "armor": 0.86,
+      "accent": "#FF8A1F",
+      "sprite": 0,
+      "web": {
+        "bodyHi": "#ffb05c",
+        "bodyMid": "#e8740c",
+        "bodyLo": "#2c1604",
+        "spoiler": "active"
+      },
+      "upgrades": {
+        "tyres": [
+          1.03,
+          1.05,
+          1.08
+        ],
+        "brakes": [
+          1.03,
+          1.06,
+          1.09
+        ],
+        "aero": [
+          1.005,
+          1.01,
+          1.02
+        ],
+        "engine": [
+          1.02,
+          1.04,
+          1.06
+        ]
+      },
+      "liveries": [
+        {
+          "name": "FACTORY",
+          "price": 0,
+          "unlockWins": 0,
+          "body": null
+        },
+        {
+          "name": "PAPAYA",
+          "price": 3000,
+          "unlockWins": 0,
+          "body": "#F28A1B"
+        },
+        {
+          "name": "ONYX",
+          "price": 3600,
+          "unlockWins": 0,
+          "body": "#15171C"
+        },
+        {
+          "name": "PODIUM SILVER",
+          "price": 0,
+          "unlockWins": 8,
+          "body": "#C8CDD6"
+        }
+      ],
+      "real": {
+        "powerKw": 530,
+        "powerHp": 711,
+        "massKg": 1419,
+        "zeroTo100": 2.9,
+        "topSpeedKmh": 341,
+        "drivetrain": "RWD"
+      },
+      "target": {
+        "zeroTo100": 1.16,
+        "topSpeed": 212.2
+      }
+    },
+    {
+      "id": 5,
+      "name": "PORSCHE 911 TURBO S",
+      "tagline": "Rear-engined AWD all-rounder",
+      "feature": "AWD TRACTION - launches hard and never lets go of the road",
+      "price": 56000,
+      "unlockWins": 6,
+      "maxSpeed": 210.0,
+      "accel": 128.6,
+      "grip": 1.06,
+      "armor": 0.96,
+      "accent": "#E5E8EE",
+      "sprite": 1,
+      "web": {
+        "bodyHi": "#f2f4f8",
+        "bodyMid": "#9aa3b2",
+        "bodyLo": "#1c2028",
+        "spoiler": "gt"
+      },
+      "upgrades": {
+        "tyres": [
+          1.02,
+          1.04,
+          1.06
+        ],
+        "brakes": [
+          1.03,
+          1.06,
+          1.09
+        ],
+        "aero": [
+          1.005,
+          1.01,
+          1.02
+        ],
+        "engine": [
+          1.02,
+          1.04,
+          1.06
+        ]
+      },
+      "liveries": [
+        {
+          "name": "FACTORY",
+          "price": 0,
+          "unlockWins": 0,
+          "body": null
+        },
+        {
+          "name": "GT SILVER",
+          "price": 3200,
+          "unlockWins": 0,
+          "body": "#A9B1BE"
+        },
+        {
+          "name": "RACING YELLOW",
+          "price": 3900,
+          "unlockWins": 0,
+          "body": "#F2C80F"
+        },
+        {
+          "name": "GUARDS RED",
+          "price": 0,
+          "unlockWins": 11,
+          "body": "#C41E2E"
+        }
+      ],
+      "real": {
+        "powerKw": 478,
+        "powerHp": 641,
+        "massKg": 1640,
+        "zeroTo100": 2.7,
+        "topSpeedKmh": 330,
+        "drivetrain": "AWD"
+      },
+      "target": {
+        "zeroTo100": 1.08,
+        "topSpeed": 210.0
+      }
+    },
+    {
+      "id": 6,
+      "name": "LAMBORGHINI AVENTADOR SVJ",
+      "tagline": "Naturally aspirated V12 AWD",
+      "feature": "V12 SCREAM - big top speed, a handful on the brakes",
+      "price": 75000,
+      "unlockWins": 10,
+      "maxSpeed": 214.0,
+      "accel": 123.3,
+      "grip": 1.09,
+      "armor": 0.9,
+      "accent": "#C6FF1A",
+      "sprite": 0,
+      "web": {
+        "bodyHi": "#e1ff6e",
+        "bodyMid": "#9bd10a",
+        "bodyLo": "#1b2504",
+        "spoiler": "active"
+      },
+      "upgrades": {
+        "tyres": [
+          1.02,
+          1.04,
+          1.06
+        ],
+        "brakes": [
+          1.03,
+          1.06,
+          1.09
+        ],
+        "aero": [
+          1.005,
+          1.01,
+          1.02
+        ],
+        "engine": [
+          1.02,
+          1.04,
+          1.06
+        ]
+      },
+      "liveries": [
+        {
+          "name": "FACTORY",
+          "price": 0,
+          "unlockWins": 0,
+          "body": null
+        },
+        {
+          "name": "ARANCIO",
+          "price": 3800,
+          "unlockWins": 0,
+          "body": "#F5731C"
+        },
+        {
+          "name": "NERO NOCTIS",
+          "price": 4400,
+          "unlockWins": 0,
+          "body": "#101216"
+        },
+        {
+          "name": "VERDE MANTIS",
+          "price": 0,
+          "unlockWins": 15,
+          "body": "#34C04A"
+        }
+      ],
+      "real": {
+        "powerKw": 566,
+        "powerHp": 759,
+        "massKg": 1525,
+        "zeroTo100": 2.8,
+        "topSpeedKmh": 350,
+        "drivetrain": "AWD"
+      },
+      "target": {
+        "zeroTo100": 1.12,
+        "topSpeed": 214.0
+      }
+    },
+    {
+      "id": 7,
+      "name": "PORSCHE 918 SPYDER",
+      "tagline": "Plug-in hybrid hypercar",
+      "feature": "HYBRID BOOST - electric torque fills in every launch and corner exit",
+      "price": 98000,
+      "unlockWins": 15,
+      "maxSpeed": 213.0,
+      "accel": 132.9,
+      "grip": 1.11,
+      "armor": 0.95,
+      "accent": "#2FD3C4",
+      "sprite": 0,
+      "web": {
+        "bodyHi": "#7ff0e4",
+        "bodyMid": "#1a9d92",
+        "bodyLo": "#06201d",
+        "spoiler": "active"
+      },
+      "upgrades": {
+        "tyres": [
+          1.02,
+          1.04,
+          1.06
+        ],
+        "brakes": [
+          1.03,
+          1.06,
+          1.09
+        ],
+        "aero": [
+          1.005,
+          1.01,
+          1.02
+        ],
+        "engine": [
+          1.02,
+          1.04,
+          1.06
+        ]
+      },
+      "liveries": [
+        {
+          "name": "FACTORY",
+          "price": 0,
+          "unlockWins": 0,
+          "body": null
+        },
+        {
+          "name": "LIQUID METAL",
+          "price": 4600,
+          "unlockWins": 0,
+          "body": "#8E98A8"
+        },
+        {
+          "name": "ACID GREEN",
+          "price": 5200,
+          "unlockWins": 0,
+          "body": "#7BD11E"
+        },
+        {
+          "name": "WEISSACH",
+          "price": 0,
+          "unlockWins": 21,
+          "body": "#EDEFF2"
+        }
+      ],
+      "real": {
+        "powerKw": 652,
+        "powerHp": 874,
+        "massKg": 1634,
+        "zeroTo100": 2.6,
+        "topSpeedKmh": 345,
+        "drivetrain": "AWD"
+      },
+      "target": {
+        "zeroTo100": 1.04,
+        "topSpeed": 213.0
+      }
+    },
+    {
+      "id": 8,
+      "name": "FERRARI SF90 STRADALE",
+      "tagline": "Plug-in hybrid V8, 1000 hp",
+      "feature": "ELECTRIC AWD - 1000 hp with all-wheel launch",
+      "price": 128000,
+      "unlockWins": 21,
+      "maxSpeed": 212.0,
+      "accel": 137.4,
+      "grip": 1.12,
+      "armor": 0.92,
+      "accent": "#FF2A2A",
+      "sprite": 0,
+      "web": {
+        "bodyHi": "#ff6a5c",
+        "bodyMid": "#d3151b",
+        "bodyLo": "#2b0507",
+        "spoiler": "active"
+      },
+      "upgrades": {
+        "tyres": [
+          1.02,
+          1.04,
+          1.06
+        ],
+        "brakes": [
+          1.03,
+          1.06,
+          1.09
+        ],
+        "aero": [
+          1.005,
+          1.01,
+          1.02
+        ],
+        "engine": [
+          1.02,
+          1.04,
+          1.06
+        ]
+      },
+      "liveries": [
+        {
+          "name": "FACTORY",
+          "price": 0,
+          "unlockWins": 0,
+          "body": null
+        },
+        {
+          "name": "GIALLO MODENA",
+          "price": 5600,
+          "unlockWins": 0,
+          "body": "#F7D117"
+        },
+        {
+          "name": "BLU CORSA",
+          "price": 6300,
+          "unlockWins": 0,
+          "body": "#1C3F94"
+        },
+        {
+          "name": "NERO DAYTONA",
+          "price": 0,
+          "unlockWins": 28,
+          "body": "#1B1B1E"
+        }
+      ],
+      "real": {
+        "powerKw": 735,
+        "powerHp": 986,
+        "massKg": 1570,
+        "zeroTo100": 2.5,
+        "topSpeedKmh": 340,
+        "drivetrain": "AWD"
+      },
+      "target": {
+        "zeroTo100": 1.0,
+        "topSpeed": 212.0
+      }
+    },
+    {
+      "id": 9,
+      "name": "FERRARI LAFERRARI",
+      "tagline": "Hybrid V12 halo car",
+      "feature": "KERS PUSH - lightest of the Italians, bites hard on every exit",
+      "price": 165000,
+      "unlockWins": 28,
+      "maxSpeed": 214.0,
+      "accel": 142.6,
+      "grip": 1.06,
+      "armor": 0.78,
+      "accent": "#E10600",
+      "sprite": 0,
+      "web": {
+        "bodyHi": "#ff5a4d",
+        "bodyMid": "#b80d0d",
+        "bodyLo": "#260404",
+        "spoiler": "active"
+      },
+      "upgrades": {
+        "tyres": [
+          1.03,
+          1.05,
+          1.08
+        ],
+        "brakes": [
+          1.03,
+          1.06,
+          1.09
+        ],
+        "aero": [
+          1.005,
+          1.01,
+          1.02
+        ],
+        "engine": [
+          1.02,
+          1.04,
+          1.06
+        ]
+      },
+      "liveries": [
+        {
+          "name": "FACTORY",
+          "price": 0,
+          "unlockWins": 0,
+          "body": null
+        },
+        {
+          "name": "ROSSO FIORANO",
+          "price": 6900,
+          "unlockWins": 0,
+          "body": "#A2121A"
+        },
+        {
+          "name": "GIALLO TRISTRATO",
+          "price": 7600,
+          "unlockWins": 0,
+          "body": "#E3B80B"
+        },
+        {
+          "name": "BIANCO AVUS",
+          "price": 0,
+          "unlockWins": 36,
+          "body": "#F1F1EC"
+        }
+      ],
+      "real": {
+        "powerKw": 708,
+        "powerHp": 949,
+        "massKg": 1255,
+        "zeroTo100": 2.4,
+        "topSpeedKmh": 350,
+        "drivetrain": "RWD"
+      },
+      "target": {
+        "zeroTo100": 0.96,
+        "topSpeed": 214.0
+      }
+    },
+    {
+      "id": 10,
+      "name": "KOENIGSEGG AGERA RS",
+      "tagline": "Swedish E85 record breaker",
+      "feature": "TOP END - 1160 hp and the long legs of a record breaker",
+      "price": 215000,
+      "unlockWins": 36,
+      "maxSpeed": 233.4,
+      "accel": 120.2,
+      "grip": 1.06,
+      "armor": 0.85,
+      "accent": "#F2F2F2",
+      "sprite": 0,
+      "web": {
+        "bodyHi": "#ffffff",
+        "bodyMid": "#aeb4bd",
+        "bodyLo": "#21252c",
+        "spoiler": "active"
+      },
+      "upgrades": {
+        "tyres": [
+          1.03,
+          1.05,
+          1.08
+        ],
+        "brakes": [
+          1.03,
+          1.06,
+          1.09
+        ],
+        "aero": [
+          1.005,
+          1.01,
+          1.02
+        ],
+        "engine": [
+          1.02,
+          1.04,
+          1.06
+        ]
+      },
+      "liveries": [
+        {
+          "name": "FACTORY",
+          "price": 0,
+          "unlockWins": 0,
+          "body": null
+        },
+        {
+          "name": "CARBON NAKED",
+          "price": 8200,
+          "unlockWins": 0,
+          "body": "#2B2E34"
+        },
+        {
+          "name": "OCEAN BLUE",
+          "price": 9000,
+          "unlockWins": 0,
+          "body": "#1F6FB5"
+        },
+        {
+          "name": "ALPINE WHITE",
+          "price": 0,
+          "unlockWins": 45,
+          "body": "#F7F7F5"
+        }
+      ],
+      "real": {
+        "powerKw": 865,
+        "powerHp": 1160,
+        "massKg": 1395,
+        "zeroTo100": 2.8,
+        "topSpeedKmh": 447,
+        "drivetrain": "RWD"
+      },
+      "target": {
+        "zeroTo100": 1.12,
+        "topSpeed": 233.4
+      }
+    },
+    {
+      "id": 11,
+      "name": "BUGATTI VEYRON SS",
+      "tagline": "1200 PS quad-turbo W16",
+      "feature": "QUAD TURBO - huge and heavy, but nothing holds it back on a straight",
+      "price": 280000,
+      "unlockWins": 45,
+      "maxSpeed": 230.2,
+      "accel": 133.9,
+      "grip": 1.12,
+      "armor": 1.04,
+      "accent": "#2C6DE0",
+      "sprite": 1,
+      "web": {
+        "bodyHi": "#7fb2ff",
+        "bodyMid": "#2b5fc8",
+        "bodyLo": "#0a1530",
+        "spoiler": "gt"
+      },
+      "upgrades": {
+        "tyres": [
+          1.02,
+          1.04,
+          1.06
+        ],
+        "brakes": [
+          1.03,
+          1.06,
+          1.09
+        ],
+        "aero": [
+          1.005,
+          1.01,
+          1.02
+        ],
+        "engine": [
+          1.02,
+          1.04,
+          1.06
+        ]
+      },
+      "liveries": [
+        {
+          "name": "FACTORY",
+          "price": 0,
+          "unlockWins": 0,
+          "body": null
+        },
+        {
+          "name": "ORANGE CARBON",
+          "price": 9800,
+          "unlockWins": 0,
+          "body": "#E8741B"
+        },
+        {
+          "name": "WHITE & BLUE",
+          "price": 10600,
+          "unlockWins": 0,
+          "body": "#E6ECF6"
+        },
+        {
+          "name": "TWO-TONE GOLD",
+          "price": 0,
+          "unlockWins": 55,
+          "body": "#C9A63B"
+        }
+      ],
+      "real": {
+        "powerKw": 883,
+        "powerHp": 1184,
+        "massKg": 1838,
+        "zeroTo100": 2.5,
+        "topSpeedKmh": 431,
+        "drivetrain": "AWD"
+      },
+      "target": {
+        "zeroTo100": 1.0,
+        "topSpeed": 230.2
+      }
+    },
+    {
+      "id": 12,
+      "name": "BUGATTI CHIRON SS 300+",
+      "tagline": "490 km/h record car",
+      "feature": "300+ LONGTAIL - the highest top speed in the game",
+      "price": 365000,
+      "unlockWins": 55,
+      "maxSpeed": 242.0,
+      "accel": 137.6,
+      "grip": 1.12,
+      "armor": 1.12,
+      "accent": "#1E4FD6",
+      "sprite": 1,
+      "web": {
+        "bodyHi": "#6f95ff",
+        "bodyMid": "#213fb0",
+        "bodyLo": "#070d26",
+        "spoiler": "gt"
+      },
+      "upgrades": {
+        "tyres": [
+          1.02,
+          1.04,
+          1.06
+        ],
+        "brakes": [
+          1.03,
+          1.06,
+          1.09
+        ],
+        "aero": [
+          1.005,
+          1.01,
+          1.02
+        ],
+        "engine": [
+          1.02,
+          1.04,
+          1.06
+        ]
+      },
+      "liveries": [
+        {
+          "name": "FACTORY",
+          "price": 0,
+          "unlockWins": 0,
+          "body": null
+        },
+        {
+          "name": "WORLD RECORD",
+          "price": 12500,
+          "unlockWins": 0,
+          "body": "#1F3E91"
+        },
+        {
+          "name": "CARBON BLACK",
+          "price": 13500,
+          "unlockWins": 0,
+          "body": "#0D0F13"
+        },
+        {
+          "name": "BLANC",
+          "price": 0,
+          "unlockWins": 68,
+          "body": "#EEF1F6"
+        }
+      ],
+      "real": {
+        "powerKw": 1177,
+        "powerHp": 1578,
+        "massKg": 1996,
+        "zeroTo100": 2.4,
+        "topSpeedKmh": 490,
+        "drivetrain": "AWD"
+      },
+      "target": {
+        "zeroTo100": 0.96,
+        "topSpeed": 242.0
+      }
+    },
+    {
+      "id": 13,
+      "name": "RIMAC NEVERA",
+      "tagline": "Quad-motor electric hypercar",
+      "feature": "INSTANT TORQUE - the fastest launch of any car, silent and savage",
+      "price": 470000,
+      "unlockWins": 70,
+      "maxSpeed": 226.4,
+      "accel": 189.4,
+      "grip": 1.12,
+      "armor": 1.19,
+      "accent": "#18E0FF",
+      "sprite": 0,
+      "web": {
+        "bodyHi": "#7df3ff",
+        "bodyMid": "#12a9c4",
+        "bodyLo": "#04202a",
+        "spoiler": "active"
+      },
+      "upgrades": {
+        "tyres": [
+          1.02,
+          1.04,
+          1.06
+        ],
+        "brakes": [
+          1.03,
+          1.06,
+          1.09
+        ],
+        "aero": [
+          1.005,
+          1.01,
+          1.02
+        ],
+        "engine": [
+          1.02,
+          1.04,
+          1.06
+        ]
+      },
+      "liveries": [
+        {
+          "name": "FACTORY",
+          "price": 0,
+          "unlockWins": 0,
+          "body": null
+        },
+        {
+          "name": "NORDIC ICE",
+          "price": 15500,
+          "unlockWins": 0,
+          "body": "#BFD6E6"
+        },
+        {
+          "name": "MIDNIGHT",
+          "price": 17000,
+          "unlockWins": 0,
+          "body": "#12162B"
+        },
+        {
+          "name": "ELECTRIC GOLD",
+          "price": 0,
+          "unlockWins": 85,
+          "body": "#D6B029"
+        }
+      ],
+      "real": {
+        "powerKw": 1408,
+        "powerHp": 1888,
+        "massKg": 2150,
+        "zeroTo100": 1.74,
+        "topSpeedKmh": 412,
+        "drivetrain": "AWD"
+      },
+      "target": {
+        "zeroTo100": 0.7,
+        "topSpeed": 226.4
       }
     }
   ]

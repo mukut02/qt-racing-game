@@ -15,6 +15,7 @@ Generated from `data/keybindings.json` by `tools/gen_controls_doc.py`. Edit the 
 | Look left (side POV) | `Q` | - | Right stick left | Web has no side POV. |
 | Look right (side POV) | `E` | - | Right stick right | Web has no side POV. |
 | Horn | `H` | - | Right stick click |  |
+| Nitro boost (hold) | `Alt` | `Alt` | Button B |  |
 | Wipers | `X` | - | X | Rain arrives with plan D9. |
 | Steering assist | `G` | - | D-pad left | Web has no assists yet. |
 | Racing line | `F` | - | D-pad right | Web has no assists yet. |

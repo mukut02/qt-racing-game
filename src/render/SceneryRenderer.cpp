@@ -63,14 +63,14 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
     const PlayerCar& player = engine.getRenderPlayer();
     int segLen = track.getInfo().segmentLength;
 
-    // Use road segments already projected along curves and hills by renderRoad!
+    // Segments come from the road pass, already projected over curves and hills, so scenery follows the road.
     const QVector<RoadSegment>& segs = isMirror ? m_mirrorSegments : m_forwardSegments;
     if (segs.isEmpty()) return;
 
     QVector<RenderableSprite> spritesToDraw;
     int drawDist = segs.size();
 
-    // 1. Highway Overhead Gantries & Roadside Scenery (Curve-aligned & ground-anchored)
+    // Roadside scenery and gantries, walked far to near so nearer sprites sort later.
     for (int n = drawDist - 1; n >= 0; --n) {
         const RoadSegment& s = segs[n];
         if (s.p1.camZ <= 40.0) continue;
@@ -79,14 +79,13 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
 
         auto addScenery = [&](SceneryType st, qreal lateralOffset) {
             const QImage& sImg = RasterAssets::instance().getScenery(st);
-            // Position scenery relative to the curved road center and width
             qreal screenX = s.p1.screenX + (lateralOffset * s.p1.screenW);
             qreal screenY = s.p1.screenY;
 
             int sw = 0;
             int sh = 0;
             if (st == SCENERY_HIGHWAY_GANTRY) {
-                // Overhead gantry spans across all highway lanes with support pylons on shoulders
+                // The gantry spans the whole road, so it is sized from the road width, not the projection scale.
                 sw = qRound(s.p1.screenW * 2.35);
                 sh = qRound(sw * ((qreal)sImg.height() / sImg.width()));
             } else if (st == SCENERY_WIND_TURBINE) {
@@ -102,7 +101,6 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
                 sh = qRound(projScale * 1050.0);
                 sw = qRound(sh * ((qreal)sImg.width() / sImg.height()));
             } else if (st == SCENERY_BILLBOARD_1 || st == SCENERY_BILLBOARD_2) {
-                // High-rise highway billboard with balanced proportions
                 sh = qRound(projScale * 1650.0);
                 sw = qRound(sh * ((qreal)sImg.width() / sImg.height()));
             } else if (st == SCENERY_HOARDING_NEON) {
@@ -137,6 +135,10 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
         if (s.hasGantry) {
             addScenery(SCENERY_HIGHWAY_GANTRY, 0.0);
         }
+        // Thin by a hash of the segment index: the track places scenery on multiples of 7, 8, 16 and so on, so a plain
+        // modulo of the index would keep or drop everything together. The hash is stable, so nothing flickers.
+        const int keepEvery = 1 << m_sceneryDensity;
+        if (((quint32(s.index) * 2654435761u) >> 16) % keepEvery != 0) continue;
         if (s.hasSceneryLeft) {
             addScenery(s.sceneryLeft, s.sceneryLeftX);
         }
@@ -145,7 +147,7 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
         }
     }
 
-    // 2. Traffic Vehicles positioned strictly on the curved road surface
+    // Traffic sits on the projected road surface.
     QVector<NPCCar> traffic = engine.getRenderTraffic(); // a copy of a few small structs; the ghost is appended
     if (!isMirror && engine.hasGhost()) traffic.append(engine.ghostCar());
     int totalTrackLen = track.trackLength();
@@ -165,7 +167,7 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
         qreal relCamZ = isMirror ? -relZ : relZ;
         if (relCamZ <= 8.0) continue;
 
-        // Calculate EXACT continuous segment position along projected road geometry
+        // Fractional position along the segment the car is on.
         qreal segPos = isMirror ? ((-playerSubOffset + relCamZ) / (qreal)segLen)
                                 : ((playerSubOffset + relCamZ) / (qreal)segLen);
 
@@ -176,8 +178,7 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
 
         const RoadSegment& s = segs[idx];
 
-        // Smoothly interpolate between p1 (start of segment) and p2 (end of segment)
-        // This guarantees that roadScreenY is 100% physically on the asphalt!
+        // Interpolate between the segment ends so the car stays on the asphalt instead of stepping per segment.
         qreal roadScreenX = s.p1.screenX + (s.p2.screenX - s.p1.screenX) * fraction;
         qreal roadScreenY = s.p1.screenY + (s.p2.screenY - s.p1.screenY) * fraction;
         qreal roadScreenW = s.p1.screenW + (s.p2.screenW - s.p1.screenW) * fraction;
@@ -185,7 +186,6 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
         qreal roadCamZ = s.p1.camZ + (s.p2.camZ - s.p1.camZ) * fraction;
         qreal roadClip = s.clip;
 
-        // Position car on the curved road surface: center + lane offset
         qreal screenX = roadScreenX + (npc.x * roadScreenW);
         qreal screenY = roadScreenY;
         qreal scale = roadScale;
@@ -200,11 +200,11 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
         int cw = qRound(projScale * worldCarW);
         int ch = qRound(cw * ((qreal)carImg.height() / carImg.width()));
 
-        // Tires touch asphalt at 81.8% of sprite height (carY + carHeight = 180 out of 220 in RasterAssets)
+        // Tires touch the asphalt at 81.8% of the sprite height (carY + carHeight = 180 of 220 in RasterAssets).
         const qreal tireAnchorRatio = 0.818;
         qreal carTopY = screenY - (ch * tireAnchorRatio);
 
-        // Hill crest occlusion test: if completely hidden behind hill crest, skip
+        // A car fully behind a hill crest is not drawn.
         if (roadClip < screenY && roadClip <= carTopY) {
             continue;
         }
@@ -225,7 +225,7 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
             rs.anchorYRatio = tireAnchorRatio;
             rs.clipY = roadClip;
 
-            // Distance atmosphere fade: cars smoothly materialize out of horizon haze with zero pop-in
+            // Fade cars in from the horizon haze so they do not pop in.
             qreal distFade = 1.0;
             if (!isMirror && relCamZ > 14000.0) {
                 distFade = qBound(0.0, (26000.0 - relCamZ) / 10000.0, 1.0);
@@ -245,12 +245,11 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
         }
     }
 
-    // Depth-sort back to front
     std::sort(spritesToDraw.begin(), spritesToDraw.end(), [](const RenderableSprite& a, const RenderableSprite& b) {
         return a.camZ > b.camZ;
     });
 
-    // Render sprites with proper anchors and hill occlusion clipping
+    // Each sprite is clipped at the hill crest line.
     for (const RenderableSprite& s : spritesToDraw) {
         p.save();
         if (s.opacity < 0.999) {
@@ -263,7 +262,7 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
         if (qAbs(s.rotation) > 0.001) {
             p.rotate(s.rotation * 57.2958);
         }
-        // Asphalt contact shadow & tail-light ground reflection pool (optimized)
+        // Contact shadow and tail-light pool on the asphalt.
         if (s.isCar && s.width >= 18) {
             // The sprite is lifted by hopLift over a crest, the shadow is not: it is drawn at the road and gets a little
             // lighter and smaller the higher the car is (on the ground: full strength).
@@ -271,7 +270,6 @@ void RasterRenderer::renderSceneryAndCars(QPainter& p, const GameEngine& engine,
             qreal contactY = s.height * s.anchorYRatio + s.hopLift;
             p.setPen(Qt::NoPen);
 
-            // Fast contact shadow
             p.setBrush(QColor(4, 6, 10, qRound(160 * (1.0 - 0.45 * hopF))));
             p.drawEllipse(QPointF(0, contactY + s.height * 0.015), s.width * 0.46 * (1.0 - 0.2 * hopF), qMax(2.5, s.height * 0.075) * (1.0 - 0.2 * hopF));
 

@@ -7,6 +7,56 @@
 class TstJuice : public QObject {
     Q_OBJECT
 private slots:
+    void tickerRowsSlideAndFade() {
+        const FeelData::Juice& j = feel().juice;
+        const auto start = juice::tickerAnim(0.0, false, j);
+        QCOMPARE(start.alpha, 0.0);
+        QCOMPARE(start.slidePx, j.tickerSlidePx);
+        const auto mid = juice::tickerAnim(j.tickerInSeconds, false, j);
+        QCOMPARE(mid.alpha, 1.0);
+        QCOMPARE(mid.slidePx, 0.0);
+        const auto hold = juice::tickerAnim(j.tickerSeconds / 2, false, j);
+        QCOMPARE(hold.alpha, 1.0);
+        const auto fading = juice::tickerAnim(j.tickerSeconds - j.tickerOutSeconds / 2, false, j);
+        QVERIFY(fading.alpha > 0.4 && fading.alpha < 0.6);
+        const auto calm = juice::tickerAnim(0.0, true, j); // reduced motion: no slide, no fade
+        QCOMPARE(calm.alpha, 1.0);
+        QCOMPARE(calm.slidePx, 0.0);
+    }
+
+    void bannerQueueExposesRowAges() {
+        juice::BannerQueue q(feel().juice);
+        q.push("NEAR MISS +50", 2, 2.0);
+        q.tick(0.5);
+        const auto rows = q.tickerRows();
+        QCOMPARE(rows.size(), 1);
+        QCOMPARE(rows[0].text, QStringLiteral("NEAR MISS +50"));
+        QVERIFY(qAbs(rows[0].age - 0.5) < 1e-9);
+    }
+
+    void overtakeChimeRisesAndLiftsForDoublePasses() {
+        const FeelData::Juice& j = feel().juice;
+        const QVector<qreal> one = juice::overtakeNotes(1, j), two = juice::overtakeNotes(2, j);
+        QCOMPARE(one.size(), 3);
+        QVERIFY(one[0] < one[1] && one[1] < one[2]); // rising
+        QVERIFY(two[0] > one[0]);                    // a bigger pass sounds higher
+        QCOMPARE(juice::overtakeNotes(99, j)[0], juice::overtakeNotes(4, j)[0]); // capped
+        QCOMPARE(juice::overtakePulse(-1.0, j), 0.0);
+        QVERIFY(juice::overtakePulse(0.0, j) > 0.99);
+        QCOMPARE(juice::overtakePulse(j.overtakePulseSeconds + 0.1, j), 0.0);
+    }
+
+    void driftSoundAndSmokeFollowTheSlide() {
+        const FeelData::Juice& j = feel().juice;
+        QCOMPARE(juice::driftSquealLevel(0.05, 150, j), 0.0);              // a tiny slip is silent
+        QVERIFY(juice::driftSquealLevel(0.4, 150, j) > 0.4);               // a real drift sings
+        QCOMPARE(juice::driftSquealLevel(0.9, 150, j), 1.0);               // capped at full
+        QCOMPARE(juice::driftSquealLevel(0.4, 20, j), 0.0);                // too slow: a spin, not a drift
+        QVERIFY(juice::driftSquealLevel(-0.4, 150, j) == juice::driftSquealLevel(0.4, 150, j)); // either direction
+        QVERIFY(juice::driftSmokeAlpha(0.9, 150, j) <= j.driftSmokeMaxAlpha + 1e-9);
+        QVERIFY(juice::driftSmokeAlpha(0.4, 150, j) > 0.0);
+    }
+
     void fovIsNormalBelowStartAndCapped() {
         const FeelData::Juice& j = feel().juice;
         QCOMPARE(juice::fovFactor(0.0, false, -1.0, j), 1.0);

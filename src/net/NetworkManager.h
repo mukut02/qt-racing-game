@@ -100,7 +100,11 @@ struct PeerInterpTarget {
 
 // Wire protocol version, sent as "v" in the AUTH/HELLO (join) message. A host or server that sees a different
 // version rejects the join with the code "version_mismatch". Bump it for any incompatible message change.
-constexpr int kProtocolVersion = 1;
+// Version 2: the join password is never sent. The host answers AUTH with CHALLENGE {nonce} and the joiner replies
+// AUTH_PROOF {proof = HMAC-SHA256(PBKDF2(password, roomId, kRoomKdfIterations), nonce)}.
+constexpr int kProtocolVersion = 2;
+constexpr int kRoomKdfIterations = 50000;
+constexpr int kAuthNonceBytes = 16;
 
 class NetworkManager : public QObject {
     Q_OBJECT
@@ -151,6 +155,9 @@ public:
     bool isRelayConnected() const;
     void setRemoteHostEndpoint(const QString& hostPort) { m_remoteHostEndpoint = hostPort.trimmed(); }
     const QString& getRemoteHostEndpoint() const { return m_remoteHostEndpoint; }
+    // LAN join challenge (plan S8). Pure helpers, public so tests can drive the handshake independently.
+    static QByteArray computeAuthProof(const QString& password, const QString& roomId, const QByteArray& nonce);
+    static bool constantTimeEquals(const QByteArray& a, const QByteArray& b);
     static bool parseHostPort(const QString& input, QString& outHost, quint16& outPort, quint16 defaultPort = 7777);
 
     // Grid & Lobby synchronization helpers
@@ -194,11 +201,13 @@ private slots:
 
 private:
     NetworkManager();
-    ~NetworkManager();
+    ~NetworkManager() override;
 
     static QHostAddress normalizeIPv4(const QHostAddress& addr);
     void sendTcpJson(const QJsonObject& json, QTcpSocket* dest = nullptr);
     void broadcastTcpJson(const QJsonObject& json, QTcpSocket* exclude = nullptr);
+    void admitClient(const QJsonObject& json, QTcpSocket* senderSocket);
+    void dropPendingChallenge(QTcpSocket* socket);
     void processTcpMessage(const QJsonObject& json, QTcpSocket* senderSocket);
     void sendBeaconBroadcast(const QHostAddress& directTarget = QHostAddress(), quint16 directPort = 0);
     void sendRoomQueryBroadcast();
@@ -233,6 +242,11 @@ private:
     QTcpSocket* m_relayControlSocket = nullptr; // Host control link to Cloud/WAN Relay Server
     QTcpSocket* m_relayLobbySocket = nullptr;   // Global room browser link to Cloud/WAN Relay Server
     QList<QTcpSocket*> m_pendingClients;        // Unauthenticated sockets awaiting AUTH
+    struct PendingChallenge {
+        QByteArray nonce;
+        QJsonObject authRequest; // the AUTH message that is waiting for its proof
+    };
+    QMap<QTcpSocket*, PendingChallenge> m_pendingChallenges; // host side: one single-use nonce per socket
     QUdpSocket* m_udpSocket = nullptr;
     QUdpSocket* m_beaconSocket = nullptr;
 

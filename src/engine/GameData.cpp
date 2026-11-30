@@ -14,10 +14,14 @@ QJsonObject readJson(const QString& name) {
     const QString dir = qEnvironmentVariable("APEX_DATA_DIR");
     const QString path = dir.isEmpty() ? QStringLiteral(":/data/%1.json").arg(name) : QStringLiteral("%1/%2.json").arg(dir, name);
     QFile f(path);
-    if (!f.open(QIODevice::ReadOnly)) qFatal("GameData: cannot open %s", qPrintable(path));
+    if (!f.open(QIODevice::ReadOnly)) {
+        qFatal("GameData: cannot open %s", qPrintable(path));
+    }
     QJsonParseError err;
     const QJsonDocument doc = QJsonDocument::fromJson(f.readAll(), &err);
-    if (!doc.isObject()) qFatal("GameData: %s is not a JSON object (%s)", qPrintable(path), qPrintable(err.errorString()));
+    if (!doc.isObject()) {
+        qFatal("GameData: %s is not a JSON object (%s)", qPrintable(path), qPrintable(err.errorString()));
+    }
     return doc.object();
 }
 
@@ -59,13 +63,35 @@ struct Store {
             const char* partKeys[kUpgradePartCount] = {"tyres", "brakes", "aero", "engine"};
             for (int part = 0; part < kUpgradePartCount; ++part) {
                 const QJsonArray levels = up[partKeys[part]].toArray();
-                if (levels.size() != kUpgradeLevels) qFatal("GameData: cars.json upgrades.%s must list %d levels", partKeys[part], kUpgradeLevels);
-                for (int lv = 0; lv < kUpgradeLevels; ++lv) c.upgrade[part][lv] = levels[lv].toDouble(1.0);
+                if (levels.size() != kUpgradeLevels) {
+                    qFatal("GameData: cars.json upgrades.%s must list %d levels", partKeys[part], kUpgradeLevels);
+                }
+                for (int lv = 0; lv < kUpgradeLevels; ++lv) {
+                    c.upgrade[part][lv] = levels[lv].toDouble(1.0);
+                }
             }
+            const QJsonArray lv = o["liveries"].toArray();
+            if (lv.size() != kLiveriesPerCar) qFatal("GameData: cars.json liveries must list %d entries", kLiveriesPerCar);
+            for (int i = 0; i < kLiveriesPerCar; ++i) {
+                const QJsonObject l = lv[i].toObject();
+                c.liveries[i].name = keep(l["name"].toString());
+                c.liveries[i].price = l["price"].toInt();
+                c.liveries[i].unlockWins = l["unlockWins"].toInt();
+                c.liveries[i].recolour = !l["body"].isNull() && i > 0;
+                if (c.liveries[i].recolour) c.liveries[i].bodyRgb = rgb(l["body"].toString());
+            }
+            c.unlockWins = o["unlockWins"].toInt(0);
+            const QJsonObject tg = o["target"].toObject();
+            c.target.zeroTo100 = tg["zeroTo100"].toDouble();
+            c.target.topSpeed = tg["topSpeed"].toDouble();
             cars.append(c);
         }
-        for (const QJsonValue v : carsJson["displayOrder"].toArray()) displayOrder.append(v.toInt());
-        if (cars.size() != kCarCount || displayOrder.size() != kCarCount) qFatal("GameData: cars.json must define exactly %d cars", kCarCount);
+        for (const QJsonValue v : carsJson["displayOrder"].toArray()) {
+            displayOrder.append(v.toInt());
+        }
+        if (cars.size() != kCarCount || displayOrder.size() != kCarCount) {
+            qFatal("GameData: cars.json must define exactly %d cars", kCarCount);
+        }
 
         for (const QJsonValue v : readJson("engines")["engines"].toArray()) {
             const QJsonObject o = v.toObject();
@@ -87,10 +113,14 @@ struct Store {
                        snd["harmonicMix"].toDouble(0.4), snd["exhaustMix"].toDouble(0.4)};
             engines.append(e);
         }
-        if (engines.size() != kEngineCount) qFatal("GameData: engines.json must define exactly %d engines", kEngineCount);
+        if (engines.size() != kEngineCount) {
+            qFatal("GameData: engines.json must define exactly %d engines", kEngineCount);
+        }
 
         const QJsonArray t = readJson("tracks")["tracks"].toArray();
-        if (t.size() != 4) qFatal("GameData: tracks.json must define exactly 4 tracks");
+        if (t.size() != 4) {
+            qFatal("GameData: tracks.json must define exactly 4 tracks");
+        }
         for (int i = 0; i < 4; ++i) {
             const QJsonObject o = t[i].toObject();
             tracks[i] = {o["name"].toString(), o["description"].toString(), o["hillRating"].toInt(), o["trafficRating"].toInt(), o["difficulty"].toInt()};
@@ -105,7 +135,9 @@ struct Store {
         for (int i = 0; i < 3 && i < diffs.size(); ++i) {
             const QJsonObject o = diffs[i].toObject();
             drivers.difficulties[i] = {o["consistencyShift"].toDouble(0.0), o["rivalCount"].toInt(), o["speedBoost"].toDouble(), o["accelBoost"].toDouble()};
-            if (drivers.difficulties[i].rivalCount > drivers.drivers.size()) qFatal("GameData: drivers.json has fewer drivers than a difficulty needs");
+            if (drivers.difficulties[i].rivalCount > drivers.drivers.size()) {
+                qFatal("GameData: drivers.json has fewer drivers than a difficulty needs");
+            }
         }
         drivers.trackDifficultySpeedStep = d["trackDifficultySpeedStep"].toDouble();
         drivers.minSpeed = d["minSpeed"].toDouble();
@@ -168,6 +200,35 @@ struct Store {
             k.bannerMaxSeconds = j["bannerMaxSeconds"].toDouble(k.bannerMaxSeconds);
             k.tickerRows = j["tickerRows"].toInt(k.tickerRows);
             k.tickerSeconds = j["tickerSeconds"].toDouble(k.tickerSeconds);
+            const QJsonArray chime = j["overtakeChimeHz"].toArray();
+            for (int i = 0; i < 3 && i < chime.size(); ++i) k.overtakeChimeHz[i] = chime[i].toDouble(k.overtakeChimeHz[i]);
+            k.overtakeNoteSeconds = j["overtakeNoteSeconds"].toDouble(k.overtakeNoteSeconds);
+            k.overtakePulseSeconds = j["overtakePulseSeconds"].toDouble(k.overtakePulseSeconds);
+            k.driftSquealMinSlipDeg = j["driftSquealMinSlipDeg"].toDouble(k.driftSquealMinSlipDeg);
+            k.driftSquealFullSlipDeg = j["driftSquealFullSlipDeg"].toDouble(k.driftSquealFullSlipDeg);
+            k.driftSmokeMaxAlpha = j["driftSmokeMaxAlpha"].toDouble(k.driftSmokeMaxAlpha);
+            k.driftMeterFadeSeconds = j["driftMeterFadeSeconds"].toDouble(k.driftMeterFadeSeconds);
+            k.tickerInSeconds = j["tickerInSeconds"].toDouble(k.tickerInSeconds);
+            k.tickerOutSeconds = j["tickerOutSeconds"].toDouble(k.tickerOutSeconds);
+            k.tickerSlidePx = j["tickerSlidePx"].toDouble(k.tickerSlidePx);
+        }
+
+        {
+            const QJsonObject nj = f["nitro"].toObject();
+            FeelData::Nitro& n = feel.nitro;
+            n.startBar = nj["startBar"].toDouble(n.startBar);
+            n.fillSeconds = nj["fillSeconds"].toDouble(n.fillSeconds);
+            n.drainSeconds = nj["drainSeconds"].toDouble(n.drainSeconds);
+            n.relockBar = nj["relockBar"].toDouble(n.relockBar);
+            n.accelKmhPerS = nj["accelKmhPerS"].toDouble(n.accelKmhPerS);
+            n.topSpeedBonus = nj["topSpeedBonus"].toDouble(n.topSpeedBonus);
+            n.steerPenalty = nj["steerPenalty"].toDouble(n.steerPenalty);
+            n.slipPenalty = nj["slipPenalty"].toDouble(n.slipPenalty);
+            n.bleedKmhPerS = nj["bleedKmhPerS"].toDouble(n.bleedKmhPerS);
+            const QJsonArray rs = nj["rivalStrength"].toArray();
+            for (int i = 0; i < 3 && i < rs.size(); ++i) n.rivalStrength[i] = rs[i].toDouble(n.rivalStrength[i]);
+            n.rivalBurstSeconds = nj["rivalBurstSeconds"].toDouble(n.rivalBurstSeconds);
+            n.rivalFillSeconds = nj["rivalFillSeconds"].toDouble(n.rivalFillSeconds);
         }
 
         const QJsonObject tj = readJson("tyres");
@@ -175,7 +236,9 @@ struct Store {
             const QJsonObject o = v.toObject();
             tyres.compounds.append({o["id"].toString(), o["grip"].toDouble(1.0), o["wearRate"].toDouble(1.0)});
         }
-        if (tyres.compounds.size() != 3) qFatal("GameData: tyres.json needs exactly three compounds");
+        if (tyres.compounds.size() != 3) {
+            qFatal("GameData: tyres.json needs exactly three compounds");
+        }
         const QJsonObject tw = tj["wear"].toObject();
         tyres.wearRolling = tw["rolling"].toDouble(tyres.wearRolling);
         tyres.wearCornering = tw["cornering"].toDouble(tyres.wearCornering);
@@ -209,12 +272,25 @@ struct Store {
         const QJsonObject e = readJson("economy");
         economy.startingCoins = e["startingCoins"].toInt();
         economy.basePayouts.clear();
-        for (const QJsonValue v : e["basePayouts"].toArray()) economy.basePayouts.append(v.toInt());
+        for (const QJsonValue v : e["basePayouts"].toArray()) {
+            economy.basePayouts.append(v.toInt());
+        }
         economy.defaultPayout = e["defaultPayout"].toInt();
         economy.cleanRaceBonus = e["cleanRaceBonus"].toInt();
         const QJsonArray dm = e["difficultyMultipliers"].toArray();
-        for (int i = 0; i < 3 && i < dm.size(); ++i) economy.difficultyMultipliers[i] = dm[i].toDouble();
+        for (int i = 0; i < 3 && i < dm.size(); ++i) {
+            economy.difficultyMultipliers[i] = dm[i].toDouble();
+        }
         economy.multiplayerMultiplier = e["multiplayerMultiplier"].toDouble();
+        {
+            const QJsonObject up = e["upgradePrices"].toObject();
+            const char* partKeys[kUpgradePartCount] = {"tyres", "brakes", "aero", "engine"};
+            for (int part = 0; part < kUpgradePartCount; ++part) {
+                const QJsonArray prices = up[partKeys[part]].toArray();
+                if (prices.size() != kUpgradeLevels) qFatal("GameData: economy.json upgradePrices.%s must list %d prices", partKeys[part], kUpgradeLevels);
+                for (int lv = 0; lv < kUpgradeLevels; ++lv) economy.upgradePrices[part][lv] = prices[lv].toInt();
+            }
+        }
         const QJsonObject mm = e["modeMultipliers"].toObject();
         economy.modeMultipliers[0] = qBound(0.0, mm.value("classic").toDouble(1.0), 1.0);
         economy.modeMultipliers[1] = qBound(0.0, mm.value("timeTrial").toDouble(0.5), 1.0);
@@ -234,8 +310,21 @@ const Store& store() {
 
 const CarTable kCars;
 
+int upgradePrice(int part, int level) {
+    if (part < 0 || part >= kUpgradePartCount || level < 1 || level > kUpgradeLevels) return 0;
+    return economy().upgradePrices[part][level - 1];
+}
+
+quint64 factoryLiveryMask() {
+    quint64 m = 0;
+    for (int car = 0; car < kCarCount; ++car) m |= quint64(1) << (car * kLiveriesPerCar);
+    return m;
+}
+
 qreal upgradeMultiplier(int carIndex, int part, int level) {
-    if (level <= 0 || part < 0 || part >= kUpgradePartCount) return 1.0;
+    if (level <= 0 || part < 0 || part >= kUpgradePartCount) {
+        return 1.0;
+    }
     return kCars[qBound(0, carIndex, kCarCount - 1)].upgrade[part][qBound(0, level, kUpgradeLevels) - 1];
 }
 const EngineTable kEngines;

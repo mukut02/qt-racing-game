@@ -40,7 +40,7 @@ def test_schema_rejects_a_broken_file():
 
 def test_server_prices_come_from_the_data_files():
     import apex_relay_server as srv
-    assert srv.car_prices() == (0, 32000, 4000, 14000)
+    assert srv.car_prices()[:4] == (0, 32000, 4000, 14000)
     assert srv.engine_prices() == (0, 1400, 7500, 22000, 45000)
     assert srv.economy()["basePayouts"][0] == 500
 
@@ -48,12 +48,43 @@ def test_server_prices_come_from_the_data_files():
 async def test_data_files_are_served_over_http(server):
     from conftest import http_json, http_request
     status, data = await http_json(server, "GET", "/data/cars.json")
-    assert status == 200 and len(data["cars"]) == 4
+    assert status == 200 and len(data["cars"]) == 14
     assert (await http_request(server, "GET", "/data/../apex_relay_server.py"))[0] == 404
     assert (await http_request(server, "GET", "/data/secret.json"))[0] == 404
+
+
+async def test_keybindings_are_served_for_the_web_client(server):
+    from conftest import http_json
+    status, data = await http_json(server, "GET", "/data/keybindings.json")
+    assert status == 200
+    web = {a["id"]: a["web"] for a in data["actions"]}
+    # The web client drives from these five actions; each needs at least one key the client can name
+    # (a letter, Up, Down, Left, Right or Space: see keyId() in web/index.html).
+    for action in ("throttle", "brake", "steer_left", "steer_right", "handbrake"):
+        assert web[action], action
+        for name in web[action]:
+            assert len(name) == 1 or name in ("Up", "Down", "Left", "Right", "Space"), (action, name)
+
+
+def test_web_client_loads_the_keybindings_file():
+    html = open(os.path.join(os.path.dirname(DATA), "web", "index.html"), encoding="utf-8").read()
+    assert "get('keybindings')" in html
+    assert "e.key === 'ArrowUp') keys.up" not in html  # the hard-coded keys are gone
 
 
 def test_every_engine_has_a_sound_profile_with_sane_rpm_range():
     for e in load(os.path.join(DATA, "engines.json"))["engines"]:
         snd = e["sound"]
         assert snd["idleRpm"] < snd["redlineRpm"]
+
+
+def test_new_cars_are_gated_by_career_wins_on_the_server():
+    import apex_relay_server as srv
+    wins = srv.car_unlock_wins()
+    assert len(wins) == 14 and wins[:4] == (0, 0, 0, 0)
+    assert all(a <= b for a, b in zip(wins[4:], wins[5:]))     # the ladder never gets easier
+    first_new = 1 << 4
+    assert srv.limit_car_unlocks(1, 1 | first_new, 0) == 1                       # not enough wins: the new bit is dropped
+    assert srv.limit_car_unlocks(1, 1 | first_new, wins[4]) == 1 | first_new     # enough wins: kept
+    assert srv.limit_car_unlocks(1 | first_new, 1 | first_new, 0) == 1 | first_new   # already owned stays owned
+    assert srv.livery_mask_limit() == (1 << (14 * srv.LIVERIES_PER_CAR)) - 1

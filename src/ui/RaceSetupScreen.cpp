@@ -143,6 +143,7 @@ std::unique_ptr<UiScreen> GameWindow::buildRaceSetupScreen(const QRect& area) {
     }
     auto* car = s->add<UiSegmented>("CAR", QStringList(), carPos);
     car->rect = QRect(contentX, 230, contentW, 36);
+    car->maxVisible = 4; // 14 cars: a sliding window of four, like the Garage row
     car->onActivate = [this, car] { handleCarSelectionOrPurchase(kCarDisplayOrder[car->index]); };
 
     // The four circuits are one widget with its own highlight: Left and Right move it, Enter races it.
@@ -218,6 +219,7 @@ std::unique_ptr<UiScreen> GameWindow::buildRaceSetupScreen(const QRect& area) {
 
 void GameWindow::showMenuTab(int tab) {
     m_menuTab = tab;
+    m_tuningOpen = false; // a tab always opens its own first screen; openTuning() sets the flag after this
     m_showMultiplayerTab = (tab == 2);
     if (tab == 2) {
         m_menuUi = UiStack(); // the online tab keeps its own screen code
@@ -232,6 +234,7 @@ void GameWindow::showMenuTab(int tab) {
 }
 
 std::unique_ptr<UiScreen> GameWindow::buildMenuScreen(const QRect& area) {
+    if (m_menuTab == 1 && m_tuningOpen) return buildTuningScreen(area);
     return m_menuTab == 1 ? buildGarageScreen(area) : buildRaceSetupScreen(area);
 }
 
@@ -287,6 +290,7 @@ void GameWindow::syncRaceSetup(UiScreen* top) {
             QString state;
             if (c == curCar) state = QStringLiteral("EQUIPPED");
             else if (prof.ownsCar(c)) state = QStringLiteral("OWNED");
+            else if (prof.wins < kCars[c].unlockWins) state = QStringLiteral("LOCKED  %1 WINS").arg(kCars[c].unlockWins);
             else state = QStringLiteral("LOCKED  %1 COINS").arg(kCars[c].price);
             labels << QString::fromLatin1(kCars[c].name) + QStringLiteral("  •  ") + state;
         }
@@ -303,6 +307,7 @@ void GameWindow::renderMenuUi(QPainter& p) {
     UiScreen* top = m_menuUi.top();
     if (!top) return;
     syncRaceSetup(top);
+    syncTuning(top);
     // A veil under the menu, so the attract-mode race does not show through the controls.
     p.fillRect(QRect(0, 50, width(), height() - 50), QColor(4, 8, 16, 214));
     m_menuUi.paint(p);

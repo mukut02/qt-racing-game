@@ -17,11 +17,19 @@ export const TUNING = Object.freeze({
   kAirMaxRiseSpeed: 1100.0,
 });
 
+// Nitro (the Alt boost): mirrors GameEngine::nitroAcceleration and the cap handling in integrateMotion, with the numbers of
+// data/feel.json "nitro" (tests/js checks they agree). Damage, wet tyres and fuel are not in this port, so those factors are 1.
+export const NITRO = Object.freeze({
+  startBar: 0.3, fillSeconds: 45, drainSeconds: 4.0, relockBar: 0.15, accelKmhPerS: 55, topSpeedBonus: 0.10,
+  steerPenalty: 0.35, slipPenalty: 1.2, bleedKmhPerS: 14,
+});
+
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 export function createState() {
   return { worldZ: 0, x: 0, speed: 0, steerAngle: 0, steerKey: 0, slipAngle: 0, isHandbraking: false, isOffroad: false,
-    airborne: false, airHeight: 0, airVy: 0, airTime: 0, prevRoadVy: 0, roadVyKnown: false };
+    airborne: false, airHeight: 0, airVy: 0, airTime: 0, prevRoadVy: 0, roadVyKnown: false,
+    nitroBar: NITRO.startBar, nitroActive: false, nitroLocked: false, nitroOverCap: false };
 }
 
 // Track as the physics sees it: segment length and per-segment curve and elevation.
@@ -94,6 +102,9 @@ export function step(s, input, track, params, dt = TUNING.kSimDt) {
     const band = s.speed < 95.0 ? params.lowSpeedTorqueBonus
       : (s.speed > 130.0 ? params.highSpeedBoostBonus : params.lowSpeedTorqueBonus * 0.35);
     accel = (params.accelRate + band) * powerFactor;
+    accel += nitroAcceleration(s, input, params, dt); // 0 unless the boost is burning
+  } else {
+    nitroIdle(s, dt);
   }
   accel += -slope * 35.0;
   if (input.brake) accel -= s.speed > 5 ? params.brakeRate : 25.0;
@@ -112,7 +123,18 @@ export function step(s, input, track, params, dt = TUNING.kSimDt) {
   // --- integrateMotion
   s.speed += accel * dt;
   if (input.brake && s.speed < 0) s.speed = Math.max(-45.0, s.speed);
-  else s.speed = clamp(s.speed, 0.0, clamp(params.maxSpeed, 180.0, 250.0));
+  else {
+    const baseCap = clamp(params.maxSpeed, 180.0, 250.0);
+    let cap = baseCap;
+    if (s.nitroActive) {
+      s.nitroOverCap = true;
+      cap = baseCap * (1.0 + NITRO.topSpeedBonus);
+    } else if (s.nitroOverCap) { // it stopped: the extra speed falls away instead of being cut off
+      if (s.speed > baseCap) cap = Math.max(baseCap, s.speed - NITRO.bleedKmhPerS * dt);
+      else s.nitroOverCap = false;
+    }
+    s.speed = clamp(s.speed, 0.0, cap);
+  }
   const abs = Math.abs(s.speed);
   const sign = s.speed >= 0 ? 1.0 : -1.0;
   const worldSpeed = abs > 0.2
@@ -128,6 +150,33 @@ export function step(s, input, track, params, dt = TUNING.kSimDt) {
 }
 
 // Mirrors GameEngine::smoothRoadSlope and updateAirborne (the vertical state; events, damage and shake stay in the engine).
+function nitroAcceleration(s, input, params, dt) {
+  if (s.nitroLocked && s.nitroBar >= NITRO.relockBar) s.nitroLocked = false;
+  const want = !!input.nitro && !s.airborne && !s.isOffroad && !s.nitroLocked && s.nitroBar > 0.0;
+  if (!want) {
+    s.nitroActive = false;
+    s.nitroBar = Math.min(1.0, s.nitroBar + dt / NITRO.fillSeconds);
+    return 0.0;
+  }
+  s.nitroActive = true;
+  s.nitroBar -= dt / NITRO.drainSeconds;
+  if (s.nitroBar <= 0.0) { // dry: this tick still burns, then it locks
+    s.nitroBar = 0.0;
+    s.nitroLocked = true;
+    s.nitroActive = false;
+  }
+  const nitroCap = clamp(params.maxSpeed, 180.0, 250.0) * (1.0 + NITRO.topSpeedBonus);
+  const taper = clamp((nitroCap - s.speed) / (0.5 * nitroCap), 0.0, 1.0);
+  const traction = clamp(1.0 - NITRO.steerPenalty * Math.abs(s.steerAngle) - NITRO.slipPenalty * Math.abs(s.slipAngle), 0.25, 1.0);
+  return NITRO.accelKmhPerS * taper * traction;
+}
+
+function nitroIdle(s, dt) {
+  s.nitroActive = false;
+  if (s.nitroLocked && s.nitroBar >= NITRO.relockBar) s.nitroLocked = false;
+  s.nitroBar = Math.min(1.0, s.nitroBar + dt / NITRO.fillSeconds);
+}
+
 function smoothRoadSlope(track, z) {
   const t = z / track.segLen - 0.5;
   const i = Math.floor(t);

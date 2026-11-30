@@ -16,6 +16,9 @@
 #include "Widgets.h"
 #include "KeyBindings.h"
 #include "JuiceMath.h"
+#include "CaptionMath.h"
+#include "ReplayViewer.h"
+#include "QualifyingSession.h"
 #include <QColor>
 #include <QRect>
 #include <functional>
@@ -133,9 +136,15 @@ public:
     QString homeFocusLabel() const {
         const UiScreen* t = m_ui.top();
         const UiWidget* f = t ? t->focused() : nullptr;
-        if (const auto* b = dynamic_cast<const UiButton*>(f)) return b->label;
-        if (const auto* g = dynamic_cast<const UiToggle*>(f)) return g->label;
-        if (const auto* s = dynamic_cast<const UiSlider*>(f)) return s->label;
+        if (const auto* b = dynamic_cast<const UiButton*>(f)) {
+            return b->label;
+        }
+        if (const auto* g = dynamic_cast<const UiToggle*>(f)) {
+            return g->label;
+        }
+        if (const auto* s = dynamic_cast<const UiSlider*>(f)) {
+            return s->label;
+        }
         return QString();
     }
     // Menu screens on the UI kit (plan G3, B1-B3): Race Setup, then the Garage and the account. They sit in m_menuUi,
@@ -150,7 +159,9 @@ public:
     void renderMenuUi(QPainter& p);
     void syncRaceSetup(UiScreen* top);
     void syncMenuScreen() {
-        if (UiScreen* t = m_menuUi.top()) syncRaceSetup(t);
+        if (UiScreen* t = m_menuUi.top()) {
+            syncRaceSetup(t);
+        }
     }
     void syncMenuScreenSize();
     std::unique_ptr<UiScreen> buildRaceSetupScreen(const QRect& area);
@@ -158,6 +169,18 @@ public:
     std::unique_ptr<UiScreen> buildMenuScreen(const QRect& area); // the screen for m_menuTab (0 race setup, 1 garage)
     std::unique_ptr<UiScreen> buildGarageScreen(const QRect& area);
     void paintGarageBanner(QPainter& p, const QRect& r);
+    // Tuning & Paint (plan D13), in TuningScreen.cpp
+    std::unique_ptr<UiScreen> buildTuningScreen(const QRect& area);
+    void syncTuning(UiScreen* top);
+    void paintTuningStage(QPainter& p, const QRect& r, bool focused);
+    void paintTuningStats(QPainter& p, const QRect& r);
+    void tuningBuyUpgrade(int part);
+    void tuningActivateLivery(int idx);
+    void openTuning();
+    void closeTuning();
+    bool m_tuningOpen = false;
+    qreal m_tuningTurn = 0.0;  // turntable angle in degrees
+    qreal m_tuningHold = 0.0;  // seconds the manual turn holds before the table turns by itself again
     void paintCarRow(QPainter& p, const QRect& area, bool focused);
     void paintEngineRow(QPainter& p, const QRect& area, bool focused);
     void paintGaragePreview(QPainter& p, const QRect& R);
@@ -223,6 +246,7 @@ public:
     int frameCapFps() const { return m_frameCapFps; }
     int frameCapMs() const { return m_loopTimer.interval(); }
     int drawSegments() const { return m_renderer.drawSegments(); }
+    int sceneryDensity() const { return m_renderer.sceneryDensity(); }
     bool netCallActive() const { return m_net.active; }
     bool netCallFailed() const { return m_net.failed; }
     // Results screen (plan G6)
@@ -232,6 +256,11 @@ public:
     void nudgeCockpitPitch(qreal delta, bool reset);
     qreal m_hudScale = 1.0;
     bool m_highContrast = false, m_colorBlind = false, m_reducedMotion = false; // Accessibility (plan G15)
+    bool m_captionsOn = false;      // sound-cue captions (plan G15, src/ui/Captions.cpp), "access/captions"
+    captions::Tracker m_captions;
+    void updateCaptions(qreal rawDt);
+    void renderCaptions(QPainter& p);
+    bool m_windshieldHud = false;        // Settings > Gameplay: the speed hologram on the windshield (plan G8)
     bool m_mph = false, m_postFx = true; // Settings (plan G10), persisted in QSettings
     int m_broadcastOverride = -1; // -1 follow the camera, 0 hide, 1 show (plan G8)
     qreal m_finishedFor = 0, m_resultsT = 0;
@@ -254,6 +283,15 @@ public:
     bool m_kerbOn = false, m_boostOn = false;
     qreal m_pendingBeepLeft = -1.0; // the finish chime's second tone, 160 ms after the first
     qreal m_pendingBeepHz = 1320.0;
+    // Overtake, drift and ticker feel (plan G7)
+    struct Chime { qreal delay, hz, seconds; };
+    QVector<Chime> m_chimes;        // notes still to play: the overtake phrase
+    qreal m_overtakeAge = -1.0;     // seconds since the last overtake, -1 when none is showing
+    int m_overtakeGained = 0;
+    qreal m_driftMeterAlpha = 0.0;  // fades in while drifting
+    qreal m_driftBankedAlpha = 0.0; // the banked score stays on the meter while this fades
+    int m_driftBankedPoints = 0;
+    qreal m_driftSquealShown = 0.0; // the slip-driven tyre sound level handed to the audio
     // Hit-stop (plan G7, A5): a short slow-motion on a heavy collision, offline and never in reduced motion.
     qreal m_hitStopLeft = 0.0, m_hitStopCool = 0.0; // real seconds left in the slow-down, and its cooldown
     bool hitStopAllowed() const;
@@ -295,6 +333,14 @@ public:
     void renderCeremonyOverlays(QPainter& p);
 public:
     RankedOnline* rankedOnline() const { return m_ranked; }
+    const ReplayViewer& replayViewer() const { return m_viewer; }
+    std::unique_ptr<UiScreen> bestLapsScreenForTest() { return buildBestLapsScreen(); }
+    void showReplayViewer() { openReplayViewer(); } // the Home menu's REPLAYS button (plan D7)
+    const QualifyingSession& qualifyingSession() const { return m_qualifying; }
+    void showTuning() { openTuning(); }             // Garage > TUNING & PAINT (plan D13)
+    bool tuningOpen() const { return m_tuningOpen; }
+    void setTuningTurn(qreal degrees) { m_tuningTurn = degrees; m_tuningHold = 1e9; } // fixes the turntable (tests)
+    void setPreviewCar(int car) { m_previewCarIdx = qBound(0, car, kCarCount - 1); }
     qreal timeScale() const { return m_timeScale; }
     // The engine's event hook (plan E7, G7): audio and game feel react here. Public so tests can send events.
     void onEngineEvent(const EngineEvent& ev);
@@ -311,6 +357,14 @@ public:
     QString garageBannerText() const { return m_garageBannerText; } // plan G3 B2 (tests)
     bool garageBannerIsError() const { return m_garageBannerIsError; }
 private:
+    // Replay viewer and the timed qualifying lap (plan D7, D12). Their code is in ReplayViewer.cpp and QualifyingSession.cpp.
+    ReplayViewer m_viewer;
+    QualifyingSession m_qualifying;
+    std::unique_ptr<UiScreen> buildBestLapsScreen();
+    void openReplayViewer();
+    void closeReplayViewer();
+    void cycleStartStyle();
+    void handleQualifyingAction(QualifyingSession::Action a);
     void resultsAction(int action);
     bool handleResultsKey(QKeyEvent* e);
     void renderResultsOverlay(QPainter& p);
@@ -355,7 +409,7 @@ private:
 
     QRect m_resumeBtn;
 
-    QRect m_mpCarButtons[4];
+    QRect m_mpCarButtons[4]; // the four lobby car buttons on screen (a sliding window of the kCarCount cars)
     QRect m_mpTrackButtons[4];
     QRect m_readyBtn;
     QRect m_startMpBtn;

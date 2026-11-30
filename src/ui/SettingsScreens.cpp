@@ -23,12 +23,14 @@ struct GraphicsPreset {
     int segments;
     bool postFx;
     int frameCapFps;
+    int sceneryDensity;
 };
 const GraphicsPreset kGraphicsPresets[] = {
-    {"LOW", 2, 50, false, 60},
-    {"MEDIUM", 1, 65, true, 60},
-    {"HIGH", 1, 80, true, 120},
+    {"LOW", 2, 50, false, 60, 2},
+    {"MEDIUM", 1, 65, true, 60, 1},
+    {"HIGH", 1, 80, true, 120, 0},
 };
+const char* const kSceneryDensityNames[] = {"FULL", "HALF", "SPARSE"};
 } // namespace
 
 std::unique_ptr<UiScreen> GameWindow::buildSettingsRoot() {
@@ -219,6 +221,7 @@ void GameWindow::applyGraphicsFromSettings() {
     bool segKnown = false;
     for (int v : kDrawSegments) segKnown = segKnown || (v == seg);
     m_renderer.setDrawSegments(segKnown ? seg : 80);
+    m_renderer.setSceneryDensity(q.value("graphics/sceneryDensity", 0).toInt());
     const int fps = q.value("graphics/frameCap", 120).toInt();
     bool fpsKnown = false;
     for (int v : kFrameCapFps) fpsKnown = fpsKnown || (v == fps);
@@ -266,6 +269,14 @@ std::unique_ptr<UiScreen> GameWindow::buildGraphicsScreen() {
         drawBtn->label = QString("DRAW DISTANCE: %1 SEGMENTS").arg(next);
         update();
     };
+    auto* sceneryBtn = s->add<UiButton>(QString("SCENERY: %1").arg(kSceneryDensityNames[m_renderer.sceneryDensity()]));
+    sceneryBtn->onActivate = [this, sceneryBtn] {
+        const int next = (m_renderer.sceneryDensity() + 1) % 3;
+        m_renderer.setSceneryDensity(next);
+        QSettings().setValue("graphics/sceneryDensity", next);
+        sceneryBtn->label = QString("SCENERY: %1").arg(kSceneryDensityNames[next]);
+        update();
+    };
     auto* cap = s->add<UiButton>(QString("FRAME CAP: %1 FPS").arg(m_frameCapFps));
     cap->onActivate = [this, cap] {
         int idx = 0;
@@ -288,14 +299,17 @@ std::unique_ptr<UiScreen> GameWindow::buildGraphicsScreen() {
     });
 
     // Presets (plan R9): one press sets the pixel size, draw distance, post effects and frame cap, and saves them.
-    // Scenery density, particles and VSync have no knob yet, so the presets leave them out.
-    auto applyPreset = [this, scale, drawBtn, cap, post](const GraphicsPreset& p) {
+    // Particles and VSync have no knob yet, so the presets leave them out.
+    auto applyPreset = [this, scale, drawBtn, sceneryBtn, cap, post](const GraphicsPreset& p) {
         m_engine.getPlayerMutable().pixelSize = p.pixelSize;
         QSettings().setValue("graphics/pixelSize", p.pixelSize);
         scale->label = QString("RENDER SCALE: %1 PX").arg(p.pixelSize);
         m_renderer.setDrawSegments(p.segments);
         QSettings().setValue("graphics/drawSegments", p.segments);
         drawBtn->label = QString("DRAW DISTANCE: %1 SEGMENTS").arg(p.segments);
+        m_renderer.setSceneryDensity(p.sceneryDensity);
+        QSettings().setValue("graphics/sceneryDensity", p.sceneryDensity);
+        sceneryBtn->label = QString("SCENERY: %1").arg(kSceneryDensityNames[p.sceneryDensity]);
         m_postFx = p.postFx;
         post->value = p.postFx;
         QSettings().setValue("graphics/postfx", p.postFx);
@@ -321,6 +335,23 @@ std::unique_ptr<UiScreen> GameWindow::buildGameplayScreen() {
     s->add<UiToggle>("SPEED IN MPH", m_mph, [this](bool v) {
         m_mph = v;
         QSettings().setValue("gameplay/mph", v);
+    });
+    s->add<UiSegmented>("DEFAULT DIFFICULTY", QStringList{"ROOKIE", "PRO CIRCUIT", "WORLD CHAMP."},
+                        QSettings().value("gameplay/difficulty", int(m_engine.getDifficulty())).toInt(), [this](int i) {
+                            QSettings().setValue("gameplay/difficulty", i);
+                            m_engine.setDifficulty(static_cast<GameDifficulty>(i));
+                        });
+    s->add<UiToggle>("RACING LINE GUIDES (GREEN / YELLOW)", m_engine.getPlayer().arGuidesEnabled, [this](bool v) {
+        QSettings().setValue("gameplay/racingLine", v);
+        m_engine.getPlayerMutable().arGuidesEnabled = v; // the F key still switches them during a race
+    });
+    s->add<UiToggle>("STEERING ASSIST ON AT START", QSettings().value("gameplay/assist", false).toBool(), [this](bool v) {
+        QSettings().setValue("gameplay/assist", v);
+        m_engine.setAdasEnabled(v);
+    });
+    s->add<UiToggle>("WINDSHIELD SPEED HOLOGRAM (COVERS THE ROAD)", m_windshieldHud, [this](bool v) {
+        m_windshieldHud = v;
+        QSettings().setValue("gameplay/windshieldHud", v);
     });
     s->add<UiButton>("BACK", [this] { m_ui.popLater(); });
     return s;
@@ -348,6 +379,10 @@ std::unique_ptr<UiScreen> GameWindow::buildAccessibilityScreen() {
     s->add<UiToggle>("REDUCED MOTION AND FLASHING", m_reducedMotion, [this](bool v) {
         m_reducedMotion = v;
         QSettings().setValue("access/reducedMotion", v);
+    });
+    s->add<UiToggle>("SOUND CAPTIONS", m_captionsOn, [this](bool v) {
+        m_captionsOn = v;
+        QSettings().setValue("access/captions", v);
     });
     s->add<UiButton>("BACK", [this] { m_ui.popLater(); });
     return s;

@@ -76,13 +76,32 @@ private slots:
         e.setSeed(6);
         e.setSelectedCar(0);
         e.setRaceMode(RaceMode::Endurance);
-        e.getPlayerMutable().finishLineZ = 1e9; // the clock, not the line, must end this race
         drive(e, 230.0, 150.0);
         QVERIFY(!e.getPlayer().raceFinished);
         drive(e, 11.0, 150.0);
         QVERIFY(e.getPlayer().raceFinished);
         // finishTime is race time plus any penalties (track limits are on at Normal)
         QVERIFY(qAbs(e.getPlayer().finishTime - e.getPlayer().penaltySeconds - 240.0) < 1.0);
+    }
+
+    void enduranceIgnoresTheLineAndRanksByDistance() {
+        GameEngine e;
+        e.setSeed(6);
+        e.setSelectedCar(0);
+        e.setRaceMode(RaceMode::Endurance);
+        QVERIFY(!e.rules().endsAtFinishLine());
+        e.getPlayerMutable().finishLineZ = 100.0; // the line is crossed almost at once; it must not end the race
+        drive(e, 20.0, 150.0);
+        QVERIFY(e.getPlayer().worldZ > 100.0 || e.playerDistanceZ() > 100.0);
+        QVERIFY(!e.getPlayer().raceFinished);
+        for (const RaceStandingEntry& s : e.getRaceStandings()) QVERIFY(!s.hasFinished);
+        drive(e, 225.0, 150.0);
+        QVERIFY(e.getPlayer().raceFinished);
+        const auto table = e.getRaceStandings();
+        QCOMPARE(table.size(), e.rivalCount() + 1);
+        for (const RaceStandingEntry& s : table) QVERIFY(s.hasFinished);
+        // the order follows the finish times, which follow the distance covered, so the standings are consistent
+        for (int i = 1; i < table.size(); ++i) QVERIFY(table[i - 1].finishTime <= table[i].finishTime);
     }
 
     void championshipScoresARoundAndSavesIt() {

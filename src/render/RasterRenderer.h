@@ -22,6 +22,14 @@ public:
         int bannerPrio = 0;         // 3 race event, 4 penalty or warning, 5 finish or wreck: colours the banner
         qreal bannerAge = 0.0;      // real seconds since it appeared (fades in)
         QStringList ticker;         // small rows, newest first
+        QVector<qreal> tickerAges;  // seconds since each row appeared (same order), for the slide and fade
+        qreal tickerSeconds = 2.0, tickerInSeconds = 0.18, tickerOutSeconds = 0.4, tickerSlidePx = 36.0; // from data/feel.json
+        qreal overtakePulse = 0.0;  // 1 at an overtake, falling to 0: the position badge flashes green (plan G7)
+        int overtakeGained = 0;     // positions gained by the pass that set it
+        // The drift score meter (plan G7): fades in while sliding, shows the points just banked, then fades out.
+        qreal driftMeterAlpha = 0.0;
+        int driftBankedPoints = 0;  // the last banked drift, shown while the meter fades (0 = none)
+        qreal driftSmokeMaxAlpha = 0.5; // from data/feel.json
         bool broadcastPanels = true; // standings tower and track map
         bool resultsOpen = false;    // the results screen replaces the old finish board
         bool mph = false;            // speed units (plan G10)
@@ -32,6 +40,7 @@ public:
         bool highContrast = false;  // solid panel backgrounds
         bool colorBlind = false;    // blue / yellow / orange instead of green / amber / red, plus shapes
         bool reducedMotion = false; // no camera shake, speed streaks or flashes
+        bool windshieldHud = false;  // the speed and gear hologram on the glass (plan G8: off by default, it sits in the road view)
         bool hideHud = false;       // title and menus: the game world behind them has no HUD text
         qreal cockpitPitch = 0.06;  // first-person view tilt in screen heights: + looks down (horizon moves up). -0.12 .. 0.27, steps of 0.03
         // Game feel (plan G7): kerb shake and edge streaks, and the speed-streak gain while boosting. Zero or one = off.
@@ -52,6 +61,11 @@ public:
     void setDrawSegments(int n) { m_drawSegments = qMax(16, n); }
     int drawSegments() const { return m_drawSegments; }
 
+    // Scenery density (plan R9): 0 draws every roadside object, 1 every second one, 2 every fourth, chosen by a hash of the
+    // track segment index so the thinning does not flicker. Gantries always draw. Presentation only.
+    void setSceneryDensity(int level) { m_sceneryDensity = qBound(0, level, 2); }
+    int sceneryDensity() const { return m_sceneryDensity; }
+
     // Race-flow camera (plan G6): offsets from the chase camera, set by the window during the fly-by and the orbit.
     // Presentation only: the simulation never reads it. While active the view is drawn as the chase view.
     struct CameraRig {
@@ -71,6 +85,10 @@ public:
 
     // Main render call
     void render(QPainter& painter, const GameEngine& engine, int screenWidth, int screenHeight, qreal dt = 0.016);
+    // render() = renderWorld() + renderOverlay(). The window draws the world into a smaller image for the render-scale
+    // presets (plan R4b) and the overlay at full size on top. Call renderWorld first each frame: it advances render state.
+    void renderWorld(QPainter& painter, const GameEngine& engine, int screenWidth, int screenHeight, qreal dt = 0.016);
+    void renderOverlay(QPainter& painter, const GameEngine& engine, int screenWidth, int screenHeight);
     void renderThirdPersonPlayerCar(QPainter& p, const GameEngine& engine, int w, int h);
     // The projected road surface at a distance ahead of the race-flow camera (plan G6). False when that depth is not drawn.
     bool roadAtDepth(const PlayerCar& player, qreal segLen, qreal depth, qreal& screenX, qreal& screenY, qreal& screenW) const;
@@ -130,6 +148,7 @@ private:
     void renderAnnouncements(QPainter& p, int w, int h); // centre banner and ticker (plan G7)
     void renderKerbStreaks(QPainter& p, int w, int h);   // red and white edge streaks on a kerb hit (plan G7)
     qreal m_fovScale = 1.0;
+    int m_sceneryDensity = 0; // 0 = full, the shipped look
     int m_drawSegments = 80; // clear-weather road draw distance (plan R9); the default is the shipped distance
 
     qreal m_cameraHeading = 0;

@@ -137,7 +137,9 @@ void Track::addHillAndCurve(int num, qreal curve, qreal height) {
 }
 
 void Track::addRollingHills(int num, int waves, qreal amplitude, qreal curve) {
-    if (num <= 0) return;
+    if (num <= 0) {
+        return;
+    }
     qreal startY = m_currentY;
     int wCount = qBound(1, waves, 2);
     qreal hillAmp = qBound(-1150.0, amplitude * 0.65, 1150.0);
@@ -241,7 +243,9 @@ void Track::buildSunsetCoast() {
                 seg.sceneryLeft = SCENERY_BILLBOARD_2;
                 seg.sceneryLeftX = -2.05;
             }
-            if (i == 80) seg.hasGantry = true;
+            if (i == 80) {
+                seg.hasGantry = true;
+            }
         } else if (i < s2) {
             // SECTOR 2: Rocky Ocean Cliffs & Natural Sea Arches
             seg.sector = 2;
@@ -270,7 +274,9 @@ void Track::buildSunsetCoast() {
                 seg.sceneryRight = SCENERY_BOULDER;
                 seg.sceneryRightX = 1.7;
             }
-            if (i == s1 + 80) seg.hasGantry = true;
+            if (i == s1 + 80) {
+                seg.hasGantry = true;
+            }
         } else if (i < s3) {
             // SECTOR 3: Coastal Wind Farm Ridge
             seg.sector = 3;
@@ -300,7 +306,9 @@ void Track::buildSunsetCoast() {
                 seg.sceneryLeft = SCENERY_PALM_TREE;
                 seg.sceneryLeftX = -1.5;
             }
-            if (i == s2 + 80) seg.hasGantry = true;
+            if (i == s2 + 80) {
+                seg.hasGantry = true;
+            }
         } else {
             // SECTOR 4: Marina Bay Expressway
             seg.sector = 4;
@@ -324,7 +332,9 @@ void Track::buildSunsetCoast() {
                 seg.sceneryRight = (i % 60 == 0) ? SCENERY_BILLBOARD_2 : SCENERY_HOARDING_NEON;
                 seg.sceneryRightX = 1.95;
             }
-            if (i == s3 + 80) seg.hasGantry = true;
+            if (i == s3 + 80) {
+                seg.hasGantry = true;
+            }
         }
     }
 }
@@ -391,7 +401,9 @@ void Track::buildAlpineClimb() {
                 seg.sceneryRight = (i % 60 == 0) ? SCENERY_BILLBOARD_1 : SCENERY_HOARDING_NEON;
                 seg.sceneryRightX = 1.95;
             }
-            if (i == 70) seg.hasGantry = true;
+            if (i == 70) {
+                seg.hasGantry = true;
+            }
         } else if (i < s2) {
             // SECTOR 2: Granite Gorge & Mountain Crags
             seg.sector = 2;
@@ -415,7 +427,9 @@ void Track::buildAlpineClimb() {
                 seg.sceneryLeft = SCENERY_BILLBOARD_2;
                 seg.sceneryLeftX = -2.1;
             }
-            if (i == s1 + 70) seg.hasGantry = true;
+            if (i == s1 + 70) {
+                seg.hasGantry = true;
+            }
         } else if (i < s3) {
             // SECTOR 3: High Pass Wind Ridge
             seg.sector = 3;
@@ -445,7 +459,9 @@ void Track::buildAlpineClimb() {
                 seg.sceneryLeft = SCENERY_PINE_TREE;
                 seg.sceneryLeftX = -1.5;
             }
-            if (i == s2 + 70) seg.hasGantry = true;
+            if (i == s2 + 70) {
+                seg.hasGantry = true;
+            }
         } else {
             // SECTOR 4: Summit Lookout & Descent
             seg.sector = 4;
@@ -469,7 +485,9 @@ void Track::buildAlpineClimb() {
                 seg.sceneryRight = (i % 56 == 0) ? SCENERY_BILLBOARD_1 : SCENERY_HOARDING_NEON;
                 seg.sceneryRightX = 1.9;
             }
-            if (i == s3 + 70) seg.hasGantry = true;
+            if (i == s3 + 70) {
+                seg.hasGantry = true;
+            }
         }
     }
 }
@@ -531,7 +549,9 @@ void Track::buildNeonMetropolis() {
                 seg.sceneryLeft = SCENERY_HOARDING_NEON;
                 seg.sceneryLeftX = -1.95;
             }
-            if (i == 75) seg.hasGantry = true;
+            if (i == 75) {
+                seg.hasGantry = true;
+            }
         } else if (i < s2) {
             // SECTOR 2: Industrial Harbor & Cargo Docks
             seg.sector = 2;
@@ -560,7 +580,9 @@ void Track::buildNeonMetropolis() {
                 seg.sceneryRight = SCENERY_HOARDING_NEON;
                 seg.sceneryRightX = 1.95;
             }
-            if (i == s1 + 75) seg.hasGantry = true;
+            if (i == s1 + 75) {
+                seg.hasGantry = true;
+            }
         } else if (i < s3) {
             // SECTOR 3: Skyway Elevated Flyover
             seg.sector = 3;
@@ -584,7 +606,9 @@ void Track::buildNeonMetropolis() {
                 seg.sceneryRight = (i % 60 == 0) ? SCENERY_BILLBOARD_1 : SCENERY_HOARDING_NEON;
                 seg.sceneryRightX = 1.85;
             }
-            if (i == s2 + 75) seg.hasGantry = true;
+            if (i == s2 + 75) {
+                seg.hasGantry = true;
+            }
         } else {
             // SECTOR 4: Outer Ring Expressway
             seg.sector = 4;
@@ -608,7 +632,9 @@ void Track::buildNeonMetropolis() {
                 seg.sceneryRight = (i % 56 == 0) ? SCENERY_BILLBOARD_1 : SCENERY_HOARDING_NEON;
                 seg.sceneryRightX = 1.9;
             }
-            if (i == s3 + 75) seg.hasGantry = true;
+            if (i == s3 + 75) {
+                seg.hasGantry = true;
+            }
         }
     }
 }
@@ -675,7 +701,9 @@ void Track::buildRedRock() {
                 seg.sceneryRight = (i % 64 == 0) ? SCENERY_BILLBOARD_1 : SCENERY_HOARDING_NEON;
                 seg.sceneryRightX = 1.95;
             }
-            if (i == 80) seg.hasGantry = true;
+            if (i == 80) {
+                seg.hasGantry = true;
+            }
         } else if (i < s2) {
             // SECTOR 2: Monument Valley Sandstone Arches
             seg.sector = 2;
@@ -700,7 +728,9 @@ void Track::buildRedRock() {
                 seg.sceneryLeft = SCENERY_HOARDING_NEON;
                 seg.sceneryLeftX = -2.1;
             }
-            if (i == s1 + 80) seg.hasGantry = true;
+            if (i == s1 + 80) {
+                seg.hasGantry = true;
+            }
         } else if (i < s3) {
             // SECTOR 3: Mojave Wind Basin
             seg.sector = 3;
@@ -730,7 +760,9 @@ void Track::buildRedRock() {
                 seg.sceneryLeft = SCENERY_CACTUS;
                 seg.sceneryLeftX = -1.5;
             }
-            if (i == s2 + 80) seg.hasGantry = true;
+            if (i == s2 + 80) {
+                seg.hasGantry = true;
+            }
         } else {
             // SECTOR 4: Red Rock Canyon Gorge
             seg.sector = 4;
@@ -754,7 +786,9 @@ void Track::buildRedRock() {
                 seg.sceneryRight = (i % 56 == 0) ? SCENERY_BILLBOARD_2 : SCENERY_HOARDING_NEON;
                 seg.sceneryRightX = 1.9;
             }
-            if (i == s3 + 80) seg.hasGantry = true;
+            if (i == s3 + 80) {
+                seg.hasGantry = true;
+            }
         }
     }
 }

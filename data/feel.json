@@ -37,7 +37,7 @@
     "fovBoostKick": 0.04,
     "fovNearMissPulse": 0.05,
     "fovPulseSeconds": 0.35,
-    "fovMax": 0.10,
+    "fovMax": 0.1,
     "fovSmoothingPerSecond": 6,
     "kerbShakePx": 2,
     "kerbShakeSeconds": 0.2,
@@ -46,6 +46,38 @@
     "bannerMinSeconds": 0.6,
     "bannerMaxSeconds": 4.0,
     "tickerRows": 3,
-    "tickerSeconds": 2.0
+    "tickerSeconds": 2.0,
+    "overtakeChimeHz": [
+      660,
+      830,
+      1040
+    ],
+    "overtakeNoteSeconds": 0.07,
+    "overtakePulseSeconds": 0.9,
+    "driftSquealMinSlipDeg": 8,
+    "driftSquealFullSlipDeg": 35,
+    "driftSmokeMaxAlpha": 0.5,
+    "driftMeterFadeSeconds": 1.2,
+    "tickerInSeconds": 0.18,
+    "tickerOutSeconds": 0.4,
+    "tickerSlidePx": 36
+  },
+  "nitro": {
+    "startBar": 0.3,
+    "fillSeconds": 45,
+    "drainSeconds": 4.0,
+    "relockBar": 0.15,
+    "accelKmhPerS": 55,
+    "topSpeedBonus": 0.1,
+    "steerPenalty": 0.35,
+    "slipPenalty": 1.2,
+    "bleedKmhPerS": 14,
+    "rivalStrength": [
+      0,
+      0,
+      0.5
+    ],
+    "rivalBurstSeconds": 2.0,
+    "rivalFillSeconds": 60
   }
 }

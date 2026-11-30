@@ -322,6 +322,30 @@ private slots:
         QCOMPARE(clamped.scaleMode(), 1);
     }
 
+    // Plan G10: the Gameplay page sets the default difficulty and the steering assist, and a new session starts there.
+    void gameplayDefaultsApplyAndPersist() {
+        {
+            GameWindow w;
+            w.resize(1280, 720);
+            w.show();
+            pump(100);
+            QCOMPARE(int(w.getEngine().getDifficulty()), int(GameDifficulty(DIFFICULTY_NORMAL)));
+            QVERIFY(!w.getEngine().getPlayer().adasEnabled);
+            openSettingsPage(w, "GAMEPLAY");
+            focusLabel(w, "STEERING ASSIST");
+            QTest::keyClick(&w, Qt::Key_Return);
+            QVERIFY(w.getEngine().getPlayer().adasEnabled);
+            QCOMPARE(QSettings().value("gameplay/assist").toBool(), true);
+        }
+        QSettings().setValue("gameplay/difficulty", int(DIFFICULTY_PRO));
+        GameWindow again; // a new session starts with both
+        QCOMPARE(int(again.getEngine().getDifficulty()), int(DIFFICULTY_PRO));
+        QVERIFY(again.getEngine().getPlayer().adasEnabled);
+        QSettings().setValue("gameplay/difficulty", 9); // out of range is ignored
+        GameWindow clamped;
+        QVERIFY(int(clamped.getEngine().getDifficulty()) <= int(DIFFICULTY_PRO));
+    }
+
     // Plan R5: under QT_SCALE_FACTOR=2 the pixel-preset frame is rendered at device pixels, and each low-res pixel is
     // pSize logical pixels (pSize x DPR device pixels) with no blur. Skipped at DPR 1, where the other tests cover it.
     void hidpiPixelBlocksAreDeviceAligned() {
@@ -370,6 +394,8 @@ private slots:
         QCOMPARE(QSettings().value("graphics/pixelSize").toInt(), 2);
         QCOMPARE(w.drawSegments(), 50);
         QCOMPARE(QSettings().value("graphics/drawSegments").toInt(), 50);
+        QCOMPARE(w.sceneryDensity(), 2);
+        QCOMPARE(QSettings().value("graphics/sceneryDensity").toInt(), 2);
         QVERIFY(!w.postFxOn());
         QVERIFY(!QSettings().value("graphics/postfx").toBool());
         QCOMPARE(w.frameCapFps(), 60);
@@ -380,6 +406,7 @@ private slots:
         QTest::keyClick(&w, Qt::Key_Return);
         QCOMPARE(w.getEngine().getPlayer().pixelSize, 1);
         QCOMPARE(w.drawSegments(), 65);
+        QCOMPARE(w.sceneryDensity(), 1);
         QVERIFY(w.postFxOn());
         QVERIFY(QSettings().value("graphics/postfx").toBool());
         QCOMPARE(w.frameCapFps(), 60);
@@ -389,10 +416,21 @@ private slots:
         QTest::keyClick(&w, Qt::Key_Return);
         QCOMPARE(w.getEngine().getPlayer().pixelSize, 1);
         QCOMPARE(w.drawSegments(), 80);
+        QCOMPARE(w.sceneryDensity(), 0);
         QVERIFY(w.postFxOn());
         QCOMPARE(w.frameCapFps(), 120);
         QCOMPARE(w.frameCapMs(), 8);
         QCOMPARE(QSettings().value("graphics/frameCap").toInt(), 120);
+
+        // The scenery button cycles FULL -> HALF -> SPARSE -> FULL and saves the level.
+        focusLabel(w, "SCENERY");
+        QTest::keyClick(&w, Qt::Key_Return);
+        QCOMPARE(w.sceneryDensity(), 1);
+        QTest::keyClick(&w, Qt::Key_Return);
+        QCOMPARE(w.sceneryDensity(), 2);
+        QCOMPARE(QSettings().value("graphics/sceneryDensity").toInt(), 2);
+        QTest::keyClick(&w, Qt::Key_Return);
+        QCOMPARE(w.sceneryDensity(), 0);
 
         // The draw distance and frame cap buttons cycle: 80 -> 50 -> 65 -> 80 and 120 -> 60 -> 30 -> 120.
         focusLabel(w, "DRAW DISTANCE");

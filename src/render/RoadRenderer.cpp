@@ -62,14 +62,14 @@ void RasterRenderer::renderBackdrop(QPainter& p, const GameEngine& engine, int w
     qreal pitchOffset = player.pitchG * 140.0;
     qreal currentHorizon = cameraHorizon(engine, h);
 
-    // 1. Sky and distant panoramic backdrop (Clouds, Sun/Moon, Stars, Mountains/City)
+    // 1. Sky and backdrop: clouds, sun or moon, stars, mountains or city.
     const QImage& bg = RasterAssets::instance().getBackdrop(theme, tod);
     int bgW = bg.width();
     int bgH = bg.height();
 
     int destH = qRound(currentHorizon + 25);
     if (destH > 0 && bgH > 0) {
-        // Natural aspect ratio scaling for seamless 360-degree cylindrical panorama
+        // Keeps the panorama's aspect ratio so it wraps around without a seam.
         qreal scaleBg = (qreal)destH / (qreal)bgH;
         qreal destW = bgW * scaleBg;
 
@@ -85,7 +85,7 @@ void RasterRenderer::renderBackdrop(QPainter& p, const GameEngine& engine, int w
     // 1b. 3D Gouraud & Phong Shaded Approaching Mountain Ranges along Horizon
     renderApproachingMountains(p, engine, w, h, currentHorizon);
 
-    // 2. Soft atmospheric distance horizon haze gradient blending sky into asphalt
+    // 2. Horizon haze blending the sky into the road.
     QLinearGradient haze(0, currentHorizon - 25, 0, currentHorizon + 35);
     if (tod == TIME_NIGHT) {
         haze.setColorAt(0.0, QColor(8, 10, 16, 0));
@@ -102,7 +102,7 @@ void RasterRenderer::renderBackdrop(QPainter& p, const GameEngine& engine, int w
     }
     p.fillRect(0, qRound(currentHorizon - 25), w, 60, haze);
 
-    // 3. Dynamic drifting atmospheric cloud layers with Gouraud vertical shading & Phong silver-lining rim
+    // 3. Drifting clouds, shaded vertically with a lighter rim.
     if (tod != TIME_NIGHT) {
         p.save();
         p.setRenderHint(QPainter::Antialiasing, true);
@@ -581,7 +581,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
         qreal nDotL1 = qBound(0.55, 1.0 + slope1 * 2.8 - s.roadBank * lx * 0.45, 1.42);
         qreal nDotL2 = qBound(0.55, 1.0 + slope2 * 2.8 - bankNext * lx * 0.45, 1.42);
 
-        // Gouraud-interpolated terrain strip (smoothly interpolates vertex lighting & atmospheric fog from p2 to p1)
+        // Terrain strip shaded per vertex: lighting and fog are interpolated from p2 to p1.
         {
             QColor tCol1 = fogMix(QColor(
                                       qBound(6, qRound(terrainColor.red() * nDotL1), 245),
@@ -1038,11 +1038,16 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
         if (!isMirror && player.arGuidesEnabled && n >= 6 && n <= 42) {
             if (n % 2 == 0) {
                 int railAlpha = qBound(30, 170 - n * 4, 170);
-                QColor railCol = (arMinLat < 0.165) ? QColor(255, 50, 60, railAlpha)
-                                                    : (arMinLat < 0.27 ? QColor(255, 195, 35, railAlpha)
-                                                                       : (player.slipstreamActive ? QColor(0, 240, 255, railAlpha)
-                                                                                                  : QColor(45, 245, 130, railAlpha)));
-                p.setPen(QPen(railCol, qMax(1.8, s.p1.screenW * 0.0075)));
+                // The colour-blind setting swaps in the blue / yellow / orange set (white for the draft), and a car
+                // dead ahead also doubles the rail width, so the warning does not rest on colour alone (plan G15).
+                const bool cb = m_hud.colorBlind;
+                const bool blocked = arMinLat < 0.165;
+                QColor railCol = blocked ? (cb ? badColor() : QColor(255, 50, 60))
+                                 : arMinLat < 0.27 ? (cb ? warnColor() : QColor(255, 195, 35))
+                                 : player.slipstreamActive ? (cb ? QColor(245, 248, 255) : QColor(0, 240, 255))
+                                                           : (cb ? goodColor().lighter(135) : QColor(45, 245, 130));
+                railCol.setAlpha(railAlpha);
+                p.setPen(QPen(railCol, qMax(1.8, s.p1.screenW * 0.0075) * (cb && blocked ? 2.0 : 1.0)));
                 for (int side = -1; side <= 1; side += 2) {
                     qreal rx = player.x + side * 0.165;
                     p.drawLine(QPointF(s.p1.screenX + s.p1.screenW * rx, s.p1.screenY),
@@ -1058,8 +1063,11 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
             // Sayanaditya's 3D AR Passing-Gap Target Corridor & Floating Gate in clearest overtaking lane
             if (n >= 12 && n <= 36) {
                 qreal gx = player.adasBestLaneX;
-                QColor gapFill(0, 245, 140, 30);
-                QColor gapEdge(0, 255, 155, 150);
+                const QColor gapBase = m_hud.colorBlind ? goodColor().lighter(135) : QColor(0, 255, 155);
+                QColor gapFill = gapBase;
+                gapFill.setAlpha(30);
+                QColor gapEdge = gapBase;
+                gapEdge.setAlpha(150);
                 QPointF gapPoly[4] = {
                     QPointF(s.p1.screenX + s.p1.screenW * (gx - 0.18), s.p1.screenY),
                     QPointF(s.p2.screenX + s.p2.screenW * (gx - 0.18), s.p2.screenY),
@@ -1074,10 +1082,10 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
                     qreal gateW = qBound(76.0, s.p1.screenW * 0.34, 150.0);
                     QRectF gateBadge(gateX - gateW * 0.5, s.p1.screenY - 22, gateW, 16);
                     p.setBrush(QColor(8, 28, 20, 215));
-                    p.setPen(QPen(QColor(0, 255, 145), 1.4));
+                    p.setPen(QPen(gapBase, 1.4));
                     p.drawRoundedRect(gateBadge, 4, 4);
                     p.setFont(QFont("Arial", 6, QFont::Bold));
-                    p.setPen(QColor(80, 255, 165));
+                    p.setPen(gapBase.lighter(125));
                     p.drawText(gateBadge, Qt::AlignCenter, "▲ AR PASSING GAP ▲");
                 }
             }
