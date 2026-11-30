@@ -123,6 +123,15 @@ loadAsset('mirror_right', 'mirror_right.png');
 const CARS = [];
 const CAR_DISPLAY_ORDER = [];
 const ENGINES = [];
+// Driving keys come from /data/keybindings.json (plan G17), the same file the desktop game and docs/controls.md use.
+// These defaults apply until it loads, or if it cannot be fetched.
+const KEY_BINDINGS = { throttle: ['w', 'up'], brake: ['s', 'down'], steer_left: ['a', 'left'], steer_right: ['d', 'right'], handbrake: ['space'] };
+const keyId = e => (e.key === ' ' ? 'space' : e.key.startsWith('Arrow') ? e.key.slice(5).toLowerCase() : e.key.toLowerCase());
+function applyKeyBindings(doc) {
+  for (const a of (doc && doc.actions) || []) {
+    if (a.id in KEY_BINDINGS && Array.isArray(a.web) && a.web.length) KEY_BINDINGS[a.id] = a.web.map(n => String(n).toLowerCase());
+  }
+}
 const ECONOMY = { startingCoins: 500, basePayouts: [], defaultPayout: 70, cleanRaceBonus: 100,
                   difficultyMultipliers: [1, 1.5, 2.5], multiplayerMultiplier: 1.25 };
 
@@ -145,6 +154,7 @@ async function loadGameData() {
                    lowTorque: e.lowSpeedTorque, highBoost: e.highSpeedBoost, accent: e.accent });
   }
   Object.assign(ECONOMY, economy);
+  try { applyKeyBindings(await get('keybindings')); } catch (err) { console.warn('keybindings.json not loaded, using the defaults', err); }
   if (typeof DIFFICULTIES !== 'undefined') DIFFICULTIES.forEach((d, i) => { d.mult = ECONOMY.difficultyMultipliers[i] ?? d.mult; });
   profile.coins = ECONOMY.startingCoins;
 }
@@ -2585,11 +2595,12 @@ window.addEventListener('keydown', (e) => {
   }
 
   const k = e.key.toLowerCase();
-  if (k === 'w' || e.key === 'ArrowUp') keys.up = true;
-  if (k === 's' || e.key === 'ArrowDown') keys.down = true;
-  if (k === 'a' || e.key === 'ArrowLeft') keys.left = true;
-  if (k === 'd' || e.key === 'ArrowRight') keys.right = true;
-  if (e.key === ' ') keys.space = true;
+  const id = keyId(e);
+  if (KEY_BINDINGS.throttle.includes(id)) keys.up = true;
+  if (KEY_BINDINGS.brake.includes(id)) keys.down = true;
+  if (KEY_BINDINGS.steer_left.includes(id)) keys.left = true;
+  if (KEY_BINDINGS.steer_right.includes(id)) keys.right = true;
+  if (KEY_BINDINGS.handbrake.includes(id)) keys.space = true;
   if (k === 'c' || k === 'v') player.thirdPersonView = !player.thirdPersonView;
   if (k === 'n') menuState.tod = (menuState.tod + 1) % 3;
   if (k === '1' || k === 'z') player.zBuffer3DMode = !player.zBuffer3DMode;
@@ -2613,12 +2624,12 @@ window.addEventListener('keydown', (e) => {
 });
 
 window.addEventListener('keyup', (e) => {
-  const k = e.key.toLowerCase();
-  if (k === 'w' || e.key === 'ArrowUp') keys.up = false;
-  if (k === 's' || e.key === 'ArrowDown') keys.down = false;
-  if (k === 'a' || e.key === 'ArrowLeft') keys.left = false;
-  if (k === 'd' || e.key === 'ArrowRight') keys.right = false;
-  if (e.key === ' ') keys.space = false;
+  const id = keyId(e);
+  if (KEY_BINDINGS.throttle.includes(id)) keys.up = false;
+  if (KEY_BINDINGS.brake.includes(id)) keys.down = false;
+  if (KEY_BINDINGS.steer_left.includes(id)) keys.left = false;
+  if (KEY_BINDINGS.steer_right.includes(id)) keys.right = false;
+  if (KEY_BINDINGS.handbrake.includes(id)) keys.space = false;
 });
 
 // Initialize & Start 60 FPS Loop (resetRace() needs the garage data, so it runs after loadGameData())

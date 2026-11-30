@@ -2282,7 +2282,7 @@ async def handle_http_or_ws_upgrade(first_line: bytes, reader: asyncio.StreamRea
 
     if path.startswith("/data/") and method == "GET":
         name = os.path.basename(path[len("/data/"):])
-        if name.endswith(".json") and name[:-5] in ("cars", "engines", "economy", "tracks", "drivers"):
+        if name.endswith(".json") and name[:-5] in ("cars", "engines", "economy", "tracks", "drivers", "keybindings"):
             try:
                 with open(os.path.join(data_dir(), name), "rb") as f:
                     await send_http_response(writer, "200 OK", "application/json; charset=utf-8", f.read())
