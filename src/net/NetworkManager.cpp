@@ -2,6 +2,9 @@
 #include <QNetworkDatagram>
 #include <QRandomGenerator>
 #include <QSslSocket>
+#include <QMessageAuthenticationCode>
+#include <QPasswordDigestor>
+#include <QPointer>
 #include <functional>
 
 static QTcpSocket* connectSmartTcpOrRenderSocket(QObject* parent, const QString& host, quint16 port, std::function<void(QTcpSocket*)> onReady) {
@@ -127,6 +130,24 @@ NetworkManager::NetworkManager() {
 
 NetworkManager::~NetworkManager() {
     disconnectSession();
+}
+
+QByteArray NetworkManager::computeAuthProof(const QString& password, const QString& roomId, const QByteArray& nonce) {
+    const QByteArray key = QPasswordDigestor::deriveKeyPbkdf2(QCryptographicHash::Sha256, password.toUtf8(),
+                                                              roomId.trimmed().toUpper().toUtf8(), kRoomKdfIterations, 32);
+    return QMessageAuthenticationCode::hash(nonce, key, QCryptographicHash::Sha256).toHex();
+}
+
+bool NetworkManager::constantTimeEquals(const QByteArray& a, const QByteArray& b) {
+    // Always walks the longer length, so timing does not reveal where the first difference is.
+    unsigned diff = static_cast<unsigned>(a.size() ^ b.size());
+    const int n = qMax(a.size(), b.size());
+    for (int i = 0; i < n; ++i) {
+        const unsigned char x = i < a.size() ? static_cast<unsigned char>(a[i]) : 0;
+        const unsigned char y = i < b.size() ? static_cast<unsigned char>(b[i]) : 0;
+        diff |= static_cast<unsigned>(x ^ y);
+    }
+    return diff == 0;
 }
 
 NetworkManager& NetworkManager::instance() {
@@ -542,8 +563,7 @@ void NetworkManager::probeCandidateHostString(const QString& hostOrIp, quint16 p
         auth["type"] = "AUTH";
         auth["v"] = kProtocolVersion;
         auth["roomId"] = m_roomId;
-        auth["password"] = m_roomPassword;
-        auth["name"] = m_localName;
+        auth["name"] = m_localName; // the password is never sent: the host challenges and we answer with a proof
         auth["carModel"] = m_localCarModel;
         auth["udpPort"] = m_localUdpPort;
         sendTcpJson(auth, s);
@@ -606,6 +626,7 @@ void NetworkManager::disconnectSession() {
         }
     }
     m_pendingClients.clear();
+    m_pendingChallenges.clear();
 
     if (m_relayControlSocket) {
         m_relayControlSocket->disconnect(this);
@@ -683,6 +704,7 @@ void NetworkManager::onTcpDisconnected() {
 
     if (m_pendingClients.contains(socket)) {
         m_pendingClients.removeOne(socket);
+        m_pendingChallenges.remove(socket);
         socket->deleteLater();
         return;
     }
@@ -752,6 +774,84 @@ void NetworkManager::onTcpReadyRead() {
     }
 }
 
+void NetworkManager::dropPendingChallenge(QTcpSocket* socket) {
+    m_pendingChallenges.remove(socket);
+}
+
+void NetworkManager::admitClient(const QJsonObject& json, QTcpSocket* senderSocket) {
+    m_pendingClients.removeOne(senderSocket);
+
+    if (m_peers.size() >= 7) {
+        QJsonObject rej;
+        rej["type"] = "ROOM_FULL";
+        rej["reason"] = "Room is full (Maximum 8 racers reached)";
+        sendTcpJson(rej, senderSocket);
+        senderSocket->flush();
+        senderSocket->disconnectFromHost();
+        return;
+    }
+
+    int assignedId = 1;
+    while (m_peers.contains(assignedId)) {
+        assignedId++;
+    }
+
+    RemotePeerInfo info;
+    info.peerId = assignedId;
+    info.name = json["name"].toString(QString("Racer %1").arg(assignedId + 1));
+    info.carModel = json["carModel"].toInt(json["car"].toInt(0));
+    info.tcpSocket = senderSocket;
+    info.udpAddress = normalizeIPv4(senderSocket->peerAddress());
+    info.udpPort = (quint16)json["udpPort"].toInt(7780 + (assignedId - 1));
+
+    m_peers[assignedId] = info;
+    initPeerTargetOnGrid(assignedId, info.carModel);
+
+    QJsonObject welcome;
+    welcome["type"] = "WELCOME";
+    welcome["assignedId"] = assignedId;
+    welcome["peerId"] = assignedId;
+    welcome["roomId"] = m_roomId;
+    welcome["hostName"] = m_localName;
+    welcome["udpPort"] = m_localUdpPort;
+    welcome["trackTheme"] = m_hostTrackTheme;
+    welcome["timeOfDay"] = m_hostTimeOfDay;
+
+    QJsonArray rosterArr;
+    QJsonObject hostEntry;
+    hostEntry["id"] = 0;
+    hostEntry["name"] = m_localName;
+    hostEntry["car"] = m_localCarModel;
+    hostEntry["ready"] = true;
+    rosterArr.append(hostEntry);
+
+    for (auto it = m_peers.begin(); it != m_peers.end(); ++it) {
+        if (it.key() == assignedId) continue;
+        QJsonObject pe;
+        pe["id"] = it.key();
+        pe["name"] = it.value().name;
+        pe["car"] = it.value().carModel;
+        pe["ready"] = it.value().isReady;
+        rosterArr.append(pe);
+    }
+    welcome["roster"] = rosterArr;
+
+    sendTcpJson(welcome, senderSocket);
+
+    QJsonObject joinedObj;
+    joinedObj["type"] = "PEER_JOINED";
+    joinedObj["id"] = assignedId;
+    joinedObj["name"] = info.name;
+    joinedObj["car"] = info.carModel;
+    broadcastTcpJson(joinedObj, senderSocket);
+
+    emit peerJoined(assignedId, info.name);
+    emit carSyncRequested(assignedId, info.carModel);
+    emit statusMessage(QString("DRIVER %1 JOINED ROOM [%2]").arg(info.name).arg(m_roomId));
+    m_pingTimer->start(1500);
+    sendBeaconBroadcast();
+}
+
 void NetworkManager::processTcpMessage(const QJsonObject& json, QTcpSocket* senderSocket) {
     QString type = json["type"].toString();
 
@@ -771,101 +871,90 @@ void NetworkManager::processTcpMessage(const QJsonObject& json, QTcpSocket* send
             return;
         }
         QString reqRoomId = json["roomId"].toString().trimmed();
-        QString reqPassword = json["password"].toString().trimmed();
-
-        bool roomIdMatches = (type == "HELLO") || (reqRoomId.compare(m_roomId, Qt::CaseInsensitive) == 0);
-        bool passwordMatches = (m_roomPassword.isEmpty() || reqPassword == m_roomPassword);
-
-        if (!roomIdMatches || !passwordMatches) {
-            QString failReason = !roomIdMatches
-                                     ? QString("Room ID '%1' does not exist").arg(reqRoomId)
-                                     : "Incorrect Room Password";
+        const bool roomIdMatches = (type == "HELLO") || (reqRoomId.compare(m_roomId, Qt::CaseInsensitive) == 0);
+        if (!roomIdMatches) {
             QJsonObject rej;
             rej["type"] = "AUTH_FAILED";
-            rej["code"] = !roomIdMatches ? "WRONG_ROOM" : "WRONG_PASSWORD";
-            rej["reason"] = failReason;
+            rej["code"] = "WRONG_ROOM";
+            rej["reason"] = QString("Room ID '%1' does not exist").arg(reqRoomId);
             sendTcpJson(rej, senderSocket);
             senderSocket->flush();
             senderSocket->disconnectFromHost();
             m_pendingClients.removeOne(senderSocket);
-
-            if (roomIdMatches) {
-                emit statusMessage(QString("ACCESS DENIED: %1").arg(failReason), true);
-            }
             return;
         }
 
-        m_pendingClients.removeOne(senderSocket);
+        if (m_roomPassword.isEmpty()) {
+            admitClient(json, senderSocket);
+            return;
+        }
 
-        if (m_peers.size() >= 7) {
+        // Password room: never accept a password on the wire. Issue a single-use nonce and wait for the proof.
+        if (m_pendingChallenges.contains(senderSocket)) { // a second AUTH on the same socket is a protocol error
+            dropPendingChallenge(senderSocket);
+            senderSocket->disconnectFromHost();
+            m_pendingClients.removeOne(senderSocket);
+            return;
+        }
+        PendingChallenge pc;
+        pc.nonce.resize(kAuthNonceBytes);
+        QRandomGenerator::system()->fillRange(reinterpret_cast<quint32*>(pc.nonce.data()), kAuthNonceBytes / 4);
+        pc.authRequest = json;
+        QJsonObject challenge;
+        challenge["type"] = "CHALLENGE";
+        challenge["v"] = kProtocolVersion;
+        challenge["nonce"] = QString::fromLatin1(pc.nonce.toHex());
+        m_pendingChallenges.insert(senderSocket, pc);
+        sendTcpJson(challenge, senderSocket);
+        QPointer<QTcpSocket> guard(senderSocket);
+        QTimer::singleShot(10000, this, [this, guard]() { // a joiner that never answers must not hold the slot
+            if (guard && m_pendingChallenges.contains(guard.data())) {
+                dropPendingChallenge(guard.data());
+                guard->disconnectFromHost();
+            }
+        });
+        return;
+    }
+
+    if (type == "AUTH_PROOF" && m_role == NET_ROLE_HOST) {
+        auto it = m_pendingChallenges.find(senderSocket);
+        if (it == m_pendingChallenges.end()) { // no outstanding nonce: a replay or an unsolicited proof
             QJsonObject rej;
-            rej["type"] = "ROOM_FULL";
-            rej["reason"] = "Room is full (Maximum 8 racers reached)";
+            rej["type"] = "AUTH_FAILED";
+            rej["code"] = "WRONG_PASSWORD";
+            rej["reason"] = "Incorrect Room Password";
             sendTcpJson(rej, senderSocket);
             senderSocket->flush();
             senderSocket->disconnectFromHost();
+            m_pendingClients.removeOne(senderSocket);
             return;
         }
-
-        int assignedId = 1;
-        while (m_peers.contains(assignedId)) {
-            assignedId++;
+        const PendingChallenge pc = it.value();
+        m_pendingChallenges.erase(it); // single use: the nonce is spent whether or not the proof is right
+        const QByteArray expected = computeAuthProof(m_roomPassword, m_roomId, pc.nonce);
+        if (!constantTimeEquals(expected, json["proof"].toString().toLatin1())) {
+            QJsonObject rej;
+            rej["type"] = "AUTH_FAILED";
+            rej["code"] = "WRONG_PASSWORD";
+            rej["reason"] = "Incorrect Room Password";
+            sendTcpJson(rej, senderSocket);
+            senderSocket->flush();
+            senderSocket->disconnectFromHost();
+            m_pendingClients.removeOne(senderSocket);
+            emit statusMessage("ACCESS DENIED: Incorrect Room Password", true);
+            return;
         }
+        admitClient(pc.authRequest, senderSocket);
+        return;
+    }
 
-        RemotePeerInfo info;
-        info.peerId = assignedId;
-        info.name = json["name"].toString(QString("Racer %1").arg(assignedId + 1));
-        info.carModel = json["carModel"].toInt(json["car"].toInt(0));
-        info.tcpSocket = senderSocket;
-        info.udpAddress = normalizeIPv4(senderSocket->peerAddress());
-        info.udpPort = (quint16)json["udpPort"].toInt(7780 + (assignedId - 1));
-
-        m_peers[assignedId] = info;
-        initPeerTargetOnGrid(assignedId, info.carModel);
-
-        QJsonObject welcome;
-        welcome["type"] = "WELCOME";
-        welcome["assignedId"] = assignedId;
-        welcome["peerId"] = assignedId;
-        welcome["roomId"] = m_roomId;
-        welcome["hostName"] = m_localName;
-        welcome["udpPort"] = m_localUdpPort;
-        welcome["trackTheme"] = m_hostTrackTheme;
-        welcome["timeOfDay"] = m_hostTimeOfDay;
-
-        QJsonArray rosterArr;
-        QJsonObject hostEntry;
-        hostEntry["id"] = 0;
-        hostEntry["name"] = m_localName;
-        hostEntry["car"] = m_localCarModel;
-        hostEntry["ready"] = true;
-        rosterArr.append(hostEntry);
-
-        for (auto it = m_peers.begin(); it != m_peers.end(); ++it) {
-            if (it.key() == assignedId) continue;
-            QJsonObject pe;
-            pe["id"] = it.key();
-            pe["name"] = it.value().name;
-            pe["car"] = it.value().carModel;
-            pe["ready"] = it.value().isReady;
-            rosterArr.append(pe);
-        }
-        welcome["roster"] = rosterArr;
-
-        sendTcpJson(welcome, senderSocket);
-
-        QJsonObject joinedObj;
-        joinedObj["type"] = "PEER_JOINED";
-        joinedObj["id"] = assignedId;
-        joinedObj["name"] = info.name;
-        joinedObj["car"] = info.carModel;
-        broadcastTcpJson(joinedObj, senderSocket);
-
-        emit peerJoined(assignedId, info.name);
-        emit carSyncRequested(assignedId, info.carModel);
-        emit statusMessage(QString("DRIVER %1 JOINED ROOM [%2]").arg(info.name).arg(m_roomId));
-        m_pingTimer->start(1500);
-        sendBeaconBroadcast();
+    if (type == "CHALLENGE" && (m_isSearchingRoom || m_role == NET_ROLE_CLIENT)) {
+        const QByteArray nonce = QByteArray::fromHex(json["nonce"].toString().toLatin1());
+        if (nonce.size() < kAuthNonceBytes) return; // malformed: ignore, the search will time out
+        QJsonObject reply;
+        reply["type"] = "AUTH_PROOF";
+        reply["proof"] = QString::fromLatin1(computeAuthProof(m_roomPassword, m_roomId, nonce));
+        sendTcpJson(reply, senderSocket);
         return;
     }
 

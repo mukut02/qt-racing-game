@@ -21,7 +21,7 @@ import struct
 import sys
 import time
 
-PROTOCOL_VERSION = 1          # keep in step with PROTOCOL_VERSION in server/apex_relay_server.py
+PROTOCOL_VERSION = 2          # keep in step with PROTOCOL_VERSION in server/apex_relay_server.py
 TARGET_P95_MS = 50.0          # the plan's example target for the Render instance size
 CLK_TCK = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
 
