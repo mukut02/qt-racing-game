@@ -7,6 +7,9 @@
 #include "GarageStats.h"
 #include "PlayerProfile.h"
 #include "RasterAssets.h"
+#include "RasterRenderer.h"
+#include <QDir>
+#include <QImage>
 
 // D13: bought upgrades and liveries (profile, persistence, prices), the garage's stat numbers, the turntable maths and
 // the palette-swap liveries.
@@ -217,6 +220,42 @@ private slots:
         };
         QVERIFY(redShare(red) > 0.15);
         QVERIFY(redShare(blue) < redShare(red) / 4);
+    }
+
+    // The chase-view car is drawn by code, not from a sprite; its body paint follows the equipped livery too.
+    void chaseViewCarWearsItsLivery() {
+        GameEngine e;
+        e.setSeed(3);
+        e.resetPlayer();
+        e.getPlayerMutable().thirdPersonView = true;
+        const QString shots = qEnvironmentVariable("APEX_SHOT_DIR");
+        for (int car = 0; car < kCarCount; ++car) {
+            e.getProfileMutable().ownedCars = 0xF;
+            e.getProfileMutable().selectedCar = car;
+            e.getPlayerMutable().selectedCar = car;
+            e.setSelectedCar(car);
+            auto shot = [&](int livery) {
+                e.getProfileMutable().carLivery[car] = livery;
+                RasterRenderer r;
+                QImage img(1280, 720, QImage::Format_RGB32);
+                QPainter p(&img);
+                r.render(p, e, 1280, 720, 0.016);
+                p.end();
+                return img;
+            };
+            const QImage factory = shot(0), painted = shot(1);
+            if (!shots.isEmpty()) {
+                QDir().mkpath(shots);
+                factory.copy(380, 380, 520, 340).save(QString("%1/chase_car%2_factory.png").arg(shots).arg(car));
+                painted.copy(380, 380, 520, 340).save(QString("%1/chase_car%2_livery1.png").arg(shots).arg(car));
+            }
+            int differing = 0;
+            for (int y = 400; y < 720; ++y)
+                for (int x = 420; x < 860; ++x)
+                    if (factory.pixel(x, y) != painted.pixel(x, y)) ++differing;
+            QVERIFY2(differing > 1500, qPrintable(QString("car %1: the livery should change the body (%2 pixels)").arg(car).arg(differing)));
+            e.getProfileMutable().carLivery[car] = 0;
+        }
     }
 
     void tooHighALiveryIndexIsClamped() {

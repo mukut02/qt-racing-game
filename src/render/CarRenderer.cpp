@@ -382,6 +382,9 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
         p.drawEllipse(QPointF(0, 4), W * 0.46, 22);
     }
 
+    // 3 to 7. The car's body, rear fascia and wing. Drawn by a lambda so that, in a livery (plan D13), the same drawing
+    // goes into a buffer first and the body paint is recoloured there with RasterAssets::recolourBody.
+    auto drawBody = [&](QPainter& p) {
     // 3. Underbody Diffuser & Supercar Exhausts (Customized per Car Model)
     {
         bool spitFlames = player.isAccelerating && (player.rpm > 5800.0 || player.boostBar > 0.35);
@@ -1108,6 +1111,28 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
             p.setPen(QPen(QColor(185, 155, 95), 1.2));
             p.drawRoundedRect(QRectF(-W * 0.45 + yawShift * 0.25, wingY - 2, 7, 18), 2, 2);
             p.drawRoundedRect(QRectF(W * 0.45 - 7 + yawShift * 0.25, wingY - 2, 7, 18), 2, 2);
+        }
+    }
+
+    };
+    {
+        const int livery = engine.getProfile().equippedLivery(carModel);
+        const LiverySpec& ls = kCars[qBound(0, carModel, kCarCount - 1)].liveries[qBound(0, livery, kLiveriesPerCar - 1)];
+        if (ls.recolour) {
+            const QSize bufSize(640, 360);
+            const QPointF origin(320, 300); // where the car's local origin sits in the buffer
+            QImage buf(bufSize, QImage::Format_ARGB32_Premultiplied);
+            buf.fill(Qt::transparent);
+            {
+                QPainter bp(&buf);
+                bp.setRenderHints(p.renderHints());
+                bp.translate(origin);
+                drawBody(bp);
+            }
+            buf = RasterAssets::recolourBody(buf, kCars[qBound(0, carModel, kCarCount - 1)].sprite, ls.bodyRgb | 0xFF000000u);
+            p.drawImage(QPointF(-origin.x(), -origin.y()), buf);
+        } else {
+            drawBody(p);
         }
     }
 
