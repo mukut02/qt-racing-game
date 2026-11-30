@@ -57,6 +57,7 @@ RankedOnline::RankedOnline(GameWindow& window) : QObject(&window), m_w(window), 
     connect(&m_account, &ServerAccount::leaderboardFailed, this, [this](const QString& r) { setStatus(r.toUpper()); });
     connect(&m_account, &ServerAccount::signedInOk, this, [this](const QString& name) {
         m_room.setAccountToken(m_account.token());
+        adoptServerProfile(); // one store: once signed in, the server's coins and unlocks are the player's
         setStatus(QStringLiteral("SIGNED IN AS %1: RACES HERE ARE RATED").arg(name.toUpper()));
         m_account.fetchRooms();
         rebuildSoon();
@@ -65,14 +66,28 @@ RankedOnline::RankedOnline(GameWindow& window) : QObject(&window), m_w(window), 
     connect(&m_account, &ServerAccount::claimed, this, [this](int gained, int total, const QString&) {
         m_payout = gained;
         m_claimDone = true;
-        if (gained > 0) m_w.m_engine.getProfileMutable().addCoins(gained); // the local profile shows it too
+        Q_UNUSED(gained);
         Q_UNUSED(total);
+        adoptServerProfile(); // the local coins become the server's, not the local coins plus the prize
         fetchMyRating();
     });
     connect(&m_account, &ServerAccount::claimFailed, this, [this](const QString& r) {
         setStatus(r.toUpper());
         m_claimDone = true;
     });
+}
+
+// Signed in, the server's account is the one store for coins and unlocked cars and engines: the local profile takes its
+// values (a car or engine owned on either side stays owned here, and the server clamps what it accepts back). Garage
+// upgrades and liveries follow once that branch is merged with this one.
+void RankedOnline::adoptServerProfile() {
+    if (!m_account.signedIn()) return;
+    PlayerProfile& prof = m_w.m_engine.getProfileMutable();
+    prof.coins = m_account.serverCoins();
+    prof.ownedCars |= m_account.serverOwnedCars();
+    prof.ownedEngines |= m_account.serverOwnedEngines();
+    prof.save();
+    m_w.update();
 }
 
 void RankedOnline::setServer(const QString& hostPort) {

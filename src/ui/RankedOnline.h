@@ -77,6 +77,7 @@ private:
     void feedRemoteCars(qint64 nowLocalMs);
     void claimPayout();
     void fetchMyRating();
+    void adoptServerProfile();
     int myRatingFrom(const QVector<LeaderboardRow>& rows) const;
     QString m_rosterRowText(int row) const;
 

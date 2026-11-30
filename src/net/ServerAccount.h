@@ -46,6 +46,8 @@ public:
     int serverRaces() const { return m_races; }
     int serverWins() const { return m_wins; }
     int serverPodiums() const { return m_podiums; }
+    quint32 serverOwnedCars() const { return m_ownedCars; }
+    quint32 serverOwnedEngines() const { return m_ownedEngines; }
 
     void signIn(const QString& username, const QString& password);
     void registerAccount(const QString& username, const QString& password);
@@ -76,6 +78,7 @@ private:
     QString m_token, m_username;
     QString m_password; // kept in memory for this run only, to read the account back after a claim; never stored
     int m_coins = 0, m_races = 0, m_wins = 0, m_podiums = 0;
+    quint32 m_ownedCars = 1, m_ownedEngines = 1;
 };
 Q_DECLARE_METATYPE(QVector<ServerRoomInfo>)
 Q_DECLARE_METATYPE(QVector<LeaderboardRow>)

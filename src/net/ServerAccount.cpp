@@ -45,6 +45,8 @@ void ServerAccount::applyProfile(const QJsonObject& o) {
     m_races = o.value("races").toInt(m_races);
     m_wins = o.value("wins").toInt(m_wins);
     m_podiums = o.value("podiums").toInt(m_podiums);
+    m_ownedCars = quint32(o.value("ownedCars").toDouble(m_ownedCars)) | 1u;
+    m_ownedEngines = quint32(o.value("ownedEngines").toDouble(m_ownedEngines)) | 1u;
 }
 
 void ServerAccount::authenticate(const QString& path, const QString& username, const QString& password) {
