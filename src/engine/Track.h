@@ -88,7 +88,9 @@ public:
 
     const RoadSegment& findSegment(qreal worldZ) const {
         int idx = (int)(worldZ / m_info.segmentLength) % m_segments.size();
-        if (idx < 0) idx += m_segments.size();
+        if (idx < 0) {
+            idx += m_segments.size();
+        }
         return m_segments[idx];
     }
 

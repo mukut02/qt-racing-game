@@ -898,7 +898,7 @@ docs/
 
 ### Q3 clang-tidy pass
 **Depends on:** A7, Q1  **Size:** M
-- [ ] Run clang-tidy and fix its findings one check family per commit.
+- [ ] *(Partly, 2026-11-30: clang-tidy 18 found about 710 warnings. Fixed: `modernize-use-override` and `readability-braces-around-statements` in 16 files that no other branch edits. Left: braces in the other ~25 files (GameEngine, NetworkManager, GameWindow, the renderers and others, left to avoid merge conflicts), 53 `bugprone-integer-division` (each needs a look, may be intended), 18 `performance-enum-size`, and 10 single `performance` / `bugprone` findings.)* Run clang-tidy and fix its findings one check family per commit.
 
 ### Q4 Comment cleanup
 **Depends on:** E6  **Size:** S

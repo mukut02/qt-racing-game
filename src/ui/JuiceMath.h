@@ -26,8 +26,12 @@ inline qreal smooth01(qreal t) {
 inline qreal fovFactor(qreal kmh, bool boostOn, qreal pulseAge, const FeelData::Juice& j) {
     const qreal span = qMax(1e-6, j.fovSpeedFullKmh - j.fovSpeedStartKmh);
     qreal f = 1.0 + smooth01((kmh - j.fovSpeedStartKmh) / span) * j.fovSpeedMax;
-    if (boostOn) f += j.fovBoostKick;
-    if (pulseAge >= 0.0 && pulseAge < j.fovPulseSeconds) f += j.fovNearMissPulse * (1.0 - pulseAge / j.fovPulseSeconds);
+    if (boostOn) {
+        f += j.fovBoostKick;
+    }
+    if (pulseAge >= 0.0 && pulseAge < j.fovPulseSeconds) {
+        f += j.fovNearMissPulse * (1.0 - pulseAge / j.fovPulseSeconds);
+    }
     return qMin(f, 1.0 + j.fovMax);
 }
 
@@ -64,9 +68,13 @@ inline int classify(const QString& raw) {
     };
     const QString text = raw.trimmed();
     for (const Rule& r : kRules) {
-        if (text.startsWith(QLatin1String(r.prefix))) return r.prio;
+        if (text.startsWith(QLatin1String(r.prefix))) {
+            return r.prio;
+        }
     }
-    if (text.endsWith(QLatin1String("HOME RESETS"))) return 1; // the on-spot toggles add this suffix
+    if (text.endsWith(QLatin1String("HOME RESETS"))) {
+        return 1; // the on-spot toggles add this suffix
+    }
     return 2;
 }
 
@@ -80,7 +88,9 @@ public:
 
     // engineTtl: how long the engine will keep the text (seconds, 999 = until it changes). Priority 5 is not capped.
     void push(const QString& text, int prio, qreal engineTtl) {
-        if (text.isEmpty()) return;
+        if (text.isEmpty()) {
+            return;
+        }
         const qreal ttl = prio >= 5 ? engineTtl : qMin(engineTtl, m_j.bannerMaxSeconds);
         if (prio <= 2) {
             addTicker(text);
@@ -123,14 +133,20 @@ public:
         if (m_hasCentre) {
             m_centre.age += dt;
             m_centre.ttl -= dt;
-            if (m_centre.ttl <= 0.0) m_hasCentre = false;
+            if (m_centre.ttl <= 0.0) {
+                m_hasCentre = false;
+            }
         }
         if (m_hasPending) {
             m_pending.ttl -= dt;
-            if (m_pending.ttl <= 0.0) m_hasPending = false;
+            if (m_pending.ttl <= 0.0) {
+                m_hasPending = false;
+            }
         }
         if (m_hasPending && (!m_hasCentre || m_centre.age >= m_j.bannerMinSeconds)) {
-            if (m_hasCentre) addTicker(m_centre.text);
+            if (m_hasCentre) {
+                addTicker(m_centre.text);
+            }
             m_centre = m_pending;
             m_centre.age = 0.0;
             m_hasCentre = true;
@@ -138,7 +154,9 @@ public:
         }
         for (int i = m_ticker.size() - 1; i >= 0; --i) {
             m_ticker[i].age += dt;
-            if (m_ticker[i].age >= m_j.tickerSeconds) m_ticker.removeAt(i);
+            if (m_ticker[i].age >= m_j.tickerSeconds) {
+                m_ticker.removeAt(i);
+            }
         }
     }
 
@@ -156,7 +174,9 @@ public:
     QString pendingText() const { return m_hasPending ? m_pending.text : QString(); }
     QStringList ticker() const {
         QStringList out;
-        for (const Row& r : m_ticker) out.append(r.text);
+        for (const Row& r : m_ticker) {
+            out.append(r.text);
+        }
         return out;
     }
     int tickerCount() const { return m_ticker.size(); }
@@ -174,8 +194,12 @@ private:
     };
 
     void setCentre(const Item& item) {
-        if (m_hasCentre) addTicker(m_centre.text); // a replaced banner keeps a place in the ticker
-        if (m_hasPending) addTicker(m_pending.text);
+        if (m_hasCentre) {
+            addTicker(m_centre.text); // a replaced banner keeps a place in the ticker
+        }
+        if (m_hasPending) {
+            addTicker(m_pending.text);
+        }
         m_hasPending = false;
         m_centre = item;
         m_centre.age = 0.0;
@@ -191,7 +215,9 @@ private:
         Row row;
         row.text = text;
         m_ticker.prepend(row);
-        while (m_ticker.size() > m_j.tickerRows) m_ticker.removeLast();
+        while (m_ticker.size() > m_j.tickerRows) {
+            m_ticker.removeLast();
+        }
     }
 
     FeelData::Juice m_j;

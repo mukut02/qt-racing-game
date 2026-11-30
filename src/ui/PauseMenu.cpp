@@ -19,7 +19,9 @@ void GameWindow::openPauseMenu() {
     m_pauseOpen = true;
     m_pausePage = 0;
     m_pauseIndex = 0;
-    if (pauseStopsTheSimulation()) m_engine.setPaused(true);
+    if (pauseStopsTheSimulation()) {
+        m_engine.setPaused(true);
+    }
     // Let go of every control so nothing sticks while the menu is up.
     m_keyGas = m_keyBrake = m_mouseGas = m_mouseBrake = false;
     m_engine.setInput(InputFrame());
@@ -75,7 +77,9 @@ bool GameWindow::handlePauseKey(QKeyEvent* e) {
             m_pausePage = 0;
         } else {
             m_ui.handleKey(k, e->text());
-            if (m_ui.empty()) m_pausePage = 0; // Back on the root page returns to the pause menu
+            if (m_ui.empty()) {
+                m_pausePage = 0; // Back on the root page returns to the pause menu
+            }
         }
         update();
         return true;
@@ -93,11 +97,11 @@ bool GameWindow::handlePauseKey(QKeyEvent* e) {
         closePauseMenu();
         return true;
     }
-    if (k == Qt::Key_Up || k == Qt::Key_W)
+    if (k == Qt::Key_Up || k == Qt::Key_W) {
         m_pauseIndex = (m_pauseIndex + kPauseItemCount - 1) % kPauseItemCount;
-    else if (k == Qt::Key_Down || k == Qt::Key_S)
+    } else if (k == Qt::Key_Down || k == Qt::Key_S) {
         m_pauseIndex = (m_pauseIndex + 1) % kPauseItemCount;
-    else if (k == Qt::Key_Return || k == Qt::Key_Enter || k == Qt::Key_Space) {
+    } else if (k == Qt::Key_Return || k == Qt::Key_Enter || k == Qt::Key_Space) {
         activatePauseItem(m_pauseIndex);
         return true;
     }
@@ -113,8 +117,12 @@ QRect GameWindow::pauseItemRect(int i) const {
 
 bool GameWindow::handlePauseMouse(const QPoint& pos) {
     if (m_pausePage == 2) {
-        if (!m_ui.empty()) m_ui.mousePress(pos);
-        if (m_ui.empty()) m_pausePage = 0;
+        if (!m_ui.empty()) {
+            m_ui.mousePress(pos);
+        }
+        if (m_ui.empty()) {
+            m_pausePage = 0;
+        }
         update();
         return true;
     }
@@ -203,7 +211,9 @@ void GameWindow::renderPauseOverlay(QPainter& p) {
         p.drawText(QRect(0, height() - 60, w, 30), Qt::AlignCenter, "ESC to go back");
     } else {
         // Settings: the same pages as on the Home menu (SettingsScreens.cpp).
-        if (settingsPage) paintUiPage(p, m_ui.top(), height() / 4);
+        if (settingsPage) {
+            paintUiPage(p, m_ui.top(), height() / 4);
+        }
         p.setFont(QFont("Arial", 11));
         p.setPen(QColor(140, 160, 185));
         p.drawText(QRect(0, height() - 60, w, 30), Qt::AlignCenter, "UP / DOWN to choose, ENTER to open or change, ESC to go back");

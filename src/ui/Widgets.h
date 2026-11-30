@@ -128,7 +128,9 @@ public:
     ClickFn clickFn;
     bool focusable() const override { return enabled && focusCapable; }
     void paint(QPainter& p, bool focused) const override {
-        if (paintFn) paintFn(p, rect, focused);
+        if (paintFn) {
+            paintFn(p, rect, focused);
+        }
     }
     bool key(int k, const QString& text) override { return keyFn ? keyFn(k, text) : false; }
     bool click(const QPoint& pos) override { return clickFn ? clickFn(pos) : UiWidget::click(pos); }
@@ -156,7 +158,9 @@ public:
         auto w = std::make_unique<T>(std::forward<A>(args)...);
         T* raw = w.get();
         m_widgets.push_back(std::move(w));
-        if (m_focus < 0 && raw->focusable()) m_focus = int(m_widgets.size()) - 1;
+        if (m_focus < 0 && raw->focusable()) {
+            m_focus = int(m_widgets.size()) - 1;
+        }
         return raw;
     }
     // Stacks every widget in one column inside `area`, each `itemH` tall with `gap` between them.
@@ -179,7 +183,9 @@ public:
 private:
     void moveFocus(int dir);
     void play(UiSound s) const {
-        if (sound) sound(s);
+        if (sound) {
+            sound(s);
+        }
     }
     std::vector<std::unique_ptr<UiWidget>> m_widgets;
     int m_focus = -1;
@@ -196,7 +202,9 @@ public:
     UiScreen* top() const { return m_screens.empty() ? nullptr : m_screens.back().get(); }
     bool handleKey(int qtKey, const QString& text = {});
     void mouseMove(const QPoint& pos) {
-        if (top()) top()->mouseMove(pos);
+        if (top()) {
+            top()->mouseMove(pos);
+        }
     }
     bool mousePress(const QPoint& pos) {
         const bool used = top() && top()->mousePress(pos);
@@ -204,7 +212,9 @@ public:
         return used;
     }
     void paint(QPainter& p) const {
-        if (top()) top()->paint(p);
+        if (top()) {
+            top()->paint(p);
+        }
     }
     std::function<void(UiSound)> sound; // applied to screens as they are pushed
 

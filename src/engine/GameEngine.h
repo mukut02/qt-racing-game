@@ -539,8 +539,12 @@ private:
 
     void seedGenerators();
     void notify(const EngineEvent& e) const {
-        if (m_eventListener) m_eventListener(e);
-        if (m_rules) m_rules->onEvent(const_cast<GameEngine&>(*this), e); // the rules may react; notify is only called from the engine itself
+        if (m_eventListener) {
+            m_eventListener(e);
+        }
+        if (m_rules) {
+            m_rules->onEvent(const_cast<GameEngine&>(*this), e); // the rules may react; notify is only called from the engine itself
+        }
     }
     std::function<void(const EngineEvent&)> m_eventListener;
     std::unique_ptr<RaceRules> m_rules;

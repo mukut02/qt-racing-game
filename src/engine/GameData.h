@@ -17,8 +17,11 @@ constexpr int kUpgradeLevels = 3;
 struct CarUpgrades {
     int levels[kUpgradePartCount] = {0, 0, 0, 0};
     bool operator==(const CarUpgrades& o) const {
-        for (int i = 0; i < kUpgradePartCount; ++i)
-            if (levels[i] != o.levels[i]) return false;
+        for (int i = 0; i < kUpgradePartCount; ++i) {
+            if (levels[i] != o.levels[i]) {
+                return false;
+            }
+        }
         return true;
     }
 };

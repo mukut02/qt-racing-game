@@ -129,9 +129,15 @@ public:
     QString homeFocusLabel() const {
         const UiScreen* t = m_ui.top();
         const UiWidget* f = t ? t->focused() : nullptr;
-        if (const auto* b = dynamic_cast<const UiButton*>(f)) return b->label;
-        if (const auto* g = dynamic_cast<const UiToggle*>(f)) return g->label;
-        if (const auto* s = dynamic_cast<const UiSlider*>(f)) return s->label;
+        if (const auto* b = dynamic_cast<const UiButton*>(f)) {
+            return b->label;
+        }
+        if (const auto* g = dynamic_cast<const UiToggle*>(f)) {
+            return g->label;
+        }
+        if (const auto* s = dynamic_cast<const UiSlider*>(f)) {
+            return s->label;
+        }
         return QString();
     }
     // Menu screens on the UI kit (plan G3, B1-B3): Race Setup, then the Garage and the account. They sit in m_menuUi,
@@ -146,7 +152,9 @@ public:
     void renderMenuUi(QPainter& p);
     void syncRaceSetup(UiScreen* top);
     void syncMenuScreen() {
-        if (UiScreen* t = m_menuUi.top()) syncRaceSetup(t);
+        if (UiScreen* t = m_menuUi.top()) {
+            syncRaceSetup(t);
+        }
     }
     void syncMenuScreenSize();
     std::unique_ptr<UiScreen> buildRaceSetupScreen(const QRect& area);

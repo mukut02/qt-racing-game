@@ -31,15 +31,22 @@ QJsonObject readDefaults() {
     const QString dir = qEnvironmentVariable("APEX_DATA_DIR");
     const QString path = dir.isEmpty() ? QStringLiteral(":/data/keybindings.json") : QStringLiteral("%1/keybindings.json").arg(dir);
     QFile f(path);
-    if (!f.open(QIODevice::ReadOnly)) qFatal("KeyBindings: cannot open %s", qPrintable(path));
+    if (!f.open(QIODevice::ReadOnly)) {
+        qFatal("KeyBindings: cannot open %s", qPrintable(path));
+    }
     const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
-    if (!doc.isObject()) qFatal("KeyBindings: %s is not a JSON object", qPrintable(path));
+    if (!doc.isObject()) {
+        qFatal("KeyBindings: %s is not a JSON object", qPrintable(path));
+    }
     return doc.object();
 }
 
 bool isRebindable(const QString& id) {
-    for (const char* r : kRebindableIds)
-        if (id == QLatin1String(r)) return true;
+    for (const char* r : kRebindableIds) {
+        if (id == QLatin1String(r)) {
+            return true;
+        }
+    }
     return false;
 }
 
@@ -51,7 +58,9 @@ QString KeyBindings::keyName(int qtKey) {
 
 int KeyBindings::keyCode(const QString& name) {
     const QKeySequence seq = QKeySequence::fromString(name.trimmed(), QKeySequence::PortableText);
-    if (seq.isEmpty() || seq.count() != 1) return 0;
+    if (seq.isEmpty() || seq.count() != 1) {
+        return 0;
+    }
     return int(seq[0].key()); // the key without modifiers
 }
 
@@ -62,46 +71,67 @@ KeyBindings::KeyBindings() {
         KeyAction a;
         a.id = o.value("id").toString();
         a.label = o.value("action").toString();
-        for (const QJsonValue& k : o.value("desktop").toArray()) a.keys << k.toString();
+        for (const QJsonValue& k : o.value("desktop").toArray()) {
+            a.keys << k.toString();
+        }
         a.rebindable = isRebindable(a.id) && !a.keys.isEmpty();
         // Keys such as "5-9" or "[" that are not one key are kept in the list for the doc, but skipped here.
         a.defaultPrimary = a.keys.isEmpty() ? 0 : keyCode(a.keys.first());
         a.primary = a.defaultPrimary;
-        if (a.rebindable && a.defaultPrimary == 0) a.rebindable = false;
+        if (a.rebindable && a.defaultPrimary == 0) {
+            a.rebindable = false;
+        }
         m_actions.push_back(a);
     }
     // Saved overrides, "keys/<id>" in QSettings.
     QSettings s;
     for (KeyAction& a : m_actions) {
-        if (!a.rebindable) continue;
+        if (!a.rebindable) {
+            continue;
+        }
         const QString saved = s.value(QStringLiteral("keys/%1").arg(a.id)).toString();
         const int code = saved.isEmpty() ? 0 : keyCode(saved);
-        if (code) a.primary = code;
+        if (code) {
+            a.primary = code;
+        }
     }
     // Keys that are not free: every fixed key of every action, and the keys the menus use.
     for (const KeyAction& a : m_actions) {
         for (int i = a.rebindable ? 1 : 0; i < a.keys.size(); ++i) {
             const int code = keyCode(a.keys[i]);
-            if (code) m_reserved.push_back(code);
+            if (code) {
+                m_reserved.push_back(code);
+            }
         }
     }
-    for (int k : kReservedKeys) m_reserved.push_back(k);
+    for (int k : kReservedKeys) {
+        m_reserved.push_back(k);
+    }
 }
 
 int KeyBindings::indexOf(const QString& id) const {
-    for (int i = 0; i < m_actions.size(); ++i)
-        if (m_actions[i].id == id) return i;
+    for (int i = 0; i < m_actions.size(); ++i) {
+        if (m_actions[i].id == id) {
+            return i;
+        }
+    }
     return -1;
 }
 
 KeyBindings::Conflict KeyBindings::conflictFor(int index, int qtKey) const {
     Conflict c;
-    if (index < 0 || index >= m_actions.size() || qtKey == 0) return c;
+    if (index < 0 || index >= m_actions.size() || qtKey == 0) {
+        return c;
+    }
     const KeyAction& self = m_actions[index];
-    if (qtKey == self.primary) return c; // keeping the same key is not a conflict
+    if (qtKey == self.primary) {
+        return c; // keeping the same key is not a conflict
+    }
     // Another action's primary: the two can swap when both are rebindable.
     for (int i = 0; i < m_actions.size(); ++i) {
-        if (i == index) continue;
+        if (i == index) {
+            continue;
+        }
         const KeyAction& o = m_actions[i];
         if (o.rebindable && o.primary == qtKey) {
             c = {true, i, o.label, true};
@@ -111,22 +141,34 @@ KeyBindings::Conflict KeyBindings::conflictFor(int index, int qtKey) const {
     // Fixed keys, secondary keys of any action (including this one), and the reserved keys.
     for (const KeyAction& o : m_actions) {
         for (int k = o.rebindable ? 1 : 0; k < o.keys.size(); ++k) {
-            if (keyCode(o.keys[k]) == qtKey) return {true, -1, o.label, false};
+            if (keyCode(o.keys[k]) == qtKey) {
+                return {true, -1, o.label, false};
+            }
         }
-        if (!o.rebindable && o.primary == qtKey) return {true, -1, o.label, false};
+        if (!o.rebindable && o.primary == qtKey) {
+            return {true, -1, o.label, false};
+        }
     }
     for (int k : m_reserved) {
-        if (k == qtKey) return {true, -1, QStringLiteral("a fixed key"), false};
+        if (k == qtKey) {
+            return {true, -1, QStringLiteral("a fixed key"), false};
+        }
     }
     return c;
 }
 
 bool KeyBindings::setPrimary(int index, int qtKey, bool swap) {
-    if (index < 0 || index >= m_actions.size() || !m_actions[index].rebindable || qtKey == 0) return false;
-    if (qtKey == m_actions[index].primary) return true;
+    if (index < 0 || index >= m_actions.size() || !m_actions[index].rebindable || qtKey == 0) {
+        return false;
+    }
+    if (qtKey == m_actions[index].primary) {
+        return true;
+    }
     const Conflict c = conflictFor(index, qtKey);
     if (c.any) {
-        if (!(swap && c.swappable)) return false;
+        if (!(swap && c.swappable)) {
+            return false;
+        }
         m_actions[c.actionIndex].primary = m_actions[index].primary; // the other action takes our old key
     }
     m_actions[index].primary = qtKey;
@@ -135,29 +177,42 @@ bool KeyBindings::setPrimary(int index, int qtKey, bool swap) {
 }
 
 void KeyBindings::resetDefaults() {
-    for (KeyAction& a : m_actions) a.primary = a.defaultPrimary;
+    for (KeyAction& a : m_actions) {
+        a.primary = a.defaultPrimary;
+    }
     QSettings s;
     for (const KeyAction& a : m_actions) {
-        if (a.rebindable) s.remove(QStringLiteral("keys/%1").arg(a.id));
+        if (a.rebindable) {
+            s.remove(QStringLiteral("keys/%1").arg(a.id));
+        }
     }
 }
 
 bool KeyBindings::isDefault() const {
-    for (const KeyAction& a : m_actions)
-        if (a.rebindable && a.primary != a.defaultPrimary) return false;
+    for (const KeyAction& a : m_actions) {
+        if (a.rebindable && a.primary != a.defaultPrimary) {
+            return false;
+        }
+    }
     return true;
 }
 
 int KeyBindings::canonicalKey(int qtKey, bool* dropped) const {
-    if (dropped) *dropped = false;
+    if (dropped) {
+        *dropped = false;
+    }
     // A key that an action now uses maps to that action's default key, which the switch understands.
     for (const KeyAction& a : m_actions) {
-        if (a.rebindable && a.primary == qtKey) return a.defaultPrimary;
+        if (a.rebindable && a.primary == qtKey) {
+            return a.defaultPrimary;
+        }
     }
     // The default key of an action that was moved to another key does nothing now.
     for (const KeyAction& a : m_actions) {
         if (a.rebindable && a.defaultPrimary == qtKey && a.primary != qtKey) {
-            if (dropped) *dropped = true;
+            if (dropped) {
+                *dropped = true;
+            }
             return qtKey;
         }
     }
@@ -167,9 +222,14 @@ int KeyBindings::canonicalKey(int qtKey, bool* dropped) const {
 void KeyBindings::save() const {
     QSettings s;
     for (const KeyAction& a : m_actions) {
-        if (!a.rebindable) continue;
+        if (!a.rebindable) {
+            continue;
+        }
         const QString name = QStringLiteral("keys/%1").arg(a.id);
-        if (a.primary == a.defaultPrimary) s.remove(name);
-        else s.setValue(name, keyName(a.primary));
+        if (a.primary == a.defaultPrimary) {
+            s.remove(name);
+        } else {
+            s.setValue(name, keyName(a.primary));
+        }
     }
 }

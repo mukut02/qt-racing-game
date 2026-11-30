@@ -9,7 +9,9 @@
 const QVector<AchievementDef>& achievementDefs() {
     static const QVector<AchievementDef> defs = [] {
         QVector<AchievementDef> v;
-        for (const AchievementDefData& d : achievementData()) v.append({d.id, d.name, d.description, d.stat, d.target});
+        for (const AchievementDefData& d : achievementData()) {
+            v.append({d.id, d.name, d.description, d.stat, d.target});
+        }
         return v;
     }();
     return defs;
@@ -30,28 +32,52 @@ QStringList AchievementTracker::unlockedIds() const {
 QVector<AchievementDef> AchievementTracker::record(const RaceOutcome& o, int profileRaces, int profileWins, int profilePodiums) {
     QSettings s;
     auto bump = [&](const QString& name) { s.setValue(key(name), s.value(key(name), 0).toInt() + 1); };
-    if (o.crashes == 0) bump("cleanRaces");
-    if (o.weather == WEATHER_RAIN) bump("rainFinishes");
-    if (o.weather == WEATHER_FOG) bump("fogFinishes");
-    if (o.mode == RaceMode::TimeTrial) bump("timeTrialFinishes");
-    if (o.mode == RaceMode::Elimination && o.position == 1) bump("eliminationWins");
-    if (o.difficulty == 2 && o.position == 1) bump("proWins");
-    if (o.dailyMet) bump("dailyCompleted");
+    if (o.crashes == 0) {
+        bump("cleanRaces");
+    }
+    if (o.weather == WEATHER_RAIN) {
+        bump("rainFinishes");
+    }
+    if (o.weather == WEATHER_FOG) {
+        bump("fogFinishes");
+    }
+    if (o.mode == RaceMode::TimeTrial) {
+        bump("timeTrialFinishes");
+    }
+    if (o.mode == RaceMode::Elimination && o.position == 1) {
+        bump("eliminationWins");
+    }
+    if (o.difficulty == 2 && o.position == 1) {
+        bump("proWins");
+    }
+    if (o.dailyMet) {
+        bump("dailyCompleted");
+    }
 
     auto value = [&](const QString& name) {
-        if (name == "races") return profileRaces;
-        if (name == "wins") return profileWins;
-        if (name == "podiums") return profilePodiums;
+        if (name == "races") {
+            return profileRaces;
+        }
+        if (name == "wins") {
+            return profileWins;
+        }
+        if (name == "podiums") {
+            return profilePodiums;
+        }
         return s.value(key(name), 0).toInt();
     };
     QStringList unlocked = s.value(key("unlocked")).toStringList();
     QVector<AchievementDef> fresh;
     for (const AchievementDef& d : achievementDefs()) {
-        if (unlocked.contains(d.id) || value(d.stat) < d.target) continue;
+        if (unlocked.contains(d.id) || value(d.stat) < d.target) {
+            continue;
+        }
         unlocked.append(d.id);
         fresh.append(d);
     }
-    if (!fresh.isEmpty()) s.setValue(key("unlocked"), unlocked);
+    if (!fresh.isEmpty()) {
+        s.setValue(key("unlocked"), unlocked);
+    }
     return fresh;
 }
 
