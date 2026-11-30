@@ -46,8 +46,7 @@ void GameWindow::activatePauseItem(int index) {
         case 1: // Restart: the same as pressing R
             closePauseMenu();
             if (NetworkManager::instance().isConnected()) {
-                m_engine.resetPlayer();
-                NetworkManager::instance().resetPeersToStartingGrid(m_engine);
+                networkRematch();
             } else {
                 m_engine.beginStartSequence();
             }

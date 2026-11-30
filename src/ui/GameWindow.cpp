@@ -1,4 +1,5 @@
 #include "GameWindow.h"
+#include "RankedOnline.h"
 #include "ReplayStore.h"
 #include <QSettings>
 #include <QCoreApplication>
@@ -42,6 +43,7 @@ GameWindow::GameWindow(QWidget* parent)
         const int savedWeather = QSettings().value("game/weather", 0).toInt();
         if (savedWeather > 0 && savedWeather < kWeatherCount) m_engine.setWeather(static_cast<Weather>(savedWeather));
     }
+    m_ranked = new RankedOnline(*this);
     m_hudScale = QSettings().value("access/hudScale", 1.0).toDouble();
     m_highContrast = QSettings().value("access/highContrast", false).toBool();
     m_colorBlind = QSettings().value("access/colorBlind", false).toBool();
@@ -148,12 +150,25 @@ GameWindow::GameWindow(QWidget* parent)
         NetworkManager::instance().resetPeersToStartingGrid(m_engine);
         update();
     });
+    connect(&net, &NetworkManager::raceRulesReceived, this, [this](int difficulty, int weather) {
+        m_engine.setNetworkRace(true);
+        m_engine.setDifficulty(static_cast<GameDifficulty>(qBound(0, difficulty, 2)));
+        m_engine.setWeather(static_cast<Weather>(qBound(0, weather, 2)));
+    });
     connect(&net, &NetworkManager::countdownStarted, this, [this](qreal) {
+        if (m_pauseOpen) closePauseMenu(); // the next race starts for everybody, whatever this screen shows
+        m_resultsOpen = false;
+        m_showTitle = false;
+        m_homeOpen = false;
+        m_engine.setNetworkRace(true);
+        m_engine.clearDaily();
         startTransitionToRace(true);
+        m_engine.holdForNetworkStart();
         update();
     });
     connect(&net, &NetworkManager::raceStarted, this, [this]() {
         startTransitionToRace(false);
+        m_engine.greenForNetworkStart();
         m_engine.getPlayerMutable().lastAnnouncement = "GREEN LIGHT - RACE STARTED";
         m_engine.getPlayerMutable().announcementTimer = 2.0;
         update();
@@ -213,6 +228,27 @@ void GameWindow::startTransitionToRace(bool resetPlayerFirst) {
         m_menuOpacity = 0.0;
         m_raceTransitionFlash = 0.65;
     }
+}
+
+void GameWindow::startNetworkRace() {
+    NetworkManager& net = NetworkManager::instance();
+    net.notifyTrackChange(static_cast<int>(m_engine.getCurrentTheme()), static_cast<int>(m_engine.getTimeOfDay()));
+    net.startRaceCountdown(static_cast<int>(m_engine.getDifficulty()), static_cast<int>(m_engine.weather()));
+}
+
+// One player cannot restart a network race alone (their clock would restart too).
+void GameWindow::networkRematch() {
+    m_resultsOpen = false;
+    if (NetworkManager::instance().isHost()) {
+        startNetworkRace();
+        return;
+    }
+    m_isTransitioningToRace = false; // the joiner waits in the lobby for the host's countdown
+    m_showMainMenu = true;
+    m_menuOpacity = 1.0;
+    showMenuTab(2);
+    m_engine.getPlayerMutable().lastAnnouncement = "WAITING FOR THE HOST TO START THE NEXT RACE";
+    m_engine.getPlayerMutable().announcementTimer = 3.5;
 }
 
 void GameWindow::onGameLoop() {
@@ -280,7 +316,11 @@ void GameWindow::onGameLoop() {
     const bool viewing = m_viewer.active();
 
     // Hold vehicles on starting grid during pre-race 3-2-1 countdown
-    bool countdownLocked = net.isConnected() && (net.getCountdownTimer() > 0.5);
+    if (m_engine.networkRace() != net.isConnected()) {
+        m_engine.setNetworkRace(net.isConnected());
+        if (!net.isConnected()) m_engine.clearAllRemotePlayers(); // the host left: no parked ghost cars
+    }
+    bool countdownLocked = net.isConnected() && (net.getCountdownTimer() > 0.0);
     if (countdownLocked) {
         m_engine.setThrottle(false);
         m_engine.setBrake(false);
@@ -296,6 +336,7 @@ void GameWindow::onGameLoop() {
         net.sendTelemetry(m_engine.getPlayer());
     }
 
+    if (m_ranked && m_ranked->raceActive()) m_ranked->update(rawDt); // the server holds the start; remote cars and telemetry
     updateCeremonyClock(rawDt);
     if (activeGameplay) {
         if (m_engine.isPaused() || m_flybyActive || viewing) {
@@ -452,6 +493,7 @@ void GameWindow::paintEvent(QPaintEvent* event) {
     if (m_pauseOpen) {
         renderPauseOverlay(painter);
     }
+    if (m_ranked) m_ranked->paintOverlay(painter, rect()); // countdown, reconnect notice and the server result card
     m_qualifying.paint(painter, rect(), m_engine); // the timed lap and its result card (plan D12)
     m_viewer.paint(painter, rect(), m_engine);     // the replay list and the playback bar (plan D7)
 

@@ -1,4 +1,5 @@
 #include "GameWindow.h"
+#include "RankedOnline.h"
 #include "GarageStats.h"
 #include <QSettings>
 #include "FxRandom.h"
@@ -52,6 +53,10 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
         return;
     }
     if (m_net.failed && handleNetCallKey(event->key())) { // Retry / Back on a failed join (plan G12)
+        update();
+        return;
+    }
+    if (m_ranked && m_ranked->overlayActive() && !event->isAutoRepeat() && m_ranked->handleKey(event->key())) { // ranked race: Esc and the result card
         update();
         return;
     }
@@ -373,8 +378,7 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
             break;
         case Qt::Key_R:
             if (NetworkManager::instance().isConnected()) {
-                m_engine.resetPlayer();
-                NetworkManager::instance().resetPeersToStartingGrid(m_engine);
+                networkRematch();
             } else {
                 m_engine.beginStartSequence(); // offline restart runs the lights again
             }
@@ -756,7 +760,7 @@ void GameWindow::mousePressEvent(QMouseEvent* event) {
                 }
                 if (m_startMpBtn.contains(pos)) {
                     if (net.isHost()) {
-                        net.startRaceCountdown();
+                        startNetworkRace();
                     }
                     update();
                     return;
@@ -791,9 +795,10 @@ void GameWindow::mousePressEvent(QMouseEvent* event) {
         int by = (h - bh) / 2 - 10;
         QRect footRect(bx + 14, by + bh - 38, bw - 28, 26);
         if (footRect.contains(pos)) {
-            m_engine.resetPlayer();
             if (NetworkManager::instance().isConnected()) {
-                NetworkManager::instance().resetPeersToStartingGrid(m_engine);
+                networkRematch();
+            } else {
+                m_engine.resetPlayer();
             }
             update();
             return;

@@ -60,6 +60,26 @@ host a browser room.
 | `WS_CHAT` | `CHAT` (`sender` in place of `name`) |
 | `WS_AUTH_FAILED` | `AUTH_FAILED` |
 
+### Desktop clients in a server room (plans M4 to M8)
+
+A desktop client can host, join and resume a room that the server runs, with the same rules as a browser room: the
+server picks the seed and start time, decides the order, pays from its own result and rates the account. Rated
+desktop races are these races; a peer-to-peer relay room stays unrated.
+
+| Desktop line | Direction | Fields | Becomes |
+|---|---|---|---|
+| `HOST_ROOM` | client → server | `v`, `roomId`, `password`, `name`, `carModel`, `trackTheme`, `timeOfDay`, `roomName`, `mode`, `difficulty`, `token` | `WS_HOST_ROOM`. Refused with `ROOM_TAKEN` when a peer-to-peer room has the name. Answered with `HOST_OK` (`resumeToken`). |
+| `AUTH` | client → server | as before, plus `token` (account session, for ratings and bans) and `spectator` | `WS_JOIN_ROOM` |
+| `RESUME` | client → server | `v`, `roomId`, `resumeToken` | `WS_RESUME_ROOM`; answered with `RESUMED` or `RESUME_FAILED` |
+| `PING` | client → server | `t` | `WS_PING`; answered with `PONG` (`t`, `serverTime`) |
+| `READY_CHECK` | host → server → room | `timeout`; the server adds `deadline` | `WS_READY_CHECK` |
+| `START_RACE` | host → server | `duration` | `WS_START_RACE`; the room answers `COUNTDOWN_START` (`raceId`, `seed`, `serverTime`, `startAt`) |
+| `KICK` / `BAN` | host → server | `id` | `WS_KICK` / `WS_BAN`; the target gets `KICKED` (`reason`) |
+| `TRACK_SYNC` | host → server | `trackTheme`, `timeOfDay` | `WS_TRACK_SYNC` |
+
+The server also writes `PEER_STATE` (`id`, `connected`, `graceSeconds`), `HOST_CHANGED`, `RACE_REFUSED`, `NOTICE` and
+`CHAT_REJECTED` to desktop clients. `WELCOME` and `RESUMED` carry `peerId`, `trackTheme` and `timeOfDay` as before.
+
 ## Desktop relay additions (plan M4)
 
 | Type | Direction | Fields | Notes |
@@ -85,5 +105,5 @@ Glicko-2 rating for that mode. Guests are not rated. The payout uses the economy
 the mode multiplier. A save that carries `raceRecord.raceId` is paid from that stored result, once. The client's
 position and coins are ignored for such a save. A save without `raceId` follows the single-player rules, unchanged.
 
-Desktop races are played peer to peer and do not reach the server, so they are not rated and do not pay through
-this path.
+Desktop races played peer to peer through a relay room do not reach the server, so they are not rated and do not
+pay through this path. A desktop race in a server room (see above) is rated and paid exactly like a browser race.

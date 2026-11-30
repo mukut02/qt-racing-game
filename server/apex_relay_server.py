@@ -2141,6 +2141,10 @@ DESKTOP_LINE_TYPES = {
     "WS_WELCOME": "WELCOME", "WS_PEER_JOINED": "PEER_JOINED", "WS_PEER_LEFT": "PEER_LEFT", "WS_READY": "READY",
     "WS_CAR_SYNC": "CAR_SYNC", "WS_TRACK_SYNC": "TRACK_SYNC", "WS_COUNTDOWN": "COUNTDOWN_START", "WS_TELEM": "TELEM",
     "WS_CHAT": "CHAT", "WS_AUTH_FAILED": "AUTH_FAILED", "WS_RACE_RESULT": "RACE_RESULT", "WS_FINISH": "FINISH",
+    # Plan M4 to M8 for desktop clients: reconnect, hosting, ready checks, kicks, the clock, results.
+    "WS_HOST_OK": "HOST_OK", "WS_RESUMED": "RESUMED", "WS_RESUME_FAILED": "RESUME_FAILED", "WS_PEER_STATE": "PEER_STATE",
+    "WS_HOST_CHANGED": "HOST_CHANGED", "WS_READY_CHECK": "READY_CHECK", "WS_RACE_REFUSED": "RACE_REFUSED",
+    "WS_KICKED": "KICKED", "WS_PONG": "PONG", "WS_NOTICE": "NOTICE", "WS_CHAT_REJECTED": "CHAT_REJECTED",
 }
 
 
@@ -2157,11 +2161,11 @@ def ws_frame_payload(frame: bytes) -> bytes:
 def ws_to_desktop(obj: dict):
     """The desktop line for one browser message, or None when the desktop does not use it."""
     mtype = obj.get("type", "")
-    if mtype in ("WS_ROOM_LIST", "WS_PONG", "WS_NOTICE"):
+    if mtype == "WS_ROOM_LIST":
         return None
     line = {k: v for k, v in obj.items() if k != "type"}
     line["type"] = DESKTOP_LINE_TYPES.get(mtype, mtype[3:] if mtype.startswith("WS_") else mtype)
-    if mtype == "WS_WELCOME":
+    if mtype in ("WS_WELCOME", "WS_RESUMED"):
         line["peerId"], line["trackTheme"], line["timeOfDay"] = obj["assignedId"], obj["theme"], obj["tod"]
     if mtype == "WS_CHAT":
         line = {"type": "CHAT", "id": obj.get("id"), "sender": obj.get("name", ""), "text": obj.get("text", "")}
@@ -2182,7 +2186,34 @@ def desktop_to_ws(msg: dict):
         return {"type": "WS_CHAT", "text": msg.get("text", "")}
     if t in ("LEAVE", "BYE"):
         return {"type": "WS_LEAVE_ROOM"}
+    if t == "PING":
+        return {"type": "WS_PING", "t": msg.get("t")}
+    if t == "READY_CHECK":
+        return {"type": "WS_READY_CHECK", "timeout": msg.get("timeout", 30)}
+    if t == "START_RACE":
+        return {"type": "WS_START_RACE", "duration": msg.get("duration", COUNTDOWN_SECONDS)}
+    if t in ("KICK", "BAN"):
+        return {"type": "WS_" + t, "id": msg.get("id")}
+    if t == "TRACK_SYNC":
+        return {"type": "WS_TRACK_SYNC", "theme": msg.get("trackTheme", msg.get("theme")), "tod": msg.get("timeOfDay", msg.get("tod"))}
     return None
+
+
+def desktop_first_ws_message(obj: dict, room_id: str):
+    """The browser message that a desktop client's opening line stands for: join, host or resume a server room."""
+    t = obj.get("type", "")
+    car = as_int(obj.get("carModel", obj.get("car")), 0, 31, 0)
+    if t == "HOST_ROOM":
+        return {"type": "WS_HOST_ROOM", "v": obj.get("v"), "roomId": room_id, "password": as_str(obj.get("password"), 28),
+                "name": as_str(obj.get("name"), 22, "HostDriver") or "HostDriver", "car": car,
+                "theme": obj.get("trackTheme", obj.get("theme", 0)), "tod": obj.get("timeOfDay", obj.get("tod", 1)),
+                "roomName": obj.get("roomName"), "mode": obj.get("mode"), "difficulty": obj.get("difficulty", 0),
+                "token": obj.get("token")}
+    if t == "RESUME":
+        return {"type": "WS_RESUME_ROOM", "v": obj.get("v"), "roomId": room_id, "resumeToken": obj.get("resumeToken")}
+    return {"type": "WS_JOIN_ROOM", "v": PROTOCOL_VERSION, "roomId": room_id,
+            "password": as_str(obj.get("password"), 28), "name": as_str(obj.get("name"), 22, "Driver") or "Driver",
+            "car": car, "spectator": obj.get("spectator") is True, "token": obj.get("token")}
 
 
 class DesktopLineBridge:
@@ -2215,11 +2246,11 @@ class DesktopLineBridge:
 
 
 async def serve_desktop_in_ws_room(obj: dict, reader: asyncio.StreamReader, writer: asyncio.StreamWriter, room_id: str):
+    """A desktop client in a server room: it joins (AUTH), hosts (HOST_ROOM) or resumes (RESUME) one, then its lines are
+    turned into the room protocol. This is what makes a desktop race a server race: the server picks the seed and the
+    start, decides the order, pays from its own result and rates the account (plans M4 to M8)."""
     bridge = DesktopLineBridge(writer)
-    join = {"type": "WS_JOIN_ROOM", "v": PROTOCOL_VERSION, "roomId": room_id,
-            "password": as_str(obj.get("password"), 28), "name": as_str(obj.get("name"), 22, "Driver") or "Driver",
-            "car": as_int(obj.get("carModel", obj.get("car")), 0, 31, 0)}
-    await handle_ws_message(bridge, join)
+    await handle_ws_message(bridge, desktop_first_ws_message(obj, room_id))
     if WS_CLIENT_ROOM.get(bridge) is None:                  # refused: the refusal has already been written as a line
         await writer.drain()
         writer.close()
@@ -2710,6 +2741,21 @@ async def handle_client(reader: asyncio.StreamReader, writer: asyncio.StreamWrit
                     ROOMS[room_id]["beacon"] = obj
                     for sub in list(SUBSCRIBERS):
                         send_json(sub, obj)
+
+            elif msg_type in ("HOST_ROOM", "RESUME"):
+                if as_int(obj.get("v"), 0, 1000, 0) != PROTOCOL_VERSION:
+                    send_json(writer, version_mismatch_reply("", as_int(obj.get("v"), 0, 1000, 0)))
+                    await writer.drain()
+                    writer.close()
+                    return
+                room_id = str(obj.get("roomId", "APEX-101")).strip().upper()
+                if msg_type == "HOST_ROOM" and room_id in ROOMS:      # the name belongs to a peer-to-peer room
+                    send_json(writer, {"type": "AUTH_FAILED", "code": "ROOM_TAKEN", "reason": f"Room '{room_id}' is already hosted"})
+                    await writer.drain()
+                    writer.close()
+                    return
+                await serve_desktop_in_ws_room(obj, reader, writer, room_id)
+                return
 
             elif msg_type in ("AUTH", "HELLO"):
                 if as_int(obj.get("v"), 0, 1000, 0) != PROTOCOL_VERSION:

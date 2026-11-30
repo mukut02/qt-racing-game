@@ -8,6 +8,7 @@
 
 bool GameWindow::promotionEarned() const {
     const PlayerCar& p = m_engine.getPlayer();
+    if (NetworkManager::instance().isConnected()) return false; // the host picks the tier for a network race
     return p.raceFinished && p.currentPosition <= 3 && m_engine.getDifficulty() != DIFFICULTY_PRO;
 }
 
@@ -83,8 +84,7 @@ void GameWindow::resultsAction(int action) { // 0 next race, 1 retry, 2 garage
         selectTrack(m_engine.championship().nextTrack());
     }
     if (NetworkManager::instance().isConnected()) {
-        m_engine.resetPlayer();
-        NetworkManager::instance().resetPeersToStartingGrid(m_engine);
+        networkRematch();
     } else {
         prepareGhost();
         if (m_engine.dailyActive()) {
@@ -224,6 +224,10 @@ void GameWindow::renderResultsOverlay(QPainter& p) {
 
     p.setFont(QFont("Arial", qMax(11, h / 48), QFont::Bold));
     p.setPen(QColor(210, 222, 240));
-    p.drawText(QRect(0, h - h / 8, w, 30), Qt::AlignCenter, "ENTER  Next race        R  Retry        G  Garage");
+    const NetworkManager& net = NetworkManager::instance();
+    const char* keys = !net.isConnected() ? "ENTER  Next race        R  Retry        G  Garage"
+                       : net.isHost()     ? "ENTER  Next race for everyone        G  Garage"
+                                          : "ENTER  Back to the lobby (the host starts the next race)        G  Garage";
+    p.drawText(QRect(0, h - h / 8, w, 30), Qt::AlignCenter, keys);
     p.restore();
 }

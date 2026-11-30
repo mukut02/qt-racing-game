@@ -23,8 +23,11 @@
 #include <QRect>
 #include <functional>
 
+class RankedOnline;
+class RankedOnline;
 class GameWindow : public QWidget {
     Q_OBJECT
+    friend class RankedOnline;
 public:
     explicit GameWindow(QWidget* parent = nullptr);
     ~GameWindow() override {
@@ -53,6 +56,7 @@ public:
     bool onboardingDone() const { return m_onboardingDone; }
     int onboardingStep() const { return m_obStep; }
     bool isHomeOpen() const { return m_homeOpen; }
+    void startNetworkRace(); // host: countdown for everybody, with this screen's track, tier and weather
     bool isResultsOpen() const { return m_resultsOpen; }
     bool isPauseOpen() const { return m_pauseOpen; }
     bool isPauseSettingsShown() const { return m_pauseOpen && m_pausePage == 2 && !m_ui.empty(); }
@@ -76,6 +80,7 @@ private:
     void renderAccountLoginOverlay(QPainter& p, int w, int h);
     void renderRaceTransitionOverlay(QPainter& p);
     void startTransitionToRace(bool resetPlayerFirst = false);
+    void networkRematch();   // restart or next race while connected
     void selectTrack(TrackTheme theme);
     void handleCarSelectionOrPurchase(int carIdx);
     void handleEngineSelectionOrPurchase(int engineIdx);
@@ -83,6 +88,7 @@ private:
 
     GameEngine m_engine;
     RasterRenderer m_renderer;
+    RankedOnline* m_ranked = nullptr; // ranked online races on the multiplayer server (plans M4 to M8)
     AudioSynthesizer m_audio;
 
     QTimer m_loopTimer;
@@ -329,6 +335,7 @@ public:
     void checkSplitCrossing(qreal z0, qreal z1, qreal t0);
     void renderCeremonyOverlays(QPainter& p);
 public:
+    RankedOnline* rankedOnline() const { return m_ranked; }
     const ReplayViewer& replayViewer() const { return m_viewer; }
     std::unique_ptr<UiScreen> bestLapsScreenForTest() { return buildBestLapsScreen(); }
     void showReplayViewer() { openReplayViewer(); } // the Home menu's REPLAYS button (plan D7)

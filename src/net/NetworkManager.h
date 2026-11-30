@@ -168,7 +168,8 @@ public:
     void setReady(bool ready);
     void notifyTrackChange(int trackTheme, int timeOfDay);
     void notifyCarChange(int carModel);
-    void startRaceCountdown();
+    // The host's difficulty (it sets the finish distance) and weather (it sets grip) travel with the countdown.
+    void startRaceCountdown(int difficulty, int weather);
     void notifyRaceRestart();
     void sendQuickChat(const QString& text);
 
@@ -184,6 +185,7 @@ signals:
     void peerReadyChanged(int peerId, bool ready);
     void trackSyncRequested(int trackTheme, int timeOfDay);
     void carSyncRequested(int peerId, int carModel);
+    void raceRulesReceived(int difficulty, int weather); // joiner side, just before countdownStarted
     void countdownStarted(qreal durationSecs);
     void raceStarted();
     void raceRestarted();
