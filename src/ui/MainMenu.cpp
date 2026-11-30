@@ -323,7 +323,8 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
         const char* mpTrackNames[4] = {"PACIFIC COAST", "ALPINE SUMMIT", "NEO CITY", "RED ROCK"};
         QColor mpTrackCols[4] = {QColor(255, 145, 45), QColor(75, 180, 255), QColor(245, 65, 165), QColor(240, 105, 55)};
         int trackStartX = paneX + 18 + halfW;
-        int mpTrkBtnW = (halfW - 3 * 6) / 4;
+        const int lapsW = 58;
+        int mpTrkBtnW = (halfW - lapsW - 4 * 6) / 4;
         int curTrk = static_cast<int>(m_engine.getCurrentTheme());
         bool canPickTrack = (!net.isConnected() || net.isHost());
         for (int t = 0; t < 4; ++t) {
@@ -337,6 +338,16 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
             p.setPen(isSel ? mpTrackCols[t] : (canPickTrack ? QColor(195, 210, 230) : QColor(110, 125, 145)));
             p.drawText(m_mpTrackButtons[t], Qt::AlignCenter, mpTrackNames[t]);
         }
+
+        // The lap count, beside the circuits: a click steps 1 to 5. The host's choice reaches joiners with the countdown.
+        m_mpLapsButton = QRect(trackStartX + 4 * (mpTrkBtnW + 6), currentY + 6, lapsW, 30);
+        const bool lapsHov = canPickTrack && m_mpLapsButton.contains(m_mousePos);
+        p.setBrush(lapsHov ? QColor(22, 30, 44) : QColor(15, 21, 32));
+        p.setPen(QPen(lapsHov ? QColor(0, 235, 255) : QColor(42, 54, 72), 1.0));
+        p.drawRoundedRect(m_mpLapsButton, 4, 4);
+        p.setFont(QFont("Arial", 7, QFont::Bold));
+        p.setPen(canPickTrack ? QColor(0, 235, 255) : QColor(110, 125, 145));
+        p.drawText(m_mpLapsButton, Qt::AlignCenter, canPickTrack ? QString("LAPS %1").arg(m_engine.laps()) : QString("HOST LAPS"));
 
         currentY += 48;
 

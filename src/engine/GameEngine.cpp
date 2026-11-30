@@ -46,6 +46,7 @@ ReplaySetup GameEngine::currentSetup(bool withStartSequence) const {
     s.car = m_player.selectedCar;
     s.engine = m_player.selectedEngine;
     s.startSequence = withStartSequence;
+    s.laps = lapCount();
     s.startStyle = static_cast<qint32>(m_startStyle);
     s.qualifyingLap = m_qualifyingLap;
     if (hasAnyUpgrades()) {
@@ -156,6 +157,52 @@ void GameEngine::eliminateLastRival() {
     m_player.announcementTimer = 2.5;
 }
 
+void GameEngine::setLaps(int laps) {
+    laps = qBound(1, laps, kMaxLaps);
+    if (laps == m_laps) {
+        return;
+    }
+    m_laps = laps;
+    m_player.raceFinished = false; // as for a mode change: no promotion carried over from the race before
+    resetPlayer();
+}
+
+qreal GameEngine::bestLapTime() const {
+    return m_lapTimes.isEmpty() ? 0.0 : *std::min_element(m_lapTimes.cbegin(), m_lapTimes.cend());
+}
+
+qreal GameEngine::raceFinishZ() const {
+    if (lapRace()) {
+        return lapCount() * static_cast<qreal>(m_track.trackLength()); // the finish is the start line
+    }
+    const qreal fullTrackZ = qMax(240000.0, static_cast<qreal>(m_track.trackLength()) - 16000.0);
+    const qreal lenScale = (m_difficulty == DIFFICULTY_EASY) ? 0.65 : ((m_difficulty == DIFFICULTY_PRO) ? 1.0 : 0.82);
+    return fullTrackZ * lenScale;
+}
+
+void GameEngine::recordLaps() {
+    if (!lapRace() || m_player.raceFinished) {
+        return;
+    }
+    const qreal lapLength = m_track.trackLength();
+    const int total = lapCount();
+    while (m_lapTimes.size() < total && m_player.worldZ >= (m_lapTimes.size() + 1) * lapLength) {
+        const qreal now = qMax(0.1, m_player.raceTime);
+        const qreal time = now - m_lapStart;
+        m_lapStart = now;
+        m_lapTimes.append(time);
+        const int done = m_lapTimes.size();
+        const bool finalNext = done == total - 1;
+        if (done < total) {
+            m_player.lastAnnouncement = QString("%1  \u2022  LAST LAP %2 s")
+                                            .arg(finalNext ? QStringLiteral("FINAL LAP") : QString("LAP %1/%2").arg(done + 1).arg(total))
+                                            .arg(time, 0, 'f', 2);
+            m_player.announcementTimer = 3.5;
+        }
+        notify({EngineEvent::LapComplete, done, finalNext ? 1 : 0, time});
+    }
+}
+
 void GameEngine::setTrackTheme(TrackTheme theme) {
     m_track.buildTrack(theme);
     m_traffic.clear();
@@ -167,9 +214,7 @@ void GameEngine::setDifficulty(GameDifficulty diff) {
     m_difficulty = diff;
     m_traffic.clear();
     spawnTraffic();
-    qreal fullTrackZ = qMax(240000.0, (qreal)m_track.trackLength() - 16000.0);
-    qreal lenScale = (diff == DIFFICULTY_EASY) ? 0.65 : ((diff == DIFFICULTY_PRO) ? 1.0 : 0.82);
-    m_player.finishLineZ = fullTrackZ * lenScale;
+    m_player.finishLineZ = raceFinishZ();
     spawnTraffic();
     QString diffName = (diff == DIFFICULTY_EASY) ? "LEVEL 1: EASY (6-CAR GRID)" : ((diff == DIFFICULTY_PRO) ? "LEVEL 3: PRO (16-CAR GRID • 2.5x)" : "LEVEL 2: NORMAL (10-CAR GRID • 1.5x)");
     m_player.lastAnnouncement = QString("DIFFICULTY: %1").arg(diffName);
@@ -301,9 +346,11 @@ void GameEngine::resetPlayer() {
     m_player.pitStopZ = 0.0;
     m_player.pitFuelPending = 0.0;
     m_player.pitCompoundPending = 1;
-    qreal fullTrackZ = qMax(240000.0, (qreal)m_track.trackLength() - 16000.0);
-    qreal lenScale = (m_difficulty == DIFFICULTY_EASY) ? 0.65 : ((m_difficulty == DIFFICULTY_PRO) ? 1.0 : 0.82);
-    m_player.finishLineZ = fullTrackZ * lenScale;
+    m_lapTimes.clear();
+    m_lapStart = 0.0;
+    // Fixed here for the whole race, so a flag that changes later cannot reshape a race that is already running.
+    m_raceLaps = nextRaceLaps();
+    m_player.finishLineZ = raceFinishZ();
     spawnTraffic();
     if (!m_remoteCars.isEmpty()) {
         int peerIdx = 0;
@@ -391,6 +438,7 @@ void GameEngine::applyRaceSetup(const RaceSetup& s) {
     m_startStyle = s.start;
     m_timeOfDay = s.timeOfDay;
     setWeather(s.weather);
+    m_laps = s.laps;
     setRaceMode(s.mode); // rebuilds the grid with the style above
 }
 
@@ -400,6 +448,7 @@ RaceSetup GameEngine::raceSetup() const {
     s.start = m_startStyle;
     s.timeOfDay = m_timeOfDay;
     s.weather = m_weather;
+    s.laps = m_laps;
     return s;
 }
 
@@ -1087,7 +1136,8 @@ qreal GameEngine::integrateMotion(const RoadSegment& currentSeg, qreal accel, qr
     }
 
     int totalTrackLength = m_track.trackLength();
-    if (m_player.worldZ >= totalTrackLength) {
+    // A lap race keeps counting up past the line (the road lookup wraps by itself).
+    if (!lapRace() && m_player.worldZ >= totalTrackLength) {
         m_player.worldZ -= totalTrackLength;
         ++m_playerLaps;
     } else if (m_player.worldZ < 0) {
@@ -2250,7 +2300,7 @@ void GameEngine::awardRaceReward() {
         static_cast<int>(m_difficulty),
         !m_remoteCars.isEmpty(),
         m_player.crashCount,
-        m_rules->rewardMultiplier());
+        m_rules->rewardMultiplier() * lapRewardMultiplier(lapCount()));
     m_player.lastRaceCoinsEarned = reward.total;
     m_player.lastRaceBaseCoins = reward.base;
     m_player.lastRaceCleanBonus = reward.cleanBonus;
@@ -2349,6 +2399,7 @@ void GameEngine::updateTraffic(qreal dt) {
         advanceRival(npc, dt);
     }
 
+    recordLaps(); // before the finish check, so the last lap is timed
     const bool justFinishedNow = checkPlayerFinish();
     const int prevPlayerPos = m_player.currentPosition;
     updateStandings();
@@ -2379,7 +2430,8 @@ void GameEngine::applyContactResponse(NPCCar& npc, qreal relZ, qreal lateralOffs
     if (penZ <= penX) {
         const bool playerBehind = relZ > 0; // the rival is ahead of the player
         const qreal gap = (halfLen - qAbs(relZ)) + 4.0;
-        npc.worldZ = fmod(npc.worldZ + (playerBehind ? gap : -gap) + trackLen, static_cast<qreal>(trackLen));
+        const qreal shove = playerBehind ? gap : -gap;
+        npc.worldZ = lapRace() ? npc.worldZ + shove : fmod(npc.worldZ + shove + trackLen, static_cast<qreal>(trackLen));
         const qreal vp = m_player.speed, vn = npc.speed;
         const qreal d = vp - vn; // positive when the player is the faster car
         const bool closing = playerBehind ? d > 0 : d < 0;
@@ -2440,7 +2492,8 @@ void GameEngine::checkCollisionsAndNearMisses(qreal dt) {
 
             if (npc.isOncoming) {
                 // 1. Violent Head-On Crash (Delta V > 200 km/h)
-                npc.worldZ = fmod(npc.worldZ + 45.0, (qreal)totalTrackLen); // kick the wreck clear so both cars stay visible
+                // kick the wreck clear so both cars stay visible
+                npc.worldZ = lapRace() ? npc.worldZ + 45.0 : fmod(npc.worldZ + 45.0, (qreal)totalTrackLen);
                 damageTaken = 48 + (m_rng.generate() % 14);
                 m_player.speed = qMin(30.0, m_player.speed * 0.20);
                 m_player.impactCameraShake = feel().headOnShake;

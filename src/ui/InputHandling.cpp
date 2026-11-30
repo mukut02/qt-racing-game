@@ -704,6 +704,14 @@ void GameWindow::mousePressEvent(QMouseEvent* event) {
                 }
             }
 
+            if (m_mpLapsButton.contains(pos)) {
+                if (!net.isConnected() || net.isHost()) {
+                    chooseLaps(m_engine.laps() % kMaxLaps + 1);
+                    update();
+                }
+                return;
+            }
+
             if (!net.isConnected()) {
                 if (m_hostRoomIdBox.contains(pos)) {
                     bool ok = false;

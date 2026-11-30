@@ -1119,7 +1119,7 @@ void NetworkManager::processTcpMessage(const QJsonObject& json, QTcpSocket* send
     } else if (type == "COUNTDOWN_START") {
         m_snapshots.clear();
         if (json.contains("difficulty") && json.contains("weather")) {
-            emit raceRulesReceived(json["difficulty"].toInt(1), json["weather"].toInt(0));
+            emit raceRulesReceived(json["difficulty"].toInt(1), json["weather"].toInt(0), json["laps"].toInt(1));
         }
         if (json.contains("theme") && json.contains("tod")) {
             emit trackSyncRequested(json["theme"].toInt(0), json["tod"].toInt(1));
@@ -1373,7 +1373,7 @@ void NetworkManager::notifyCarChange(int carModel) {
     }
 }
 
-void NetworkManager::startRaceCountdown(int difficulty, int weather) {
+void NetworkManager::startRaceCountdown(int difficulty, int weather, int laps) {
     if (!isHost()) return;
     m_snapshots.clear(); // positions from the last race must not be interpolated into this one
     m_countdownTimer = 3.5;
@@ -1386,6 +1386,7 @@ void NetworkManager::startRaceCountdown(int difficulty, int weather) {
     obj["tod"] = m_hostTimeOfDay;
     obj["difficulty"] = difficulty;
     obj["weather"] = weather;
+    obj["laps"] = laps;
     broadcastTcpJson(obj);
 
     emit countdownStarted(3.5);

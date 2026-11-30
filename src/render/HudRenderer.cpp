@@ -680,6 +680,23 @@ static void drawTurnCue(QPainter& p, const QRect& r, bool isLeft, bool sharp, co
     p.restore();
 }
 
+// How far along the progress bar and the map the player is: through the race, or through this lap in a lap race.
+static qreal progressAlongMap(const GameEngine& engine, const PlayerCar& player) {
+    if (!engine.lapRace()) {
+        return qBound(0.0, player.worldZ / qMax(1.0, player.finishLineZ), 1.0);
+    }
+    const qreal lap = engine.getTrack().trackLength();
+    return player.raceFinished ? 1.0 : qBound(0.0, std::fmod(qMax(0.0, player.worldZ), lap) / lap, 1.0);
+}
+
+static QString hudLapClock(qreal seconds) {
+    if (seconds <= 0.0) {
+        return QStringLiteral("-:--.--");
+    }
+    const int cs = qRound(seconds * 100.0);
+    return QString("%1:%2.%3").arg(cs / 6000).arg((cs / 100) % 60, 2, 10, QChar('0')).arg(cs % 100, 2, 10, QChar('0'));
+}
+
 void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int h) {
     APEX_PROFILE(Hud);
     Q_UNUSED(h);
@@ -727,10 +744,12 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
     {
         // 2. Progress: sector and distance over a four-sector circuit bar.
         const int px = lx + 92;
-        hudText(p, QRect(px, 4, 160, 14), QString("SECTOR %1/4  •  %2 KM").arg(player.currentSector).arg(QString::number(player.distanceTraveled, 'f', 1)), 8,
-                QFont::Bold, QColor(205, 220, 240), Qt::AlignLeft | Qt::AlignVCenter);
+        const QString progressText =
+            engine.lapRace() ? QString("LAP %1/%2  •  SECTOR %3/4").arg(engine.currentLap()).arg(engine.lapCount()).arg(player.currentSector)
+                             : QString("SECTOR %1/4  •  %2 KM").arg(player.currentSector).arg(QString::number(player.distanceTraveled, 'f', 1));
+        hudText(p, QRect(px, 4, 160, 14), progressText, 8, QFont::Bold, QColor(205, 220, 240), Qt::AlignLeft | Qt::AlignVCenter);
         const int barX = px, barW = 156, barY = 21, gap = 3, segW = (barW - 3 * gap) / 4;
-        const qreal circuitProg = qBound(0.0, player.worldZ / qMax(1.0, player.finishLineZ), 1.0);
+        const qreal circuitProg = progressAlongMap(engine, player); // this lap in a lap race
         for (int sc = 0; sc < 4; ++sc) {
             const QRect seg(barX + sc * (segW + gap), barY, segW, 6);
             p.fillRect(seg, QColor(28, 36, 50));
@@ -952,6 +971,23 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         drawNitroMeter(p, nitroSlot, {player.nitroBar, feel().nitro.relockBar, player.nitroActive, player.nitroLocked, player.raceTime, m_hud.reducedMotion, badColor()});
     }
 
+    // Lap times (this lap, the one before, the best of this race) in a small panel on the left edge: under the bar in
+    // the cockpit, under the standings tower when that is up. The middle is left to the rear-view mirror.
+    if (engine.lapRace() && !player.raceFinished) {
+        const QVector<qreal>& laps = engine.lapTimes();
+        const bool finalLap = engine.currentLap() == engine.lapCount();
+        const QRect panel(14, m_hud.broadcastPanels ? 310 : 56, 160, 56);
+        hudPanel(p, panel, finalLap ? QColor(255, 205, 55) : QColor(0, 230, 255), QColor(14, 20, 30, 220));
+        const QString labels[3] = {finalLap ? QStringLiteral("FINAL LAP") : QStringLiteral("THIS LAP"), QStringLiteral("LAST"), QStringLiteral("BEST")};
+        const qreal times[3] = {engine.currentLapTime(), laps.isEmpty() ? 0.0 : laps.last(), engine.bestLapTime()};
+        for (int k = 0; k < 3; ++k) {
+            const QRect row(panel.left() + 10, panel.top() + 4 + k * 16, panel.width() - 18, 16);
+            const QColor col = k == 0 ? (finalLap ? QColor(255, 225, 120) : QColor(235, 242, 255)) : QColor(190, 205, 225);
+            hudText(p, row, labels[k], 8, QFont::Bold, col, Qt::AlignLeft | Qt::AlignVCenter);
+            hudText(p, row, hudLapClock(times[k]), 9, QFont::Bold, col, Qt::AlignRight | Qt::AlignVCenter);
+        }
+    }
+
     // -------------------------------------------------------------------------
     // BROADCAST PANELS: LEFT LIVE STANDINGS TOWER & RIGHT 2D TRACK MAP
     // On in the chase camera, off in the cockpit so nothing covers the road. U toggles them (plan G8).
@@ -1085,7 +1121,8 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
             p.drawLine(QPointF(mapBox.left() + 4, ly), QPointF(mapBox.right() - 4, ly));
         }
 
-        // Build 2D Winding Circuit Path from actual Track Curvature (Start Z=0 to Finish Z=finishZ)
+        // Build 2D Winding Circuit Path from actual Track Curvature (Start Z=0 to the finish, or one lap of a lap race)
+        const qreal mapSpan = engine.lapRace() ? qreal(engine.getTrack().trackLength()) : finishZ;
         const int N_SAMPLES = 60;
         QVector<QPointF> rawPts;
         rawPts.reserve(N_SAMPLES + 1);
@@ -1094,7 +1131,7 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         const Track& trk = engine.getTrack();
         for (int s = 0; s <= N_SAMPLES; ++s) {
             rawPts.append(QPointF(cxPt, cyPt));
-            qreal zSample = (finishZ * s) / (qreal)N_SAMPLES;
+            qreal zSample = (mapSpan * s) / (qreal)N_SAMPLES;
             const RoadSegment& rSeg = trk.findSegment(zSample);
             heading += rSeg.curve * 0.048;
             cxPt += qCos(heading) * 10.0 + qSin(s * 0.21) * 2.2;
@@ -1128,7 +1165,8 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         }
 
         auto posOnCircuit = [&](qreal worldZVal) -> QPointF {
-            qreal t = qBound(0.0, worldZVal / finishZ, 1.0) * N_SAMPLES;
+            const qreal along = engine.lapRace() && worldZVal > 0.0 ? std::fmod(worldZVal, mapSpan) : worldZVal;
+            qreal t = qBound(0.0, along / mapSpan, 1.0) * N_SAMPLES;
             int idx = qBound(0, (int)t, N_SAMPLES - 1);
             qreal frac = t - idx;
             return mapPts[idx] + (mapPts[idx + 1] - mapPts[idx]) * frac;
@@ -1142,7 +1180,7 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         p.drawPath(fullCircuitPath);
 
         // Draw Completed Player Route in Glowing Cyan
-        const qreal circuitProg = qBound(0.0, player.worldZ / qMax(1.0, player.finishLineZ), 1.0);
+        const qreal circuitProg = progressAlongMap(engine, player);
         int playerMaxIdx = qBound(0, (int)(circuitProg * N_SAMPLES), N_SAMPLES);
         if (playerMaxIdx >= 1) {
             QPainterPath donePath;
@@ -1167,7 +1205,9 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         p.drawEllipse(finPt, 5.5, 5.5);
         p.setFont(QFont("Arial", 6, QFont::Bold));
         p.setPen(QColor(255, 220, 85));
-        p.drawText(QRectF(finPt.x() - 22, finPt.y() - 14, 44, 11), Qt::AlignCenter, "FIN");
+        // In a lap race the finish is the start line, so the label sits there.
+        const QPointF labelPt = engine.lapRace() ? startPt : finPt;
+        p.drawText(QRectF(labelPt.x() - 22, labelPt.y() - 14, 44, 11), Qt::AlignCenter, "FIN");
 
         // Plot Rival Race Cars on the 2D Track Map
         for (const NPCCar& npc : engine.getRenderTraffic()) {

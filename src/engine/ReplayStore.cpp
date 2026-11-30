@@ -16,10 +16,12 @@ QString directory() {
     return base;
 }
 
-// One file per track, mode, difficulty and car. The seed and the weather are not part of the key: the best run on a
+// One file per track, mode, difficulty, car and lap count. The seed and the weather are not part of the key: the best run on a
 // track is the best run.
 QString fileFor(const ReplaySetup& s) {
-    return QString("%1/best_t%2_m%3_d%4_c%5.apxr").arg(directory()).arg(s.theme).arg(s.mode).arg(s.difficulty).arg(s.car);
+    // One-lap runs keep the old name, so bests saved before laps existed still count.
+    const QString laps = s.laps > 1 ? QString("_l%1").arg(s.laps) : QString();
+    return QString("%1/best_t%2_m%3_d%4_c%5%6.apxr").arg(directory()).arg(s.theme).arg(s.mode).arg(s.difficulty).arg(s.car).arg(laps);
 }
 
 std::optional<Replay> loadBest(const ReplaySetup& setup) {

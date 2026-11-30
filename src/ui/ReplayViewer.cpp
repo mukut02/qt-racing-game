@@ -35,7 +35,8 @@ QString ReplayViewer::describe(const Replay& r) {
     const ReplaySetup& s = r.setup;
     const QString track = QString::fromLatin1(kTrackNames[qBound(0, int(s.theme), 3)]);
     const QString mode = RaceRules::make(static_cast<RaceMode>(qBound(0, int(s.mode), kRaceModeCount - 1)))->name();
-    QString text = QStringLiteral("%1 · %2 · %3").arg(track, mode, QString::fromLatin1(kStyleNames[qBound(0, int(s.startStyle), 2)]));
+    QString text = s.laps > 1 ? QStringLiteral("%1 · %2 LAPS").arg(track).arg(s.laps) : track; // early, so short rows keep it
+    text += QStringLiteral(" · %1 · %2").arg(mode, QString::fromLatin1(kStyleNames[qBound(0, int(s.startStyle), 2)]));
     for (int i = 0; i < s.upgrades.size(); ++i) {
         if (s.upgrades[i] != 0 && i / kUpgradePartCount == s.car) {
             text += QStringLiteral(" · upgraded");
@@ -85,6 +86,7 @@ void ReplayViewer::startWatching(GameEngine& e, int index) {
         m_backup.difficulty = e.getDifficulty();
         m_backup.car = e.getPlayer().selectedCar;
         m_backup.engine = e.getPlayer().selectedEngine;
+        m_backup.laps = e.laps();
         m_backup.thirdPerson = e.getPlayer().thirdPersonView;
     }
     m_replay = std::make_unique<Replay>(m_entries[index].replay);
@@ -115,6 +117,7 @@ void ReplayViewer::restoreSetup(GameEngine& e) {
     e.setStartStyle(m_backup.style);
     e.setQualifyingLap(m_backup.qualifyingLap);
     e.setDifficulty(m_backup.difficulty);
+    e.setLaps(m_backup.laps);
     e.getPlayerMutable().selectedCar = m_backup.car;
     e.getPlayerMutable().selectedEngine = m_backup.engine;
     e.setSelectedCar(m_backup.car);

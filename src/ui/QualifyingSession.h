@@ -44,6 +44,7 @@ private:
     RaceMode m_mode = RaceMode::Classic;
     QVector<qreal> m_field; // the rivals' simulated laps
     quint32 m_seed = 0;
+    int m_laps = 1; // the lap choice, put back after the one-lap qualifying run
     qreal m_lap = 0.0;
     int m_slot = 1;
 };

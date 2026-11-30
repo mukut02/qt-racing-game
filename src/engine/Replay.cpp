@@ -6,7 +6,7 @@
 
 namespace {
 constexpr quint32 kMagic = 0x41505852; // "APXR"
-constexpr quint16 kVersion = 2; // 2 adds the start style, the qualifying lap and the upgrade levels; version 1 files still load
+constexpr quint16 kVersion = 3; // 2 adds the start style, qualifying lap and upgrades; 3 the lap count. Older files still load
 } // namespace
 
 QByteArray Replay::toBytes() const {
@@ -16,6 +16,7 @@ QByteArray Replay::toBytes() const {
     s << kMagic << kVersion << setup.seed << setup.theme << setup.timeOfDay << setup.difficulty << setup.mode << setup.weather << setup.car
       << setup.engine << setup.startSequence << ticks << finalHash << finishTime << position << finished;
     s << setup.startStyle << setup.qualifyingLap << setup.upgrades;
+    s << setup.laps;
     s << quint32(changes.size());
     for (const ReplayInputChange& c : changes) {
         s << c.tick << c.buttons << c.steer;
@@ -42,6 +43,12 @@ bool Replay::fromBytes(const QByteArray& data, Replay& out) {
     if (version >= 2) {
         s >> r.setup.startStyle >> r.setup.qualifyingLap >> r.setup.upgrades;
         if (s.status() != QDataStream::Ok || r.setup.upgrades.size() > 64) {
+            return false;
+        }
+    }
+    if (version >= 3) {
+        s >> r.setup.laps;
+        if (s.status() != QDataStream::Ok || r.setup.laps < 1 || r.setup.laps > kMaxLaps) {
             return false;
         }
     }
@@ -88,6 +95,10 @@ void Replay::configure(GameEngine& e, const ReplaySetup& s) {
         }
         e.setCarUpgrades(car, u);
     }
+    if (s.laps > 1) {
+        e.clearDaily(); // a daily is one lap, so a longer recording is never one
+    }
+    e.setLaps(s.laps);
     e.setRaceMode(static_cast<RaceMode>(s.mode));
     e.setDifficulty(static_cast<GameDifficulty>(s.difficulty));
     e.getPlayerMutable().selectedCar = s.car;

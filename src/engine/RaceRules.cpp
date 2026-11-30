@@ -34,7 +34,11 @@ public:
     QString summary() const override { return QStringLiteral("Last place is out every 20 seconds"); }
     bool promotes() const override { return true; }
     bool rivalsFinishAhead() const override { return true; }
-    void onStart(GameEngine&) override { m_timer = kPeriodSeconds; }
+    // One period per lap, so the field lasts the whole of a lap race.
+    void onStart(GameEngine& e) override {
+        m_period = kPeriodSeconds * e.lapCount();
+        m_timer = m_period;
+    }
     void onTick(GameEngine& e, qreal dt) override {
         const PlayerCar& p = e.getPlayer();
         if (p.raceFinished || p.startActive || !p.raceGo || p.raceTime <= 0.0) {
@@ -48,7 +52,7 @@ public:
         if (m_timer > 0.0) {
             return;
         }
-        m_timer = kPeriodSeconds;
+        m_timer = m_period;
         if (p.currentPosition >= p.totalRacers) { // the player is last
             e.requestFinish();
         } else {
@@ -57,6 +61,7 @@ public:
     }
 
 private:
+    qreal m_period = kPeriodSeconds;
     qreal m_timer = kPeriodSeconds;
 };
 
@@ -68,6 +73,7 @@ public:
     RaceMode mode() const override { return RaceMode::Drift; }
     QString name() const override { return QStringLiteral("DRIFT"); }
     QString summary() const override { return QStringLiteral("No rivals. Score drift points in 90 seconds"); }
+    bool supportsLaps() const override { return false; }
     void onStart(GameEngine& e) override {
         e.removeRivals();
         m_banked = 0;
@@ -98,6 +104,7 @@ public:
     QString summary() const override { return QStringLiteral("Four extra rivals. Tyres, fuel and pit stops"); }
     int extraRivals() const override { return 4; }
     bool endsAtFinishLine() const override { return false; }
+    bool supportsLaps() const override { return false; }
     bool usesTyresAndFuel() const override { return true; }
     void onTick(GameEngine& e, qreal) override {
         if (!e.getPlayer().raceFinished && e.getPlayer().raceTime >= kSeconds) {
@@ -115,6 +122,12 @@ public:
 };
 
 } // namespace
+
+qreal lapRewardMultiplier(int laps) {
+    // TODO(human): decide what a longer race pays. 1.0 means every lap count pays the same as one lap.
+    Q_UNUSED(laps);
+    return 1.0;
+}
 
 qreal RaceRules::rewardMultiplier() const {
     return qMin(1.0, economy().modeMultipliers[static_cast<int>(mode())]);

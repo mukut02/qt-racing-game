@@ -424,6 +424,7 @@ void RankedOnline::beginRace(const ServerCountdown& c) {
     if (!m_saved.valid) {
         m_saved.valid = true;
         m_saved.mode = int(e.raceMode());
+        m_saved.laps = e.laps();
     }
     m_w.m_ui = UiStack();
     m_w.m_homeOpen = false;
@@ -435,6 +436,7 @@ void RankedOnline::beginRace(const ServerCountdown& c) {
     e.clearAllRemotePlayers();
     e.setTrackTheme(static_cast<TrackTheme>(c.theme));
     e.setTimeOfDay(static_cast<TimeOfDay>(c.timeOfDay));
+    e.setLaps(1); // the server judges a one-lap race
     e.setRaceMode(RaceMode::Classic);
     e.setSeed(c.seed); // the server's seed
     e.beginHeldStart(); // the server's clock gives the green
@@ -455,6 +457,7 @@ void RankedOnline::endRace() {
     if (e.heldStart()) e.resetPlayer(); // left during the countdown: nobody else will give this car a green
     if (m_saved.valid) {
         e.setRaceMode(static_cast<RaceMode>(m_saved.mode));
+        e.setLaps(m_saved.laps);
         m_saved.valid = false;
     }
     m_phase = Phase::Menus;

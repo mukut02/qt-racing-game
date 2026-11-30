@@ -49,6 +49,7 @@ GameWindow::GameWindow(QWidget* parent)
             m_engine.setWeather(static_cast<Weather>(savedWeather));
         }
     }
+    m_engine.setLaps(QSettings().value("game/laps", 1).toInt()); // clamped by the engine
     m_ranked = new RankedOnline(*this);
     m_hudScale = QSettings().value("access/hudScale", 1.0).toDouble();
     m_highContrast = QSettings().value("access/highContrast", false).toBool();
@@ -162,8 +163,9 @@ GameWindow::GameWindow(QWidget* parent)
         NetworkManager::instance().resetPeersToStartingGrid(m_engine);
         update();
     });
-    connect(&net, &NetworkManager::raceRulesReceived, this, [this](int difficulty, int weather) {
+    connect(&net, &NetworkManager::raceRulesReceived, this, [this](int difficulty, int weather, int laps) {
         m_engine.setNetworkRace(true);
+        m_engine.setLaps(laps); // clamped by the engine
         m_engine.setDifficulty(static_cast<GameDifficulty>(qBound(0, difficulty, 2)));
         m_engine.setWeather(static_cast<Weather>(qBound(0, weather, 2)));
     });
@@ -252,10 +254,20 @@ void GameWindow::startTransitionToRace(bool resetPlayerFirst) {
     }
 }
 
+// The player's lap choice (Race Setup, Championship, the LAN lobby), remembered between sessions.
+void GameWindow::chooseLaps(int laps) {
+    m_engine.clearDaily();
+    m_engine.setLaps(laps);
+    QSettings().setValue("game/laps", m_engine.laps());
+    if (NetworkManager::instance().isConnected()) {
+        NetworkManager::instance().resetPeersToStartingGrid(m_engine);
+    }
+}
+
 void GameWindow::startNetworkRace() {
     NetworkManager& net = NetworkManager::instance();
     net.notifyTrackChange(static_cast<int>(m_engine.getCurrentTheme()), static_cast<int>(m_engine.getTimeOfDay()));
-    net.startRaceCountdown(static_cast<int>(m_engine.getDifficulty()), static_cast<int>(m_engine.weather()));
+    net.startRaceCountdown(static_cast<int>(m_engine.getDifficulty()), static_cast<int>(m_engine.weather()), m_engine.laps());
 }
 
 // One player cannot restart a network race alone (their clock would restart too).
@@ -682,7 +694,9 @@ void GameWindow::prepareGhost() {
     m_newBest = false;
     m_previousBest = 0.0;
     if (m_engine.raceMode() == RaceMode::TimeTrial) {
-        const auto best = ReplayStore::loadBest(m_engine.currentSetup());
+        ReplaySetup next = m_engine.currentSetup();
+        next.laps = m_engine.nextRaceLaps(); // the ghost is set before the reset that builds the next race
+        const auto best = ReplayStore::loadBest(next);
         if (best) {
             m_engine.setGhost(best->ghost);
             return;
@@ -796,6 +810,11 @@ void GameWindow::onEngineEvent(const EngineEvent& ev) {
             m_kerbShake = j.kerbShakeSeconds;
             m_audio.playBeep(140.0, 0.04);
             rumble(0.25, 80);
+        }
+        break;
+    case EngineEvent::LapComplete:
+        if (raceLive() && ev.a < m_engine.lapCount()) { // the finish has its own tones
+            m_audio.playBeep(ev.b ? 1320.0 : 990.0, 0.12); // higher for the final lap
         }
         break;
     case EngineEvent::BoostStart:

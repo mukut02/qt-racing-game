@@ -19,8 +19,9 @@ struct ReplaySetup {
     qint32 startStyle = 0;     // StartStyle: standing, rolling or qualifying grid
     double qualifyingLap = 0;  // the player's qualifying lap in seconds (0 = none); places the player on the grid
     QByteArray upgrades;       // upgrade levels of every car, kUpgradePartCount bytes per car; empty = all stock
+    qint32 laps = 1;           // laps the race ran
     bool operator==(const ReplaySetup& o) const {
-        return startStyle == o.startStyle && qualifyingLap == o.qualifyingLap && upgrades == o.upgrades && seed == o.seed && theme == o.theme && timeOfDay == o.timeOfDay && difficulty == o.difficulty && mode == o.mode &&
+        return laps == o.laps && startStyle == o.startStyle && qualifyingLap == o.qualifyingLap && upgrades == o.upgrades && seed == o.seed && theme == o.theme && timeOfDay == o.timeOfDay && difficulty == o.difficulty && mode == o.mode &&
                weather == o.weather && car == o.car && engine == o.engine && startSequence == o.startSequence;
     }
 };

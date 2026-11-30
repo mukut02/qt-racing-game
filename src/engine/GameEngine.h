@@ -346,6 +346,19 @@ public:
     void setRewardsEnabled(bool on) { m_rewardsEnabled = on; }
     void setQualifyingLap(qreal seconds) { m_qualifyingLap = seconds > 0.0 ? seconds : 0.0; }
 
+    // Laps (docs/laps-plan.md). laps() is the player's choice; lapCount() is what this race really runs, fixed at the
+    // reset that built it (1 for the clock-ended modes and the daily challenge). One lap is the single run to the difficulty's finish line. Two or more
+    // are full trips round the circuit, and the positions of all cars then count up instead of wrapping at the line.
+    int laps() const { return m_laps; }
+    void setLaps(int laps); // clamped to 1..kMaxLaps; a change rebuilds the grid
+    int lapCount() const { return m_raceLaps; }
+    int nextRaceLaps() const { return (m_rules->supportsLaps() && !m_dailyActive) ? m_laps : 1; } // what a reset now would build
+    bool lapRace() const { return lapCount() > 1; }
+    int currentLap() const { return qMin(int(m_lapTimes.size()) + 1, lapCount()); }
+    const QVector<qreal>& lapTimes() const { return m_lapTimes; } // completed laps of a lap race, without penalties
+    qreal currentLapTime() const { return qMax(0.0, m_player.raceTime - m_lapStart); }
+    qreal bestLapTime() const; // 0 until a lap is complete
+
     // Car upgrades (plan D13): levels per car and part. Applied to the selected car in applyCarAndEngineSpecs().
     const CarUpgrades& carUpgrades(int car) const { return m_upgrades[qBound(0, car, kCarCount - 1)]; }
     void setCarUpgrades(int car, const CarUpgrades& u);
@@ -566,6 +579,8 @@ private:
     void advanceRival(NPCCar& npc, qreal dt);
     bool laneClear(int rivalIndex, int cand) const;
     void keepClearOfPlayer(NPCCar& npc, qreal oldX);
+    qreal raceFinishZ() const; // where this race ends, in road units from the start
+    void recordLaps();
     bool checkPlayerFinish();
     void updateStandings();
     void awardRaceReward();
@@ -623,6 +638,10 @@ private:
     Weather m_weather = WEATHER_CLEAR;
     bool m_forceFinish = false;
     int m_playerLaps = 0; // times the player's worldZ has wrapped past the end of the road
+    int m_laps = 1;       // the chosen number of laps
+    int m_raceLaps = 1;   // the laps of the race on screen (see lapCount())
+    QVector<qreal> m_lapTimes;
+    qreal m_lapStart = 0.0; // race time at which the current lap began
     bool m_tyresFuel = false; // set by resetPlayer() from the race rules (plan D8)
 
     // Simulation randomness (traffic, AI, damage). Cosmetic effects use m_fxRng so visuals never

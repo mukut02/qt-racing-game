@@ -73,6 +73,7 @@ private:
         qreal qualifyingLap = 0;
         GameDifficulty difficulty = DIFFICULTY_NORMAL;
         int car = 0, engine = 0;
+        int laps = 1;
         bool thirdPerson = true;
     } m_backup;
 };

@@ -85,6 +85,7 @@ void GameWindow::openHome() {
         update();
     };
     home->add<UiButton>("RACE SETUP", [this] {
+        m_engine.clearDaily(); // a race set up here is not the daily, so its lap choice applies
         m_homeOpen = false;
         showMenuTab(0);
         update();
@@ -129,7 +130,9 @@ std::unique_ptr<UiScreen> GameWindow::buildBestLapsScreen() {
     auto s = std::make_unique<UiScreen>();
     s->title = "BEST LAPS";
     QStringList rows;
-    for (const ReplayStore::StoredReplay& r : ReplayStore::listAll()) {
+    QVector<ReplayStore::StoredReplay> runs = ReplayStore::listAll(); // fastest first
+    std::stable_sort(runs.begin(), runs.end(), [](const auto& a, const auto& b) { return a.replay.setup.laps < b.replay.setup.laps; });
+    for (const ReplayStore::StoredReplay& r : runs) {
         if (rows.size() >= 8) {
             break;
         }

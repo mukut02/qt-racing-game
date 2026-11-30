@@ -28,7 +28,8 @@ struct EngineEvent {
                 NitroStart /* the player's nitro began to burn */,
                 NitroEnd /* it stopped: released, or the bar ran dry (a = 1 when dry) */,
                 KerbHit /* the wheels met the rumble strip at speed (a = -1 left, 1 right) */,
-                BoostStart /* a strong slipstream draft or nitro began to push the car */ };
+                BoostStart /* a strong slipstream draft or nitro began to push the car */,
+                LapComplete /* a = laps completed, b = 1 when the final lap starts now, value = the lap time */ };
     Type type = Collision;
     int a = 0;       // NearMiss: points. Overtake: positions gained. Finish: final position. GearChange: new gear. SectorComplete: sector.
     int b = 0;       // NearMiss: combo. Overtake: new position. Finish: coins earned.

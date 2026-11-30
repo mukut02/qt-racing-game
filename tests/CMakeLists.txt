@@ -36,6 +36,7 @@ set_tests_properties(tst_screenshots PROPERTIES TIMEOUT 180)
 apex_add_test(tst_determinism SOURCES tst_determinism.cpp)
 apex_add_test(tst_audio_null SOURCES tst_audio_null.cpp)
 apex_add_test(tst_music_math SOURCES tst_music_math.cpp)
+apex_add_test(tst_laps SOURCES tst_laps.cpp)
 
 # Links apex_sim only (no Gui): proves the simulation builds and runs headless.
 add_executable(tst_sim_headless tst_sim_headless.cpp)

@@ -15,23 +15,23 @@ Branch `work/laps` (local clone `../laps-clone`), merged into `plan/hill-physics
 ## Steps
 
 ### Engine
-- [ ] Lap setting in the engine and race setup; finish distance for 1 to 5 laps
-- [ ] Position keeps counting up across the line in a lap race (player and rivals)
-- [ ] Lap times, best lap, lap and final-lap events and announcements
-- [ ] Replays and ghosts store the lap count; best runs are kept per lap count
-- [ ] Drift, Endurance, daily, qualifying, ranked stay 1 lap; Elimination pace follows the laps
+- [x] Lap setting in the engine and race setup; finish distance for 1 to 5 laps
+- [x] Position keeps counting up across the line in a lap race (player and rivals)
+- [x] Lap times, best lap, lap and final-lap events and announcements
+- [x] Replays and ghosts store the lap count; best runs are kept per lap count
+- [x] Drift, Endurance, daily, qualifying, ranked stay 1 lap; Elimination pace follows the laps
 
 ### Screens
-- [ ] Lap selector on Race Setup and Championship, remembered between sessions
-- [ ] HUD: lap counter, current / last / best lap, minimap per lap
-- [ ] Lap-time pop at each line (against your stored best lap) and a FINAL LAP banner
-- [ ] Results: every lap time, best lap, all-time best lap
-- [ ] Replay list and Best Laps show the lap count
+- [x] Lap selector on Race Setup and Championship, remembered between sessions
+- [x] HUD: lap counter, current / last / best lap, minimap per lap
+- [x] Lap-time pop at each line (against your stored best lap) and a FINAL LAP banner
+- [x] Results: every lap time, best lap, all-time best lap
+- [x] Replay list and Best Laps show the lap count
 
 ### Multiplayer
-- [ ] LAN / relay host picks laps in the lobby; joiners receive them with the countdown
+- [x] LAN / relay host picks laps in the lobby; joiners receive them with the countdown
 
 ### Checks and merge
-- [ ] New `tst_laps`; determinism, physics golden and replay tests still pass
-- [ ] Clean build, game launches, pictures of setup, HUD and results looked at
+- [x] New `tst_laps`; determinism, physics golden and replay tests still pass
+- [x] Clean build, game launches, pictures of setup, HUD and results looked at
 - [ ] Notes in PROGRESS.md "Checks done", merged into `plan/hill-physics`

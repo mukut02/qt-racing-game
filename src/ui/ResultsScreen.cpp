@@ -155,12 +155,43 @@ void GameWindow::renderResultsOverlay(QPainter& p) {
     // Time and penalties
     const qreal raw = pl.finishTime - pl.penaltySeconds;
     QString timeLine = QString("RACE TIME  %1 s").arg(pl.finishTime, 0, 'f', 2);
+    if (m_engine.lapRace()) {
+        timeLine = QString("%1 LAPS   %2").arg(m_engine.lapCount()).arg(timeLine);
+    }
     if (pl.penaltySeconds > 0) {
         timeLine += QString("   (%1 s driven + %2 s penalties)").arg(raw, 0, 'f', 2).arg(int(pl.penaltySeconds));
     }
     p.setFont(QFont("Arial", qMax(12, h / 44), QFont::Bold));
     p.setPen(Qt::white);
     p.drawText(QRect(0, h / 2 - 40, w, 28), Qt::AlignCenter, timeLine);
+
+    // Lap times, in a column right of the coin breakdown
+    const QVector<qreal>& laps = m_engine.lapTimes();
+    if (!laps.isEmpty()) {
+        const qreal best = m_engine.bestLapTime();
+        const int lx = w / 2 + 220, rowH = 22;
+        int ly = h / 2 + 4;
+        p.setFont(QFont("Arial", qMax(10, h / 60), QFont::Bold));
+        p.setPen(QColor(150, 170, 200));
+        p.drawText(QRect(lx, ly, 200, rowH), Qt::AlignLeft | Qt::AlignVCenter, "LAP TIMES");
+        for (int i = 0; i < laps.size(); ++i) {
+            ly += rowH;
+            const bool fastest = laps[i] == best;
+            p.setPen(fastest ? QColor(255, 210, 60) : QColor(210, 222, 240));
+            p.drawText(QRect(lx, ly, 70, rowH), Qt::AlignLeft | Qt::AlignVCenter, QString("Lap %1").arg(i + 1));
+            p.drawText(QRect(lx + 70, ly, 90, rowH), Qt::AlignRight | Qt::AlignVCenter, QString("%1 s").arg(laps[i], 0, 'f', 2));
+            if (fastest) {
+                p.drawText(QRect(lx + 168, ly, 60, rowH), Qt::AlignLeft | Qt::AlignVCenter, "BEST");
+            }
+        }
+        if (m_lapBestLoaded) {
+            ly += rowH + 4;
+            const bool record = m_lapBest <= 0.0 || best < m_lapBest;
+            p.setPen(record ? QColor(90, 255, 170) : QColor(170, 185, 210));
+            p.drawText(QRect(lx, ly, 260, rowH), Qt::AlignLeft | Qt::AlignVCenter,
+                       record ? QString("NEW BEST LAP!") : QString("Your best lap: %1 s").arg(m_lapBest, 0, 'f', 2));
+        }
+    }
 
     // Coin breakdown with the count-up
     const qreal progress = qBound(0.0, (m_resultsT - 1.0) / 2.0, 1.0);

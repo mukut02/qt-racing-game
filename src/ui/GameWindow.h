@@ -313,6 +313,12 @@ public:
         qreal age = 0;  // real seconds since it appeared
         bool live = false;
     } m_splitPop;
+    // Lap races time whole laps instead of sectors, against the stored best lap of the same track, mode, difficulty and car.
+    int m_lapsSeen = 0;          // completed laps already shown
+    qreal m_lapBest = 0.0;       // the stored best lap when this race started, 0 = none
+    bool m_lapBestLoaded = false;
+    void checkLapCompleted();
+    void chooseLaps(int laps);
     // Announcements (plan G7): one centre banner and a ticker. The engine's lastAnnouncement and the FINAL SECTOR call
     // both go through this queue, so two texts never sit in the centre at once.
     juice::BannerQueue m_banners;
@@ -422,6 +428,7 @@ private:
 
     QRect m_mpCarButtons[4]; // the four lobby car buttons on screen (a sliding window of the kCarCount cars)
     QRect m_mpTrackButtons[4];
+    QRect m_mpLapsButton;
     QRect m_readyBtn;
     QRect m_startMpBtn;
     QRect m_disconnectBtn;

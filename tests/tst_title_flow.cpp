@@ -389,13 +389,13 @@ private slots:
         QVERIFY(!w.isHomeOpen());
         QVERIFY(w.isMainMenuShown());
         QCOMPARE(w.menuFocusLabel(), QString("START RACE")); // focused at open, so Enter still starts a race
-        for (int i = 0; i < 4; ++i) QTest::keyClick(&w, Qt::Key_Up);
+        for (int i = 0; i < 5; ++i) QTest::keyClick(&w, Qt::Key_Up);
         QCOMPARE(w.menuFocusLabel(), QString("DIFFICULTY"));
         w.getEngine().setDifficulty(DIFFICULTY_EASY);
         QTest::keyClick(&w, Qt::Key_Right);
         QVERIFY(w.getEngine().getDifficulty() == DIFFICULTY_NORMAL);
         QVERIFY(w.grab().toImage().width() > 0);
-        for (int i = 0; i < 4; ++i) QTest::keyClick(&w, Qt::Key_Down);
+        for (int i = 0; i < 5; ++i) QTest::keyClick(&w, Qt::Key_Down);
         QCOMPARE(w.menuFocusLabel(), QString("START RACE"));
         QTest::keyClick(&w, Qt::Key_Return);
         pump(1500);
@@ -453,10 +453,10 @@ private slots:
         QTest::keyClick(&w, Qt::Key_Return);
         pump(300);
         QVERIFY(w.grab().save(dir + "/race_setup_start_focus.png"));
-        for (int i = 0; i < 4; ++i) QTest::keyClick(&w, Qt::Key_Up);
+        for (int i = 0; i < 5; ++i) QTest::keyClick(&w, Qt::Key_Up);
         pump(100);
         QVERIFY(w.grab().save(dir + "/race_setup_difficulty_focus.png"));
-        for (int i = 0; i < 4; ++i) QTest::keyClick(&w, Qt::Key_Down);
+        for (int i = 0; i < 5; ++i) QTest::keyClick(&w, Qt::Key_Down);
         QTest::keyClick(&w, Qt::Key_Escape); // back to Home
         pump(100);
         QVERIFY(w.isHomeOpen());

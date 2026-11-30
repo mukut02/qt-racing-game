@@ -28,6 +28,12 @@ QString splitGroup(const ReplaySetup& setup) {
     return QFileInfo(ReplayStore::fileFor(setup)).completeBaseName();
 }
 
+// The best single lap of a lap race: the same identity without the lap count, so 2 and 5 lap races share it.
+QString bestLapKey(ReplaySetup setup) {
+    setup.laps = 1;
+    return QStringLiteral("bestlap/%1").arg(splitGroup(setup));
+}
+
 constexpr qreal kToastSeconds = 6.0; // long enough to read two lines after the finish
 } // namespace
 
@@ -120,6 +126,39 @@ void GameWindow::resetSplits() {
     }
     m_splitBestLoaded = false;
     m_splitPop.live = false;
+    m_lapsSeen = 0;
+    m_lapBest = 0.0;
+    m_lapBestLoaded = false;
+}
+
+// A pop for each completed lap, compared with the stored best, which it replaces when faster.
+void GameWindow::checkLapCompleted() {
+    const QVector<qreal>& laps = m_engine.lapTimes();
+    if (laps.size() <= m_lapsSeen) {
+        return;
+    }
+    const QString key = bestLapKey(m_engine.currentSetup());
+    QSettings settings;
+    if (!m_lapBestLoaded) {
+        m_lapBest = settings.value(key, 0.0).toDouble();
+        m_lapBestLoaded = true;
+    }
+    for (; m_lapsSeen < laps.size(); ++m_lapsSeen) {
+        const qreal t = laps[m_lapsSeen];
+        const qreal best = settings.value(key, 0.0).toDouble();
+        SplitPop pop;
+        pop.text = QStringLiteral("LAP %1   %2").arg(m_lapsSeen + 1).arg(clockText(t));
+        if (best > 0.0) {
+            const qreal delta = t - best;
+            pop.kind = delta <= 0.0 ? 1 : 2;
+            pop.text += QStringLiteral("   %1%2").arg(delta < 0.0 ? QStringLiteral("-") : QStringLiteral("+")).arg(qAbs(delta), 0, 'f', 2);
+        }
+        pop.live = true;
+        m_splitPop = pop;
+        if (best <= 0.0 || t < best) {
+            settings.setValue(key, t);
+        }
+    }
 }
 
 void GameWindow::loadSplitBests() {
@@ -134,6 +173,10 @@ void GameWindow::loadSplitBests() {
 // Called after every fixed step with the worldZ before and after it and the race time at the start of the step.
 // A split counts only when the car moves forward across its line, and the splits are taken in order.
 void GameWindow::checkSplitCrossing(qreal z0, qreal z1, qreal t0) {
+    if (m_engine.lapRace()) {
+        checkLapCompleted();
+        return;
+    }
     if (m_splitNext > 3 || z1 <= z0) {
         return;
     }

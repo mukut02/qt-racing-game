@@ -19,6 +19,7 @@ int QualifyingSession::slotFor(const QVector<qreal>& field, qreal lap) {
 void QualifyingSession::begin(GameEngine& e) {
     if (m_state == State::Off) { // a retry keeps the mode and the field saved by the first lap
         m_mode = e.raceMode();
+        m_laps = e.laps();
         m_field = e.qualifyingField(e.rivalCount());
         m_seed = e.seed(); // the field's laps come from the seed, so the race must be built with the same one
     }
@@ -28,6 +29,7 @@ void QualifyingSession::begin(GameEngine& e) {
     e.setStartStyle(StartStyle::Standing);
     e.setQualifyingLap(0.0);
     e.setRewardsEnabled(false);
+    e.setLaps(1); // before the seed: a change rebuilds the grid and would use it up
     e.setSeed(m_seed);
     e.setRaceMode(RaceMode::TimeTrial); // no rivals; rebuilds the grid
     e.setSeed(m_seed);                  // and the start sequence's own reset uses it too
@@ -48,6 +50,7 @@ void QualifyingSession::update(GameEngine& e) {
 
 void QualifyingSession::restoreMode(GameEngine& e) {
     e.setRewardsEnabled(true);
+    e.setLaps(m_laps);
     e.setRaceMode(m_mode);
 }
 

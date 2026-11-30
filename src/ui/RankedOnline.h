@@ -111,6 +111,7 @@ private:
     struct Saved {
         bool valid = false;
         int mode = 0;
+        int laps = 1;
     } m_saved;
 };
 

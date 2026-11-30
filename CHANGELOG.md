@@ -5,6 +5,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased]
 
 ### Added
+- Lap races: 1 to 5 laps chosen on Race Setup, Championship or the LAN lobby, with a lap counter, lap times, best lap, a final-lap call and lap times on the results screen.
 - Fixed-timestep simulation with render interpolation; seeded, reproducible races; `InputFrame` and `stateHash()`.
 - Data files (`data/*.json`) for cars, engines, tracks, rivals and the economy, with schemas.
 - Server: PBKDF2 passwords, session tokens, rate limiting and lockout, CORS and Origin checks, input and size limits, JSON logs, `/health`, backups, account delete / password change / recovery codes, protocol version check.

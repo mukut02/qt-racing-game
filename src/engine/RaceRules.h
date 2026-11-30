@@ -34,6 +34,8 @@ public:
     // False when only the rules (a clock) end the race: crossing the line then finishes nobody, and the field is ranked
     // by distance covered when the clock runs out (Endurance).
     virtual bool endsAtFinishLine() const { return true; }
+    // False for modes a clock ends (Drift, Endurance): the lap setting does not apply to them.
+    virtual bool supportsLaps() const { return true; }
     // Endurance tyres and fuel (plan D8). Off everywhere else: the disabled path adds no physics at all.
     virtual bool usesTyresAndFuel() const { return false; }
     // Score-based modes (Drift): the running score. Position-based modes return 0.
@@ -48,5 +50,8 @@ public:
 
     static std::unique_ptr<RaceRules> make(RaceMode mode);
 };
+
+// How much a race of `laps` laps pays compared with a one-lap race. It multiplies the mode's reward multiplier.
+qreal lapRewardMultiplier(int laps);
 
 #endif // RACERULES_H

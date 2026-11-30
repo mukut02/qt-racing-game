@@ -15,6 +15,7 @@ Generated from `tests/tst_*.cpp` (first header comment, else the first case name
 | `tst_fixed_timestep` | E4: the simulation must advance in fixed steps, whatever the frame rate. | 9 |
 | `tst_gamedata` | data/*.json is embedded and loaded at first use; these checks pin the values the game depends on. | 5 |
 | `tst_glass` | Windshield glass (K1, K2): the reflection and dirt layer can be switched off, and the damage cracks come in three stages | 3 |
+| `tst_laps` | Lap races (1 to 5): the finish distance, positions counting up across the line, lap times, events, replay and rivals | 4 |
 | `tst_mirrors` | Mirrors and contact shadows (offscreen renders): the side mirrors show a car placed behind, the rear mirror reacts to speed, | 4 |
 | `tst_network_auth` | Account database tests (PlayerProfile) and LAN room authentication tests (NetworkManager). | 11 |
 | `tst_penalties` | 9 cases, e.g. aShortExcursionIsFine | 9 |

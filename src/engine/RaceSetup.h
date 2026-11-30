@@ -11,19 +11,22 @@
 // Qualifying: the grid comes from a qualifying lap (lights start as Standing).
 enum class StartStyle { Standing = 0, Rolling = 1, Qualifying = 2 };
 constexpr int kStartStyleCount = 3;
+constexpr int kMaxLaps = 5; // lap races: 1 to 5 laps (docs/laps-plan.md)
 
 struct RaceSetup {
     RaceMode mode = RaceMode::Classic;
     StartStyle start = StartStyle::Standing;
     TimeOfDay timeOfDay = TIME_SUNSET;
     Weather weather = WEATHER_CLEAR;
+    int laps = 1;
 
     bool isValid() const {
         return int(mode) >= 0 && int(mode) < kRaceModeCount && int(start) >= 0 && int(start) < kStartStyleCount &&
-               int(timeOfDay) >= 0 && int(timeOfDay) <= int(TIME_NIGHT) && int(weather) >= 0 && int(weather) < kWeatherCount;
+               int(timeOfDay) >= 0 && int(timeOfDay) <= int(TIME_NIGHT) && int(weather) >= 0 && int(weather) < kWeatherCount &&
+               laps >= 1 && laps <= kMaxLaps;
     }
     bool operator==(const RaceSetup& o) const {
-        return mode == o.mode && start == o.start && timeOfDay == o.timeOfDay && weather == o.weather;
+        return mode == o.mode && start == o.start && timeOfDay == o.timeOfDay && weather == o.weather && laps == o.laps;
     }
 };
 

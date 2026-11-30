@@ -8,7 +8,7 @@
 // Esc goes back to Home (a change from the old menu, where Esc started the race).
 
 namespace {
-enum SetupItem { kTabs, kDiff, kTod, kCar, kTrack, kStart, kRepair, kLights, kBack };
+enum SetupItem { kTabs, kDiff, kTod, kLaps, kCar, kTrack, kStart, kRepair, kLights, kBack };
 
 struct TrackCardInfo {
     TrackTheme theme;
@@ -180,7 +180,12 @@ std::unique_ptr<UiScreen> GameWindow::buildRaceSetupScreen(const QRect& area) {
                                         m_engine.setTimeOfDay(static_cast<TimeOfDay>(i));
                                         NetworkManager::instance().notifyTrackChange(static_cast<int>(m_engine.getCurrentTheme()), i);
                                     });
-    tod->rect = QRect(contentX, 170, contentW, 36);
+    const int todW = contentW * 11 / 20, rowGap = 16;
+    tod->rect = QRect(contentX, 170, todW, 36);
+
+    auto* laps = s->add<UiSegmented>(m_engine.rules().supportsLaps() ? "LAPS" : "LAPS (TIMED RACE)", QStringList{"1", "2", "3", "4", "5"},
+                                     m_engine.laps() - 1, [this](int i) { chooseLaps(i + 1); });
+    laps->rect = QRect(contentX + todW + rowGap, 170, contentW - todW - rowGap, 36);
 
     // The car row shows the highlight only: Enter (or a click) equips or buys, as the old garage buttons did.
     const int curCar = m_engine.getPlayer().selectedCar;
@@ -291,7 +296,11 @@ std::unique_ptr<UiScreen> GameWindow::buildChampionshipScreen(const QRect& area)
                                      QStringList{"ROOKIE  •  1.0x COINS", "PRO CIRCUIT  •  1.5x COINS", "WORLD CHAMPIONSHIP  •  2.5x COINS"},
                                      int(m_engine.getDifficulty()),
                                      [this](int i) { m_engine.setDifficulty(static_cast<GameDifficulty>(i)); });
-    diff->rect = QRect(contentX, 110, contentW, 36);
+    const int diffW = contentW * 7 / 10, rowGap = 16;
+    diff->rect = QRect(contentX, 110, diffW, 36);
+
+    auto* laps = s->add<UiSegmented>("LAPS", QStringList{"1", "2", "3", "4", "5"}, m_engine.laps() - 1, [this](int i) { chooseLaps(i + 1); });
+    laps->rect = QRect(contentX + diffW + rowGap, 110, contentW - diffW - rowGap, 36);
 
     const int bodyY = 170, bodyH = qBound(90, h - bodyY - 110, 340); // a short window keeps the buttons on screen
     const int cardW = (contentW - kTrackGap) * 2 / 5;
@@ -344,7 +353,7 @@ std::unique_ptr<UiScreen> GameWindow::buildChampionshipScreen(const QRect& area)
     auto* back = s->add<UiButton>("BACK", [this] { m_menuDeferred = [this] { openHome(); }; });
     back->rect = QRect(actX + mainW + sideW + 2 * gap, actY, backW, actH);
 
-    s->setFocus(done ? 4 : 3); // widget order: tabs, difficulty, panel, race, new season, back
+    s->setFocus(done ? 5 : 4); // widget order: tabs, difficulty, laps, panel, race, new season, back
     return s;
 }
 
@@ -435,6 +444,9 @@ void GameWindow::syncRaceSetup(UiScreen* top) {
     }
     if (auto* tod = dynamic_cast<UiSegmented*>(top->widget(kTod))) {
         tod->setIndex(int(m_engine.getTimeOfDay()));
+    }
+    if (auto* laps = dynamic_cast<UiSegmented*>(top->widget(kLaps))) {
+        laps->setIndex(m_engine.laps() - 1);
     }
     if (auto* car = dynamic_cast<UiSegmented*>(top->widget(kCar))) {
         const PlayerProfile& prof = m_engine.getProfile();
