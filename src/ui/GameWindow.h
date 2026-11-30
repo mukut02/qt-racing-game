@@ -15,6 +15,7 @@
 #include "NetworkManager.h"
 #include "Widgets.h"
 #include "KeyBindings.h"
+#include "JuiceMath.h"
 #include <QColor>
 #include <QRect>
 #include <functional>
@@ -207,6 +208,21 @@ public:
     qreal m_timeScale = 1.0;      // presentation time scale for this frame (1 = normal)
     void updateCeremonyClock(qreal rawDt);
     bool slowMotionAllowed() const;
+    // Game feel (plan G7, src/ui/Ceremony.cpp and GameWindow.cpp). Every channel is presentation only.
+    bool raceLive() const;        // a race is on screen: not the title, not the menus (except the ignition fade), not Home
+    void updateJuice(qreal rawDt); // per frame: kerb and boost edges, the FOV kick, the decays and the delayed beep
+    void rumble(qreal strength, int ms); // gamepad and wheel force feedback: no-op until G13
+    qreal m_kerbCool = 0.0, m_kerbFlash = 0.0, m_kerbShake = 0.0; // cooldown, streak timer and shake timer (seconds)
+    int m_kerbSide = 1;
+    bool m_kerbOn = false, m_boostOn = false;
+    qreal m_pendingBeepLeft = -1.0; // the finish chime's second tone, 160 ms after the first
+    qreal m_pendingBeepHz = 1320.0;
+    // Hit-stop (plan G7, A5): a short slow-motion on a heavy collision, offline and never in reduced motion.
+    qreal m_hitStopLeft = 0.0, m_hitStopCool = 0.0; // real seconds left in the slow-down, and its cooldown
+    bool hitStopAllowed() const;
+    // FOV kick (plan G7, A6): the road's lens widens with speed, boost and near misses, eased per frame.
+    qreal m_fovShown = 1.0;   // the scale in use this frame (1 = normal lens)
+    qreal m_pulseAge = -1.0;  // seconds since the last near miss, -1 when no pulse is running
     // Sector splits (plan G6): three presentation-only splits at finishLineZ * k / 3; the finish is split 3. Times are
     // race time (penalties not added), stored per track, mode, difficulty and car in QSettings, offline only.
     int m_splitNext = 1;                // 1..3 the next split to cross; 4 once the finish is in
@@ -219,8 +235,12 @@ public:
         qreal age = 0;  // real seconds since it appeared
         bool live = false;
     } m_splitPop;
-    qreal m_bannerAge = 0;              // real seconds since the FINAL SECTOR banner appeared
-    bool m_bannerLive = false;
+    // Announcements (plan G7): one centre banner and a ticker. The engine's lastAnnouncement and the FINAL SECTOR call
+    // both go through this queue, so two texts never sit in the centre at once.
+    juice::BannerQueue m_banners;
+    QString m_seenAnn;                  // the engine's lastAnnouncement on the last frame
+    qreal m_seenAnnTimer = 0.0;         // and its timer then
+    void syncAnnouncements(qreal rawDt);
     bool splitsLive() const;
     void resetSplits();
     // Pre-race fly-by (plan G6): a crane shot down from behind the grid with the track card. Any key or click skips it.
@@ -238,10 +258,17 @@ public:
     void renderCeremonyOverlays(QPainter& p);
 public:
     qreal timeScale() const { return m_timeScale; }
+    // The engine's event hook (plan E7, G7): audio and game feel react here. Public so tests can send events.
+    void onEngineEvent(const EngineEvent& ev);
+    qreal fovShown() const { return m_fovShown; }     // the road's FOV scale now (1 = normal) (plan G7)
+    qreal kerbFlashShown() const { return m_kerbFlash; }
+    qreal hitStopLeft() const { return m_hitStopLeft; } // seconds of hit-stop still to run (plan G7)
     bool ceremonyOn() const { return m_ceremonyOn; }
     int splitsCrossed() const { return m_splitNext - 1; }
     qreal splitTime(int k) const { return (k >= 1 && k <= 3) ? m_splitTimes[k - 1] : 0.0; }
-    bool finalSectorBannerShown() const { return m_bannerLive; }
+    bool finalSectorBannerShown() const { return m_banners.centreText() == QStringLiteral("FINAL SECTOR"); }
+    QString centreBannerText() const { return m_banners.centreText(); } // plan G7 (tests)
+    int tickerCount() const { return m_banners.tickerCount(); }
     bool flybyActive() const { return m_flybyActive; }
 private:
     void resultsAction(int action);

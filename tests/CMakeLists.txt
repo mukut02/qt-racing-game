@@ -119,3 +119,10 @@ target_include_directories(tst_ceremony PRIVATE ${CMAKE_SOURCE_DIR}/src/ui)
 target_link_libraries(tst_ceremony PRIVATE apex_sim Qt6::Test apex_warnings)
 add_test(NAME tst_ceremony COMMAND tst_ceremony)
 set_tests_properties(tst_ceremony PROPERTIES ENVIRONMENT "APEX_DB_PATH=${CMAKE_CURRENT_BINARY_DIR}/tst_ceremony.db;APEX_PBKDF2_ITERATIONS=1000" TIMEOUT 60)
+
+# Game-feel maths (plan G7): FOV curve, kerb band, announcement classifier and the banner queue (src/ui/JuiceMath.h).
+add_executable(tst_juice tst_juice.cpp)
+target_include_directories(tst_juice PRIVATE ${CMAKE_SOURCE_DIR}/src/ui)
+target_link_libraries(tst_juice PRIVATE apex_sim Qt6::Test apex_warnings)
+add_test(NAME tst_juice COMMAND tst_juice)
+set_tests_properties(tst_juice PROPERTIES ENVIRONMENT "APEX_DB_PATH=${CMAKE_CURRENT_BINARY_DIR}/tst_juice.db;APEX_PBKDF2_ITERATIONS=1000" TIMEOUT 60)

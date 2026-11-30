@@ -31,10 +31,11 @@ shake and flash effects live in `data/feel.json` (loaded by `feel()` in `src/eng
 
 ## Known gaps (still open under G7)
 
-- Banners: several announcements can be on screen at the same time, which G7 asks us to consolidate into one centre
-  banner with priority. Not done yet.
-- Hit-stop (40 to 60 ms freeze on heavy impacts) is not built. It would need a presentation-only time scale, because
-  freezing the simulation would change replays.
-- Near-miss FOV pulse, drift meter and high-speed speed lines are not built.
-- Event layering is partial: the existing `EngineEvent` hook feeds audio and HUD, but camera and rumble channels are not
-  yet attached to every key event.
+- Done since the audit (2026-11-30): one centre banner with priority (`juice::BannerQueue`, `src/ui/JuiceMath.h`), with
+  three ticker rows for the rest; hit-stop on heavy collisions (offline, never in reduced motion, time scale from
+  `juice.hitStopScale`); the speed FOV kick and the near-miss FOV pulse (`juice.fov*`); kerb shake and streaks; boost
+  streaks and chime. All strengths are in `data/feel.json` under `juice`.
+- Overtake pop and rising chime, the drift meter, tyre smoke and squeal, and high-speed wind noise are not built.
+- Rumble and kerb rumble wait for G13 (`GameWindow::rumble` is a no-op).
+- The 300 km/h end of the FOV curve cannot be reached in play: the simulation caps the player at 250 km/h. At 250 km/h
+  the kick widens the road by about 4 %, which the existing speed zoom (`speedFovBoost`) mostly cancels.

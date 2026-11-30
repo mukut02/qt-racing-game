@@ -71,6 +71,10 @@ void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int scr
             shakeWorldX = std::sin(m_rainAnimTime * 41.0) * mag;
             shakeWorldY = std::sin(m_rainAnimTime * 53.0 + 1.3) * mag * 0.7;
         }
+        if (m_hud.extraShakePx > 0.0 && !m_hud.reducedMotion) { // kerb hit (plan G7): a small, quick extra wobble
+            shakeWorldX += std::sin(m_rainAnimTime * 47.0) * m_hud.extraShakePx;
+            shakeWorldY += std::sin(m_rainAnimTime * 59.0 + 0.7) * m_hud.extraShakePx * 0.7;
+        }
         painter.translate(screenWidth / 2.0, screenHeight / 2.0);
         painter.rotate(player.roadBanking * 57.2958);
         qreal panOffsetX = player.povPan * (screenWidth * 0.35);
@@ -116,6 +120,7 @@ void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int scr
         }
 
         if (!m_hud.reducedMotion) renderSpeedStreaks(painter, engine, screenWidth, screenHeight);
+        if (!m_hud.reducedMotion && m_hud.kerbFlash > 0.0) renderKerbStreaks(painter, screenWidth, screenHeight);
 
         painter.restore(); // Restore frame for interior cockpit
 
@@ -187,9 +192,11 @@ void RasterRenderer::render(QPainter& painter, const GameEngine& engine, int scr
         painter.save();
         painter.scale(hs, hs); // lay the HUD out in a smaller or larger virtual screen so right-aligned parts stay on screen
         renderHUD(painter, engine, qRound(screenWidth / hs), qRound(screenHeight / hs));
+        if (m_hud.bannerQueue) renderAnnouncements(painter, qRound(screenWidth / hs), qRound(screenHeight / hs));
         painter.restore();
     } else {
         renderHUD(painter, engine, screenWidth, screenHeight);
+        if (m_hud.bannerQueue) renderAnnouncements(painter, screenWidth, screenHeight);
     }
 }
 

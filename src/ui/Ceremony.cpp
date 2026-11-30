@@ -39,6 +39,15 @@ void GameWindow::updateCeremonyClock(qreal rawDt) {
     }
     m_timeScale = slowMotionAllowed() ? ceremony::timeScale(m_sinceFinish, feel().ceremony) : 1.0;
 
+    // Hit-stop (plan G7): a short slow-down after a heavy hit, real time. It stops at once when it is not allowed (pause,
+    // fly-by, reduced motion), so it can never carry into the next moment. Its cooldown counts down the same way.
+    m_hitStopCool = qMax(0.0, m_hitStopCool - rawDt);
+    if (!hitStopAllowed()) m_hitStopLeft = 0.0;
+    if (m_hitStopLeft > 0.0) {
+        m_hitStopLeft -= rawDt;
+        m_timeScale = qMin(m_timeScale, feel().juice.hitStopScale);
+    }
+
     // A race that has not started its clock yet (grid, lights) is a fresh race: its splits start again.
     if (p.raceTime <= 0.0 && !p.raceFinished) resetSplits();
 
@@ -46,16 +55,39 @@ void GameWindow::updateCeremonyClock(qreal rawDt) {
         m_splitPop.age += rawDt;
         if (m_splitPop.age >= feel().ceremony.splitPopSeconds) m_splitPop.live = false;
     }
-    if (m_bannerLive) {
-        m_bannerAge += rawDt;
-        if (m_bannerAge >= feel().ceremony.finalSectorBannerSeconds) m_bannerLive = false;
+}
+
+// Announcements (plan G7): every frame, push the engine's new announcement into the queue and age the queue. A text
+// counts as new when it differs from the last frame's, or its timer was set again (the same text re-announced).
+void GameWindow::syncAnnouncements(qreal rawDt) {
+    const PlayerCar& p = m_engine.getPlayer();
+    const bool attract = m_showTitle || (m_showMainMenu && !m_isTransitioningToRace);
+    if (attract) { // the title and the menus are not race events: start the next race with an empty queue
+        m_banners.clear();
+        m_seenAnn = p.lastAnnouncement;
+        m_seenAnnTimer = p.announcementTimer;
+    } else {
+        const bool newText = p.lastAnnouncement != m_seenAnn;
+        const bool reSet = !p.lastAnnouncement.isEmpty() && p.announcementTimer > m_seenAnnTimer + 0.05;
+        if ((newText || reSet) && !p.lastAnnouncement.isEmpty()) {
+            m_banners.push(p.lastAnnouncement, juice::classify(p.lastAnnouncement), p.announcementTimer);
+        }
+        m_seenAnn = p.lastAnnouncement;
+        m_seenAnnTimer = p.announcementTimer;
     }
+    m_banners.tick(rawDt);
 }
 
 // Slow motion is offline only: an online race has a network clock that must not be slowed, and the benchmark runs at
 // real speed by design.
 bool GameWindow::slowMotionAllowed() const {
     return m_ceremonyOn && !NetworkManager::instance().isConnected() && !m_benchActive;
+}
+
+// Hit-stop (plan G7): offline only (slowMotionAllowed excludes online play), never with reduced motion, during the
+// fly-by, with the pause menu open, or when no race is on screen.
+bool GameWindow::hitStopAllowed() const {
+    return slowMotionAllowed() && !m_reducedMotion && !m_flybyActive && !m_pauseOpen && raceLive();
 }
 
 // Splits are offline, and only during a live race: not on the title screen (its attract race), not in the menus.
@@ -69,7 +101,6 @@ void GameWindow::resetSplits() {
     for (qreal& t : m_splitTimes) t = 0.0;
     m_splitBestLoaded = false;
     m_splitPop.live = false;
-    m_bannerLive = false;
 }
 
 void GameWindow::loadSplitBests() {
@@ -107,9 +138,8 @@ void GameWindow::checkSplitCrossing(qreal z0, qreal z1, qreal t0) {
     pop.live = true;
     m_splitPop = pop;
 
-    if (k == 2) { // entering the last third of the lap: the banner (plan G6, "FINAL SECTOR" instead of FINAL LAP)
-        m_bannerAge = 0;
-        m_bannerLive = true;
+    if (k == 2) { // entering the last third of the lap: the centre banner at priority 3 (plan G6, "FINAL SECTOR" instead of FINAL LAP)
+        m_banners.push(QStringLiteral("FINAL SECTOR"), 3, feel().ceremony.finalSectorBannerSeconds);
     }
     if (k == 3) { // the finish: keep each split that beat the stored best (min per split)
         const QString group = splitGroup(m_engine.currentSetup());
@@ -151,15 +181,7 @@ void GameWindow::renderCeremonyOverlays(QPainter& p) {
         p.setOpacity(1.0);
     }
 
-    if (m_bannerLive) {
-        const qreal fadeIn = qBound(0.0, m_bannerAge / 0.2, 1.0);
-        const qreal fadeOut = qBound(0.0, (c.finalSectorBannerSeconds - m_bannerAge) / 0.4, 1.0);
-        p.setOpacity(qMin(fadeIn, fadeOut));
-        p.setFont(QFont("Arial", qMax(20, h / 16), QFont::Black));
-        p.setPen(QColor(255, 210, 60));
-        p.drawText(QRect(0, h / 3, w, h / 8), Qt::AlignCenter, "FINAL SECTOR");
-    }
-    p.restore();
+    p.restore(); // the FINAL SECTOR banner is drawn by the HUD from the announcement queue (plan G7)
 }
 
 // ---- Pre-race fly-by (plan G6) ----------------------------------------------------------------------------------------

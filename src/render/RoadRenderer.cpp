@@ -419,7 +419,10 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
     qreal currentHorizon = isMirror ? horizonY + (player.pitchG * 140.0) : cameraHorizon(engine, h);
 
     qreal speedFovBoost = 1.0 + (player.speed / 400.0) * 0.15;
-    qreal camDepth = (isMirror && m_sideMirrorDepth > 0.0) ? m_sideMirrorDepth : 0.80 * speedFovBoost;
+    // FOV kick (plan G7): dividing the projection depth widens the lens. Mirrors and the race-flow camera always use 1,
+    // so the rear mirror (which shares this code) is unchanged.
+    const qreal fov = (isMirror || m_rig.active) ? 1.0 : m_fovScale;
+    qreal camDepth = (isMirror && m_sideMirrorDepth > 0.0) ? m_sideMirrorDepth : 0.80 * speedFovBoost / fov;
     qreal camHeight = 950;
     // The race-flow camera (plan G6) moves the road's viewpoint: sideways, up and along the track. Without a rig these
     // offsets are zero and the camera sits on the car, exactly as before.

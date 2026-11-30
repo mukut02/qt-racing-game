@@ -572,6 +572,67 @@ private slots:
         QVERIFY2(w.getEngine().getPlayer().speed > 20.0, qPrintable(QString::number(w.getEngine().getPlayer().speed)));
         QVERIFY(w.getEngine().getPlayer().worldZ > 100.0);
     }
+
+    // G7: a heavy collision slows the race to hitStopScale for hitStopSeconds of real time, offline with the ceremony on.
+    // A light touch does nothing, and reduced motion turns the hit-stop off.
+    void hitStopOnHeavyCollisionIsBriefAndOffline() {
+        qputenv("APEX_CEREMONY", "1");
+        {
+            GameWindow w;
+            w.resize(1280, 720);
+            w.show();
+            w.activateWindow();
+            pump(200);
+            QTest::keyClick(&w, Qt::Key_Return);
+            pump(100);
+            QTest::keyClick(&w, Qt::Key_Return);
+            pump(300);
+            QTest::keyClick(&w, Qt::Key_Space); // skip the fly-by
+            waitForGreen(w);
+            QTest::keyPress(&w, Qt::Key_W);
+            pump(800);
+            QCOMPARE(w.timeScale(), 1.0);
+
+            EngineEvent hit;
+            hit.type = EngineEvent::Collision;
+            hit.value = 1.0;
+            w.onEngineEvent(hit);
+            pump(16);
+            QCOMPARE(w.timeScale(), feel().juice.hitStopScale);
+            pump(300);
+            QCOMPARE(w.timeScale(), 1.0);
+
+            EngineEvent touch = hit;
+            touch.value = 0.2;
+            w.onEngineEvent(touch);
+            pump(16);
+            QCOMPARE(w.timeScale(), 1.0);
+        }
+        {
+            QSettings().setValue("access/reducedMotion", true);
+            GameWindow w;
+            w.resize(1280, 720);
+            w.show();
+            w.activateWindow();
+            pump(200);
+            QTest::keyClick(&w, Qt::Key_Return);
+            pump(100);
+            QTest::keyClick(&w, Qt::Key_Return);
+            pump(300);
+            QTest::keyClick(&w, Qt::Key_Space);
+            waitForGreen(w);
+            QTest::keyPress(&w, Qt::Key_W);
+            pump(800);
+            EngineEvent hit;
+            hit.type = EngineEvent::Collision;
+            hit.value = 1.0;
+            w.onEngineEvent(hit);
+            pump(16);
+            QCOMPARE(w.timeScale(), 1.0); // reduced motion: no hit-stop
+            QSettings().remove("access/reducedMotion");
+        }
+        qunsetenv("APEX_CEREMONY");
+    }
 };
 
 QTEST_MAIN(TstTitleFlow)

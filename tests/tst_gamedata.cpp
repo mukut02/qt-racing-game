@@ -59,6 +59,27 @@ private slots:
         QVERIFY(c.orbitRampSeconds > 0.0 && c.finalSectorBannerSeconds > 0.0);
     }
 
+    void juiceStrengthsLoadAndStayInRange() {
+        const FeelData::Juice& j = feel().juice;
+        QCOMPARE(j.hitStopScale, 0.15);
+        QCOMPARE(j.hitStopSeconds, 0.075);
+        QCOMPARE(j.fovSpeedStartKmh, 180.0);
+        QCOMPARE(j.fovSpeedFullKmh, 300.0);
+        QCOMPARE(j.tickerRows, 3);
+        QVERIFY(j.hitStopScale >= 0.05 && j.hitStopScale <= 1.0);
+        QVERIFY(j.hitStopSeconds >= 0.06 && j.hitStopSeconds <= 0.09);
+        QVERIFY(j.hitStopMinSeverity >= 0.0 && j.hitStopMinSeverity <= 1.0);
+        QVERIFY(j.hitStopCooldownSeconds >= 0.0);
+        QVERIFY(j.fovSpeedFullKmh > j.fovSpeedStartKmh);
+        QVERIFY(j.fovSpeedMax >= 0.0 && j.fovSpeedMax <= 0.2);
+        QVERIFY(j.fovMax >= 0.0 && j.fovMax <= 0.2);
+        QVERIFY(j.fovBoostKick >= 0.0 && j.fovNearMissPulse >= 0.0 && j.fovPulseSeconds > 0.0);
+        QVERIFY(j.fovSmoothingPerSecond > 0.0);
+        QVERIFY(j.kerbShakePx >= 0.0 && j.kerbShakeSeconds > 0.0 && j.kerbCooldownSeconds >= 0.0);
+        QVERIFY(j.bannerMinSeconds > 0.0 && j.bannerMaxSeconds > j.bannerMinSeconds);
+        QVERIFY(j.tickerRows >= 1 && j.tickerSeconds > 0.0);
+    }
+
     void tyreAndFuelDataLoad() {
         const TyreFuelData& t = tyreFuel();
         QCOMPARE(t.compounds.size(), 3);

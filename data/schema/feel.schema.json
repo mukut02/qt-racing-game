@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
   "additionalProperties": false,
-  "required": ["impactShake", "impactShakeDecayPerSecond", "shakeGain", "shakeMagnitudeMax", "damageFlashSeconds", "ceremony"],
+  "required": ["impactShake", "impactShakeDecayPerSecond", "shakeGain", "shakeMagnitudeMax", "damageFlashSeconds", "ceremony", "juice"],
   "properties": {
     "impactShake": {
       "type": "object",
@@ -39,6 +39,33 @@
         "orbitRampSeconds": {"type": "number", "minimum": 0.1, "maximum": 10},
         "splitPopSeconds": {"type": "number", "minimum": 0.5, "maximum": 10},
         "finalSectorBannerSeconds": {"type": "number", "minimum": 0.5, "maximum": 10}
+      }
+    },
+    "juice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hitStopScale", "hitStopSeconds", "hitStopMinSeverity", "hitStopCooldownSeconds", "fovSpeedStartKmh", "fovSpeedFullKmh", "fovSpeedMax", "fovBoostKick", "fovNearMissPulse", "fovPulseSeconds", "fovMax", "fovSmoothingPerSecond", "kerbShakePx", "kerbShakeSeconds", "kerbCooldownSeconds", "kerbMinKmh", "bannerMinSeconds", "bannerMaxSeconds", "tickerRows", "tickerSeconds"],
+      "properties": {
+        "hitStopScale": {"type": "number", "minimum": 0.05, "maximum": 1},
+        "hitStopSeconds": {"type": "number", "minimum": 0.06, "maximum": 0.09},
+        "hitStopMinSeverity": {"type": "number", "minimum": 0, "maximum": 1},
+        "hitStopCooldownSeconds": {"type": "number", "minimum": 0, "maximum": 5},
+        "fovSpeedStartKmh": {"type": "number", "minimum": 0, "maximum": 400},
+        "fovSpeedFullKmh": {"type": "number", "minimum": 0, "maximum": 400},
+        "fovSpeedMax": {"type": "number", "minimum": 0, "maximum": 0.2},
+        "fovBoostKick": {"type": "number", "minimum": 0, "maximum": 0.2},
+        "fovNearMissPulse": {"type": "number", "minimum": 0, "maximum": 0.2},
+        "fovPulseSeconds": {"type": "number", "minimum": 0.05, "maximum": 2},
+        "fovMax": {"type": "number", "minimum": 0, "maximum": 0.2},
+        "fovSmoothingPerSecond": {"type": "number", "minimum": 0.5, "maximum": 30},
+        "kerbShakePx": {"type": "number", "minimum": 0, "maximum": 10},
+        "kerbShakeSeconds": {"type": "number", "minimum": 0.05, "maximum": 2},
+        "kerbCooldownSeconds": {"type": "number", "minimum": 0, "maximum": 5},
+        "kerbMinKmh": {"type": "number", "minimum": 0, "maximum": 300},
+        "bannerMinSeconds": {"type": "number", "minimum": 0.1, "maximum": 5},
+        "bannerMaxSeconds": {"type": "number", "minimum": 0.5, "maximum": 10},
+        "tickerRows": {"type": "integer", "minimum": 1, "maximum": 8},
+        "tickerSeconds": {"type": "number", "minimum": 0.5, "maximum": 10}
       }
     }
   }

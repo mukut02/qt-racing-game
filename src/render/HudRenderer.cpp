@@ -497,7 +497,7 @@ void RasterRenderer::renderInfotainmentScreen(QPainter& p, const GameEngine& eng
         p.drawText(tx, ty + 88, QString("SCORE: %1  |  DISTANCE: %2 KM").arg(player.score).arg(QString::number(player.distanceTraveled, 'f', 1)));
 
         // G-force meter & alert banner
-        if (!player.lastAnnouncement.isEmpty()) {
+        if (!m_hud.bannerQueue && !player.lastAnnouncement.isEmpty()) { // the queue shows announcements in the centre (plan G7)
             QRect alertRect(tx, ty + 96, sw - 24, 22);
             p.setBrush(QColor(210, 35, 35, 220));
             p.setPen(QPen(QColor(255, 220, 60), 2));
@@ -1302,7 +1302,7 @@ void RasterRenderer::renderSpeedStreaks(QPainter& p, const GameEngine& engine, i
         qreal life = fmod(m_rainAnimTime * speedMul + (hsh % 1000) / 1000.0, 1.0);
         qreal r0 = (0.30 + life * 0.80) * w * 0.5;
         qreal len = (30.0 + 170.0 * life) * intensity;
-        int alpha = qBound(0, (int)(85.0 * intensity * life * (1.0 - life) * 4.0), 255);
+        int alpha = qBound(0, (int)(85.0 * intensity * life * (1.0 - life) * 4.0 * m_hud.streakGain), 255); // boost: 1.5x (plan G7)
         if (alpha < 4) continue;
 
         p.setPen(QPen(QColor(255, 255, 255, alpha), 1.0 + life * 1.6, Qt::SolidLine, Qt::RoundCap));
@@ -1418,5 +1418,69 @@ void RasterRenderer::renderThirdPersonHUD(QPainter& p, const GameEngine& engine,
     p.fillRect(QRect(boostTrack.left(), podRect.top() + 115, 128, 4), QColor(24, 28, 38));
     p.fillRect(QRect(boostTrack.left(), podRect.top() + 115, qRound(128 * player.slipstreamStrength), 4), QColor(0, 240, 255));
 
+    p.restore();
+}
+
+// Centre banner and ticker (plan G7). Both sit in the sky above the horizon, so they never cover the road ahead, the
+// speed readout or the dash; the ticker is centred under the banner, clear of the side panels.
+void RasterRenderer::renderAnnouncements(QPainter& p, int w, int h) {
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing, true);
+    if (!m_hud.bannerText.isEmpty()) {
+        const qreal fade = m_hud.reducedMotion ? 1.0 : qBound(0.0, m_hud.bannerAge / 0.15, 1.0);
+        const bool finish = m_hud.bannerPrio >= 5;
+        const int bw = qMin(qRound(w * 0.56), 640);
+        const int bh = qMax(30, h / 17);
+        const QRect r((w - bw) / 2, qRound(h * 0.16), bw, bh); // below the rear-view mirror, above the horizon
+        const QColor accent = finish ? badColor() : (m_hud.bannerPrio >= 4 ? warnColor() : QColor(255, 210, 60));
+        p.setOpacity(fade);
+        p.setBrush(finish ? QColor(120, 16, 22, 235) : QColor(8, 14, 26, 225));
+        p.setPen(QPen(accent, 2));
+        p.drawRoundedRect(r, 6, 6);
+        const QFont f("Arial", qMax(10, bh / 2 - 4), QFont::Black);
+        p.setFont(f);
+        p.setPen(finish ? Qt::white : accent);
+        const QString shown = QFontMetrics(f).elidedText(m_hud.bannerText, Qt::ElideRight, r.width() - 24);
+        p.drawText(r, Qt::AlignCenter | Qt::TextSingleLine, shown);
+    }
+    if (!m_hud.ticker.isEmpty()) {
+        // Centred under the banner: the side panels (standings, track map) stay clear of it.
+        const int tw = 320, rowH = 22, rowGap = 4;
+        const int tx = (w - tw) / 2;
+        const int ty = qRound(h * 0.16) + (m_hud.bannerText.isEmpty() ? 0 : qMax(30, h / 17) + 6);
+        const QFont f("Arial", 8, QFont::Bold);
+        p.setFont(f);
+        int row = 0;
+        for (const QString& text : m_hud.ticker) {
+            const QRect r(tx, ty + row * (rowH + rowGap), tw, rowH);
+            p.setOpacity(1.0);
+            p.setBrush(QColor(8, 14, 26, 200));
+            p.setPen(Qt::NoPen);
+            p.drawRoundedRect(r, 4, 4);
+            p.setBrush(QColor(0, 230, 255));
+            p.drawRect(QRect(r.left(), r.top(), 3, r.height()));
+            p.setPen(QColor(226, 234, 246));
+            const QString shown = QFontMetrics(f).elidedText(text, Qt::ElideRight, r.width() - 16);
+            p.drawText(r.adjusted(10, 0, -6, 0), Qt::AlignLeft | Qt::AlignVCenter | Qt::TextSingleLine, shown);
+            ++row;
+        }
+    }
+    p.restore();
+}
+
+// A kerb hit (plan G7): red and white stripes down the edge of the screen on the side the wheels touched. It fades with
+// m_hud.kerbFlash, so the streaks last as long as the flash does (0.25 s).
+void RasterRenderer::renderKerbStreaks(QPainter& p, int w, int h) {
+    const qreal a = qBound(0.0, m_hud.kerbFlash, 1.0);
+    const int band = qRound(w * 0.035);
+    const int x0 = m_hud.kerbSide < 0 ? 0 : w - band;
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing, false);
+    p.setPen(Qt::NoPen);
+    const int stripe = 26;
+    for (int y = 0, i = 0; y < h; y += stripe, ++i) {
+        p.setBrush(i % 2 == 0 ? QColor(230, 40, 40, qRound(170 * a)) : QColor(245, 245, 245, qRound(170 * a)));
+        p.drawRect(QRect(x0, y, band, stripe));
+    }
     p.restore();
 }

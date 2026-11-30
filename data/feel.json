@@ -25,5 +25,27 @@
     "orbitRampSeconds": 3.0,
     "splitPopSeconds": 2.5,
     "finalSectorBannerSeconds": 2.0
+  },
+  "juice": {
+    "hitStopScale": 0.15,
+    "hitStopSeconds": 0.075,
+    "hitStopMinSeverity": 0.5,
+    "hitStopCooldownSeconds": 0.5,
+    "fovSpeedStartKmh": 180,
+    "fovSpeedFullKmh": 300,
+    "fovSpeedMax": 0.06,
+    "fovBoostKick": 0.04,
+    "fovNearMissPulse": 0.05,
+    "fovPulseSeconds": 0.35,
+    "fovMax": 0.10,
+    "fovSmoothingPerSecond": 6,
+    "kerbShakePx": 2,
+    "kerbShakeSeconds": 0.2,
+    "kerbCooldownSeconds": 0.4,
+    "kerbMinKmh": 60,
+    "bannerMinSeconds": 0.6,
+    "bannerMaxSeconds": 4.0,
+    "tickerRows": 3,
+    "tickerSeconds": 2.0
   }
 }

@@ -549,15 +549,15 @@ docs/
 ### G7 Game feel ("juice")
 **Depends on:** E7, G6  **Size:** M
 - [x] Audit the existing effects (camera shake, combo timer, announcements, sparks, smoke) and write each one's trigger and strength into `docs/game-feel.md`. *(Done; smoke is not listed because it has no separate trigger in the engine.)*
-- [ ] Layer every important event with at least **three channels**: visual, audio and camera (or haptics). Examples: *(Not done: the `EngineEvent` hook feeds audio and HUD, but camera and rumble are not attached per event yet. See `docs/game-feel.md`.)*
+- [ ] Layer every important event with at least **three channels**: visual, audio and camera (or haptics). Examples: *(Partly, 2026-11-30: heavy collision has hit-stop, shake, sparks and the crash sound; near miss has the ticker row, a 1500 Hz tick and the FOV pulse; boost has 1.5x streaks, a 330 Hz chime and the FOV kick; kerb has red/white edge streaks, a beep and a shake; a hard landing has a thump; the finish has a two-tone chime. Checked in `tst_title_flow` and in pictures. Still open: overtake pop and chime, drift (smoke, squeal, score meter), and rumble, which waits for G13. See `docs/game-feel.md`.)*
   - Heavy collision: a 40–60 ms hit-stop, a camera shake with falloff, sparks, a crunch sound, gamepad rumble.
   - Near miss: a whoosh panned to the side, a small "+50 CLOSE CALL" pop, a brief FOV pulse.
   - Overtake: "+1 POSITION" with the new position number, a rising chime.
   - Drift: tyre smoke, a squeal tied to slip angle, a drift score meter.
   - High speed: speed lines, a subtle FOV increase, wind noise rising.
-- [ ] Consolidate the text banners. At most **one** centre banner at a time, with priority ordering; minor events become small side pop-ups. *(Not done: announcements can still overlap. See `docs/game-feel.md`.)*
-- [x] Put all strengths in `data/feel.json` so they can be tuned without recompiling. *(Shake, decay, shake gain and damage-flash strengths only; hit-stop and FOV kick are not built, so they have no entries. Schema and C++ test in `tst_gamedata`; the pytest entry is added but pytest is not installed here, so its schema check was run directly with jsonschema.)*
-- [x] Respect the reduced-motion and reduced-flashing settings (**G15**). *(The impact shake and damage flash read `feel()` but stay behind the same reduced-motion gate.)*
+- [x] Consolidate the text banners. At most **one** centre banner at a time, with priority ordering; minor events become small side pop-ups. *(Done 2026-11-30: `juice::BannerQueue` in `src/ui/JuiceMath.h` holds one centre banner (priority 3 to 5, with a 0.6 s minimum before a replacement) and a ticker of three rows for the rest. Tested in `tst_juice` and the FINAL SECTOR check in `tst_title_flow`. Open: the ticker rows are not yet animated in or out.)*
+- [x] Put all strengths in `data/feel.json` so they can be tuned without recompiling. *(Shake, decay, shake gain and damage-flash strengths, plus the `juice` block for hit-stop, the FOV kick, the kerb shake and the banner and ticker timings. Schema and C++ range test in `tst_gamedata`; the schema was checked with jsonschema.)*
+- [x] Respect the reduced-motion and reduced-flashing settings (**G15**). *(The impact shake and damage flash read `feel()` but stay behind the same reduced-motion gate. Since 2026-11-30 reduced motion also turns off the kerb shake, the kerb streaks, the FOV kick and the hit-stop; the hit-stop is checked in `tst_title_flow`.)*
 
 ### G8 Declutter the HUD
 **Depends on:** G1, E1  **Size:** M

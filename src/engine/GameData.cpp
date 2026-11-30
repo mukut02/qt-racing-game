@@ -145,6 +145,30 @@ struct Store {
             k.splitPopSeconds = c["splitPopSeconds"].toDouble(k.splitPopSeconds);
             k.finalSectorBannerSeconds = c["finalSectorBannerSeconds"].toDouble(k.finalSectorBannerSeconds);
         }
+        {
+            const QJsonObject j = f["juice"].toObject();
+            FeelData::Juice& k = feel.juice;
+            k.hitStopScale = j["hitStopScale"].toDouble(k.hitStopScale);
+            k.hitStopSeconds = j["hitStopSeconds"].toDouble(k.hitStopSeconds);
+            k.hitStopMinSeverity = j["hitStopMinSeverity"].toDouble(k.hitStopMinSeverity);
+            k.hitStopCooldownSeconds = j["hitStopCooldownSeconds"].toDouble(k.hitStopCooldownSeconds);
+            k.fovSpeedStartKmh = j["fovSpeedStartKmh"].toDouble(k.fovSpeedStartKmh);
+            k.fovSpeedFullKmh = j["fovSpeedFullKmh"].toDouble(k.fovSpeedFullKmh);
+            k.fovSpeedMax = j["fovSpeedMax"].toDouble(k.fovSpeedMax);
+            k.fovBoostKick = j["fovBoostKick"].toDouble(k.fovBoostKick);
+            k.fovNearMissPulse = j["fovNearMissPulse"].toDouble(k.fovNearMissPulse);
+            k.fovPulseSeconds = j["fovPulseSeconds"].toDouble(k.fovPulseSeconds);
+            k.fovMax = j["fovMax"].toDouble(k.fovMax);
+            k.fovSmoothingPerSecond = j["fovSmoothingPerSecond"].toDouble(k.fovSmoothingPerSecond);
+            k.kerbShakePx = j["kerbShakePx"].toDouble(k.kerbShakePx);
+            k.kerbShakeSeconds = j["kerbShakeSeconds"].toDouble(k.kerbShakeSeconds);
+            k.kerbCooldownSeconds = j["kerbCooldownSeconds"].toDouble(k.kerbCooldownSeconds);
+            k.kerbMinKmh = j["kerbMinKmh"].toDouble(k.kerbMinKmh);
+            k.bannerMinSeconds = j["bannerMinSeconds"].toDouble(k.bannerMinSeconds);
+            k.bannerMaxSeconds = j["bannerMaxSeconds"].toDouble(k.bannerMaxSeconds);
+            k.tickerRows = j["tickerRows"].toInt(k.tickerRows);
+            k.tickerSeconds = j["tickerSeconds"].toDouble(k.tickerSeconds);
+        }
 
         const QJsonObject tj = readJson("tyres");
         for (const QJsonValue v : tj["compounds"].toArray()) {

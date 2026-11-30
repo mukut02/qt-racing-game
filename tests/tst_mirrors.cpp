@@ -3,6 +3,9 @@
 #include <QtTest>
 
 #include "GameWindow.h"
+#include "FxRandom.h"
+#include "RasterRenderer.h"
+#include "RasterAssets.h"
 
 // Mirrors and contact shadows (offscreen renders): the side mirrors show a car placed behind, the rear mirror reacts to speed,
 // the staggered mirror updates run without trouble, and the chase-view shadow is lighter when the car is in the air.
@@ -120,6 +123,36 @@ private slots:
         const QImage air = shot(true, 120.0, [](GameEngine& e) { e.getPlayerMutable().airHeight = 300.0; }, "shadow_air");
         const int dg = darkIn(ground, under), da = darkIn(air, under);
         QVERIFY2(dg > da + 20, qPrintable(QString("dark pixels on ground %1, in the air %2").arg(dg).arg(da)));
+    }
+
+    // The road's projection for one cockpit or chase frame at a given FOV scale (plan G7). Seeded, so two renders match.
+    static QImage renderWithFov(qreal fov, bool third) {
+        seedFxRng(20260101);
+        GameEngine e;
+        e.setTrackTheme(THEME_SUNSET_COAST);
+        e.setTimeOfDay(TIME_DAY);
+        e.setRaceMode(RaceMode::TimeTrial);
+        PlayerCar& p = e.getPlayerMutable();
+        p.thirdPersonView = third;
+        p.worldZ = 9000.0;
+        p.speed = 150.0;
+        RasterRenderer r;
+        r.setFovScale(fov);
+        QImage img(1280, 720, QImage::Format_RGB32);
+        QPainter painter(&img);
+        r.render(painter, e, 1280, 720, 0.016);
+        painter.end();
+        return img;
+    }
+
+    // FOV kick (plan G7): a wider scale changes the road in the cockpit, but the rear-view mirror is drawn at scale 1.
+    void fovScaleChangesTheRoadNotTheRearMirror() {
+        RasterAssets::instance().initialize();
+        const QImage a = renderWithFov(1.0, false);
+        const QImage b = renderWithFov(1.10, false);
+        QCOMPARE(diffIn(a, b, QRect(480, 18, 320, 90)), 0); // the rear-view mirror (CockpitRenderer.cpp)
+        QVERIFY2(diffIn(a, b, QRect(0, 300, 1280, 400)) > 1000, "the road did not change with the FOV scale");
+        QCOMPARE(renderWithFov(1.0, true).width(), 1280); // the chase view renders at the same scale
     }
 };
 

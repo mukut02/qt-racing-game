@@ -7,6 +7,7 @@
 #include <QPainter>
 #include <QImage>
 #include <QVector>
+#include <QStringList>
 
 class RasterRenderer {
 public:
@@ -14,6 +15,13 @@ public:
 
     // HUD layout switches (plan G8). The window decides them from the camera and the player's U toggle.
     struct HudOptions {
+        // Announcements (plan G7): one centre banner and a ticker from the window's queue. With bannerQueue off the
+        // old alert box in the side panel shows lastAnnouncement instead.
+        bool bannerQueue = true;
+        QString bannerText;         // "" = no centre banner
+        int bannerPrio = 0;         // 3 race event, 4 penalty or warning, 5 finish or wreck: colours the banner
+        qreal bannerAge = 0.0;      // real seconds since it appeared (fades in)
+        QStringList ticker;         // small rows, newest first
         bool broadcastPanels = true; // standings tower and track map
         bool resultsOpen = false;    // the results screen replaces the old finish board
         bool mph = false;            // speed units (plan G10)
@@ -26,8 +34,18 @@ public:
         bool reducedMotion = false; // no camera shake, speed streaks or flashes
         bool hideHud = false;       // title and menus: the game world behind them has no HUD text
         qreal cockpitPitch = 0.06;  // first-person view tilt in screen heights: + looks down (horizon moves up). -0.12 .. 0.27, steps of 0.03
+        // Game feel (plan G7): kerb shake and edge streaks, and the speed-streak gain while boosting. Zero or one = off.
+        qreal extraShakePx = 0.0;   // extra world shake in pixels, decaying (kerb hits)
+        qreal kerbFlash = 0.0;      // 0..1 red and white streaks on one side
+        int kerbSide = 1;           // -1 left, +1 right
+        qreal streakGain = 1.0;     // speed streak alpha multiplier (1.5 while boosting)
     };
     void setHudOptions(const HudOptions& o) { m_hud = o; }
+
+    // Field-of-view scale for the road projection (plan G7): 1 is the normal lens, above 1 widens the view. Set by the
+    // window from speed, boost and near misses. Mirrors and the race-flow camera always use 1.
+    void setFovScale(qreal s) { m_fovScale = s; }
+    qreal fovScale() const { return m_fovScale; }
 
     // Race-flow camera (plan G6): offsets from the chase camera, set by the window during the fly-by and the orbit.
     // Presentation only: the simulation never reads it. While active the view is drawn as the chase view.
@@ -104,6 +122,9 @@ private:
     void renderHUD(QPainter& p, const GameEngine& engine, int w, int h);
     void renderSpeedStreaks(QPainter& p, const GameEngine& engine, int w, int h);
     void renderPostFX(QPainter& p, const GameEngine& engine, int w, int h);
+    void renderAnnouncements(QPainter& p, int w, int h); // centre banner and ticker (plan G7)
+    void renderKerbStreaks(QPainter& p, int w, int h);   // red and white edge streaks on a kerb hit (plan G7)
+    qreal m_fovScale = 1.0;
 
     qreal m_cameraHeading = 0;
     qreal m_rainAnimTime = 0;

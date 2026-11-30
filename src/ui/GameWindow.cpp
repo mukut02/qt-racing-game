@@ -62,13 +62,8 @@ GameWindow::GameWindow(QWidget* parent)
     connect(&m_engine, &GameEngine::collisionOccurred, this, [this]() {
         m_audio.playCrash();
     });
-    // Start-lights beeps and other sounds that follow engine events (plan G6, E7 hook)
-    m_engine.setEventListener([this](const EngineEvent& ev) {
-        if (ev.type == EngineEvent::StartLight)
-            m_audio.playBeep(600.0 + 40.0 * ev.a, 0.12);
-        else if (ev.type == EngineEvent::GreenFlag)
-            m_audio.playBeep(1100.0, 0.45);
-    });
+    // Sounds and game feel that follow engine events (plan G6, E7 hook, G7 channels)
+    m_engine.setEventListener([this](const EngineEvent& ev) { onEngineEvent(ev); });
 
     // Initialize SQLite User Account Login state
     m_previewCarIdx = m_engine.getPlayer().selectedCar;
@@ -333,6 +328,9 @@ void GameWindow::onGameLoop() {
     m_audio.getVisualizer(vizLevels, 16);
     m_engine.setVisualizerLevels(vizLevels, 16);
 
+    updateJuice(rawDt);       // kerb and boost edges, decays, the FOV kick (plan G7)
+    syncAnnouncements(rawDt); // announcements into the centre-banner queue (plan G7)
+
     update(); // Request repaint
 }
 
@@ -355,6 +353,17 @@ void GameWindow::paintEvent(QPaintEvent* event) {
         ho.highContrast = m_highContrast;
         ho.colorBlind = m_colorBlind;
         ho.reducedMotion = m_reducedMotion;
+        // Game feel (plan G7): reduced motion turns off the shake extra, the edge streaks and the FOV kick.
+        ho.extraShakePx = (m_reducedMotion || m_kerbShake <= 0.0) ? 0.0 : feel().juice.kerbShakePx * m_kerbShake / feel().juice.kerbShakeSeconds;
+        ho.kerbFlash = (m_reducedMotion || m_kerbFlash <= 0.0) ? 0.0 : m_kerbFlash / 0.25;
+        ho.kerbSide = m_kerbSide;
+        ho.streakGain = m_boostOn ? 1.5 : 1.0;
+        m_renderer.setFovScale(m_reducedMotion ? 1.0 : m_fovShown);
+        ho.bannerQueue = true; // announcements: one centre banner and a ticker (plan G7)
+        ho.bannerText = m_banners.centreText();
+        ho.bannerPrio = m_banners.centrePriority();
+        ho.bannerAge = m_banners.centreAge();
+        ho.ticker = m_banners.ticker();
         m_renderer.setHudOptions(ho);
         m_renderer.setCameraRig(cameraRigNow()); // the fly-by and orbit cameras (plan G6); inactive otherwise
     }
@@ -529,4 +538,105 @@ void GameWindow::saveFinishedRun() {
     if (!r.isValid()) return;
     m_replaySaved = true;
     m_newBest = ReplayStore::saveIfBest(r, &m_previousBest);
+}
+
+// ---- Game feel (plan G7) ----------------------------------------------------------------------------------------------
+// Each engine event has its own channels: sound here, the camera and hit-stop in updateCeremonyClock, the screen in the
+// HUD (the announcement queue). Presentation only: none of this reads or writes the simulation.
+
+// A race is on screen and running: not the title, not the menus (the ignition fade counts as racing), not Home.
+bool GameWindow::raceLive() const {
+    return !m_showTitle && !m_homeOpen && (!m_showMainMenu || m_isTransitioningToRace);
+}
+
+// Gamepad and wheel force feedback arrive with G13. Until then the calls mark where the rumble goes.
+void GameWindow::rumble(qreal strength, int ms) {
+    Q_UNUSED(strength);
+    Q_UNUSED(ms);
+}
+
+void GameWindow::onEngineEvent(const EngineEvent& ev) {
+    const FeelData::Juice& j = feel().juice;
+    switch (ev.type) {
+    case EngineEvent::StartLight:
+        m_audio.playBeep(600.0 + 40.0 * ev.a, 0.12);
+        break;
+    case EngineEvent::GreenFlag:
+        m_audio.playBeep(1100.0, 0.45);
+        break;
+    case EngineEvent::Collision:
+        // The crash sound is the existing playCrash() signal; the banner is the engine's CRASH IMPACT text (priority 3).
+        rumble(ev.value, 120);
+        if (ev.value >= j.hitStopMinSeverity && m_hitStopCool <= 0.0 && hitStopAllowed()) {
+            m_hitStopLeft = j.hitStopSeconds;
+            m_hitStopCool = j.hitStopCooldownSeconds;
+        }
+        break;
+    case EngineEvent::NearMiss:
+        if (raceLive()) {
+            m_audio.playBeep(1500.0, 0.03);
+            m_pulseAge = 0.0; // the FOV pulse (A6); the ticker gets the NEAR MISS text
+        }
+        break;
+    case EngineEvent::Landing:
+        if (ev.a >= 30 && raceLive()) { // ev.a is the severity 0..100; the hard-landing banner comes from the engine
+            m_audio.playBeep(70.0, 0.08);
+            rumble(ev.a / 100.0, 100);
+        }
+        break;
+    case EngineEvent::Finish:
+        if (raceLive()) {
+            m_audio.playBeep(880.0, 0.16);
+            m_pendingBeepLeft = 0.16; // the second tone follows 160 ms later
+            m_pendingBeepHz = 1320.0;
+        }
+        break;
+    default:
+        break;
+    }
+}
+
+// Once per frame, after the fixed steps: the kerb and boost edges, the decays, and the finish chime's second tone.
+void GameWindow::updateJuice(qreal rawDt) {
+    const FeelData::Juice& j = feel().juice;
+    const PlayerCar& p = m_engine.getPlayer();
+    const bool live = raceLive();
+
+    // Kerb: the wheels on the rumble strip above kerbMinKmh. Only the rising edge fires, then a cooldown.
+    m_kerbCool = qMax(0.0, m_kerbCool - rawDt);
+    const bool kerbNow = live && juice::kerbContact(p.x) && p.speed >= j.kerbMinKmh;
+    if (kerbNow && !m_kerbOn && m_kerbCool <= 0.0) {
+        m_kerbSide = p.x < 0.0 ? -1 : 1;
+        m_kerbFlash = 0.25;
+        m_kerbShake = j.kerbShakeSeconds;
+        m_kerbCool = j.kerbCooldownSeconds;
+        m_audio.playBeep(140.0, 0.04);
+        rumble(0.25, 80);
+    }
+    m_kerbOn = kerbNow;
+    m_kerbFlash = qMax(0.0, m_kerbFlash - rawDt);
+    m_kerbShake = qMax(0.0, m_kerbShake - rawDt);
+
+    // Boost: the slipstream draft at 0.6 or more. Its rising edge is a short chime; while it lasts the streaks run 1.5x.
+    const bool boostNow = live && p.slipstreamStrength >= 0.6;
+    if (boostNow && !m_boostOn) m_audio.playBeep(330.0, 0.08);
+    m_boostOn = boostNow;
+
+    // The finish chime's second tone.
+    if (m_pendingBeepLeft >= 0.0) {
+        m_pendingBeepLeft -= rawDt;
+        if (m_pendingBeepLeft < 0.0) {
+            m_pendingBeepLeft = -1.0;
+            m_audio.playBeep(m_pendingBeepHz, 0.2);
+        }
+    }
+
+    // FOV kick (A6): the lens widens with speed, a boost and a near-miss pulse, eased so it never snaps. Reduced motion
+    // keeps the normal lens.
+    if (m_pulseAge >= 0.0) {
+        m_pulseAge += rawDt;
+        if (m_pulseAge >= j.fovPulseSeconds) m_pulseAge = -1.0;
+    }
+    const qreal fovTarget = (live && !m_reducedMotion) ? juice::fovFactor(p.speed, m_boostOn, m_pulseAge, j) : 1.0;
+    m_fovShown = juice::approach(m_fovShown, fovTarget, rawDt, j.fovSmoothingPerSecond);
 }

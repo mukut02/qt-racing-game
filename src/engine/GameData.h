@@ -151,6 +151,15 @@ struct FeelData {
         qreal orbitPeriodSeconds = 12, orbitSide = 0.85, orbitHeight = 700, orbitPullBack = 900, orbitRampSeconds = 3.0;
         qreal splitPopSeconds = 2.5, finalSectorBannerSeconds = 2.0;
     } ceremony;
+    // Juice (plan G7): hit-stop, the speed FOV kick and the kerb shake, and the banner / ticker timings. Presentation only.
+    struct Juice {
+        qreal hitStopScale = 0.15, hitStopSeconds = 0.075, hitStopMinSeverity = 0.5, hitStopCooldownSeconds = 0.5;
+        qreal fovSpeedStartKmh = 180, fovSpeedFullKmh = 300, fovSpeedMax = 0.06, fovBoostKick = 0.04;
+        qreal fovNearMissPulse = 0.05, fovPulseSeconds = 0.35, fovMax = 0.10, fovSmoothingPerSecond = 6;
+        qreal kerbShakePx = 2, kerbShakeSeconds = 0.2, kerbCooldownSeconds = 0.4, kerbMinKmh = 60;
+        qreal bannerMinSeconds = 0.6, bannerMaxSeconds = 4.0, tickerSeconds = 2.0;
+        int tickerRows = 3;
+    } juice;
 };
 const FeelData& feel();
 
