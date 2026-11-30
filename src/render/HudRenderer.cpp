@@ -454,73 +454,72 @@ void RasterRenderer::renderInfotainmentScreen(QPainter& p, const GameEngine& eng
     // 4. MODE: CAR DIAGNOSTICS & TELEMETRY
     // -------------------------------------------------------------
     else {
-        int tx = sx + 12;
-        int ty = contentY + 6;
+        // One row under the other, each drawn only while it still fits: the screen is small on small windows, so the rows
+        // are in order of importance (plan D8: the Endurance tyre line comes right under the health bar).
+        const int tx = sx + 12, tw = sw - 24, bottom = screenRect.bottom() - 2;
+        int y = contentY + 4;
+        auto fits = [&](int rowHeight) { return y + rowHeight <= bottom; };
+        auto label = [&](const QString& text, int pointSize, const QColor& color, int rowHeight) {
+            p.setFont(QFont("Arial", pointSize, QFont::Bold));
+            p.setPen(color);
+            p.drawText(QRect(tx, y, tw, rowHeight), Qt::AlignLeft | Qt::AlignVCenter | Qt::TextSingleLine, text);
+            y += rowHeight;
+        };
+        auto bar = [&](qreal fill, const QBrush& brush, int barHeight) {
+            p.fillRect(QRect(tx, y, tw, barHeight), QColor(25, 30, 40));
+            p.fillRect(QRect(tx, y, qRound(tw * qBound(0.0, fill, 1.0)), barHeight), brush);
+            y += barHeight + 3;
+        };
+        const QColor dim(150, 165, 185);
 
-        // Health Bar
-        p.setPen(QPen(QColor(170, 185, 205)));
-        QFont sf("Arial", 7, QFont::Bold);
-        p.setFont(sf);
-        p.drawText(tx, ty + 10, QString("CAR HEALTH: %1%").arg(player.health));
-
-        QRect healthBarRect(tx, ty + 15, sw - 24, 10);
-        p.fillRect(healthBarRect, QColor(25, 30, 40));
-        int hW = qRound(healthBarRect.width() * (player.health / 100.0));
-        QColor hCol = (player.health > 60) ? QColor(40, 220, 80) : ((player.health > 30) ? QColor(245, 180, 30) : QColor(240, 35, 35));
-        p.fillRect(tx, ty + 15, hW, 10, hCol);
-
-        // Crashes & Near-Miss Combo
-        p.setPen(QColor(230, 235, 245));
-        QFont cf("Arial", 8, QFont::Bold);
-        p.setFont(cf);
-        p.drawText(tx, ty + 42, QString("CRASHES: %1   COMBO: x%2").arg(player.crashCount).arg(player.nearMissCombo));
-
-        // Boost bar
-        p.setPen(QColor(150, 165, 185));
-        p.setFont(sf);
-        p.drawText(tx, ty + 58, "TURBO CHARGER");
-        QRect boostBarRect(tx, ty + 63, sw - 24, 8);
-        p.fillRect(boostBarRect, QColor(25, 30, 40));
-        int fillW = qRound(boostBarRect.width() * player.boostBar);
-        QLinearGradient bGrad(tx, 0, tx + sw - 24, 0);
-        bGrad.setColorAt(0.0, QColor(0, 200, 255));
-        bGrad.setColorAt(0.7, QColor(255, 200, 40));
-        bGrad.setColorAt(1.0, QColor(255, 40, 40));
-        p.fillRect(tx, ty + 63, fillW, 8, bGrad);
-
-        // Slipstream gauge: fills while drafting behind a car ahead
-        p.setPen(QColor(150, 165, 185));
-        p.drawText(tx, ty + 82, "SLIPSTREAM");
-        p.fillRect(QRect(tx, ty + 85, sw - 24, 4), QColor(25, 30, 40));
-        p.fillRect(QRect(tx, ty + 85, qRound((sw - 24) * player.slipstreamStrength), 4), QColor(0, 240, 255));
-
-        // Score & Distance
-        p.setPen(QColor(0, 240, 255));
-        QFont mf("Arial", 8, QFont::Bold);
-        p.setFont(mf);
-        p.drawText(tx, ty + 88, QString("SCORE: %1  |  DISTANCE: %2 KM").arg(player.score).arg(QString::number(player.distanceTraveled, 'f', 1)));
-
-        // G-force meter & alert banner
-        if (!m_hud.bannerQueue && !player.lastAnnouncement.isEmpty()) { // the queue shows announcements in the centre (plan G7)
-            QRect alertRect(tx, ty + 96, sw - 24, 22);
+        // Health bar
+        if (fits(23)) {
+            label(QString("CAR HEALTH: %1%").arg(player.health), 7, QColor(170, 185, 205), 12);
+            const QColor hCol = (player.health > 60) ? QColor(40, 220, 80) : ((player.health > 30) ? QColor(245, 180, 30) : QColor(240, 35, 35));
+            bar(player.health / 100.0, hCol, 8);
+        }
+        // Endurance tyres and fuel (plan D8): the same line the third-person pod shows
+        if (engine.tyresFuelEnabled() && fits(13)) {
+            const bool warn = tyrefuel::hudWarn(player.tyreWear, player.fuel, player.pitStopTimer);
+            label(tyrefuel::hudLine(player.tyreCompound, player.tyreWear, player.fuel, player.pitStopTimer), 7,
+                  warn ? QColor(255, 90, 80) : QColor(165, 180, 200), 13);
+        }
+        // Alert banner, when the HUD's own banner queue is not showing announcements (plan G7)
+        if (!m_hud.bannerQueue && !player.lastAnnouncement.isEmpty() && fits(22)) {
+            const QRect alertRect(tx, y + 1, tw, 20);
             p.setBrush(QColor(210, 35, 35, 220));
             p.setPen(QPen(QColor(255, 220, 60), 2));
             p.drawRoundedRect(alertRect, 4, 4);
-            QFont af("Arial", 7, QFont::Bold);
-            p.setFont(af);
+            p.setFont(QFont("Arial", 7, QFont::Bold));
             p.setPen(Qt::white);
             p.drawText(alertRect, Qt::AlignCenter, player.lastAnnouncement);
-        } else {
-            p.setPen(QColor(120, 140, 165));
-            p.setFont(sf);
-            p.drawText(tx, ty + 108, QString("G-FORCE DYNAMICS: PITCH %1G • ROLL %2G").arg(QString::number(player.pitchG, 'f', 2)).arg(QString::number(player.rollG, 'f', 2)));
+            y += 23;
         }
-
-        // Endurance tyres and fuel (plan D8): the same line the third-person pod shows
-        if (engine.tyresFuelEnabled()) {
-            p.setFont(QFont("Arial", 7, QFont::Bold));
-            p.setPen(tyrefuel::hudWarn(player.tyreWear, player.fuel, player.pitStopTimer) ? QColor(255, 90, 80) : QColor(165, 180, 200));
-            p.drawText(tx, ty + 122, tyrefuel::hudLine(player.tyreCompound, player.tyreWear, player.fuel, player.pitStopTimer));
+        // Crashes and near-miss combo
+        if (fits(14)) {
+            label(QString("CRASHES: %1   COMBO: x%2").arg(player.crashCount).arg(player.nearMissCombo), 8, QColor(230, 235, 245), 14);
+        }
+        // Boost bar
+        if (fits(21)) {
+            label("TURBO CHARGER", 7, dim, 11);
+            QLinearGradient bGrad(tx, 0, tx + tw, 0);
+            bGrad.setColorAt(0.0, QColor(0, 200, 255));
+            bGrad.setColorAt(0.7, QColor(255, 200, 40));
+            bGrad.setColorAt(1.0, QColor(255, 40, 40));
+            bar(player.boostBar, bGrad, 7);
+        }
+        // Slipstream gauge: fills while drafting behind a car ahead
+        if (fits(18)) {
+            label("SLIPSTREAM", 7, dim, 11);
+            bar(player.slipstreamStrength, QColor(0, 240, 255), 4);
+        }
+        if (fits(14)) {
+            label(QString("SCORE: %1  |  DISTANCE: %2 KM").arg(player.score).arg(QString::number(player.distanceTraveled, 'f', 1)), 8,
+                  QColor(0, 240, 255), 14);
+        }
+        if (fits(13)) {
+            label(QString("G-FORCE DYNAMICS: PITCH %1G \u2022 ROLL %2G").arg(QString::number(player.pitchG, 'f', 2)).arg(QString::number(player.rollG, 'f', 2)),
+                  7, QColor(120, 140, 165), 13);
         }
     }
 
@@ -1421,7 +1420,9 @@ void RasterRenderer::renderThirdPersonHUD(QPainter& p, const GameEngine& engine,
     p.setRenderHint(QPainter::Antialiasing, true);
 
     // Bottom-left pod: rev arc, digital speed, gear and boost
-    QRect podRect(20, h - 148, 276, 124);
+    // Endurance adds a tyre and fuel line, so the pod grows upward by that line instead of letting it hang below.
+    const int tyreRow = engine.tyresFuelEnabled() ? 22 : 0;
+    QRect podRect(20, h - 148 - tyreRow, 276, 124 + tyreRow);
     QLinearGradient podGrad(podRect.topLeft(), podRect.bottomRight());
     podGrad.setColorAt(0.0, QColor(16, 18, 24, 225));
     podGrad.setColorAt(1.0, QColor(8, 10, 14, 240));

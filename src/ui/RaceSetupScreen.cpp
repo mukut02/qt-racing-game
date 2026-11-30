@@ -155,7 +155,8 @@ void GameWindow::addMenuTabBar(UiScreen& s, const QRect& area) {
                                         }
                                         m_menuDeferred = [this, i] { showMenuTab(i); };
                                     });
-    tabs->rect = area;
+    const int tabW = qMin(area.width(), width() - 24); // never wider than the window
+    tabs->rect = QRect((width() - tabW) / 2, area.y(), tabW, area.height());
 }
 
 std::unique_ptr<UiScreen> GameWindow::buildRaceSetupScreen(const QRect& area) {
@@ -292,28 +293,31 @@ std::unique_ptr<UiScreen> GameWindow::buildChampionshipScreen(const QRect& area)
                                      [this](int i) { m_engine.setDifficulty(static_cast<GameDifficulty>(i)); });
     diff->rect = QRect(contentX, 110, contentW, 36);
 
-    const int bodyY = 170, bodyH = qMax(240, qMin(340, h - bodyY - 110));
+    const int bodyY = 170, bodyH = qBound(90, h - bodyY - 110, 340); // a short window keeps the buttons on screen
     const int cardW = (contentW - kTrackGap) * 2 / 5;
     auto* body = s->add<UiCustom>(
         false,
         [this, cardW](QPainter& p, const QRect& r, bool) {
             const ChampionshipSeries& series = m_engine.championship();
             const TrackTheme next = series.nextTrack(); // the last circuit once the season is over
+            const bool showCard = r.height() >= 200; // the card needs this height; a short window shows only the table
             for (int i = 0; i < 4; ++i) {
-                if (trackCards()[i].theme == next) {
+                if (showCard && trackCards()[i].theme == next) {
                     const int purse = qRound(500 * difficultyCoinMultiplier(static_cast<int>(m_engine.getDifficulty())));
                     paintTrackCard(p, QRect(r.left(), r.top(), cardW, r.height()), trackCards()[i], !series.complete(), false, false,
                                    purse, m_engine.getTimeOfDay());
                 }
             }
-            paintSeasonTable(p, r.adjusted(cardW + kTrackGap, 0, 0, 0), series);
+            paintSeasonTable(p, r.adjusted(showCard ? cardW + kTrackGap : 0, 0, 0, 0), series);
         },
         [](int, const QString&) { return false; }, [](const QPoint&) { return false; });
     body->rect = QRect(contentX, bodyY, contentW, bodyH);
 
     const bool done = m_engine.championship().complete();
-    const int actY = bodyY + bodyH + 16, actH = 40, mainW = 340, sideW = 260, backW = 160, gap = 14;
-    const int actX = (w - (mainW + sideW + backW + 2 * gap)) / 2;
+    const int actY = bodyY + bodyH + 16, actH = 40, gap = 14;
+    const int buttons = qMin(760, contentW - 2 * gap); // the three buttons share the row, narrower on a narrow window
+    const int mainW = buttons * 340 / 760, sideW = buttons * 260 / 760, backW = buttons - mainW - sideW;
+    const int actX = (w - (buttons + 2 * gap)) / 2;
     auto* race = s->add<UiButton>(done ? QString("SEASON COMPLETE")
                                        : QString("RACE ROUND %1 OF %2").arg(m_engine.championship().round() + 1).arg(ChampionshipSeries::kRounds),
                                   [this] {
