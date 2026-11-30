@@ -7,7 +7,14 @@
 // thing it asks for. When all three are done, or the first race ends, `onboardingDone` is stored and nothing shows again.
 
 namespace {
-const char* kPrompts[3] = {"Hold W or UP to accelerate", "Brake before corners: S or DOWN", "Press C to change the camera"};
+}
+
+// The prompt text names the keys the player has bound now, so it follows rebinding (Settings).
+static QString promptKeys(const KeyBindings& kb, const char* id, const QString& alt) {
+    const int i = kb.indexOf(QString::fromLatin1(id));
+    if (i < 0) return alt;
+    const QString k = KeyBindings::keyName(kb.actions()[i].primary).toUpper();
+    return alt.isEmpty() || alt.toUpper() == k ? k : k + QStringLiteral(" or ") + alt;
 }
 
 bool GameWindow::onboardingActive() const {
@@ -29,8 +36,11 @@ void GameWindow::finishOnboarding() {
 
 void GameWindow::noteOnboardingKey(int key) {
     if (m_onboardingDone) return;
-    if (key == Qt::Key_S || key == Qt::Key_Down) m_obBraked = true;
-    if (key == Qt::Key_C || key == Qt::Key_V) m_obCamera = true;
+    bool dropped = false;
+    const int k = m_keys.canonicalKey(key, &dropped); // the default key of the action this key is bound to now
+    if (dropped) return;
+    if (k == Qt::Key_S || k == Qt::Key_Down) m_obBraked = true;
+    if (k == Qt::Key_C || k == Qt::Key_V) m_obCamera = true;
 }
 
 void GameWindow::updateOnboarding() {
@@ -54,7 +64,10 @@ void GameWindow::renderOnboarding(QPainter& p) {
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
     p.setFont(QFont("Arial", qMax(12, height() / 40), QFont::Bold));
-    const QString text = kPrompts[m_obStep];
+    const QString texts[3] = {QStringLiteral("Hold %1 to accelerate").arg(promptKeys(m_keys, "throttle", QStringLiteral("UP"))),
+                              QStringLiteral("Brake before corners: %1").arg(promptKeys(m_keys, "brake", QStringLiteral("DOWN"))),
+                              QStringLiteral("Press %1 to change the camera").arg(promptKeys(m_keys, "camera", QString()))};
+    const QString text = texts[m_obStep];
     const int tw = p.fontMetrics().horizontalAdvance(text) + 48;
     const QRect r((width() - tw) / 2, 58, tw, qMax(32, height() / 20)); // under the top bar, clear of the road ahead
     p.setBrush(QColor(8, 14, 26, 220));

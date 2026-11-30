@@ -61,7 +61,7 @@ Real problems (not fixed):
 - **Endurance ends at the finish line after about 75 to 100 s**, not at its 240 s clock, so the pit lane matters little until Endurance becomes clock-based.
 - **The Low graphics preset saves almost nothing.** Render scale draws the full frame and then shrinks it; the world and the overlay need splitting (R4b).
 - **Desktop races are not rated and multiplayer rewards do not apply to them:** the web client never sends a race id, and the desktop client does not use the new server features (reconnect, ready check, kick, room list, ratings) yet.
-- **First-race hints show raw keys,** so they do not follow rebinds. The web client does not read `keybindings.json`.
+- **First-race hints** on desktop now name the bound keys and the lessons follow rebinds (fixed 2026-11-30, not seen by eye). The web client does not read `keybindings.json`.
 - **Replays do not record** upgraded cars or qualifying and rolling starts (replay setup forces a standing start).
 - **`tst_title_flow` must not run at the same time as other tests** (they share the profile database).
 - The optional golden screenshot compare (`APEX_GOLDEN_DIR`) reports small differences; the baselines in `docs/baseline/` were refreshed after the last visual changes, and the default screenshot test passes.
