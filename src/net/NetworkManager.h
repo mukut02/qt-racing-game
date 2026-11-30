@@ -194,7 +194,7 @@ private slots:
 
 private:
     NetworkManager();
-    ~NetworkManager();
+    ~NetworkManager() override;
 
     static QHostAddress normalizeIPv4(const QHostAddress& addr);
     void sendTcpJson(const QJsonObject& json, QTcpSocket* dest = nullptr);
