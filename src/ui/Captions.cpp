@@ -44,8 +44,10 @@ void GameWindow::renderCaptions(QPainter& p) {
     p.setFont(f);
     const QFontMetrics fm(f);
     const int pad = qRound(8 * s), gap = qRound(6 * s), rowH = fm.height() + 2 * pad / 2;
-    // Bottom centre, above the road: clear of the top bar and the side panels.
-    int y = height() - qRound(120 * s) - m_captions.visible().size() * (rowH + gap);
+    // Bottom centre, clear of the top bar and the side panels. In the cockpit they sit just above the dashboard so they
+    // never cover its screen.
+    const int bottom = m_engine.getPlayer().thirdPersonView ? height() - qRound(120 * s) : qRound(height() * 0.58);
+    int y = bottom - m_captions.visible().size() * (rowH + gap);
     for (const captions::Caption& c : m_captions.visible()) {
         const qreal a = captions::Tracker::alpha(c, m_reducedMotion);
         const int iconW = fm.horizontalAdvance(c.icon) + pad;
