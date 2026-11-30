@@ -124,6 +124,8 @@ HUD restyle (nitro meter and upcoming-corner cue, `src/render/HudRenderer.cpp` o
 
 Corner cue direction (owner's report): it pointed the wrong way, because the HUD read a positive curve as left while the road renderer draws it to the right. Fixed in `HudRenderer.cpp`; checked by eye on one sharp bend each way (`../hud-shots/turn_positive_curve.png`, `turn_negative_curve.png`). No tests run.
 
+Crash sound by impact (AU4) and colour-blind road guides (G15): the whole build, tests included, compiles with no warnings; guides looked at with the colour-blind setting on (`../hud-shots/guides_colour_blind.png`). No tests run, and the crash sound was not listened to.
+
 **Nobody has checked yet**
 - Nitro by hand: the Alt key on your desktop (some window managers take Alt), the roar and chimes, the blue exhaust glow, the HUD meter, how the boost feels against the numbers in `data/feel.json` "nitro".
 - Playing by hand: the overtake chime, the drift squeal, the drift smoke and score meter, the TV replay camera's cuts, the render-scale presets on a real screen, the new HUD in motion.

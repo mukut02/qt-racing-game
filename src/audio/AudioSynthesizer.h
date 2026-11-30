@@ -37,7 +37,7 @@ public:
     qint64 bytesAvailable() const override { return 4096 + QIODevice::bytesAvailable(); }
 
     void setEngineParameters(qreal rpm, bool throttle, bool braking, qreal speed);
-    void triggerCrash();
+    void triggerCrash(qreal severity = 0.25);
     void playBeep(qreal freq, qreal seconds);
     void setHorn(bool active);
     void setMusic(int track, bool playing, qreal volume);
@@ -77,6 +77,8 @@ private:
     qreal m_phaseHorn1 = 0;
     qreal m_phaseHorn2 = 0;
     qreal m_crashTimer = 0;
+    qreal m_crashLength = 0.45; // seconds and loudness of the crash noise, set per impact
+    qreal m_crashGain = 0.6;
     std::atomic<float> m_beepFreq{0};
     std::atomic<float> m_beepSeconds{0};
     qreal m_beepLeft = 0;
@@ -127,7 +129,8 @@ public:
     // Up to three nearby rivals, positioned and Doppler-shifted by the caller.
     void setRivals(const RivalVoice* voices, int count);
     void updateEngine(qreal rpm, bool throttle, bool braking, qreal speed);
-    void playCrash();
+    // severity: the Collision event's 0..1 closing speed. A tap is short and soft, a 100 km/h hit long and loud.
+    void playCrash(qreal severity = 0.25);
     void playBeep(qreal freq, qreal seconds);
     void setHorn(bool active);
     // raceLive picks the radio track, anything else the menu loop; duck lowers the music under an announcement (plan AU5).

@@ -47,8 +47,11 @@ void AudioGenerator::playBeep(qreal freq, qreal seconds) {
     m_beepSeconds = float(seconds); // picked up by the audio thread on its next buffer
 }
 
-void AudioGenerator::triggerCrash() {
-    m_crashTimer = 0.45; // 450ms crash sound
+void AudioGenerator::triggerCrash(qreal severity) {
+    const qreal hit = qBound(0.0, severity * 2.0, 1.0); // severity 0.5 (100 km/h closing) is already the full hit
+    m_crashLength = 0.30 + 0.30 * hit;
+    m_crashGain = 0.40 + 0.45 * hit;
+    m_crashTimer = m_crashLength;
 }
 
 void AudioGenerator::setHorn(bool active) {
@@ -213,7 +216,7 @@ qint64 AudioGenerator::readData(char* data, qint64 maxlen) {
 
         // 4. Crash impact sound
         if (m_crashTimer > 0) {
-            qreal crashNoise = ((m_rng.generate() % 1000) / 1000.0 - 0.5) * (m_crashTimer / 0.45) * 0.6;
+            qreal crashNoise = ((m_rng.generate() % 1000) / 1000.0 - 0.5) * (m_crashTimer / m_crashLength) * m_crashGain;
             sfxBus += crashNoise;
             m_crashTimer -= (1.0 / sampleRate);
         }
@@ -503,9 +506,9 @@ void AudioSynthesizer::playBeep(qreal freq, qreal seconds) {
     }
 }
 
-void AudioSynthesizer::playCrash() {
+void AudioSynthesizer::playCrash(qreal severity) {
     if (m_generator) {
-        m_generator->triggerCrash();
+        m_generator->triggerCrash(severity);
     }
 }
 

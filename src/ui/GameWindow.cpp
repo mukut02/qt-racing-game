@@ -72,10 +72,6 @@ GameWindow::GameWindow(QWidget* parent)
     // Initialize audio synthesizer
     m_audio.initialize();
 
-    // Connect signals
-    connect(&m_engine, &GameEngine::collisionOccurred, this, [this]() {
-        m_audio.playCrash();
-    });
     // Sounds and game feel that follow engine events (plan G6, E7 hook, G7 channels)
     m_engine.setEventListener([this](const EngineEvent& ev) { onEngineEvent(ev); });
 
@@ -624,7 +620,8 @@ void GameWindow::onEngineEvent(const EngineEvent& ev) {
         m_audio.playBeep(1100.0, 0.45);
         break;
     case EngineEvent::Collision:
-        // The crash sound is the existing playCrash() signal; the banner is the engine's CRASH IMPACT text (priority 3).
+        // The banner is the engine's CRASH IMPACT text (priority 3).
+        m_audio.playCrash(ev.value);
         rumble(ev.value, 120);
         if (m_captionsOn) m_captions.trigger(captions::Cue::Crash);
         if (ev.value >= j.hitStopMinSeverity && m_hitStopCool <= 0.0 && hitStopAllowed()) {

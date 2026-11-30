@@ -612,7 +612,7 @@ docs/
 ### G15 Accessibility
 **Depends on:** G10  **Size:** M
 - [x] *(Settings sliders and toggles, persisted; the HUD is laid out in a scaled virtual screen so right-aligned parts stay visible. High contrast gives the top bar and side panels solid backgrounds.)* HUD scale from 75 to 150 %, and a high-contrast HUD theme.
-- [ ] *(Partly: a colour-blind option swaps health, difficulty pills and shift lights to blue / yellow / orange, and the gap readout carries ▲ ▼; badges already show numbers. `tools/cvd_check.py` proves the palette stays apart under both simulations (closest pair 33.6, the default is 13.9), tested in pytest. The AR guide colours are not changed yet.)* **Colour-blind safe palette** for position badges and AR guide colours. Pair colour with shape or label (for example ▲ faster or ▼ slower, and the number on every badge). Check that green, cyan, amber and red stay distinguishable under deuteranopia and protanopia simulation.
+- [ ] *(Partly: a colour-blind option swaps health, difficulty pills and shift lights to blue / yellow / orange, and the gap readout carries ▲ ▼; badges already show numbers. `tools/cvd_check.py` proves the palette stays apart under both simulations (closest pair 33.6, the default is 13.9), tested in pytest. The road guides and passing gap now follow the setting too (blue / yellow / orange, white in the draft, double-width rail when a car is dead ahead); looked at on screen, not added to `cvd_check.py`.)* **Colour-blind safe palette** for position badges and AR guide colours. Pair colour with shape or label (for example ▲ faster or ▼ slower, and the number on every badge). Check that green, cyan, amber and red stay distinguishable under deuteranopia and protanopia simulation.
 - [x] *(One "Reduced motion and flashing" switch turns off camera shake, speed streaks, the white impact flash, the menu-to-race flash and the strobing shift light. Turn-signal blinkers are slow and left alone. There is no FOV pulse to remove.)* **Reduced flashing:** turn off the strobe and explosion flashes and cap flashes at under 3 per second (WCAG 2.3.1). **Reduced motion:** turn off camera shake and FOV pulses.
 - [x] *(Settings > Accessibility > Sound captions, off by default. Short captions with an icon for a rival beside you, horn, crash, kerb rumble, tyre squeal and gear shift. The cue logic is in `src/ui/CaptionMath.h`, tested in `tst_captions`; drawing is in `src/ui/Captions.cpp`, which follows HUD size, high contrast, colour-blind colours and reduced motion (no fade). Not yet looked at on screen.)* Subtitles or icons for audio-only cues (horn, warnings).
 
@@ -872,9 +872,9 @@ docs/
 
 ### AU4 SFX and positional audio
 **Depends on:** AU2, E7  **Size:** M
-- [ ] *(Partly done: tyre squeal from slip, wind from speed, kerb rumble, gear-shift thump (AU3) and the existing crash sound. Left: collision sounds by severity (needs D3), UI focus and activate sounds (G3), countdown beeps and coin ticks (G6).)* Tyre squeal from slip, wind from speed, collisions by severity, gear shifts, kerb rumble, UI focus and activate sounds, countdown beeps and the results coin ticks.
+- [ ] *(Built, not listened to: tyre squeal, wind, kerb rumble, gear-shift thump, menu focus / activate / back sounds, start-light beeps, results coin ticks, and since 2026-11-30 a crash whose length and loudness follow the impact speed.)* Tyre squeal from slip, wind from speed, collisions by severity, gear shifts, kerb rumble, UI focus and activate sounds, countdown beeps and the results coin ticks.
 - [x] Rivals: pan and volume from their x/z relative to the camera, plus a simple Doppler pitch shift.
-- [ ] Subscribe everything through the engine event hook from **E7**. *(Not yet: crash still uses the Qt signal and the new sounds are driven from the game loop. Moves to the event hook with G7.)*
+- [ ] Subscribe everything through the engine event hook from **E7**. *(Partly: the crash and the race sounds come from the event hook. The kerb and boost chimes still follow state edges in the game loop.)*
 
 ### AU5 Music
 **Depends on:** AU2  **Size:** S

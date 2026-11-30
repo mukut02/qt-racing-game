@@ -1038,11 +1038,16 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
         if (!isMirror && player.arGuidesEnabled && n >= 6 && n <= 42) {
             if (n % 2 == 0) {
                 int railAlpha = qBound(30, 170 - n * 4, 170);
-                QColor railCol = (arMinLat < 0.165) ? QColor(255, 50, 60, railAlpha)
-                                                    : (arMinLat < 0.27 ? QColor(255, 195, 35, railAlpha)
-                                                                       : (player.slipstreamActive ? QColor(0, 240, 255, railAlpha)
-                                                                                                  : QColor(45, 245, 130, railAlpha)));
-                p.setPen(QPen(railCol, qMax(1.8, s.p1.screenW * 0.0075)));
+                // The colour-blind setting swaps in the blue / yellow / orange set (white for the draft), and a car
+                // dead ahead also doubles the rail width, so the warning does not rest on colour alone (plan G15).
+                const bool cb = m_hud.colorBlind;
+                const bool blocked = arMinLat < 0.165;
+                QColor railCol = blocked ? (cb ? badColor() : QColor(255, 50, 60))
+                                 : arMinLat < 0.27 ? (cb ? warnColor() : QColor(255, 195, 35))
+                                 : player.slipstreamActive ? (cb ? QColor(245, 248, 255) : QColor(0, 240, 255))
+                                                           : (cb ? goodColor().lighter(135) : QColor(45, 245, 130));
+                railCol.setAlpha(railAlpha);
+                p.setPen(QPen(railCol, qMax(1.8, s.p1.screenW * 0.0075) * (cb && blocked ? 2.0 : 1.0)));
                 for (int side = -1; side <= 1; side += 2) {
                     qreal rx = player.x + side * 0.165;
                     p.drawLine(QPointF(s.p1.screenX + s.p1.screenW * rx, s.p1.screenY),
@@ -1058,8 +1063,11 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
             // Sayanaditya's 3D AR Passing-Gap Target Corridor & Floating Gate in clearest overtaking lane
             if (n >= 12 && n <= 36) {
                 qreal gx = player.adasBestLaneX;
-                QColor gapFill(0, 245, 140, 30);
-                QColor gapEdge(0, 255, 155, 150);
+                const QColor gapBase = m_hud.colorBlind ? goodColor().lighter(135) : QColor(0, 255, 155);
+                QColor gapFill = gapBase;
+                gapFill.setAlpha(30);
+                QColor gapEdge = gapBase;
+                gapEdge.setAlpha(150);
                 QPointF gapPoly[4] = {
                     QPointF(s.p1.screenX + s.p1.screenW * (gx - 0.18), s.p1.screenY),
                     QPointF(s.p2.screenX + s.p2.screenW * (gx - 0.18), s.p2.screenY),
@@ -1074,10 +1082,10 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
                     qreal gateW = qBound(76.0, s.p1.screenW * 0.34, 150.0);
                     QRectF gateBadge(gateX - gateW * 0.5, s.p1.screenY - 22, gateW, 16);
                     p.setBrush(QColor(8, 28, 20, 215));
-                    p.setPen(QPen(QColor(0, 255, 145), 1.4));
+                    p.setPen(QPen(gapBase, 1.4));
                     p.drawRoundedRect(gateBadge, 4, 4);
                     p.setFont(QFont("Arial", 6, QFont::Bold));
-                    p.setPen(QColor(80, 255, 165));
+                    p.setPen(gapBase.lighter(125));
                     p.drawText(gateBadge, Qt::AlignCenter, "▲ AR PASSING GAP ▲");
                 }
             }
