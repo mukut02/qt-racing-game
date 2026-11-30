@@ -94,3 +94,27 @@ node --test tests/js/physics.test.mjs                # web physics replay
 APEX_RIVAL_SAFETY_REPORT=1 ./build/tests/tst_rival_safety   # prints the rival contact table
 ```
 Run the game: `./build/ApexVelocity` (keys are in [`docs/controls.md`](docs/controls.md); the test list is in [`docs/tests.md`](docs/tests.md)).
+
+## Checks done (so later work does not repeat them)
+
+Gate = `ctest --test-dir <build> -E tst_title_flow`, `pytest server/tests -q`, `node --test tests/js/physics.test.mjs`. "Title flow" = `tst_title_flow` (about 3 minutes). Everything ran offscreen on one Linux machine. The owner asked to stop running the full gate while working; full testing comes after the play-test.
+
+| Branch (commit checked) | What passed |
+|---|---|
+| `work/endurance` (c03a94f) | ctest 43 of 43 without title flow, pytest 287, node 5 of 5. Title flow not run on this branch. |
+| `work/replay` (33389f3) | ctest 45 of 45, title flow 34 passed and 1 skipped, pytest 287, node 5 of 5 |
+| `work/garage` (db63db7) | ctest 45 of 45, title flow 34 and 1 skipped, pytest 314, node 5 of 5 |
+| `work/hud` (f1c9fa7) | ctest 44 of 44, node 5 of 5, title flow 34 and 1 skipped on the second full run (the first run had 3 results-screen failures that passed alone and on the rerun: a timing flake). pytest was not run on this branch, which has no server change. |
+| `work/multiplayer` (4df220f, not merged) | ctest 45 of 45, title flow 34 and 1 skipped, pytest 300, node 5 of 5, `tst_server_room` (real Python server) 3 runs in a row, all 13 passed. The later "one store" commit (cad8392) was only built. |
+| `work/rest`, `work/d10-achievements`, `work/g15-captions`, `work/s6-lan-hmac`, `work/polish` | Checked by their own worker, not re-run here. |
+| `plan/hill-physics` after merging rest, d10, g15, s6, endurance, replay, garage, hud (80f00af, plus one warning fix) | ctest 50 of 50, pytest 326, node 5 of 5, title flow 34 and 1 skipped |
+| `plan/hill-physics` after merging `work/leftovers` and `work/polish` (7c3dfd1) | Builds with no warnings, ctest 50 of 50 (without title flow), and the game starts and keeps running for 8 seconds offscreen. pytest, node and title flow were not re-run on this commit. |
+
+Pictures looked at (not automated judgement): replay bar, qualifying card, tuning screens, chase-view liveries, ranked lobby and room list, HUD at 1280x720 and 1920x1080 on both cameras.
+
+**Nobody has checked yet**
+- Playing by hand: the overtake chime, the drift squeal, the drift smoke and score meter, the TV replay camera's cuts, the render-scale presets on a real screen, the new HUD in motion.
+- The rolling start (pace lap) and the chase-view livery colours were built and committed but have no test of their own.
+- The measured speed of Low against High on a real display (offscreen numbers only: world pass 18 ms at 1280x720 against 7 ms at 320x180).
+- Ranked online against a real server on another machine, and with two real game windows.
+- The merged tree under macOS and Windows, real gamepads, TLS.
