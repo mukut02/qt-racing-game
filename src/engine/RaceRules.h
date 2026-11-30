@@ -31,6 +31,9 @@ public:
     // True when the rules end the race before the line and the cars still on track finish ahead of the player
     // (Elimination). Time-limited modes keep the normal projection.
     virtual bool rivalsFinishAhead() const { return false; }
+    // False when only the rules (a clock) end the race: crossing the line then finishes nobody, and the field is ranked
+    // by distance covered when the clock runs out (Endurance).
+    virtual bool endsAtFinishLine() const { return true; }
     // Endurance tyres and fuel (plan D8). Off everywhere else: the disabled path adds no physics at all.
     virtual bool usesTyresAndFuel() const { return false; }
     // Score-based modes (Drift): the running score. Position-based modes return 0.

@@ -377,24 +377,20 @@ void GameWindow::paintEvent(QPaintEvent* event) {
         m_renderer.setCameraRig(cameraRigNow()); // the fly-by and orbit cameras (plan G6); inactive otherwise
     }
     if (pSize > 1 && (!m_showMainMenu || m_isTransitioningToRace)) {
-        // HiDPI (plan R5): the full frame is rendered at device pixels (logical size x DPR), so the HUD is crisp. The
-        // low-res frame stays at logical size / pSize, and the fit is done in device pixels. At DPR 1 every size and
-        // transform below equals the old path.
+        // Render scale (plan R4b): only the world is drawn at the internal resolution (logical size / pSize), so the
+        // Low presets really save fill time. The HUD and CRT lines are drawn afterwards at full window resolution, so
+        // text stays sharp. The fit of the low-res world is done in device pixels (plan R5).
         const qreal dpr = devicePixelRatioF();
         const QSize devSize(qRound(width() * dpr), qRound(height() * dpr));
-        static QImage s_fullImg;
-        if (s_fullImg.size() != devSize || s_fullImg.devicePixelRatio() != dpr) {
-            s_fullImg = QImage(devSize, QImage::Format_RGB32);
-            s_fullImg.setDevicePixelRatio(dpr);
-        }
+        const int lowW = qMax(64, width() / pSize);
+        const int lowH = qMax(36, height() / pSize);
+        static QImage s_lowImg;
+        if (s_lowImg.size() != QSize(lowW, lowH)) s_lowImg = QImage(lowW, lowH, QImage::Format_RGB32);
         {
-            QPainter fp(&s_fullImg);
-            m_renderer.render(fp, m_engine, width(), height(), m_lastDt);
+            QPainter lp(&s_lowImg);
+            m_renderer.renderWorld(lp, m_engine, lowW, lowH, m_lastDt);
         }
-
-        int lowW = qMax(64, width() / pSize);
-        int lowH = qMax(36, height() / pSize);
-        QImage lowImg = s_fullImg.scaled(lowW, lowH, Qt::IgnoreAspectRatio, Qt::FastTransformation);
+        const QImage& lowImg = s_lowImg;
 
         if (m_scaleMode == 1) {
             // Stretch (smooth): fill the window with a smooth upscale of the low-res frame (plan R4).
@@ -402,7 +398,6 @@ void GameWindow::paintEvent(QPaintEvent* event) {
             painter.drawImage(rect(), lowImg);
         } else {
             // Integer fit: the largest whole multiple that fits, centred, black letterbox around it (plan R4).
-            // Drawn in device pixels: the painter's logical transform is undone with scale(1/DPR).
             painter.fillRect(rect(), Qt::black);
             painter.save();
             painter.scale(1.0 / dpr, 1.0 / dpr);
@@ -410,6 +405,7 @@ void GameWindow::paintEvent(QPaintEvent* event) {
             painter.drawImage(integerFitRect(devSize, lowImg.size()), lowImg);
             painter.restore();
         }
+        m_renderer.renderOverlay(painter, m_engine, width(), height());
     } else {
         m_renderer.render(painter, m_engine, width(), height(), m_lastDt);
     }
