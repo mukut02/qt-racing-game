@@ -34,4 +34,4 @@ Branch `work/laps` (local clone `../laps-clone`), merged into `plan/hill-physics
 ### Checks and merge
 - [x] New `tst_laps`; determinism, physics golden and replay tests still pass
 - [x] Clean build, game launches, pictures of setup, HUD and results looked at
-- [ ] Notes in PROGRESS.md "Checks done", merged into `plan/hill-physics`
+- [x] Notes in PROGRESS.md "Checks done", merged into `plan/hill-physics`
