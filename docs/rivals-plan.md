@@ -24,7 +24,7 @@ Branch `work/rival-pace`, merged locally into `plan/hill-physics`. Never pushed 
 - [x] R5b Nitro bug found while measuring: after a burst with the throttle held the speed kept climbing (C++ and web)
 - [x] R6 Tests updated and a pace/visibility test added
 - [x] R7 Build, quick launch, PROGRESS.md "Checks done"
-- [ ] R8 Merge into `plan/hill-physics` after the steering commit, check conflicts, build again
+- [x] R8 Merge into `plan/hill-physics` after the steering commit, check conflicts, build again
 
 ## Result (scripted driver using nitro, 4 seeds per cell)
 
