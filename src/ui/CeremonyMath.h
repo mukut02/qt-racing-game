@@ -55,18 +55,26 @@ inline Rig orbitRig(qreal tau, const FeelData::Ceremony& c) {
 // Presentation time scale. sinceFinish < 0 means the race has not finished: full speed. After the finish the scale
 // holds at finishSlowScale, then eases back to 1.0 over finishSlowEaseSeconds.
 inline qreal timeScale(qreal sinceFinish, const FeelData::Ceremony& c) {
-    if (sinceFinish < 0.0) return 1.0;
+    if (sinceFinish < 0.0) {
+        return 1.0;
+    }
     const qreal slow = c.finishSlowScale;
-    if (sinceFinish < c.finishSlowHoldSeconds) return slow;
+    if (sinceFinish < c.finishSlowHoldSeconds) {
+        return slow;
+    }
     const qreal into = sinceFinish - c.finishSlowHoldSeconds;
-    if (c.finishSlowEaseSeconds <= 0.0 || into >= c.finishSlowEaseSeconds) return 1.0;
+    if (c.finishSlowEaseSeconds <= 0.0 || into >= c.finishSlowEaseSeconds) {
+        return 1.0;
+    }
     return slow + (1.0 - slow) * smoothstep01(into / c.finishSlowEaseSeconds);
 }
 
 // The moment, in simulated race time, when the car crossed splitZ. The car moved from worldZ z0 to z1 during the step
 // that started at t0 (linear within one step). Used for splits so the time is exact to the step, not to the frame.
 inline qreal splitCrossTime(qreal z0, qreal z1, qreal t0, qreal splitZ) {
-    if (z1 <= z0) return t0;
+    if (z1 <= z0) {
+        return t0;
+    }
     return t0 + qBound(0.0, (splitZ - z0) / (z1 - z0), 1.0) * FixedStepper::kSimDt;
 }
 

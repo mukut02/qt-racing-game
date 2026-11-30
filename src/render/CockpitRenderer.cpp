@@ -43,7 +43,7 @@ void RasterRenderer::renderSidewaysPOV(QPainter& p, const GameEngine& engine, in
     p.drawImage(QRect(-bgOffset + bgW, 0, bgW, h * 0.65), bg);
     if (bgOffset > 0) p.drawImage(QRect(-bgOffset - bgW, 0, bgW, h * 0.65), bg);
 
-    // 2. Dynamic Sideways Moving Ground & Asphalt
+    // 2. Ground and asphalt scrolling sideways.
     int dir = lookLeft ? -1 : 1;
     QLinearGradient aspGrad(0, 250, 0, h);
     aspGrad.setColorAt(0.0, QColor(54, 58, 65));
@@ -164,7 +164,7 @@ void RasterRenderer::renderSidewaysPOV(QPainter& p, const GameEngine& engine, in
             p.setPen(Qt::NoPen);
             p.drawEllipse(carX - carW / 2 + 10, carY + carH / 2 - 14, carW - 20, 24);
 
-            // Render crisp, high-detail side profile of the NPC car
+            // Side profile of the NPC car.
             QRect carRect(carX - carW / 2, carY - carH / 2, carW, carH);
             p.drawImage(carRect, sideSprite);
 
@@ -269,7 +269,7 @@ void RasterRenderer::renderSidewaysPOV(QPainter& p, const GameEngine& engine, in
 void RasterRenderer::renderDynamicGlassReflections(QPainter& p, const GameEngine& engine, int w, int h) {
     const PlayerCar& player = engine.getRenderPlayer();
 
-    // 1. Dynamic Sun Glare Flare sweep on curves
+    // 1. Sun glare sweeping across the view on curves.
     if (engine.getTimeOfDay() != TIME_NIGHT) {
         const QImage& glare = RasterAssets::instance().getSunGlare();
         int glareX = qRound(w * 0.45 + player.sunGlareX);
@@ -467,7 +467,7 @@ void RasterRenderer::renderWindshieldHolographicHUD(QPainter& p, const GameEngin
         }
     }
 
-    // 5. Dynamic Turbo Boost indicator
+    // 5. Turbo boost indicator.
     p.setPen(QColor(0, 180, 220, 150));
     QFont bf("Arial", 6, QFont::Bold);
     p.setFont(bf);
@@ -532,7 +532,7 @@ void RasterRenderer::renderRearviewMirror(QPainter& p, const GameEngine& engine,
         renderRoad(mp, engine, mw, mh, true, 0);
         renderSceneryAndCars(mp, engine, mw, mh, true, 0);
 
-        // 3. Realistic Sports Car Interior Frame Reflections
+        // 3. Interior frame reflections.
         // Rear headliner arch
         mp.setPen(Qt::NoPen);
         QPainterPath headliner;
@@ -580,7 +580,7 @@ void RasterRenderer::renderRearviewMirror(QPainter& p, const GameEngine& engine,
         mp.end();
     }
 
-    // Clip mirror to aerodynamic beveled shape
+    // Clip the mirror to its beveled shape.
     QPainterPath mirrorClip;
     mirrorClip.addRoundedRect(mx + 6, my + 6, mw - 12, mh - 12, 14, 14);
     // Speed feel (off with reduced motion): a faint second copy slid a few pixels gives a mild motion blur, and a soft vignette
@@ -628,7 +628,7 @@ void RasterRenderer::renderSideMirrors(QPainter& p, const GameEngine& engine, in
     int lx = 20;
     int ly = 320;
     {
-        // Aerodynamic exterior mirror casing mounting arm to door
+        // Arm mounting the mirror casing to the door.
         QPolygonF mountArm;
         mountArm << QPointF(lx + mw - 8, ly + mh * 0.45) << QPointF(lx + mw + 18, ly + mh * 0.38)
                  << QPointF(lx + mw + 22, ly + mh * 0.65) << QPointF(lx + mw - 8, ly + mh * 0.60);
@@ -636,7 +636,7 @@ void RasterRenderer::renderSideMirrors(QPainter& p, const GameEngine& engine, in
         p.setPen(QPen(QColor(42, 46, 54), 1));
         p.drawPolygon(mountArm);
 
-        // Exterior aerodynamic carbon mirror shell
+        // Carbon mirror shell.
         QPainterPath shellPath;
         shellPath.addRoundedRect(lx, ly, mw, mh, 16, 16);
         p.setBrush(QColor(16, 18, 22));
@@ -675,7 +675,7 @@ void RasterRenderer::renderSideMirrors(QPainter& p, const GameEngine& engine, in
             renderSceneryAndCars(lmp, engine, mw, mh, true, -roadWidth * 0.45);
             m_sideMirrorDepth = 0.0;
 
-            // REALISTIC CAR FLANK REFLECTION:
+            // Reflection of the car's flank:
             // The rightmost 20% reflects your own sports car's red door flank and rear fender!
             QPolygonF carFlank;
             carFlank << QPointF(mw * 0.82, 0) << QPointF(mw, 0) << QPointF(mw, mh) << QPointF(mw * 0.74, mh);
@@ -727,7 +727,7 @@ void RasterRenderer::renderSideMirrors(QPainter& p, const GameEngine& engine, in
     int rx = w - mw - 20;
     int ry = 320;
     {
-        // Aerodynamic mounting arm to passenger door
+        // Arm mounting the mirror to the passenger door.
         QPolygonF mountArm;
         mountArm << QPointF(rx + 8, ly + mh * 0.45) << QPointF(rx - 18, ly + mh * 0.38)
                  << QPointF(rx - 22, ly + mh * 0.65) << QPointF(rx + 8, ly + mh * 0.60);
@@ -735,7 +735,7 @@ void RasterRenderer::renderSideMirrors(QPainter& p, const GameEngine& engine, in
         p.setPen(QPen(QColor(42, 46, 54), 1));
         p.drawPolygon(mountArm);
 
-        // Exterior aerodynamic mirror shell
+        // Mirror shell.
         QPainterPath shellPath;
         shellPath.addRoundedRect(rx, ry, mw, mh, 16, 16);
         p.setBrush(QColor(16, 18, 22));
@@ -773,7 +773,7 @@ void RasterRenderer::renderSideMirrors(QPainter& p, const GameEngine& engine, in
             renderSceneryAndCars(rmp, engine, mw, mh, true, roadWidth * 0.45);
             m_sideMirrorDepth = 0.0;
 
-            // REALISTIC CAR FLANK REFLECTION:
+            // Reflection of the car's flank:
             // The leftmost 20% reflects your own sports car's right door flank and rear fender!
             QPolygonF carFlank;
             carFlank << QPointF(0, 0) << QPointF(mw * 0.18, 0) << QPointF(mw * 0.26, mh) << QPointF(0, mh);
@@ -1276,7 +1276,7 @@ void RasterRenderer::renderWindshieldEffects(QPainter& p, const GameEngine& engi
         }
     }
 
-    // Dynamic Crash Sparks, Glass Shards & Smoke billows spraying across front windshield
+    // Crash sparks, glass shards and smoke across the windshield.
     const QVector<CrashSpark>& sparks = engine.getSparks();
     for (const CrashSpark& spk : sparks) {
         if (spk.life <= 0) continue;

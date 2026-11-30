@@ -844,7 +844,7 @@ docs/
 ### R9 Performance settings page
 **Depends on:** R2, G10  **Size:** S
 - [x] Settings for draw distance (50, 65 or 80 segments), post-effects, render scale and a frame cap (120, 60 or 30 fps), plus presets (Low, Medium, High). *(Presets: Low = 50 segments, post-effects off, 60 fps, 2 px. Medium = 65, on, 60 fps, 1 px. High = 80, on, 120 fps, 1 px, which is today's default, so goldens do not change. Verified: `tst_settings_ui` `graphicsPresetsAndPerformanceKnobs` checks QSettings, the renderer and the loop timer. The frame cap sets only the loop timer (8, 16 or 33 ms); the simulation still advances in fixed 1/120 s steps (`FixedStepper`), and the draw distance is presentation only. Render scale now draws only the world at the internal size: `RasterRenderer::renderWorld` into an image of window size / pixel size, then `renderOverlay` (CRT lines and HUD) at full size on top. Measured in `tst_camera_view`: world pass 18.2 ms at 1280x720 vs 6.7 ms at 320x180 (offscreen, this machine). `render()` equals the two halves pixel for pixel.)*
-- [ ] *(Not built: there is no scenery density knob, and the scenery stage costs 1.1 ms.)* Scenery density.
+- [x] *(Done: Graphics page "SCENERY: FULL / HALF / SPARSE" button, saved as `graphics/sceneryDensity`, and part of the presets: Low = sparse, Medium = half, High = full, which is today's default so goldens do not change. Thinning keeps 1 in 1, 2 or 4 roadside objects by a hash of the segment index; gantries always draw. Verified: `tst_mirrors` (default render identical, sparse differs) and `tst_settings_ui` `graphicsPresetsAndPerformanceKnobs`. The speed gain was not measured.)* Scenery density.
 - [ ] *(Not built: particles, nothing measurable to trim.)* Particles.
 - [ ] *(Not built: VSync; a QWidget raster window has no swap interval.)* VSync.
 
@@ -896,11 +896,11 @@ docs/
 
 ### Q3 clang-tidy pass
 **Depends on:** A7, Q1  **Size:** M
-- [ ] Run clang-tidy and fix its findings one check family per commit.
+- [ ] *(Partly, 2026-11-30: clang-tidy 18 found about 710 warnings. Fixed: `modernize-use-override` and `readability-braces-around-statements` in 16 files that no other branch edits. Left: braces in the other ~25 files (GameEngine, NetworkManager, GameWindow, the renderers and others, left to avoid merge conflicts), 53 `bugprone-integer-division` (each needs a look, may be intended), 18 `performance-enum-size`, and 10 single `performance` / `bugprone` findings.)* Run clang-tidy and fix its findings one check family per commit.
 
 ### Q4 Comment cleanup
 **Depends on:** E6  **Size:** S
-- [ ] *(Partly: the 13 marketing-style comments are now plain. Comments that only restate the code were not swept; that needs a manual pass over the large render files.)* Replace marketing-style comments ("Ultra-Premium Bespoke …") with short comments that explain **why** the code does something non-obvious. Delete comments that only restate the code.
+- [x] *(Done: the 13 marketing-style comments are plain, and a manual pass over `SceneryRenderer`, `RoadRenderer`, `CarRenderer`, `CockpitRenderer` and `HudRenderer` rewrote or removed the hype and restating comments it found, comments only, checked with `git diff`. Smaller files were not swept.)* Replace marketing-style comments ("Ultra-Premium Bespoke …") with short comments that explain **why** the code does something non-obvious. Delete comments that only restate the code.
 
 ### Q5 Contributor docs
 **Depends on:** A4, A7  **Size:** S

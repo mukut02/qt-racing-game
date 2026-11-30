@@ -25,7 +25,9 @@ inline double volumeFor(bool raceLive, double radioVolume) {
 // the recovery take exactly kAttackSeconds and kReleaseSeconds from end to end.
 inline double stepDuck(double current, bool duck, double dt) {
     const double span = 1.0 - kDuckedGain;
-    if (duck) return std::max(kDuckedGain, current - span * dt / kAttackSeconds);
+    if (duck) {
+        return std::max(kDuckedGain, current - span * dt / kAttackSeconds);
+    }
     return std::min(1.0, current + span * dt / kReleaseSeconds);
 }
 

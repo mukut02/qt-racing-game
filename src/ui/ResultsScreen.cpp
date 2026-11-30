@@ -46,7 +46,9 @@ void GameWindow::updateResults(qreal dt) {
 }
 
 void GameWindow::resultsAction(int action) { // 0 next race, 1 retry, 2 garage
-    if (!m_resultsOpen) return;
+    if (!m_resultsOpen) {
+        return;
+    }
     const bool promoted = promotionEarned();
     m_resultsOpen = false;
     m_finishedFor = 0;
@@ -67,10 +69,14 @@ void GameWindow::resultsAction(int action) { // 0 next race, 1 retry, 2 garage
         NetworkManager::instance().resetPeersToStartingGrid(m_engine);
     } else {
         prepareGhost();
-        if (m_engine.dailyActive()) m_engine.setSeed(m_engine.daily().seed); // a retry of the daily is the same race
+        if (m_engine.dailyActive()) {
+            m_engine.setSeed(m_engine.daily().seed); // a retry of the daily is the same race
+        }
         m_engine.beginStartSequence();
         // Next race gets the fly-by; Retry (action 1) does not (plan G6).
-        if (action == 0 && flybyAllowed()) beginFlyby();
+        if (action == 0 && flybyAllowed()) {
+            beginFlyby();
+        }
     }
     update();
 }
@@ -129,7 +135,9 @@ void GameWindow::renderResultsOverlay(QPainter& p) {
     // Time and penalties
     const qreal raw = pl.finishTime - pl.penaltySeconds;
     QString timeLine = QString("RACE TIME  %1 s").arg(pl.finishTime, 0, 'f', 2);
-    if (pl.penaltySeconds > 0) timeLine += QString("   (%1 s driven + %2 s penalties)").arg(raw, 0, 'f', 2).arg(int(pl.penaltySeconds));
+    if (pl.penaltySeconds > 0) {
+        timeLine += QString("   (%1 s driven + %2 s penalties)").arg(raw, 0, 'f', 2).arg(int(pl.penaltySeconds));
+    }
     p.setFont(QFont("Arial", qMax(12, h / 44), QFont::Bold));
     p.setPen(Qt::white);
     p.drawText(QRect(0, h / 2 - 40, w, 28), Qt::AlignCenter, timeLine);
@@ -147,7 +155,9 @@ void GameWindow::renderResultsOverlay(QPainter& p) {
         y += 24;
     };
     line("Finishing position", QString("+%1").arg(pl.lastRaceBaseCoins));
-    if (pl.lastRaceCleanBonus > 0) line("Clean race bonus", QString("+%1").arg(pl.lastRaceCleanBonus));
+    if (pl.lastRaceCleanBonus > 0) {
+        line("Clean race bonus", QString("+%1").arg(pl.lastRaceCleanBonus));
+    }
     line("Difficulty and multiplayer", QString("x%1").arg(pl.lastRaceCoinMult, 0, 'f', 2));
     p.setFont(QFont("Arial", qMax(16, h / 28), QFont::Black));
     p.setPen(QColor(255, 210, 60));
@@ -172,10 +182,16 @@ void GameWindow::renderResultsOverlay(QPainter& p) {
     if (progress >= 1.0) {
         const PlayerProfile& prof = m_engine.getProfile();
         int cheapest = 1 << 30;
-        for (int i = 0; i < kCarCount; ++i)
-            if (!prof.ownsCar(i)) cheapest = qMin(cheapest, kCars[i].price);
-        for (int i = 0; i < kEngineCount; ++i)
-            if (!prof.ownsEngine(i)) cheapest = qMin(cheapest, kEngines[i].price);
+        for (int i = 0; i < kCarCount; ++i) {
+            if (!prof.ownsCar(i)) {
+                cheapest = qMin(cheapest, kCars[i].price);
+            }
+        }
+        for (int i = 0; i < kEngineCount; ++i) {
+            if (!prof.ownsEngine(i)) {
+                cheapest = qMin(cheapest, kEngines[i].price);
+            }
+        }
         p.setFont(QFont("Arial", qMax(11, h / 50), QFont::Bold));
         if (cheapest <= prof.coins) {
             p.setPen(QColor(90, 255, 170));

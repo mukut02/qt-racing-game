@@ -141,7 +141,9 @@ constexpr int kPbkdf2DefaultIterations = 600000;
 const QLatin1String kPbkdf2Prefix("pbkdf2_sha256");
 
 bool constantTimeEquals(const QByteArray& a, const QByteArray& b) {
-    if (a.size() != b.size()) return false;
+    if (a.size() != b.size()) {
+        return false;
+    }
     unsigned char diff = 0;
     for (int i = 0; i < a.size(); ++i) {
         diff |= static_cast<unsigned char>(a[i]) ^ static_cast<unsigned char>(b[i]);
@@ -169,7 +171,9 @@ QString PlayerProfile::encodePbkdf2(const QString& password) {
 
 bool PlayerProfile::needsUpgrade(const QString& stored) {
     const QStringList parts = stored.split(QLatin1Char('$'));
-    if (parts.size() != 4 || parts[0] != kPbkdf2Prefix) return true;
+    if (parts.size() != 4 || parts[0] != kPbkdf2Prefix) {
+        return true;
+    }
     return parts[1].toInt() < pbkdf2Iterations();
 }
 
@@ -180,7 +184,9 @@ bool PlayerProfile::verifyPassword(const QString& stored, const QString& legacyS
         const int iterations = parts[1].toInt(&ok);
         const QByteArray salt = QByteArray::fromBase64(parts[2].toLatin1());
         const QByteArray expected = QByteArray::fromBase64(parts[3].toLatin1());
-        if (!ok || iterations <= 0 || salt.isEmpty() || expected.isEmpty()) return false;
+        if (!ok || iterations <= 0 || salt.isEmpty() || expected.isEmpty()) {
+            return false;
+        }
         const QByteArray actual = QPasswordDigestor::deriveKeyPbkdf2(
             QCryptographicHash::Sha256, password.toUtf8(), salt, iterations, expected.size());
         return constantTimeEquals(actual, expected);
@@ -343,8 +349,12 @@ bool PlayerProfile::loginAccount(const QString& user, const QString& password, Q
     ownedEngines = q.value(5).toUInt() | 1u;
     selectedCar = qBound(0, q.value(6).toInt(), kCarCount - 1);
     selectedEngine = qBound(0, q.value(7).toInt(), kEngineCount - 1);
-    if (!ownsCar(selectedCar)) selectedCar = 0;
-    if (!ownsEngine(selectedEngine)) selectedEngine = 0;
+    if (!ownsCar(selectedCar)) {
+        selectedCar = 0;
+    }
+    if (!ownsEngine(selectedEngine)) {
+        selectedEngine = 0;
+    }
     racesCompleted = q.value(8).toInt();
     wins = q.value(9).toInt();
     podiums = q.value(10).toInt();
@@ -366,7 +376,9 @@ bool PlayerProfile::loginAccount(const QString& user, const QString& password, Q
 bool PlayerProfile::loginGuest() {
     ensureDatabaseInitialized();
     QSqlDatabase db = QSqlDatabase::database(QLatin1String(kDbConnName));
-    if (!db.isOpen()) return false;
+    if (!db.isOpen()) {
+        return false;
+    }
     // The guest row is created on first use with a fixed local secret. The normal forms refuse the name, so
     // nobody can reach it by typing "Guest", and it is never sent anywhere.
     const QString secret = QStringLiteral("guest-local-profile");
@@ -384,7 +396,9 @@ bool PlayerProfile::loginGuest() {
         ins.bindValue(QStringLiteral(":h"), encodePbkdf2(secret));
         ins.bindValue(QStringLiteral(":c"), kStartingCoins);
         ins.bindValue(QStringLiteral(":n"), now);
-        if (!ins.exec()) return false;
+        if (!ins.exec()) {
+            return false;
+        }
     }
     QString err;
     m_guestLoginInProgress = true;
@@ -407,7 +421,9 @@ QStringList PlayerProfile::listRegisteredUsernames() const {
     ensureDatabaseInitialized();
     QStringList list;
     QSqlDatabase db = QSqlDatabase::database(QLatin1String(kDbConnName));
-    if (!db.isOpen()) return list;
+    if (!db.isOpen()) {
+        return list;
+    }
 
     QSqlQuery q(db);
     if (q.exec(QStringLiteral("SELECT username FROM users WHERE username <> 'Guest' COLLATE NOCASE ORDER BY last_login_at DESC LIMIT 6"))) {
@@ -419,10 +435,14 @@ QStringList PlayerProfile::listRegisteredUsernames() const {
 }
 
 void PlayerProfile::save() const {
-    if (!isLoggedIn || username.isEmpty()) return;
+    if (!isLoggedIn || username.isEmpty()) {
+        return;
+    }
     ensureDatabaseInitialized();
     QSqlDatabase db = QSqlDatabase::database(QLatin1String(kDbConnName));
-    if (!db.isOpen()) return;
+    if (!db.isOpen()) {
+        return;
+    }
 
     QSqlQuery q(db);
     q.prepare(QStringLiteral(
@@ -459,8 +479,12 @@ void PlayerProfile::save() const {
 }
 
 bool PlayerProfile::buyCar(int idx) {
-    if (idx < 0 || idx >= kCarCount || ownsCar(idx)) return false;
-    if (coins < kCars[idx].price) return false;
+    if (idx < 0 || idx >= kCarCount || ownsCar(idx)) {
+        return false;
+    }
+    if (coins < kCars[idx].price) {
+        return false;
+    }
     coins -= kCars[idx].price;
     ownedCars |= (1u << idx);
     save();
@@ -468,8 +492,12 @@ bool PlayerProfile::buyCar(int idx) {
 }
 
 bool PlayerProfile::buyEngine(int idx) {
-    if (idx < 0 || idx >= kEngineCount || ownsEngine(idx)) return false;
-    if (coins < kEngines[idx].price) return false;
+    if (idx < 0 || idx >= kEngineCount || ownsEngine(idx)) {
+        return false;
+    }
+    if (coins < kEngines[idx].price) {
+        return false;
+    }
     coins -= kEngines[idx].price;
     ownedEngines |= (1u << idx);
     save();
@@ -532,15 +560,21 @@ bool PlayerProfile::equipLivery(int car, int idx) {
 }
 
 void PlayerProfile::addCoins(int amount) {
-    if (amount <= 0) return;
+    if (amount <= 0) {
+        return;
+    }
     coins += amount;
     totalEarned += amount;
 }
 
 void PlayerProfile::recordRace(int position, int coinsEarned) {
     racesCompleted++;
-    if (position == 1) wins++;
-    if (position >= 1 && position <= 3) podiums++;
+    if (position == 1) {
+        wins++;
+    }
+    if (position >= 1 && position <= 3) {
+        podiums++;
+    }
     addCoins(coinsEarned);
     save();
 

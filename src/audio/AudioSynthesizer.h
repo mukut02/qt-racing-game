@@ -105,7 +105,7 @@ class AudioSynthesizer : public QObject {
     Q_OBJECT
 public:
     explicit AudioSynthesizer(QObject* parent = nullptr);
-    ~AudioSynthesizer();
+    ~AudioSynthesizer() override;
 
     // Opens the default output device. With no device (or APEX_AUDIO=null, or a sink that fails to open) the
     // synthesizer switches to a silent null backend: every call below becomes a no-op and the game runs on.

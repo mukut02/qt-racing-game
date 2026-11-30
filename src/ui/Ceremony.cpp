@@ -42,18 +42,24 @@ void GameWindow::updateCeremonyClock(qreal rawDt) {
     // Hit-stop (plan G7): a short slow-down after a heavy hit, real time. It stops at once when it is not allowed (pause,
     // fly-by, reduced motion), so it can never carry into the next moment. Its cooldown counts down the same way.
     m_hitStopCool = qMax(0.0, m_hitStopCool - rawDt);
-    if (!hitStopAllowed()) m_hitStopLeft = 0.0;
+    if (!hitStopAllowed()) {
+        m_hitStopLeft = 0.0;
+    }
     if (m_hitStopLeft > 0.0) {
         m_hitStopLeft -= rawDt;
         m_timeScale = qMin(m_timeScale, feel().juice.hitStopScale);
     }
 
     // A race that has not started its clock yet (grid, lights) is a fresh race: its splits start again.
-    if (p.raceTime <= 0.0 && !p.raceFinished) resetSplits();
+    if (p.raceTime <= 0.0 && !p.raceFinished) {
+        resetSplits();
+    }
 
     if (m_splitPop.live) {
         m_splitPop.age += rawDt;
-        if (m_splitPop.age >= feel().ceremony.splitPopSeconds) m_splitPop.live = false;
+        if (m_splitPop.age >= feel().ceremony.splitPopSeconds) {
+            m_splitPop.live = false;
+        }
     }
 }
 
@@ -92,13 +98,17 @@ bool GameWindow::hitStopAllowed() const {
 
 // Splits are offline, and only during a live race: not on the title screen (its attract race), not in the menus.
 bool GameWindow::splitsLive() const {
-    if (NetworkManager::instance().isConnected() || m_benchActive || m_showTitle) return false;
+    if (NetworkManager::instance().isConnected() || m_benchActive || m_showTitle) {
+        return false;
+    }
     return !m_showMainMenu || m_isTransitioningToRace;
 }
 
 void GameWindow::resetSplits() {
     m_splitNext = 1;
-    for (qreal& t : m_splitTimes) t = 0.0;
+    for (qreal& t : m_splitTimes) {
+        t = 0.0;
+    }
     m_splitBestLoaded = false;
     m_splitPop.live = false;
 }
@@ -115,13 +125,19 @@ void GameWindow::loadSplitBests() {
 // Called after every fixed step with the worldZ before and after it and the race time at the start of the step.
 // A split counts only when the car moves forward across its line, and the splits are taken in order.
 void GameWindow::checkSplitCrossing(qreal z0, qreal z1, qreal t0) {
-    if (m_splitNext > 3 || z1 <= z0) return;
+    if (m_splitNext > 3 || z1 <= z0) {
+        return;
+    }
     const PlayerCar& p = m_engine.getPlayer();
     const int k = m_splitNext;
     const qreal splitZ = p.finishLineZ * k / 3.0; // k = 3 is the finish line itself
-    if (z0 >= splitZ || z1 < splitZ) return;
+    if (z0 >= splitZ || z1 < splitZ) {
+        return;
+    }
 
-    if (!m_splitBestLoaded) loadSplitBests();
+    if (!m_splitBestLoaded) {
+        loadSplitBests();
+    }
     const qreal t = ceremony::splitCrossTime(z0, z1, t0, splitZ);
     m_splitTimes[k - 1] = t;
     m_splitNext = k + 1;
@@ -155,7 +171,9 @@ void GameWindow::checkSplitCrossing(qreal z0, qreal z1, qreal t0) {
 }
 
 void GameWindow::renderCeremonyOverlays(QPainter& p) {
-    if (m_showTitle || m_showMainMenu || m_resultsOpen) return;
+    if (m_showTitle || m_showMainMenu || m_resultsOpen) {
+        return;
+    }
     const FeelData::Ceremony& c = feel().ceremony;
     p.save();
     p.setRenderHint(QPainter::Antialiasing, true);
@@ -201,7 +219,9 @@ void GameWindow::beginFlyby() {
 }
 
 void GameWindow::endFlyby() {
-    if (!m_flybyActive) return;
+    if (!m_flybyActive) {
+        return;
+    }
     m_flybyActive = false;
     m_flybyT = 0.0;
     m_keyGas = false; // a key held through the skip must not carry into the race
@@ -213,7 +233,9 @@ void GameWindow::endFlyby() {
 RasterRenderer::CameraRig GameWindow::cameraRigNow() const {
     RasterRenderer::CameraRig rig;
     if (m_viewer.active()) return m_viewer.cameraRig(m_engine); // the replay's TV camera; no fly-by or orbit over a replay
-    if (!m_ceremonyOn || m_reducedMotion) return rig;
+    if (!m_ceremonyOn || m_reducedMotion) {
+        return rig;
+    }
     const FeelData::Ceremony& c = feel().ceremony;
     if (m_flybyActive && m_flybyDur > 0.0) {
         const ceremony::Rig g = ceremony::flybyRig(m_flybyT, m_flybyDur, c);
@@ -237,7 +259,9 @@ RasterRenderer::CameraRig GameWindow::cameraRigNow() const {
 void GameWindow::renderFlybyCard(QPainter& p) {
     const qreal t = m_flybyT, total = m_flybyDur;
     const qreal alpha = qMin(qBound(0.0, t / 0.3, 1.0), qBound(0.0, (total - t) / 0.4, 1.0));
-    if (alpha <= 0.0) return;
+    if (alpha <= 0.0) {
+        return;
+    }
     static const char* kTime[] = {"DAY", "SUNSET", "NIGHT"};
     static const char* kWeather[] = {"CLEAR", "RAIN", "FOG"};
     const GameDifficulty diff = m_engine.getDifficulty();

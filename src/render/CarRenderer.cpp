@@ -252,7 +252,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
 
     const qreal W = 316.0;
 
-    // 1. Asphalt Tire Skid Marks (only when tires are in firm contact with tarmac)
+    // 1. Skid marks, drawn only while the tires grip the road.
     if ((player.isHandbraking || (player.isBraking && player.speed > 110.0) || player.crashTimer > 1.5) && bumpUpwardPx < 4.5) {
         p.setPen(QPen(QColor(10, 12, 16, 155), 14, Qt::SolidLine, Qt::RoundCap));
         p.drawLine(QPointF(carCenterX - W * 0.36 - yawShift * 0.8, groundContactY - 4),
@@ -322,7 +322,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
         }
     }
 
-    // 2. Wide 335mm Rear Performance Tires (Stay planted on tarmac, with spinning tread grooves)
+    // 2. Rear tires, with tread grooves that spin.
     {
         qreal tireW = 54.0;
         qreal tireH = 48.0;
@@ -365,7 +365,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
         drawRearTire(rightTireX, false);
     }
 
-    // Apply dynamic suspension vertical travel & roll to the sprung supercar chassis over bumps
+    // Suspension travel and roll move the sprung body over bumps.
     p.translate(0.0, -bumpUpwardPx * 0.28);
     p.rotate(bodyRollDeg);
 
@@ -385,7 +385,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
     // 3 to 7. The car's body, rear fascia and wing. Drawn by a lambda so that, in a livery (plan D13), the same drawing
     // goes into a buffer first and the body paint is recoloured there with RasterAssets::recolourBody.
     auto drawBody = [&](QPainter& p) {
-    // 3. Underbody Diffuser & Supercar Exhausts (Customized per Car Model)
+    // 3. Diffuser and exhausts, which differ per car model.
     {
         bool spitFlames = player.isAccelerating && (player.rpm > 5800.0 || player.boostBar > 0.35);
 
@@ -527,7 +527,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
         }
     }
 
-    // 4. Sculpted Widebody Rear Haunches & Lower Bumper (Liquid Gunmetal Metallic)
+    // 4. Rear haunches and lower bumper.
     {
         QPainterPath lowerBody;
         if (carModel == 1) { // VORTEX V12 (low wedge body)
@@ -706,7 +706,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
         p.drawLine(QPointF(W * 0.47, -75), QPointF(W * 0.34, -89));
     }
 
-    // 5. Tapered 3D Fastback Cabin, Sculpted Flying Buttress C-Pillars & Exterior Wing Mirrors
+    // 5. Fastback cabin, C-pillars and exterior mirrors.
     {
         // Left & Right aerodynamic exterior wing mirrors with 3D stalk & Phong specular cap
         for (int side = -1; side <= 1; side += 2) {
@@ -923,7 +923,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
         }
     }
 
-    // 6. Recessed Rear Fascia Grill, Tail Lights & License Plate (Customized per Car Model)
+    // 6. Rear grille, tail lights and license plate, which differ per car model.
     {
         QRectF fasciaRect(-W * 0.43, -84, W * 0.86, 26);
         p.setBrush(QColor(14, 16, 20));
@@ -1020,12 +1020,12 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
         p.drawText(plate, Qt::AlignCenter, player.carModelName);
     }
 
-    // 7. Distinct Rear Spoilers / Wings (Customized per Car Model)
+    // 7. Rear spoilers and wings, which differ per car model.
     {
         qreal aeroLift = qBound(0.0, (player.speed - 80.0) / 180.0, 1.0) * 8.0 + (player.isBraking ? 5.0 : 0.0);
 
         if (carModel == 1) {
-            // VORTEX V12: Integrated Wide Active Hypercar Deck Spoiler with Luminous Red Edge
+            // Vortex V12: wide deck spoiler with a red edge.
             qreal wingY = -92.0 - aeroLift * 0.8;
             QPainterPath activeBlade;
             activeBlade.moveTo(-W * 0.46 + yawShift * 0.25, wingY);
@@ -1136,7 +1136,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
         }
     }
 
-    // 8. Billowing Tire Smoke Clouds during Drift / Handbrake / Hard Braking
+    // 8. Tire smoke during drifts, handbrake turns and hard braking.
     if (player.isHandbraking || (player.isBraking && player.speed > 125.0) || player.crashTimer > 1.2) {
         p.setPen(Qt::NoPen);
         for (int side = -1; side <= 1; side += 2) {

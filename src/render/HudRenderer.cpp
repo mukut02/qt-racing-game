@@ -42,7 +42,7 @@ void RasterRenderer::renderInfotainmentScreen(QPainter& p, const GameEngine& eng
     p.save();
     p.setClipRect(screenRect);
 
-    // Dark sleek high-contrast OLED black background with subtle blue tint
+    // Near-black background with a slight blue tint.
     p.fillRect(screenRect, QColor(8, 12, 18));
 
     const InfotainmentState& info = engine.getInfotainment();

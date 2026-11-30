@@ -62,14 +62,14 @@ void RasterRenderer::renderBackdrop(QPainter& p, const GameEngine& engine, int w
     qreal pitchOffset = player.pitchG * 140.0;
     qreal currentHorizon = cameraHorizon(engine, h);
 
-    // 1. Sky and distant panoramic backdrop (Clouds, Sun/Moon, Stars, Mountains/City)
+    // 1. Sky and backdrop: clouds, sun or moon, stars, mountains or city.
     const QImage& bg = RasterAssets::instance().getBackdrop(theme, tod);
     int bgW = bg.width();
     int bgH = bg.height();
 
     int destH = qRound(currentHorizon + 25);
     if (destH > 0 && bgH > 0) {
-        // Natural aspect ratio scaling for seamless 360-degree cylindrical panorama
+        // Keeps the panorama's aspect ratio so it wraps around without a seam.
         qreal scaleBg = (qreal)destH / (qreal)bgH;
         qreal destW = bgW * scaleBg;
 
@@ -85,7 +85,7 @@ void RasterRenderer::renderBackdrop(QPainter& p, const GameEngine& engine, int w
     // 1b. 3D Gouraud & Phong Shaded Approaching Mountain Ranges along Horizon
     renderApproachingMountains(p, engine, w, h, currentHorizon);
 
-    // 2. Soft atmospheric distance horizon haze gradient blending sky into asphalt
+    // 2. Horizon haze blending the sky into the road.
     QLinearGradient haze(0, currentHorizon - 25, 0, currentHorizon + 35);
     if (tod == TIME_NIGHT) {
         haze.setColorAt(0.0, QColor(8, 10, 16, 0));
@@ -102,7 +102,7 @@ void RasterRenderer::renderBackdrop(QPainter& p, const GameEngine& engine, int w
     }
     p.fillRect(0, qRound(currentHorizon - 25), w, 60, haze);
 
-    // 3. Dynamic drifting atmospheric cloud layers with Gouraud vertical shading & Phong silver-lining rim
+    // 3. Drifting clouds, shaded vertically with a lighter rim.
     if (tod != TIME_NIGHT) {
         p.save();
         p.setRenderHint(QPainter::Antialiasing, true);
@@ -581,7 +581,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
         qreal nDotL1 = qBound(0.55, 1.0 + slope1 * 2.8 - s.roadBank * lx * 0.45, 1.42);
         qreal nDotL2 = qBound(0.55, 1.0 + slope2 * 2.8 - bankNext * lx * 0.45, 1.42);
 
-        // Gouraud-interpolated terrain strip (smoothly interpolates vertex lighting & atmospheric fog from p2 to p1)
+        // Terrain strip shaded per vertex: lighting and fog are interpolated from p2 to p1.
         {
             QColor tCol1 = fogMix(QColor(
                                       qBound(6, qRound(terrainColor.red() * nDotL1), 245),
