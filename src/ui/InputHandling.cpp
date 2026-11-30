@@ -67,6 +67,11 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
         update();
         return;
     }
+    if (event->key() == Qt::Key_F11) { // full screen toggle (plan R6): back to the last windowed or borderless mode
+        if (!event->isAutoRepeat()) applyWindowMode(m_windowMode == 2 ? m_lastWindowedMode : 2);
+        update();
+        return;
+    }
     if (!m_devMode && !m_showMainMenu && isDeveloperKey(event->key())) {
         return; // not for players; see Settings (plan G10) for the useful ones
     }

@@ -13,6 +13,8 @@ public:
     static RasterAssets& instance();
 
     void initialize();
+    // Wall-clock time the last initialize() took, for the benchmark CSV (plan R3).
+    static qint64 lastInitMs();
 
     // Cockpit & Dashboard raster images
     const QImage& getDashboard() const { return m_dashboard; }

@@ -183,6 +183,9 @@ private:
     int m_rebindSwapKey = 0;
     QString m_rebindNote;
     int m_windowMode = 0;         // 0 windowed, 1 borderless, 2 fullscreen (plan G10, "graphics/windowMode")
+    int m_lastWindowedMode = 0;   // the last 0 or 1 mode, which F11 returns to from full screen (plan R6)
+    int m_scaleMode = 0;          // pixel-preset scaling: 0 integer fit (default), 1 stretch smooth (plan R4, "graphics/scaleMode")
+    int m_frameCapFps = 120;      // loop rate: 120, 60 or 30 fps, i.e. a 8, 16 or 33 ms timer (plan R9, "graphics/frameCap")
     void applyWindowMode(int mode);
     void applyGraphicsFromSettings();
     // Network status (plan G12): a spinner with a label, a timeout with Retry and Back, and the Home badge.
@@ -212,6 +215,10 @@ public:
     QString rebindNote() const { return m_rebindNote; }
     bool isRebinding() const { return m_rebindIndex >= 0; }
     int windowMode() const { return m_windowMode; }
+    int scaleMode() const { return m_scaleMode; }
+    int frameCapFps() const { return m_frameCapFps; }
+    int frameCapMs() const { return m_loopTimer.interval(); }
+    int drawSegments() const { return m_renderer.drawSegments(); }
     bool netCallActive() const { return m_net.active; }
     bool netCallFailed() const { return m_net.failed; }
     // Results screen (plan G6)

@@ -445,7 +445,7 @@ void RasterRenderer::renderRoad(QPainter& p, const GameEngine& engine, int w, in
     const bool foggy = engine.weather() == WEATHER_FOG;
     // Fog shortens the view. A camera pulled back behind the car needs the road between it and the car too.
     const int behindSegs = rigged ? qCeil(qMax(0.0, -m_rig.zOffset) / segLen) : 0;
-    int drawDistance = (isMirror ? 16 : (foggy ? 36 : 80)) + behindSegs;
+    int drawDistance = (isMirror ? 16 : (foggy ? 36 : m_drawSegments)) + behindSegs;
 
     // Atmospheric perspective: distant road, terrain & markings blend into the horizon haze
     TrackTheme theme = engine.getCurrentTheme();

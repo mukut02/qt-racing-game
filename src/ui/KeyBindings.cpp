@@ -25,7 +25,7 @@ const int kReservedKeys[] = {Qt::Key_Escape, Qt::Key_Return, Qt::Key_Enter, Qt::
                              Qt::Key_K,      Qt::Key_L,      Qt::Key_Z,     Qt::Key_P,         Qt::Key_Plus,
                              Qt::Key_Minus,  Qt::Key_Equal,  Qt::Key_PageUp, Qt::Key_PageDown, Qt::Key_Home,
                              Qt::Key_BracketLeft, Qt::Key_BracketRight, Qt::Key_F1, Qt::Key_F2, Qt::Key_F3,
-                             Qt::Key_F4,     Qt::Key_F12};
+                             Qt::Key_F4,     Qt::Key_F11,    Qt::Key_F12};
 
 QJsonObject readDefaults() {
     const QString dir = qEnvironmentVariable("APEX_DATA_DIR");

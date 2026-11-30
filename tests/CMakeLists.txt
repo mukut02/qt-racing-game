@@ -126,3 +126,9 @@ target_include_directories(tst_juice PRIVATE ${CMAKE_SOURCE_DIR}/src/ui)
 target_link_libraries(tst_juice PRIVATE apex_sim Qt6::Test apex_warnings)
 add_test(NAME tst_juice COMMAND tst_juice)
 set_tests_properties(tst_juice PROPERTIES ENVIRONMENT "APEX_DB_PATH=${CMAKE_CURRENT_BINARY_DIR}/tst_juice.db;APEX_PBKDF2_ITERATIONS=1000" TIMEOUT 60)
+
+# Integer-scale fit maths for the game frame (plan R4). Pure, no window.
+add_executable(tst_present tst_present.cpp)
+target_include_directories(tst_present PRIVATE ${CMAKE_SOURCE_DIR}/src/ui)
+target_link_libraries(tst_present PRIVATE Qt6::Test apex_warnings)
+add_test(NAME tst_present COMMAND tst_present)

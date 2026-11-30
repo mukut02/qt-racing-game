@@ -8,6 +8,7 @@
 #include <QFont>
 #include <QtMath>
 #include <QRandomGenerator>
+#include <QElapsedTimer>
 
 RasterAssets& RasterAssets::instance() {
     static RasterAssets s_instance;
@@ -17,7 +18,15 @@ RasterAssets& RasterAssets::instance() {
 RasterAssets::RasterAssets() {
 }
 
+static qint64 s_initMs = 0;
+
+qint64 RasterAssets::lastInitMs() {
+    return s_initMs;
+}
+
 void RasterAssets::initialize() {
+    QElapsedTimer timer;
+    timer.start();
     generateCockpitAssets();
     generateSteeringWheel();
     generateSideMirrors();
@@ -34,6 +43,7 @@ void RasterAssets::initialize() {
     generateGlassDirt();
     generateHeadlightBeam();
     generateWiperAndGlare();
+    s_initMs = timer.elapsed();
 }
 
 const QImage& RasterAssets::getBackdrop(TrackTheme theme, TimeOfDay tod) const {

@@ -552,7 +552,7 @@ private slots:
             QTest::keyClick(&w, Qt::Key_Escape); // back to the settings root
             QTest::keyClick(&w, Qt::Key_Up); // GRAPHICS, the row above GAMEPLAY where the focus stayed
             QTest::keyClick(&w, Qt::Key_Return);
-            for (int i = 0; i < 3; ++i) QTest::keyClick(&w, Qt::Key_Down); // POST EFFECTS
+            for (int i = 0; i < 6; ++i) QTest::keyClick(&w, Qt::Key_Down); // POST EFFECTS (after WINDOW, RENDER SCALE, SCALING, DRAW DISTANCE, FRAME CAP, CRT)
             QTest::keyClick(&w, Qt::Key_Right);
             QVERIFY(!w.postFxOn());
             QVERIFY(w.grab().toImage().width() > 0);

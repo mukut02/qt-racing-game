@@ -3,6 +3,7 @@
 #include <QSettings>
 #include <QCoreApplication>
 #include "Tuning.h"
+#include "PresentMath.h"
 #include "FrameProfiler.h"
 #include <QPainter>
 #include <QPainterPath>
@@ -17,7 +18,7 @@ GameWindow::GameWindow(QWidget* parent)
     : QWidget(parent) {
     setWindowTitle("APEX VELOCITY - First Person Qt Racing Simulator");
     resize(1280, 720);
-    setMinimumSize(960, 540);
+    setMinimumSize(640, 360);
     setFocusPolicy(Qt::StrongFocus);
     setMouseTracking(true);
     setAttribute(Qt::WA_OpaquePaintEvent, true);
@@ -167,7 +168,7 @@ GameWindow::GameWindow(QWidget* parent)
     connect(&m_loopTimer, &QTimer::timeout, this, &GameWindow::onGameLoop);
     m_frameTimer.start();
     m_loopTimer.setTimerType(Qt::PreciseTimer);
-    m_loopTimer.start(8);
+    m_loopTimer.start(1000 / m_frameCapFps); // the frame cap (plan R9): 8, 16 or 33 ms
 }
 
 void GameWindow::startTransitionToRace(bool resetPlayerFirst) {
@@ -368,9 +369,15 @@ void GameWindow::paintEvent(QPaintEvent* event) {
         m_renderer.setCameraRig(cameraRigNow()); // the fly-by and orbit cameras (plan G6); inactive otherwise
     }
     if (pSize > 1 && (!m_showMainMenu || m_isTransitioningToRace)) {
+        // HiDPI (plan R5): the full frame is rendered at device pixels (logical size x DPR), so the HUD is crisp. The
+        // low-res frame stays at logical size / pSize, and the fit is done in device pixels. At DPR 1 every size and
+        // transform below equals the old path.
+        const qreal dpr = devicePixelRatioF();
+        const QSize devSize(qRound(width() * dpr), qRound(height() * dpr));
         static QImage s_fullImg;
-        if (s_fullImg.size() != size()) {
-            s_fullImg = QImage(width(), height(), QImage::Format_RGB32);
+        if (s_fullImg.size() != devSize || s_fullImg.devicePixelRatio() != dpr) {
+            s_fullImg = QImage(devSize, QImage::Format_RGB32);
+            s_fullImg.setDevicePixelRatio(dpr);
         }
         {
             QPainter fp(&s_fullImg);
@@ -381,8 +388,20 @@ void GameWindow::paintEvent(QPaintEvent* event) {
         int lowH = qMax(36, height() / pSize);
         QImage lowImg = s_fullImg.scaled(lowW, lowH, Qt::IgnoreAspectRatio, Qt::FastTransformation);
 
-        painter.setRenderHint(QPainter::SmoothPixmapTransform, false);
-        painter.drawImage(rect(), lowImg);
+        if (m_scaleMode == 1) {
+            // Stretch (smooth): fill the window with a smooth upscale of the low-res frame (plan R4).
+            painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+            painter.drawImage(rect(), lowImg);
+        } else {
+            // Integer fit: the largest whole multiple that fits, centred, black letterbox around it (plan R4).
+            // Drawn in device pixels: the painter's logical transform is undone with scale(1/DPR).
+            painter.fillRect(rect(), Qt::black);
+            painter.save();
+            painter.scale(1.0 / dpr, 1.0 / dpr);
+            painter.setRenderHint(QPainter::SmoothPixmapTransform, false);
+            painter.drawImage(integerFitRect(devSize, lowImg.size()), lowImg);
+            painter.restore();
+        }
     } else {
         m_renderer.render(painter, m_engine, width(), height(), m_lastDt);
     }

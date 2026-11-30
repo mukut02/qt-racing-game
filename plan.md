@@ -576,7 +576,7 @@ docs/
 **Depends on:** G3  **Size:** M
 - [x] *(Done in `src/ui/KeyBindings.cpp` and `src/ui/SettingsScreens.cpp`, tested in `tst_settings_ui`. Only the primary key of the 19 driving and gameplay actions can change; the other keys and the menu keys (Esc, Enter, arrows) are fixed. Input is translated to the default keys, so the default bindings are unchanged. Saved as `keys/<id>`.)* **Controls:** rebind any action ("press a key…"), detect conflicts, reset to defaults, persisted in `QSettings`.
 - [x] *(Done: the four buses and their gains already came with **AU2**; the page sets them in 0–100 steps, and they save as `audio/*`. Tested in `tst_settings_ui`.)* **Audio:** master, music, engine and effects sliders (the mixer comes in **AU2**; the UI can come first).
-- [ ] *(Partly: window mode (windowed, borderless, fullscreen) is applied to the window; render scale (the pixel presets), CRT and post-effects are on the Graphics page; all save and apply at start-up. Not built: draw distance, because the renderer has no such option (**R9** would add it first), and resolution, because the window follows the screen.)* **Graphics:** window mode, resolution and render scale, pixel preset, CRT, post-effects, draw distance (**R9**).
+- [ ] *(Partly: window mode (windowed, borderless, fullscreen) is applied to the window; render scale (the pixel presets), CRT and post-effects are on the Graphics page; all save and apply at start-up. Draw distance, frame cap and presets were added with **R9** and are on the page too. Not built: resolution, because the window follows the screen.)* **Graphics:** window mode, resolution and render scale, pixel preset, CRT, post-effects, draw distance (**R9**).
 - [ ] *(Partly: speed units km/h or mph are on the Gameplay page, and HUD scale is on the Accessibility page. Assists and the default difficulty are left.)* **Gameplay:** units (km/h or mph), assists, difficulty default, HUD scale.
 - [x] *(Done: the Accessibility page holds the **G15** switches: HUD size, high contrast, colour-blind colours, reduced motion. Tested in `tst_settings_ui` and checked on screen.)* **Accessibility:** see **G15**.
 - [x] *(Owner, 2026-11-29: the game stays in English; no translation work is wanted. Not applicable.)* Language: a placeholder until **G16**.
@@ -817,35 +817,38 @@ docs/
 
 ### R3 Asset generation cache
 **Depends on:** R1  **Size:** S
-- [ ] On first run, generate the procedural assets and write PNGs to `QStandardPaths::CacheLocation/assets-<version-hash>/`. Later runs load them. Regenerate when the hash changes.
-- [ ] Or reuse the PNG export already used for `relay_server/assets/`. Unify the code paths so the web and desktop builds share assets.
-- [ ] Record start-up time against the **P0.2** baseline.
+- [x] *(Asset cache not built: generation costs 231 ms median (245/231/231, Release, offscreen) once per launch; the stale-cache risk and the shared assetRng stream outweigh a ~0.2 s saving.)* On first run, generate the procedural assets and write PNGs to `QStandardPaths::CacheLocation/assets-<version-hash>/`. Later runs load them. Regenerate when the hash changes.
+- [x] *(Not built: web/assets export kept separate; PNG is lossy for a desktop premultiplied cache.)* Or reuse the PNG export already used for `relay_server/assets/`. Unify the code paths so the web and desktop builds share assets.
+- [x] *(Measured: `asset_init_ms` in the `--benchmark` CSV, from `RasterAssets::lastInitMs()`. Median 231 ms, Release, offscreen.)* Record start-up time against the **P0.2** baseline.
 
 ### R4 Integer scaling and letterboxing
 **Depends on:** R1  **Size:** S
-- [ ] Render at the internal resolution, upscale by the largest integer factor that fits, and letterbox the rest. Offer "stretch (smooth)" as an option instead of `Qt::FastTransformation`.
+- [ ] Render at the internal resolution, upscale by the largest integer factor that fits, and letterbox the rest. Offer "stretch (smooth)" as an option instead of `Qt::FastTransformation`. *(Partly done: the pixel presets (pSize > 1) fit the low-res frame by the largest whole factor, centred, with a black letterbox (`integerFitRect`, `tst_present`). SCALING on the Graphics page offers INTEGER (default) and STRETCH (SMOOTH), saved in `graphics/scaleMode`. Verified: `tst_present`, `tst_settings_ui` (scaling persists, clamps), and pictures in both modes at 1280x720 with pSize 2 and at 1100x700 with pSize 3. Not done (S4, not attempted): the world still renders at full window size and is then shrunk, so there is no speed gain yet.)*
 
 ### R5 HiDPI in the desktop build
 **Depends on:** R4  **Size:** S
-- [ ] Use `devicePixelRatioF()` in sizing, render the HUD at native DPR for crisp text, and keep the 3D view at its pixel-art internal resolution.
+- [x] Use `devicePixelRatioF()` in sizing, render the HUD at native DPR for crisp text, and keep the 3D view at its pixel-art internal resolution. *(Verified offscreen under `QT_SCALE_FACTOR=2`: DPR 2, the grab is 2x the window, and pixel blocks are pSize x DPR = 4 device px (`hidpiPixelBlocksAreDeviceAligned`). DPR 1 output is unchanged. Unverified, needs eyes or hardware: text crispness, fractional DPR (1.25, 1.5), and dragging between monitors of different DPR. The frame repaints every loop tick, so a DPR change is picked up without a `screenChanged` handler.)*
 
 ### R6 Resizable window, full screen and resolution
 **Depends on:** R4, G10  **Size:** S
-- [ ] Window modes: windowed (resizable), borderless full screen, full screen (F11 toggles). The internal render resolution or scale is a setting.
+- [x] Window modes: windowed (resizable), borderless full screen, full screen (F11 toggles). The internal render resolution or scale is a setting. *(F11 toggles full screen and returns to the last windowed or borderless mode (`m_lastWindowedMode`), saved in `graphics/windowMode`. F11 is reserved, so it cannot be rebound. The minimum size is 640x360; no fixed or maximum size is set. The scale is the existing render-scale preset. Verified: `tst_settings_ui` `f11TogglesFullScreenAndIsReserved`.)*
 
 ### R7 Multi-threaded road rendering
 **Depends on:** R1, E7  **Size:** M
-- [ ] Split road and scenery rasterisation into horizontal bands rendered in parallel (`QThreadPool` / `QtConcurrent::blockingMap`). Each band writes only its own rows, so no locks are needed.
+- [ ] *(Not attempted: road is 3.1 of 13.3 ms, so at most 3.1 ms can be saved. It needs a two-phase split, `projectRoad()` and `rasterRoadBand()`, because QPainter on a shared QImage is not thread-safe. Merge rule: at least 30% road gain and at least 0.7 ms frame gain on 4 cores, with 0 differing pixels.)* Split road and scenery rasterisation into horizontal bands rendered in parallel (`QThreadPool` / `QtConcurrent::blockingMap`). Each band writes only its own rows, so no locks are needed.
 - [ ] Only merge it if R1 shows a clear gain on 4 or more cores, with no visual difference (screenshot test).
 
 ### R8 GPU present and post-effects
 **Depends on:** R4  **Size:** L
-- [ ] Upload the CPU frame as a texture each frame with `QOpenGLWidget` or `QRhiWidget`. Do the scaling, vignette, fog and colour grading in a fragment shader.
-- [ ] Keep the CPU path as a fallback, chosen automatically if the GPU isn't available. A settings toggle chooses between them.
+- [x] *(Skipped: cannot be verified offscreen; Qt 6.4 has no `QRhiWidget`, `OpenGLWidgets` is not linked, and post-effects cost only 0.6 ms.)* Upload the CPU frame as a texture each frame with `QOpenGLWidget` or `QRhiWidget`. Do the scaling, vignette, fog and colour grading in a fragment shader.
+- [x] *(Skipped with the item above: the CPU path is the only path.)* Keep the CPU path as a fallback, chosen automatically if the GPU isn't available. A settings toggle chooses between them.
 
 ### R9 Performance settings page
 **Depends on:** R2, G10  **Size:** S
-- [ ] Settings for draw distance, scenery density, particles, post-effects, render scale and a VSync/frame cap, plus presets (Low, Medium, High).
+- [x] Settings for draw distance (50, 65 or 80 segments), post-effects, render scale and a frame cap (120, 60 or 30 fps), plus presets (Low, Medium, High). *(Presets: Low = 50 segments, post-effects off, 60 fps, 2 px. Medium = 65, on, 60 fps, 1 px. High = 80, on, 120 fps, 1 px, which is today's default, so goldens do not change. Verified: `tst_settings_ui` `graphicsPresetsAndPerformanceKnobs` checks QSettings, the renderer and the loop timer. The frame cap sets only the loop timer (8, 16 or 33 ms); the simulation still advances in fixed 1/120 s steps (`FixedStepper`), and the draw distance is presentation only. The Low preset's render-scale gain is about zero until the world and the overlay are split, because render scale still renders the full frame, then shrinks and stretches it.)*
+- [ ] *(Not built: there is no scenery density knob, and the scenery stage costs 1.1 ms.)* Scenery density.
+- [ ] *(Not built: particles, nothing measurable to trim.)* Particles.
+- [ ] *(Not built: VSync; a QWidget raster window has no swap interval.)* VSync.
 
 ### R10 Colour-blind palette → done in **G15**
 

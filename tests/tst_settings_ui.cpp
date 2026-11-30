@@ -261,6 +261,168 @@ private slots:
         QSettings().setValue("graphics/windowMode", 0);
     }
 
+    // Plan R4: SCALING cycles INTEGER -> STRETCH (SMOOTH), saves at once, and a new session reads the saved mode.
+    // Plan R6: F11 toggles full screen and returns to the last windowed mode; the mode is saved; F11 cannot be rebound.
+    void f11TogglesFullScreenAndIsReserved() {
+        GameWindow w;
+        w.resize(1280, 720);
+        w.show();
+        pump(100);
+        QCOMPARE(w.windowMode(), 0);
+        QTest::keyClick(&w, Qt::Key_F11);
+        QCOMPARE(w.windowMode(), 2);
+        QVERIFY(w.windowState().testFlag(Qt::WindowFullScreen));
+        QCOMPARE(QSettings().value("graphics/windowMode").toInt(), 2);
+        QTest::keyClick(&w, Qt::Key_F11);
+        QCOMPARE(w.windowMode(), 0);
+        QVERIFY(!w.windowState().testFlag(Qt::WindowFullScreen));
+        QCOMPARE(QSettings().value("graphics/windowMode").toInt(), 0);
+
+        // From borderless (set on the Graphics page), F11 goes to full screen and back to borderless, not to windowed.
+        openSettingsPage(w, "GRAPHICS");
+        focusLabel(w, "WINDOW");
+        QTest::keyClick(&w, Qt::Key_Return);
+        QCOMPARE(w.windowMode(), 1);
+        QTest::keyClick(&w, Qt::Key_F11);
+        QCOMPARE(w.windowMode(), 2);
+        QTest::keyClick(&w, Qt::Key_F11);
+        QCOMPARE(w.windowMode(), 1);
+        QCOMPARE(QSettings().value("graphics/windowMode").toInt(), 1);
+
+        KeyBindings kb;
+        const int throttle = kb.indexOf("throttle");
+        QVERIFY(!kb.setPrimary(throttle, Qt::Key_F11, true));
+        QVERIFY(kb.conflictFor(throttle, Qt::Key_F11).any);
+        QCOMPARE(kb.actions()[throttle].primary, int(Qt::Key_W));
+    }
+
+    void scalingModeCyclesAndPersists() {
+        {
+            GameWindow w;
+            w.resize(1280, 720);
+            w.show();
+            pump(100);
+            openSettingsPage(w, "GRAPHICS");
+            QCOMPARE(w.scaleMode(), 0);
+            focusLabel(w, "SCALING");
+            QTest::keyClick(&w, Qt::Key_Return);
+            QCOMPARE(w.scaleMode(), 1);
+            QCOMPARE(QSettings().value("graphics/scaleMode").toInt(), 1);
+            QVERIFY2(w.homeFocusLabel().contains("STRETCH"), qPrintable(w.homeFocusLabel()));
+            QTest::keyClick(&w, Qt::Key_Return);
+            QCOMPARE(w.scaleMode(), 0);
+            QCOMPARE(QSettings().value("graphics/scaleMode").toInt(), 0);
+            QTest::keyClick(&w, Qt::Key_Return);
+            QCOMPARE(w.scaleMode(), 1);
+        }
+        GameWindow again; // a new session starts in the saved mode
+        QCOMPARE(again.scaleMode(), 1);
+        QSettings().setValue("graphics/scaleMode", 7); // out-of-range values are clamped
+        GameWindow clamped;
+        QCOMPARE(clamped.scaleMode(), 1);
+    }
+
+    // Plan R5: under QT_SCALE_FACTOR=2 the pixel-preset frame is rendered at device pixels, and each low-res pixel is
+    // pSize logical pixels (pSize x DPR device pixels) with no blur. Skipped at DPR 1, where the other tests cover it.
+    void hidpiPixelBlocksAreDeviceAligned() {
+        QSettings().setValue("graphics/pixelSize", 2);
+        GameWindow w;
+        w.resize(640, 360);
+        w.show();
+        pump(100);
+        const qreal dpr = w.devicePixelRatioF();
+        if (qFuzzyCompare(dpr, 1.0)) QSKIP("run with QT_SCALE_FACTOR=2 to check the HiDPI frame");
+        QCOMPARE(dpr, 2.0);
+        w.setShowMainMenu(false);
+        QTest::keyClick(&w, Qt::Key_Return); // leaves the title
+        pump(60);
+        const QImage img = w.grab().toImage();
+        QCOMPARE(img.size(), w.size() * 2);     // the window in device pixels
+        QCOMPARE(img.devicePixelRatio(), 2.0); // a DPR-2 grab: img.size() is in device pixels
+        // Pixel blocks: 2 logical px x DPR 2 = 4 device px, aligned at 0 (the fit is exact at 4x).
+        long mismatches = 0;
+        for (int y = 0; y < img.height(); ++y) {
+            for (int x = 0; x < img.width(); ++x) {
+                if (img.pixel(x, y) != img.pixel(x - x % 4, y - y % 4)) ++mismatches;
+            }
+        }
+        QVERIFY2(mismatches < img.width() * img.height() / 100, qPrintable(QString::number(mismatches)));
+    }
+
+    // Plan R9: the three presets write their values to QSettings, the engine, the renderer and the loop timer; the
+    // draw distance and frame cap buttons cycle; a new session starts with the saved values; no saved value is the High default.
+    void graphicsPresetsAndPerformanceKnobs() {
+        {
+            GameWindow w;
+            QCOMPARE(w.drawSegments(), 80);
+            QCOMPARE(w.frameCapFps(), 120);
+            QCOMPARE(w.frameCapMs(), 8);
+        }
+        GameWindow w;
+        w.resize(1280, 720);
+        w.show();
+        pump(100);
+        openSettingsPage(w, "GRAPHICS");
+
+        focusLabel(w, "PRESET: LOW");
+        QTest::keyClick(&w, Qt::Key_Return);
+        QCOMPARE(w.getEngine().getPlayer().pixelSize, 2);
+        QCOMPARE(QSettings().value("graphics/pixelSize").toInt(), 2);
+        QCOMPARE(w.drawSegments(), 50);
+        QCOMPARE(QSettings().value("graphics/drawSegments").toInt(), 50);
+        QVERIFY(!w.postFxOn());
+        QVERIFY(!QSettings().value("graphics/postfx").toBool());
+        QCOMPARE(w.frameCapFps(), 60);
+        QCOMPARE(w.frameCapMs(), 16);
+        QCOMPARE(QSettings().value("graphics/frameCap").toInt(), 60);
+
+        focusLabel(w, "PRESET: MEDIUM");
+        QTest::keyClick(&w, Qt::Key_Return);
+        QCOMPARE(w.getEngine().getPlayer().pixelSize, 1);
+        QCOMPARE(w.drawSegments(), 65);
+        QVERIFY(w.postFxOn());
+        QVERIFY(QSettings().value("graphics/postfx").toBool());
+        QCOMPARE(w.frameCapFps(), 60);
+        QCOMPARE(QSettings().value("graphics/drawSegments").toInt(), 65);
+
+        focusLabel(w, "PRESET: HIGH");
+        QTest::keyClick(&w, Qt::Key_Return);
+        QCOMPARE(w.getEngine().getPlayer().pixelSize, 1);
+        QCOMPARE(w.drawSegments(), 80);
+        QVERIFY(w.postFxOn());
+        QCOMPARE(w.frameCapFps(), 120);
+        QCOMPARE(w.frameCapMs(), 8);
+        QCOMPARE(QSettings().value("graphics/frameCap").toInt(), 120);
+
+        // The draw distance and frame cap buttons cycle: 80 -> 50 -> 65 -> 80 and 120 -> 60 -> 30 -> 120.
+        focusLabel(w, "DRAW DISTANCE");
+        QTest::keyClick(&w, Qt::Key_Return);
+        QCOMPARE(w.drawSegments(), 50);
+        QTest::keyClick(&w, Qt::Key_Return);
+        QCOMPARE(w.drawSegments(), 65);
+        QTest::keyClick(&w, Qt::Key_Return);
+        QCOMPARE(w.drawSegments(), 80);
+        focusLabel(w, "FRAME CAP");
+        QTest::keyClick(&w, Qt::Key_Return);
+        QCOMPARE(w.frameCapFps(), 60);
+        QCOMPARE(w.frameCapMs(), 16);
+        QTest::keyClick(&w, Qt::Key_Return);
+        QCOMPARE(w.frameCapFps(), 30);
+        QCOMPARE(w.frameCapMs(), 33);
+        QCOMPARE(QSettings().value("graphics/frameCap").toInt(), 30);
+        QTest::keyClick(&w, Qt::Key_Return);
+        QCOMPARE(w.frameCapFps(), 120);
+
+        // A new session starts with the saved values.
+        focusLabel(w, "PRESET: LOW");
+        QTest::keyClick(&w, Qt::Key_Return);
+        GameWindow again;
+        QCOMPARE(again.drawSegments(), 50);
+        QCOMPARE(again.frameCapFps(), 60);
+        QCOMPARE(again.frameCapMs(), 16);
+        QCOMPARE(again.getEngine().getPlayer().pixelSize, 2);
+    }
+
     void audioPageChangesTheBusesAndSavesThem() {
         GameWindow w;
         w.resize(1280, 720);
@@ -339,6 +501,42 @@ private slots:
         QTest::keyClick(&race, Qt::Key_Return);
         pump(40);
         QVERIFY(race.grab().save(dir + "/pause_settings.png"));
+    }
+
+    // Writes the Graphics page and pixel-preset race frames in both scale modes to $APEX_SHOT_DIR. Skipped unless set.
+    void renderScalingFramesWhenAsked() {
+        const QString dir = qEnvironmentVariable("APEX_SHOT_DIR");
+        if (dir.isEmpty()) QSKIP("set APEX_SHOT_DIR to write the scaling frames");
+        auto frame = [&](const QString& name, int w0, int h0, int pixel, int scaleMode) {
+            QSettings().clear();
+            QSettings().setValue("graphics/pixelSize", pixel);
+            QSettings().setValue("graphics/scaleMode", scaleMode);
+            GameWindow g;
+            g.resize(w0, h0);
+            g.show();
+            pump(100);
+            QTest::keyClick(&g, Qt::Key_Return); // leaves the title
+            pump(50);
+            g.setShowMainMenu(false);
+            pump(200);
+            QVERIFY(g.grab().save(dir + "/" + name + ".png"));
+        };
+        frame("race_p2_integer_1280x720", 1280, 720, 2, 0);
+        frame("race_p2_stretch_1280x720", 1280, 720, 2, 1);
+        frame("race_p3_integer_1100x700", 1100, 700, 3, 0);
+        frame("race_p3_stretch_1100x700", 1100, 700, 3, 1);
+        QSettings().clear();
+        GameWindow g;
+        g.resize(1280, 720);
+        g.show();
+        pump(100);
+        openSettingsPage(g, "GRAPHICS");
+        focusLabel(g, "SCALING");
+        QTest::keyClick(&g, Qt::Key_Down); // keep the focus off the button that is about to change
+        QTest::keyClick(&g, Qt::Key_Up);
+        pump(40);
+        QVERIFY(g.grab().save(dir + "/graphics_page.png"));
+        QSettings().clear();
     }
 
     void pauseMenuReachesTheSettingsPages() {

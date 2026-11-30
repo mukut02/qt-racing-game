@@ -1,5 +1,6 @@
 #include "GameWindow.h"
 #include "FrameProfiler.h"
+#include "RasterAssets.h"
 #include <QCoreApplication>
 #include <QFile>
 #include <QTextStream>
@@ -44,6 +45,7 @@ void GameWindow::benchmarkTick(double frameSeconds) {
         ts << "p95_frame_ms," << FrameProfiler::percentile(frames, 0.95) << "\n";
         ts << "p99_frame_ms," << FrameProfiler::percentile(frames, 0.99) << "\n";
         ts << "max_frame_ms," << FrameProfiler::percentile(frames, 1.0) << "\n";
+        ts << "asset_init_ms," << RasterAssets::lastInitMs() << "\n";
         for (int s = 0; s < FrameProfiler::SectionCount; ++s) {
             ts << "avg_" << FrameProfiler::name(static_cast<FrameProfiler::Section>(s)) << "_ms," << prof.meanSection(static_cast<FrameProfiler::Section>(s)) << "\n";
         }

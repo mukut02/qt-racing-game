@@ -12,6 +12,23 @@
 namespace {
 const char* const kWindowModeNames[] = {"WINDOWED", "BORDERLESS", "FULLSCREEN"};
 const int kPixelSizes[] = {1, 2, 3, 4, 6}; // the renderer's pixel presets (GameEngine::setPixelSizePreset)
+const char* const kScaleModeNames[] = {"INTEGER", "STRETCH (SMOOTH)"}; // plan R4
+const int kDrawSegments[] = {50, 65, 80};   // road draw distance choices (plan R9); 80 is the shipped distance
+const int kFrameCapFps[] = {120, 60, 30};   // frame cap choices: 8, 16 and 33 ms loop timers (plan R9)
+
+// Presets (plan R9). High is the shipped default, so the goldens and the default look do not change.
+struct GraphicsPreset {
+    const char* name;
+    int pixelSize;
+    int segments;
+    bool postFx;
+    int frameCapFps;
+};
+const GraphicsPreset kGraphicsPresets[] = {
+    {"LOW", 2, 50, false, 60},
+    {"MEDIUM", 1, 65, true, 60},
+    {"HIGH", 1, 80, true, 120},
+};
 } // namespace
 
 std::unique_ptr<UiScreen> GameWindow::buildSettingsRoot() {
@@ -171,6 +188,7 @@ std::unique_ptr<UiScreen> GameWindow::buildAudioScreen() {
 
 void GameWindow::applyWindowMode(int mode) {
     m_windowMode = qBound(0, mode, 2);
+    if (m_windowMode != 2) m_lastWindowedMode = m_windowMode;
     QWidget* w = window();
     const bool frameless = (m_windowMode == 1);
     if (w->windowFlags().testFlag(Qt::FramelessWindowHint) != frameless) w->setWindowFlag(Qt::FramelessWindowHint, frameless);
@@ -196,6 +214,15 @@ void GameWindow::applyGraphicsFromSettings() {
     m_engine.getPlayerMutable().pixelSize = known ? px : 1;
     m_engine.getPlayerMutable().crtScanlines = q.value("graphics/crt", false).toBool();
     m_windowMode = qBound(0, q.value("graphics/windowMode", 0).toInt(), 2);
+    m_scaleMode = qBound(0, q.value("graphics/scaleMode", 0).toInt(), 1);
+    const int seg = q.value("graphics/drawSegments", 80).toInt();
+    bool segKnown = false;
+    for (int v : kDrawSegments) segKnown = segKnown || (v == seg);
+    m_renderer.setDrawSegments(segKnown ? seg : 80);
+    const int fps = q.value("graphics/frameCap", 120).toInt();
+    bool fpsKnown = false;
+    for (int v : kFrameCapFps) fpsKnown = fpsKnown || (v == fps);
+    m_frameCapFps = fpsKnown ? fps : 120; // plan R9: the loop timer starts at this rate
     if (m_windowMode != 0) QTimer::singleShot(0, this, [this] { applyWindowMode(m_windowMode); }); // once the window exists
 }
 
@@ -220,14 +247,68 @@ std::unique_ptr<UiScreen> GameWindow::buildGraphicsScreen() {
         scale->label = QString("RENDER SCALE: %1 PX").arg(next);
         update();
     };
+    auto* scaling = s->add<UiButton>(QString("SCALING: %1").arg(kScaleModeNames[m_scaleMode]));
+    scaling->onActivate = [this, scaling] {
+        m_scaleMode = (m_scaleMode + 1) % 2;
+        QSettings().setValue("graphics/scaleMode", m_scaleMode);
+        scaling->label = QString("SCALING: %1").arg(kScaleModeNames[m_scaleMode]);
+        update();
+    };
+    auto* drawBtn = s->add<UiButton>(QString("DRAW DISTANCE: %1 SEGMENTS").arg(m_renderer.drawSegments()));
+    drawBtn->onActivate = [this, drawBtn] {
+        const int cur = m_renderer.drawSegments();
+        int idx = 2;
+        for (int i = 0; i < 3; ++i)
+            if (kDrawSegments[i] == cur) idx = i;
+        const int next = kDrawSegments[(idx + 1) % 3];
+        m_renderer.setDrawSegments(next);
+        QSettings().setValue("graphics/drawSegments", next);
+        drawBtn->label = QString("DRAW DISTANCE: %1 SEGMENTS").arg(next);
+        update();
+    };
+    auto* cap = s->add<UiButton>(QString("FRAME CAP: %1 FPS").arg(m_frameCapFps));
+    cap->onActivate = [this, cap] {
+        int idx = 0;
+        for (int i = 0; i < 3; ++i)
+            if (kFrameCapFps[i] == m_frameCapFps) idx = i;
+        const int next = kFrameCapFps[(idx + 1) % 3];
+        m_frameCapFps = next;
+        m_loopTimer.setInterval(1000 / next);
+        QSettings().setValue("graphics/frameCap", next);
+        cap->label = QString("FRAME CAP: %1 FPS").arg(next);
+        update();
+    };
     s->add<UiToggle>("CRT SCANLINES", m_engine.getPlayer().crtScanlines, [this](bool v) {
         m_engine.getPlayerMutable().crtScanlines = v;
         QSettings().setValue("graphics/crt", v);
     });
-    s->add<UiToggle>("POST EFFECTS", m_postFx, [this](bool v) {
+    auto* post = s->add<UiToggle>("POST EFFECTS", m_postFx, [this](bool v) {
         m_postFx = v;
         QSettings().setValue("graphics/postfx", v);
     });
+
+    // Presets (plan R9): one press sets the pixel size, draw distance, post effects and frame cap, and saves them.
+    // Scenery density, particles and VSync have no knob yet, so the presets leave them out.
+    auto applyPreset = [this, scale, drawBtn, cap, post](const GraphicsPreset& p) {
+        m_engine.getPlayerMutable().pixelSize = p.pixelSize;
+        QSettings().setValue("graphics/pixelSize", p.pixelSize);
+        scale->label = QString("RENDER SCALE: %1 PX").arg(p.pixelSize);
+        m_renderer.setDrawSegments(p.segments);
+        QSettings().setValue("graphics/drawSegments", p.segments);
+        drawBtn->label = QString("DRAW DISTANCE: %1 SEGMENTS").arg(p.segments);
+        m_postFx = p.postFx;
+        post->value = p.postFx;
+        QSettings().setValue("graphics/postfx", p.postFx);
+        m_frameCapFps = p.frameCapFps;
+        m_loopTimer.setInterval(1000 / p.frameCapFps);
+        QSettings().setValue("graphics/frameCap", p.frameCapFps);
+        cap->label = QString("FRAME CAP: %1 FPS").arg(p.frameCapFps);
+        update();
+    };
+    for (const GraphicsPreset& p : kGraphicsPresets) {
+        auto* b = s->add<UiButton>(QString("PRESET: %1").arg(p.name));
+        b->onActivate = [applyPreset, p] { applyPreset(p); };
+    }
     s->add<UiButton>("BACK", [this] { m_ui.popLater(); });
     return s;
 }

@@ -47,6 +47,11 @@ public:
     void setFovScale(qreal s) { m_fovScale = s; }
     qreal fovScale() const { return m_fovScale; }
 
+    // Road draw distance in segments for clear weather and for the view (plan R9). Fog keeps its own short distance
+    // and the rear-view mirror its own. Presentation only: it never changes the simulation.
+    void setDrawSegments(int n) { m_drawSegments = qMax(16, n); }
+    int drawSegments() const { return m_drawSegments; }
+
     // Race-flow camera (plan G6): offsets from the chase camera, set by the window during the fly-by and the orbit.
     // Presentation only: the simulation never reads it. While active the view is drawn as the chase view.
     struct CameraRig {
@@ -125,6 +130,7 @@ private:
     void renderAnnouncements(QPainter& p, int w, int h); // centre banner and ticker (plan G7)
     void renderKerbStreaks(QPainter& p, int w, int h);   // red and white edge streaks on a kerb hit (plan G7)
     qreal m_fovScale = 1.0;
+    int m_drawSegments = 80; // clear-weather road draw distance (plan R9); the default is the shipped distance
 
     qreal m_cameraHeading = 0;
     qreal m_rainAnimTime = 0;
