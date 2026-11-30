@@ -748,7 +748,7 @@ docs/
 **Depends on:** A4  **Files:** new `docs/multiplayer.md`, `docs/protocol.md`  **Size:** S
 - [x] Explain **LAN host** (UDP beacon on 7779, direct TCP/UDP), **relay server** (desktop over TCP or WebSocket via Render) and **web WebSocket** (browser).
 - [x] For every message type: direction, fields, rate, and who validates it.
-- [ ] *(Not done: it belongs to the menu rebuild, G3, which waits on the G1 review.)* In the UI, give clear labels in Multiplayer: "Online (internet)" or "Local network (LAN)", with a one-line explanation each.
+- [x] *(The multiplayer tab and lobby name the path: local network (LAN) or online (internet).)* In the UI, give clear labels in Multiplayer: "Online (internet)" or "Local network (LAN)", with a one-line explanation each.
 
 ### M2 Protocol versioning
 **Depends on:** M1  **Size:** S
@@ -764,7 +764,7 @@ docs/
 ### M4 Reconnects and clean disconnects
 **Depends on:** M2, S3  **Size:** M
 - [x] *(Server side as before. Desktop client part: `ServerRoomClient` keeps the resume token from the welcome, and when the connection drops it retries `RESUME` every 0.8 s for 14 s; the seat, roster and car come back, and the other players see the car ghosted (hazard lights) meanwhile. Verified against the real server in `tst_server_room` (drop and resume the same seat, a wrong token fails cleanly) and `server/tests/test_desktop_ranked.py`. The web client does not use it yet.)* A 15 s reconnect grace using the session token. The car is ghosted while disconnected.
-- [ ] *(Server side done for the relay and web paths. The desktop client now receives `HOST_CHANGED` and the lobby shows the new host, but the LAN case ("Host left, race ended") and the results up to that point are not done.)* Host leaves mid-race: on the relay or web path the server keeps the room alive. On LAN, show "Host left — race ended" and record results up to that point.
+- [x] *(LAN and relay: the race ends with "Host left, race ended", the order as it stood, unpaid and unrecorded; a silent host counts after 10 s. Tested by `tst_lan_race`.)* Host leaves mid-race: on the relay or web path the server keeps the room alive. On LAN, show "Host left — race ended" and record results up to that point.
 
 ### M5 Server-authoritative start and finish
 **Depends on:** M2, E3, S9  **Size:** M
@@ -775,8 +775,8 @@ docs/
 **Depends on:** M2, G3  **Size:** M
 - [x] *(Desktop client part: READY, READY CHECK (30 s) and START NOW in the ranked lobby, with the countdown on screen. Verified in `tst_server_room`: ready check clears the flags, everyone ready starts the race, a guest cannot start.)* Ready checks: the race starts when everyone is ready or the host forces it after a timer.
 - [x] *(Desktop client part: KICK and BAN ACCOUNT on the selected roster row, for the host only. Verified in `tst_server_room`: a banned account cannot rejoin, a guest cannot kick.)* Host can kick, and ban by account for the room's lifetime.
-- [ ] *(Desktop client: chat lines are received and shown (plain text, last three) and `sendChat` exists, but there is no text entry in the lobby yet. The server side is as before.)* Lobby chat with 200 characters max, rate limiting and HTML escaping on the web.
-- [ ] *(Desktop client: `joinRoom(..., spectator)` works against the server; there is no spectator button or view yet.)* Spectator slots.
+- [x] *(Typed chat in the LAN and ranked lobbies; the LAN host caps and rate limits it too.)* Lobby chat with 200 characters max, rate limiting and HTML escaping on the web.
+- [x] *(Ranked rooms: WATCH SELECTED ROOM rides along with a driver from the next start. Tested by `tst_ranked_online`.)* Spectator slots.
 
 ### M7 Public room list
 **Depends on:** M6  **Size:** S
@@ -786,7 +786,7 @@ docs/
 ### M8 Ratings and leaderboard
 **Depends on:** M5, S3  **Size:** M
 - [x] *(Desktop races in a server room are rated: the desktop client hosts and joins server rooms (`HOST_ROOM`, `AUTH` with the account token, see `docs/protocol-additions-m4-m10.md`), so the server sees the race. Verified end to end: `tst_server_room` runs a real race with two signed-in accounts and reads the ratings off the leaderboard; `test_desktop_ranked.py` does the same with a fake clock. Desktop races in a peer-to-peer relay or LAN room are still unrated.)* Use Glicko-2 (or Elo) per account for multiplayer races only, updated by the server from authoritative results.
-- [ ] *(Server side done. The desktop client now has a RANKED LEADERBOARD screen (Home > RANKED ONLINE > LEADERBOARD) with the Glicko-2 ratings, and shows your rating after a ranked race. It is not in the Profile area, and the best-lap board is not shown.)* Paginated `GET /api/leaderboard?mode=&track=`, plus best laps from **D7**. Add a leaderboard screen in the Profile area.
+- [x] *(LEADERBOARD in Ranked Online steps through ratings and each track's best laps (top 10); ranked finishers send their time. It sits in Ranked Online, not the Profile area.)* Paginated `GET /api/leaderboard?mode=&track=`, plus best laps from **D7**. Add a leaderboard screen in the Profile area.
 
 ### M9 Cross-play parity
 **Depends on:** M2, E9  **Size:** S
@@ -795,7 +795,7 @@ docs/
 
 ### M10 Load test the relay
 **Depends on:** M3  **Files:** new `tools/loadtest.py`  **Size:** S
-- [ ] Use asyncio clients: 50 rooms × 8 players at 30 Hz telemetry for 5 minutes. Record CPU, memory, p50/p95/p99 relay latency and dropped messages. *(`tools/loadtest.py` is done, with `--rooms`, `--players`, `--hz` and `--seconds`. Only short local runs were made (10 × 4 for 20 s, 50 × 8 for 10 s). The 5-minute run was not done.)*
+- [x] *(Five-minute run done locally, numbers in `docs/loadtest.md`. The 50 ms latency target is not met on the laptop; the deployed server was not measured.)* Use asyncio clients: 50 rooms × 8 players at 30 Hz telemetry for 5 minutes. Record CPU, memory, p50/p95/p99 relay latency and dropped messages. *(`tools/loadtest.py` is done, with `--rooms`, `--players`, `--hz` and `--seconds`. Only short local runs were made (10 × 4 for 20 s, 50 × 8 for 10 s). The 5-minute run was not done.)*
 - [x] Write the results to `docs/loadtest.md`, set targets (for example p95 under 50 ms on the Render instance size) and fix hotspots. *(Local short runs only, not the Render instance. The 10 × 4 run meets the targets. One local process is saturated at 50 × 8, so that p95 target is not shown here. Hotspots fixed: fan-out, room-list scope, unmasking.)*
 
 ---

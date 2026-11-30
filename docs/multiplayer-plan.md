@@ -19,8 +19,8 @@ change builds and its check passes.
 
 ## Checks and delivery
 
-- [ ] Clean build, quick launch, networking tests, `tools/lan_check.sh` in `lan` and `relay` mode.
-- [ ] Merged with the newest `plan/hill-physics` (steering work lands there in parallel), checks repeated.
+- [x] Clean build, quick launch, networking tests, `tools/lan_check.sh` in `lan` and `relay` mode.
+- [x] Merged with the newest `plan/hill-physics` (steering work lands there in parallel), checks repeated.
 - [ ] Pushed to GitHub without force (waits for the owner: no write access to `mukut02/qt-racing-game`).
 
 ## Not part of this work
