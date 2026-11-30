@@ -334,6 +334,13 @@ public:
     void loadSplitBests();
     void checkSplitCrossing(qreal z0, qreal z1, qreal t0);
     void renderCeremonyOverlays(QPainter& p);
+    // Achievement pop-ups (plan D15): one card per unlock in the top-right corner, from the engine's Achievement event.
+    struct Toast {
+        QString name, detail;
+        qreal age = 0; // real seconds on screen
+    };
+    QVector<Toast> m_toasts;
+    void renderToasts(QPainter& p);
 public:
     RankedOnline* rankedOnline() const { return m_ranked; }
     const ReplayViewer& replayViewer() const { return m_viewer; }
@@ -347,6 +354,7 @@ public:
     qreal timeScale() const { return m_timeScale; }
     // The engine's event hook (plan E7, G7): audio and game feel react here. Public so tests can send events.
     void onEngineEvent(const EngineEvent& ev);
+    int toastCount() const { return int(m_toasts.size()); } // plan D15 (tests)
     qreal fovShown() const { return m_fovShown; }     // the road's FOV scale now (1 = normal) (plan G7)
     qreal kerbFlashShown() const { return m_kerbFlash; }
     qreal hitStopLeft() const { return m_hitStopLeft; } // seconds of hit-stop still to run (plan G7)

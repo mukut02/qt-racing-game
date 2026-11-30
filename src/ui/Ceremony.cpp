@@ -27,6 +27,8 @@ QString clockText(qreal seconds) {
 QString splitGroup(const ReplaySetup& setup) {
     return QFileInfo(ReplayStore::fileFor(setup)).completeBaseName();
 }
+
+constexpr qreal kToastSeconds = 6.0; // long enough to read two lines after the finish
 } // namespace
 
 // Runs once per frame before the fixed steps, so the scale comes from the state the last step left behind.
@@ -53,6 +55,13 @@ void GameWindow::updateCeremonyClock(qreal rawDt) {
     // A race that has not started its clock yet (grid, lights) is a fresh race: its splits start again.
     if (p.raceTime <= 0.0 && !p.raceFinished) {
         resetSplits();
+        m_toasts.clear();
+    }
+    for (int i = m_toasts.size() - 1; i >= 0; --i) {
+        m_toasts[i].age += rawDt;
+        if (m_toasts[i].age >= kToastSeconds) {
+            m_toasts.removeAt(i);
+        }
     }
 
     if (m_splitPop.live) {
@@ -292,5 +301,50 @@ void GameWindow::renderFlybyCard(QPainter& p) {
     p.drawRoundedRect(hint, 6, 6);
     p.setPen(QColor(210, 222, 240));
     p.drawText(hint, Qt::AlignCenter, "Press any key to skip");
+    p.restore();
+}
+
+void GameWindow::renderToasts(QPainter& p) {
+    if (m_toasts.isEmpty() || m_showTitle || m_showMainMenu) {
+        return;
+    }
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing, true);
+    const int cardW = 290, cardH = 50, gap = 8;
+    int row = 0;
+    for (const Toast& t : m_toasts) {
+        if (row >= 4) {
+            break; // the results screen lists every unlock
+        }
+        // Slide in from the right, fade out at the end; reduced motion does neither.
+        const qreal in = m_reducedMotion ? 1.0 : qBound(0.0, t.age / 0.25, 1.0);
+        const qreal out = m_reducedMotion ? 1.0 : qBound(0.0, (kToastSeconds - t.age) / 0.5, 1.0);
+        const qreal ease = in * in * (3.0 - 2.0 * in);
+        const QRect r(width() - cardW - 14 + qRound((1.0 - ease) * (cardW + 14)), 58 + row * (cardH + gap), cardW, cardH);
+        p.setOpacity(out);
+        p.setBrush(QColor(20, 18, 10, 238));
+        p.setPen(QPen(QColor(255, 206, 70), 1.6));
+        p.drawRoundedRect(r, 7, 7);
+        QPolygonF star; // a five-point star
+        const QPointF c(r.left() + 25, r.center().y() + 1);
+        for (int k = 0; k < 10; ++k) {
+            const qreal a = -M_PI / 2.0 + k * M_PI / 5.0, rad = (k % 2 == 0) ? 13.0 : 5.5;
+            star << c + QPointF(qCos(a) * rad, qSin(a) * rad);
+        }
+        p.setPen(Qt::NoPen);
+        p.setBrush(QColor(255, 206, 70));
+        p.drawPolygon(star);
+        const QRect text = r.adjusted(48, 5, -10, -5);
+        p.setFont(QFont("Arial", 6, QFont::Bold));
+        p.setPen(QColor(255, 206, 70));
+        p.drawText(text, Qt::AlignLeft | Qt::AlignTop, "ACHIEVEMENT UNLOCKED");
+        p.setFont(QFont("Arial", 10, QFont::Black));
+        p.setPen(Qt::white);
+        p.drawText(text, Qt::AlignLeft | Qt::AlignVCenter, p.fontMetrics().elidedText(t.name.toUpper(), Qt::ElideRight, text.width()));
+        p.setFont(QFont("Arial", 7));
+        p.setPen(QColor(190, 198, 212));
+        p.drawText(text, Qt::AlignLeft | Qt::AlignBottom, p.fontMetrics().elidedText(t.detail, Qt::ElideRight, text.width()));
+        ++row;
+    }
     p.restore();
 }

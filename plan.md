@@ -738,7 +738,7 @@ docs/
 **Depends on:** D6, S3  **Size:** M
 - [ ] *(Done locally: `dailyChallengeFor(date)` hashes the UTC date (FNV-1a) to pick track, time of day, weather, mode and target; a DAILY CHALLENGE button on the Home menu starts it with that seed; the 300-coin reward is paid once per day per player. Not done: the server-side once-per-day cap and a server copy of the challenge.)* Daily challenge: seed equals a hash of the UTC date, which picks the track, mode, conditions and target, the same for everyone. Rewards are capped server-side once per day per account.
 - [x] *(Done: 15 achievements in `data/achievements.json` with a schema, progress kept per player in QSettings and shown on the results screen. Server side: `achievement_stats` table (migration 6); races, wins and podiums come from the validated counters, the other stats grow by at most one per accepted race record, win-type stats need first place, client claimed totals are ignored. Exposed in the login reply and `GET /api/achievements` (Bearer token). Covered by `server/tests/test_achievements.py`. The desktop client still keeps its own QSettings copy; the web client now sends `crashes`.)* Achievements: definitions in `data/achievements.json`, progress on the server where it can be validated (races, wins) and on the client for cosmetic ones.
-- [ ] *(Partly: an `Achievement` engine event fires and the finish banner and results screen show the unlock. The G7 toast queue does not exist yet.)* Unlock toast through the **G7** event system.
+- [x] *(Done 2026-11-30: each unlock slides in as a card in the top-right corner for six seconds, from the `Achievement` event; the finish banner and results screen show it too. Seen in a picture.)* Unlock toast through the **G7** event system.
 
 ---
 

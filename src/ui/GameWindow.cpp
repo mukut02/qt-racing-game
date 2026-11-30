@@ -490,6 +490,7 @@ void GameWindow::paintEvent(QPaintEvent* event) {
     if (m_resultsOpen) {
         renderResultsOverlay(painter);
     }
+    renderToasts(painter); // above the results screen: unlocks happen as the race ends
     if (m_pauseOpen) {
         renderPauseOverlay(painter);
     }
@@ -708,6 +709,12 @@ void GameWindow::onEngineEvent(const EngineEvent& ev) {
         if (ev.a >= 30 && raceLive()) { // ev.a is the severity 0..100; the hard-landing banner comes from the engine
             m_audio.playBeep(70.0, 0.08);
             rumble(ev.a / 100.0, 100);
+        }
+        break;
+    case EngineEvent::Achievement:
+        if (ev.a >= 0 && ev.a < achievementDefs().size()) {
+            const AchievementDef& d = achievementDefs()[ev.a];
+            m_toasts.append({d.name, d.description, 0.0});
         }
         break;
     case EngineEvent::KerbHit:
