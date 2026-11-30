@@ -90,6 +90,26 @@ private slots:
         QVERIFY(e->getPlayer().speed <= base + 1e-9);
     }
 
+    void releasingItWithTheThrottleDownNeverGainsSpeed() {
+        // The bleed once measured from the speed after the engine's drive, so a held throttle kept climbing past the cap.
+        for (int car = 0; car < kCarCount; ++car) {
+            std::unique_ptr<GameEngine> e(flatEngine());
+            e->setSelectedCar(car);
+            const qreal base = qBound(180.0, e->getPlayer().maxSpeed, 250.0);
+            e->getPlayerMutable().speed = base * (1.0 + feel().nitro.topSpeedBonus);
+            e->getPlayerMutable().nitroOverCap = true;
+            InputFrame f;
+            f.set(InputFrame::Throttle, true);
+            for (int i = 0; i < 600; ++i) {
+                const qreal before = e->getPlayer().speed;
+                e->setInput(f);
+                e->update(GameEngine::kSimDt);
+                QVERIFY2(e->getPlayer().speed <= qMax(base, before) + 1e-9, qPrintable(QString("car %1: %2 km/h").arg(car).arg(e->getPlayer().speed)));
+            }
+            QVERIFY(e->getPlayer().speed <= base + 1e-9);
+        }
+    }
+
     void runningDryLocksItUntilTheBarRefills() {
         std::unique_ptr<GameEngine> e(flatEngine());
         e->getPlayerMutable().nitroBar = 0.05;

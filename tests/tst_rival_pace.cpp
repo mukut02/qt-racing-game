@@ -133,8 +133,8 @@ private slots:
                                          .arg(lead, 10, 'f', 0).arg(c.seen, 5).arg(c.unseen, 7).arg(c.unseenByRival, 14);
                 const QString cell = QString("car %1 diff %2").arg(car).arg(d);
                 if (c.unseenByRival > 0) failures << cell + QString(": %1 rival strikes from out of view").arg(c.unseenByRival);
-                // The best rival must stay in touch: not left more than about 4 seconds behind (Easy: 8) at the flag.
-                const qreal allowed = (d == 0) ? 28000.0 : 14000.0;
+                // The best rival must stay in touch: not left more than about 3 seconds behind (Easy: 7) at the flag.
+                const qreal allowed = (d == 0) ? 24000.0 : 10000.0;
                 if (lead > allowed) failures << cell + QString(": player %1 units clear of the field").arg(lead, 0, 'f', 0);
             }
         }

@@ -1108,6 +1108,7 @@ qreal GameEngine::computeAcceleration(qreal slope, qreal dt) {
 // Applies the acceleration, moves the car along the road and handles timing, sectors and scoring.
 // Returns the world distance travelled this tick (used by the glass reflection effect).
 qreal GameEngine::integrateMotion(const RoadSegment& currentSeg, qreal accel, qreal dt) {
+    const qreal speedBefore = m_player.speed;
     m_player.speed += accel * dt;
 
     if (m_player.isBraking && m_player.speed < 0) {
@@ -1120,7 +1121,8 @@ qreal GameEngine::integrateMotion(const RoadSegment& currentSeg, qreal accel, qr
             cap = baseCap * (1.0 + feel().nitro.topSpeedBonus);
         } else if (m_player.nitroOverCap) { // it stopped: the extra speed falls away instead of being cut off
             if (m_player.speed > baseCap) {
-                cap = qMax(baseCap, m_player.speed - feel().nitro.bleedKmhPerS * dt);
+                // from the speed before this tick's drive: measured after it, the cap would climb with the engine
+                cap = qMax(baseCap, speedBefore - feel().nitro.bleedKmhPerS * dt);
             } else {
                 m_player.nitroOverCap = false;
             }
@@ -2189,7 +2191,9 @@ void GameEngine::holdOffPlayer(NPCCar& npc, qreal oldX, qreal oldZ) {
     if (relZ > 0.5 * halfLen || qAbs(relZ) >= halfLen || qAbs(npc.x - m_player.x) >= halfWidth) {
         return; // clearly ahead (in plain view), or not touching
     }
-    if (wrapped(oldZ - m_playerZBeforeTick) <= -halfLen && qAbs(oldX - m_playerXBeforeTick) < halfWidth) {
+    const bool fromBehind = wrapped(oldZ - m_playerZBeforeTick) <= -halfLen && qAbs(oldX - m_playerXBeforeTick) < halfWidth;
+    // A rival still spinning from an earlier hit must not drive back into the player from behind either.
+    if (fromBehind || (npc.isCrashing && relZ < 0 && npc.speed > m_player.speed)) {
         npc.worldZ -= relZ + halfLen + 0.5; // caught up from behind: stay on the bumper at the player's speed
         npc.speed = qMin(npc.speed, qMax(0.0, m_player.speed));
         npc.isBraking = true;
