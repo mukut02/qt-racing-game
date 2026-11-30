@@ -341,6 +341,10 @@ std::unique_ptr<UiScreen> GameWindow::buildGameplayScreen() {
                             QSettings().setValue("gameplay/difficulty", i);
                             m_engine.setDifficulty(static_cast<GameDifficulty>(i));
                         });
+    s->add<UiToggle>("RACING LINE GUIDES (GREEN / YELLOW)", m_engine.getPlayer().arGuidesEnabled, [this](bool v) {
+        QSettings().setValue("gameplay/racingLine", v);
+        m_engine.getPlayerMutable().arGuidesEnabled = v; // the F key still switches them during a race
+    });
     s->add<UiToggle>("STEERING ASSIST ON AT START", QSettings().value("gameplay/assist", false).toBool(), [this](bool v) {
         QSettings().setValue("gameplay/assist", v);
         m_engine.setAdasEnabled(v);

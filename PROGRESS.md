@@ -112,6 +112,8 @@ Gate = `ctest --test-dir <build> -E tst_title_flow`, `pytest server/tests -q`, `
 
 Pictures looked at (not automated judgement): replay bar, qualifying card, tuning screens, chase-view liveries, ranked lobby and room list, HUD at 1280x720 and 1920x1080 on both cameras.
 
+After the owner's play-test: Settings > Gameplay > RACING LINE GUIDES (saved as `gameplay/racingLine`, default on) added on `plan/hill-physics`; it builds with no warnings and the fast ctest passes 50 of 50. The toggle itself has no test and was not clicked by hand.
+
 **Nobody has checked yet**
 - Playing by hand: the overtake chime, the drift squeal, the drift smoke and score meter, the TV replay camera's cuts, the render-scale presets on a real screen, the new HUD in motion.
 - The rolling start (pace lap) and the chase-view livery colours were built and committed but have no test of their own.

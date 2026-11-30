@@ -53,6 +53,7 @@ GameWindow::GameWindow(QWidget* parent)
         const int diff = QSettings().value("gameplay/difficulty", int(m_engine.getDifficulty())).toInt();
         if (diff >= 0 && diff <= int(DIFFICULTY_PRO) && diff != int(m_engine.getDifficulty())) m_engine.setDifficulty(static_cast<GameDifficulty>(diff));
         m_engine.setAdasEnabled(QSettings().value("gameplay/assist", false).toBool());
+        m_engine.getPlayerMutable().arGuidesEnabled = QSettings().value("gameplay/racingLine", true).toBool(); // the green and yellow guides
     }
     m_windshieldHud = QSettings().value("gameplay/windshieldHud", false).toBool();
     m_postFx = QSettings().value("graphics/postfx", true).toBool();
