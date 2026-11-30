@@ -49,7 +49,7 @@ void GameWindow::resultsAction(int action) { // 0 next race, 1 retry, 2 garage
     if (action == 2) {
         m_engine.resetPlayer();
         m_showMainMenu = true;
-        m_menuTab = 1;
+        showMenuTab(1);
         m_menuOpacity = 1.0;
         update();
         return;

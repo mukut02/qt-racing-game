@@ -146,6 +146,9 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
     p.drawText(walletBadge.adjusted(40, 21, -12, -3), Qt::AlignLeft | Qt::AlignVCenter,
                QString("%1  •  %2 (%3 HP)").arg(player.carModelName).arg(player.engineModelName).arg(player.horsepower));
 
+    // The online tab keeps this tab bar; the Race Setup and Garage screens draw their own (plan G3, B1).
+    const bool hasPeer = NetworkManager::instance().isConnected();
+    if (!menuUiShown()) {
     // =============================================================
     // 3-TAB NAVIGATION BAR: [ CIRCUITS & RACE ] | [ GARAGE & ENGINES ] | [ ONLINE MULTIPLAYER ]
     // =============================================================
@@ -178,7 +181,6 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
     p.drawText(m_garageTabBtn, Qt::AlignCenter, "02  •  GARAGE: CARS & ENGINES 🪙");
 
     // Tab 2: Multiplayer
-    bool hasPeer = NetworkManager::instance().isConnected();
     bool mpActive = (m_menuTab == 2 || m_showMultiplayerTab);
     bool mpHover = m_mpTabBtn.contains(m_mousePos);
     QColor mpAccent = hasPeer ? QColor(40, 230, 115) : QColor(0, 225, 255);
@@ -188,6 +190,7 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
     p.drawRoundedRect(m_mpTabBtn, 6, 6);
     p.setPen(mpActive ? mpAccent : (hasPeer ? QColor(40, 230, 115) : (mpHover ? Qt::white : QColor(160, 180, 205))));
     p.drawText(m_mpTabBtn, Qt::AlignCenter, hasPeer ? "03  •  MULTIPLAYER [LIVE]" : "03  •  ONLINE MULTIPLAYER [O]");
+    }
 
     // Render Driver Account Login & Registration Lounge if not signed in or switching profile
     if (m_showAccountModal || !prof.isLoggedIn) {
@@ -196,14 +199,8 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
         return;
     }
 
-    // Render Garage Tab if selected
-    if (m_menuTab == 1 && !m_showMultiplayerTab) {
-        renderGarageTab(p, contentX, contentW, 86, h);
-        int bottomY = h - 24;
-        p.setPen(QColor(145, 168, 195));
-        p.setFont(QFont("Arial", 7, QFont::Bold));
-        p.drawText(QRect(0, bottomY, w, 18), Qt::AlignCenter,
-                   "SHOWROOM:  Click any Supercar or Engine to Equip or Unlock with Coins   •   Win races on higher tiers for up to 2.5x Coin rewards!");
+    if (menuUiShown()) { // Race Setup (and, from B2, the garage and the account) on the UI kit
+        renderMenuUi(p);
         p.restore();
         return;
     }
@@ -672,302 +669,6 @@ void GameWindow::renderMainMenuOverlay(QPainter& p) {
         p.restore();
         return;
     }
-
-    // -------------------------------------------------------------
-    // 1. AI GRID DIFFICULTY & COIN MULTIPLIER SELECTION ROW
-    // -------------------------------------------------------------
-    int diffGap = 14;
-    int diffW = (contentW - 2 * diffGap) / 3;
-    int diffH = 44;
-    int diffY = 86;
-
-    struct DiffData {
-        GameDifficulty diff;
-        QString title;
-        QString desc;
-        QColor accent;
-    } diffs[] = {
-        {DIFFICULTY_EASY, "TIER 1  •  ROOKIE SERIES", "6-Car Grid   |   1.0x Coin Rewards (1st: 500 🪙)", QColor(40, 225, 110)},
-        {DIFFICULTY_NORMAL, "TIER 2  •  PRO CIRCUIT", "10-Car Grid  |   1.5x Coin Rewards (1st: 750 🪙)", QColor(255, 195, 40)},
-        {DIFFICULTY_PRO, "TIER 3  •  WORLD CHAMPIONSHIP", "16-Car Grid  |   2.5x Coin Rewards (1st: 1,250 🪙)", QColor(255, 60, 80)}};
-
-    GameDifficulty curDiff = m_engine.getDifficulty();
-
-    for (int i = 0; i < 3; ++i) {
-        m_diffButtons[i] = QRect(contentX + i * (diffW + diffGap), diffY, diffW, diffH);
-        bool isCur = (curDiff == diffs[i].diff);
-        bool isHov = m_diffButtons[i].contains(m_mousePos);
-
-        p.setBrush(isCur ? QColor(18, 27, 42, 240) : (isHov ? QColor(18, 25, 38, 230) : QColor(12, 17, 26, 225)));
-        p.setPen(QPen(isCur ? diffs[i].accent : (isHov ? diffs[i].accent.darker(125) : QColor(38, 50, 68)), isCur ? 1.8 : 1.1));
-        p.drawRoundedRect(m_diffButtons[i], 6, 6);
-        p.fillRect(QRect(m_diffButtons[i].x(), m_diffButtons[i].y() + 6, 3, diffH - 12),
-                   isCur ? diffs[i].accent : QColor(50, 62, 80));
-
-        p.setFont(QFont("Arial", 9, QFont::Bold));
-        p.setPen(isCur ? diffs[i].accent : Qt::white);
-        p.drawText(QRect(m_diffButtons[i].x() + 12, m_diffButtons[i].y() + 5, m_diffButtons[i].width() - 24, 16), Qt::AlignLeft, diffs[i].title);
-
-        if (isCur) {
-            QRect activeBadge(m_diffButtons[i].right() - 68, m_diffButtons[i].y() + 6, 58, 15);
-            p.setBrush(QColor(diffs[i].accent.red(), diffs[i].accent.green(), diffs[i].accent.blue(), 40));
-            p.setPen(QPen(diffs[i].accent, 1));
-            p.drawRoundedRect(activeBadge, 3, 3);
-            p.setFont(QFont("Arial", 6, QFont::Bold));
-            p.setPen(diffs[i].accent);
-            p.drawText(activeBadge, Qt::AlignCenter, "ACTIVE");
-        }
-
-        p.setFont(QFont("Arial", 7, QFont::Normal));
-        p.setPen(QColor(165, 185, 210));
-        p.drawText(QRect(m_diffButtons[i].x() + 12, m_diffButtons[i].y() + 23, m_diffButtons[i].width() - 24, 16), Qt::AlignLeft, diffs[i].desc);
-    }
-
-    // -------------------------------------------------------------
-    // 2. ENVIRONMENT LIGHTING, SUPERCAR QUICK-SELECT & ENGINE TUNING BUTTON
-    // -------------------------------------------------------------
-    int todY = 136;
-    int todH = 38;
-    int todW = 74;
-    TimeOfDay currentTod = m_engine.getTimeOfDay();
-
-    struct TodData {
-        TimeOfDay tod;
-        QString label;
-        QColor activeCol;
-    } tods[] = {
-        {TIME_DAY, "DAYLIGHT", QColor(30, 150, 245)},
-        {TIME_SUNSET, "SUNSET", QColor(240, 120, 35)},
-        {TIME_NIGHT, "MIDNIGHT", QColor(140, 60, 240)}};
-
-    for (int i = 0; i < 3; ++i) {
-        m_todButtons[i] = QRect(contentX + i * (todW + 6), todY, todW, todH);
-        bool isCur = (currentTod == tods[i].tod);
-        bool isHov = m_todButtons[i].contains(m_mousePos);
-
-        p.setBrush(isCur ? tods[i].activeCol : (isHov ? QColor(22, 30, 44) : QColor(14, 19, 28, 225)));
-        p.setPen(QPen(isCur ? Qt::white : (isHov ? tods[i].activeCol : QColor(40, 52, 70)), isCur ? 1.5 : 1.0));
-        p.drawRoundedRect(m_todButtons[i], 5, 5);
-
-        p.setFont(QFont("Arial", 7, QFont::Bold));
-        p.setPen(isCur ? Qt::white : QColor(175, 195, 215));
-        p.drawText(m_todButtons[i], Qt::AlignCenter, tods[i].label);
-    }
-
-    int garageQuickW = 178;
-    m_openGarageQuickBtn = QRect(contentX + contentW - garageQuickW, todY, garageQuickW, todH);
-    bool gqHov = m_openGarageQuickBtn.contains(m_mousePos);
-    QLinearGradient gqGrad(m_openGarageQuickBtn.topLeft(), m_openGarageQuickBtn.bottomRight());
-    gqGrad.setColorAt(0.0, gqHov ? QColor(75, 58, 16, 245) : QColor(46, 36, 12, 235));
-    gqGrad.setColorAt(1.0, QColor(22, 28, 42, 235));
-    p.setBrush(gqGrad);
-    p.setPen(QPen(QColor(255, 210, 60), gqHov ? 1.8 : 1.3));
-    p.drawRoundedRect(m_openGarageQuickBtn, 5, 5);
-    p.setFont(QFont("Arial", 7, QFont::Black));
-    p.setPen(QColor(255, 225, 80));
-    p.drawText(m_openGarageQuickBtn.adjusted(8, 3, -8, -18), Qt::AlignCenter, "⚙ TUNE ENGINE & GARAGE");
-    p.setFont(QFont("Arial", 6, QFont::Bold));
-    p.setPen(QColor(185, 225, 255));
-    p.drawText(m_openGarageQuickBtn.adjusted(6, 18, -6, -3), Qt::AlignCenter,
-               QString("%1 (%2 HP)").arg(player.engineModelName).arg(player.horsepower));
-
-    int carStartX = m_todButtons[2].right() + 12;
-    int remW = m_openGarageQuickBtn.left() - 12 - carStartX;
-    int carBtnW = (remW - 3 * 8) / 4;
-    int curCar = m_engine.getPlayer().selectedCar;
-    for (int i = 0; i < 4; ++i) {
-        int cIdx = kCarDisplayOrder[i];
-        const CarSpec& cs = kCars[cIdx];
-        QColor col(cs.accentRgb);
-        bool owned = prof.ownsCar(cIdx);
-        m_carButtons[i] = QRect(carStartX + i * (carBtnW + 8), todY, carBtnW, todH);
-        bool isSel = (curCar == cIdx);
-        bool isHov = m_carButtons[i].contains(m_mousePos);
-        p.setBrush(isSel ? QColor(20, 30, 46, 245) : (isHov ? QColor(20, 28, 42, 235) : QColor(13, 18, 28, 225)));
-        p.setPen(QPen(isSel ? col : (isHov ? col.darker(115) : QColor(40, 52, 70)), isSel ? 1.8 : 1.0));
-        p.drawRoundedRect(m_carButtons[i], 5, 5);
-        if (isSel) {
-            p.fillRect(QRect(m_carButtons[i].x() + 8, m_carButtons[i].bottom() - 3, carBtnW - 16, 2), col);
-        }
-
-        const QImage& carSprite = RasterAssets::instance().getVehicle(cs.sprite, true, false, false, false);
-        QRect spriteRect(m_carButtons[i].x() + 5, m_carButtons[i].y() + 5, 36, 27);
-        p.drawImage(spriteRect, carSprite);
-
-        p.setFont(QFont("Arial", 7, QFont::Bold));
-        p.setPen(isSel ? col : (owned ? Qt::white : QColor(255, 210, 65)));
-        p.drawText(m_carButtons[i].adjusted(44, 3, -4, -18), Qt::AlignLeft | Qt::AlignVCenter, cs.name);
-
-        p.setFont(QFont("Arial", 6, QFont::Bold));
-        p.setPen(owned ? QColor(145, 170, 195) : QColor(255, 195, 55));
-        QString subInfo = owned
-                              ? QString("%1 KM/H • OWNED").arg((int)(cs.maxSpeed + kEngines[player.selectedEngine].topSpeedBonus))
-                              : QString("🔒 UNLOCK: %1 🪙").arg(cs.price);
-        p.drawText(m_carButtons[i].adjusted(44, 19, -4, -3), Qt::AlignLeft | Qt::AlignVCenter, subInfo);
-    }
-
-    // -------------------------------------------------------------
-    // 3. 4 GRAND PRIX CIRCUIT SELECTION CARDS
-    // -------------------------------------------------------------
-    int cardGap = 14;
-    int cardW = (contentW - 3 * cardGap) / 4;
-    int cardH = qMin(312, h - 256);
-    int cardY = 182;
-
-    struct CardData {
-        TrackTheme theme;
-        QString title;
-        QString subtitle;
-        QString tag;
-        int hills;
-        int traffic;
-        int difficulty;
-        QColor accent;
-    } cards[] = {
-        {THEME_SUNSET_COAST, "Pacific Coast", "Coastal Highway  •  Ocean Sweeps", "COASTAL GP", 2, 3, 2, QColor(255, 145, 45)},
-        {THEME_ALPINE_CLIMB, "Alpine Summit", "Mountain Pass  •  High Elevation", "ALPINE PASS", 5, 2, 5, QColor(75, 180, 255)},
-        {THEME_NEON_METROPOLIS, "Neo Metropolis", "Night Expressway  •  High Speed", "METRO CIRCUIT", 1, 5, 4, QColor(245, 65, 165)},
-        {THEME_RED_ROCK, "Red Rock Canyon", "Desert Speedway  •  Canyon Crests", "CANYON RUN", 3, 3, 3, QColor(240, 105, 55)}};
-
-    TrackTheme currentTheme = m_engine.getCurrentTheme();
-    int p1Purse = qRound(500 * difficultyCoinMultiplier(static_cast<int>(curDiff)));
-
-    for (int i = 0; i < 4; ++i) {
-        int cx = contentX + i * (cardW + cardGap);
-        m_trackCards[i] = QRect(cx, cardY, cardW, cardH);
-
-        bool isSelected = (cards[i].theme == currentTheme);
-        bool isHovered = m_trackCards[i].contains(m_mousePos);
-
-        p.setBrush(isSelected ? QColor(20, 29, 44, 246) : (isHovered ? QColor(18, 25, 38, 240) : QColor(12, 17, 26, 232)));
-        p.setPen(QPen(isSelected ? cards[i].accent : (isHovered ? cards[i].accent.lighter(115) : QColor(38, 50, 68)),
-                      isSelected ? 2.2 : (isHovered ? 1.6 : 1.0)));
-        p.drawRoundedRect(m_trackCards[i], 7, 7);
-
-        // Preview thumbnail with bottom gradient vignette
-        const QImage& bgImg = RasterAssets::instance().getBackdrop(cards[i].theme, currentTod);
-        QRect thumbRect(cx + 6, cardY + 6, cardW - 12, qMin(104, cardH / 3));
-        p.drawImage(thumbRect, bgImg);
-
-        QLinearGradient thumbVig(0, thumbRect.top(), 0, thumbRect.bottom());
-        thumbVig.setColorAt(0.0, QColor(0, 0, 0, 35));
-        thumbVig.setColorAt(0.65, QColor(0, 0, 0, 0));
-        thumbVig.setColorAt(1.0, QColor(8, 12, 20, 185));
-        p.fillRect(thumbRect, thumbVig);
-
-        p.setBrush(Qt::NoBrush);
-        p.setPen(QPen(isSelected ? cards[i].accent : QColor(0, 0, 0, 140), 1));
-        p.drawRect(thumbRect);
-
-        // Category Tag Badge
-        p.setBrush(QColor(8, 12, 20, 225));
-        p.setPen(QPen(cards[i].accent, 1));
-        QRect tagRect(cx + 12, cardY + 12, 88, 18);
-        p.drawRoundedRect(tagRect, 3, 3);
-        p.setFont(QFont("Arial", 6, QFont::Bold));
-        p.setPen(cards[i].accent);
-        p.drawText(tagRect, Qt::AlignCenter, cards[i].tag);
-
-        // Coin Purse Badge on Top-Right of Thumbnail
-        QRect purseRect(cx + cardW - 102, cardY + 12, 90, 18);
-        p.setBrush(QColor(28, 22, 6, 230));
-        p.setPen(QPen(QColor(255, 205, 55), 1));
-        p.drawRoundedRect(purseRect, 3, 3);
-        p.setFont(QFont("Arial", 6, QFont::Black));
-        p.setPen(QColor(255, 225, 75));
-        p.drawText(purseRect, Qt::AlignCenter, QString("1ST: +%1 🪙").arg(p1Purse));
-
-        // Card Title & Subtitle
-        int textStartY = cardY + thumbRect.height() + 12;
-        p.setFont(QFont("Arial", 11, QFont::Bold));
-        p.setPen(Qt::white);
-        p.drawText(QRect(cx + 12, textStartY, cardW - 24, 20), Qt::AlignLeft, cards[i].title);
-
-        p.setFont(QFont("Arial", 7, QFont::Normal));
-        p.setPen(QColor(150, 170, 195));
-        p.drawText(QRect(cx + 12, textStartY + 19, cardW - 24, 18), Qt::AlignLeft, cards[i].subtitle);
-
-        // Track Rating Bars (Elevation, Density, Challenge)
-        auto drawRating = [&](int ry, const QString& label, int rating, const QColor& col) {
-            p.setFont(QFont("Arial", 7, QFont::Bold));
-            p.setPen(QColor(135, 155, 180));
-            p.drawText(cx + 12, ry + 9, label);
-            int barStartX = cx + cardW - 82;
-            for (int seg = 0; seg < 5; ++seg) {
-                p.setBrush((seg < rating) ? col : QColor(26, 34, 46));
-                p.setPen(Qt::NoPen);
-                p.drawRoundedRect(barStartX + seg * 14, ry + 2, 11, 6, 1, 1);
-            }
-        };
-
-        int ratingBaseY = textStartY + 43;
-        drawRating(ratingBaseY, "ELEVATION", cards[i].hills, QColor(0, 215, 255));
-        drawRating(ratingBaseY + 18, "TRAFFIC", cards[i].traffic, QColor(255, 185, 40));
-        drawRating(ratingBaseY + 36, "CHALLENGE", cards[i].difficulty, cards[i].accent);
-
-        // Launch / Active Circuit Button inside card
-        int btnH = 30;
-        QRect btnRect(cx + 12, cardY + cardH - btnH - 10, cardW - 24, btnH);
-        p.setBrush(isSelected ? cards[i].accent : (isHovered ? QColor(34, 46, 66) : QColor(22, 30, 44)));
-        p.setPen(QPen(isSelected ? cards[i].accent.lighter(125) : (isHovered ? cards[i].accent : QColor(48, 62, 82)), 1.2));
-        p.drawRoundedRect(btnRect, 5, 5);
-        p.setFont(QFont("Arial", 8, QFont::Bold));
-        p.setPen(isSelected ? QColor(8, 12, 18) : Qt::white);
-        p.drawText(btnRect, Qt::AlignCenter, isSelected ? "SELECTED CIRCUIT  •  RACE ▶" : (isHovered ? "LAUNCH CIRCUIT ▶" : "SELECT CIRCUIT"));
-    }
-
-    // -------------------------------------------------------------
-    // 4. COMMAND DOCK (Prominent Start Race CTA, Repair, Cycle Lighting)
-    // -------------------------------------------------------------
-    int primaryW = 310;
-    int secondaryW = 215;
-    int actH = 40;
-    int actGap = 14;
-    int actTotalW = primaryW + 2 * secondaryW + 2 * actGap;
-    int actStartX = (w - actTotalW) / 2;
-    int actY = cardY + cardH + 12;
-
-    // Primary Start / Resume Race CTA Button with animated glow
-    m_resumeBtn = QRect(actStartX, actY, primaryW, actH);
-    bool startHov = m_resumeBtn.contains(m_mousePos);
-    QLinearGradient resumeGrad(m_resumeBtn.topLeft(), m_resumeBtn.bottomRight());
-    resumeGrad.setColorAt(0.0, startHov ? QColor(20, 240, 140) : QColor(0, 215, 120));
-    resumeGrad.setColorAt(1.0, startHov ? QColor(0, 185, 95) : QColor(0, 160, 80));
-    p.setBrush(resumeGrad);
-    p.setPen(QPen(QColor(130, 255, 195), startHov ? 2.2 : 1.6));
-    p.drawRoundedRect(m_resumeBtn, 6, 6);
-    p.setFont(QFont("Arial", 10, QFont::Black));
-    p.setPen(QColor(6, 18, 10));
-    p.drawText(m_resumeBtn, Qt::AlignCenter,
-               (m_engine.getPlayer().speed > 1.0) ? "▶  RESUME RACE  [ESC]" : "▶  START RACE  [ENTER / CLICK]");
-
-    // Repair & Reset Grid Button
-    m_repairBtn = QRect(actStartX + primaryW + actGap, actY, secondaryW, actH);
-    bool repHov = m_repairBtn.contains(m_mousePos);
-    p.setBrush(repHov ? QColor(42, 54, 74) : QColor(26, 36, 52));
-    p.setPen(QPen(QColor(255, 165, 50), repHov ? 1.8 : 1.2));
-    p.drawRoundedRect(m_repairBtn, 6, 6);
-    p.setFont(QFont("Arial", 8, QFont::Bold));
-    p.setPen(QColor(255, 200, 105));
-    p.drawText(m_repairBtn, Qt::AlignCenter, "FRESH GRID START  [KEY R]");
-
-    // Cycle Lighting Button
-    m_lightsBtn = QRect(actStartX + primaryW + secondaryW + 2 * actGap, actY, secondaryW, actH);
-    bool lgtHov = m_lightsBtn.contains(m_mousePos);
-    p.setBrush(lgtHov ? QColor(32, 48, 72) : QColor(22, 34, 52));
-    p.setPen(QPen(QColor(0, 210, 255), lgtHov ? 1.8 : 1.2));
-    p.drawRoundedRect(m_lightsBtn, 6, 6);
-    p.setPen(QColor(165, 230, 255));
-    p.drawText(m_lightsBtn, Qt::AlignCenter, "TIME OF DAY  [KEY N]");
-
-    // -------------------------------------------------------------
-    // 5. BOTTOM CONTROLS FOOTER
-    // -------------------------------------------------------------
-    int bottomY = h - 24;
-    p.setPen(QColor(135, 155, 182));
-    p.setFont(QFont("Arial", 7, QFont::Bold));
-    p.drawText(QRect(0, bottomY, w, 18), Qt::AlignCenter,
-               "CONTROLS:  [W/S] THROTTLE & BRAKE   •   [A/D] STEER   •   [C] CAMERA VIEW   •   [F1-F4] SUPERCAR   •   [O] MULTIPLAYER   •   [M/ESC] MENU");
 
     p.restore();
 }

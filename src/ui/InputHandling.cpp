@@ -88,6 +88,15 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
         update();
         return;
     }
+    if (menuUiOn()) { // Race Setup, the garage and the account on the UI kit (plan G3, B1-B3)
+        syncMenuScreen(); // the choices show what the game holds now, even before the next paint
+        const bool used = m_menuUi.handleKey(event->key(), event->text());
+        flushMenuDeferred();
+        if (used) {
+            update();
+            return;
+        }
+    }
     if (m_showMainMenu && (m_showAccountModal || !m_engine.getProfile().isLoggedIn)) {
         int k = event->key();
         if (k == Qt::Key_Tab || k == Qt::Key_Down || k == Qt::Key_Up) {
@@ -253,8 +262,7 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
             update();
             break;
         case Qt::Key_O:
-            m_menuTab = 2;
-            m_showMultiplayerTab = true;
+            showMenuTab(2);
             m_isTransitioningToRace = false;
             m_showMainMenu = true;
             update();
@@ -453,6 +461,13 @@ void GameWindow::mousePressEvent(QMouseEvent* event) {
         update();
         return;
     }
+    if (menuUiOn() && !m_accountBadgeRect.contains(pos)) { // the account badge still opens the account overlay
+        syncMenuScreen();
+        m_menuUi.mousePress(pos);
+        flushMenuDeferred();
+        update();
+        return;
+    }
     if (m_showMainMenu && !m_isTransitioningToRace) {
         // If Account Login / Register Modal is active, handle its interactions exclusively
         if (m_showAccountModal || !m_engine.getProfile().isLoggedIn) {
@@ -550,60 +565,20 @@ void GameWindow::mousePressEvent(QMouseEvent* event) {
         }
 
         if (m_soloTabBtn.contains(pos)) {
-            m_menuTab = 0;
-            m_showMultiplayerTab = false;
+            showMenuTab(0);
             update();
             return;
         }
         if (m_garageTabBtn.contains(pos)) {
-            m_menuTab = 1;
-            m_showMultiplayerTab = false;
+            showMenuTab(1);
             m_previewCarIdx = m_engine.getPlayer().selectedCar;
             m_previewEngineIdx = m_engine.getPlayer().selectedEngine;
             update();
             return;
         }
         if (m_mpTabBtn.contains(pos)) {
-            m_menuTab = 2;
-            m_showMultiplayerTab = true;
+            showMenuTab(2);
             update();
-            return;
-        }
-
-        // TAB 1: GARAGE (CARS & ENGINES UNLOCK / TUNING SHOP)
-        if (m_menuTab == 1) {
-            for (int i = 0; i < kCarCount; ++i) {
-                if (m_garageCarCards[i].contains(pos)) {
-                    int carIdx = kCarDisplayOrder[i];
-                    handleCarSelectionOrPurchase(carIdx);
-                    return;
-                }
-            }
-            for (int e = 0; e < kEngineCount; ++e) {
-                if (m_garageEngineCards[e].contains(pos)) {
-                    handleEngineSelectionOrPurchase(e);
-                    return;
-                }
-            }
-            if (m_resumeBtn.contains(pos)) {
-                startTransitionToRace(false);
-                update();
-                return;
-            }
-            if (m_repairBtn.contains(pos)) {
-                m_menuTab = 0;
-                m_showMultiplayerTab = false;
-                update();
-                return;
-            }
-            if (m_lightsBtn.contains(pos)) {
-                m_engine.cycleTimeOfDay();
-                NetworkManager::instance().notifyTrackChange(
-                    static_cast<int>(m_engine.getCurrentTheme()),
-                    static_cast<int>(m_engine.getTimeOfDay()));
-                update();
-                return;
-            }
             return;
         }
 
@@ -776,73 +751,7 @@ void GameWindow::mousePressEvent(QMouseEvent* event) {
             return;
         }
 
-        // 1. Difficulty Buttons
-        for (int i = 0; i < 3; ++i) {
-            if (m_diffButtons[i].contains(pos)) {
-                m_engine.setDifficulty(static_cast<GameDifficulty>(i));
-                update();
-                return;
-            }
-        }
-
-        // 2. Time of Day Selection Buttons
-        for (int i = 0; i < 3; ++i) {
-            if (m_todButtons[i].contains(pos)) {
-                m_engine.setTimeOfDay(static_cast<TimeOfDay>(i));
-                NetworkManager::instance().notifyTrackChange(
-                    static_cast<int>(m_engine.getCurrentTheme()), i);
-                update();
-                return;
-            }
-        }
-
-        // 2b. Supercar Selection Buttons (4 Selectable Supercars + Garage Button)
-        for (int i = 0; i < 4; ++i) {
-            if (m_carButtons[i].contains(pos)) {
-                int carIdx = kCarDisplayOrder[i];
-                handleCarSelectionOrPurchase(carIdx);
-                return;
-            }
-        }
-        if (m_openGarageQuickBtn.contains(pos)) {
-            m_menuTab = 1;
-            m_showMultiplayerTab = false;
-            m_previewCarIdx = m_engine.getPlayer().selectedCar;
-            m_previewEngineIdx = m_engine.getPlayer().selectedEngine;
-            update();
-            return;
-        }
-
-        // 3. Track Cards — Select Track & Smooth Fade Transition into Race
-        for (int i = 0; i < 4; ++i) {
-            if (m_trackCards[i].contains(pos)) {
-                selectTrack(static_cast<TrackTheme>(i));
-                startTransitionToRace(false);
-                update();
-                return;
-            }
-        }
-
-        // 4. Quick Action Buttons
-        if (m_resumeBtn.contains(pos)) {
-            startTransitionToRace(false);
-            update();
-            return;
-        }
-        if (m_repairBtn.contains(pos)) {
-            startTransitionToRace(true);
-            update();
-            return;
-        }
-        if (m_lightsBtn.contains(pos)) {
-            m_engine.cycleTimeOfDay();
-            NetworkManager::instance().notifyTrackChange(
-                static_cast<int>(m_engine.getCurrentTheme()),
-                static_cast<int>(m_engine.getTimeOfDay()));
-            update();
-            return;
-        }
-        return;
+        return; // the menu screens took the click above
     }
 
     int w = width();
@@ -1044,6 +953,7 @@ void GameWindow::mouseReleaseEvent(QMouseEvent* event) {
 void GameWindow::mouseMoveEvent(QMouseEvent* event) {
     m_mousePos = event->pos();
     if (m_homeOpen) m_ui.mouseMove(m_mousePos);
+    if (menuUiOn()) m_menuUi.mouseMove(m_mousePos);
     if (!m_showMainMenu) {
         int w = width();
         int h = height();

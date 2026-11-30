@@ -374,6 +374,153 @@ private slots:
         QVERIFY(w.isMainMenuShown());
     }
 
+    // ---------------- G3 B1: Race Setup on the UI kit. Esc goes back to Home (it used to start the race).
+    void raceSetupKeysChangeDifficultyAndStartTheRace() {
+        GameWindow w;
+        w.skipOnboarding();
+        w.resize(1280, 720);
+        w.show();
+        pump(200);
+        QTest::keyClick(&w, Qt::Key_Return); // title -> home
+        pump(100);
+        focusHome(w, "RACE SETUP");
+        QTest::keyClick(&w, Qt::Key_Return);
+        pump(100);
+        QVERIFY(!w.isHomeOpen());
+        QVERIFY(w.isMainMenuShown());
+        QCOMPARE(w.menuFocusLabel(), QString("START RACE")); // focused at open, so Enter still starts a race
+        for (int i = 0; i < 4; ++i) QTest::keyClick(&w, Qt::Key_Up);
+        QCOMPARE(w.menuFocusLabel(), QString("DIFFICULTY"));
+        w.getEngine().setDifficulty(DIFFICULTY_EASY);
+        QTest::keyClick(&w, Qt::Key_Right);
+        QVERIFY(w.getEngine().getDifficulty() == DIFFICULTY_NORMAL);
+        QVERIFY(w.grab().toImage().width() > 0);
+        for (int i = 0; i < 4; ++i) QTest::keyClick(&w, Qt::Key_Down);
+        QCOMPARE(w.menuFocusLabel(), QString("START RACE"));
+        QTest::keyClick(&w, Qt::Key_Return);
+        pump(1500);
+        QVERIFY(!w.isMainMenuShown()); // the race is on
+    }
+
+    void raceSetupEscGoesBackToHome() {
+        GameWindow w;
+        w.skipOnboarding();
+        w.resize(1280, 720);
+        w.show();
+        pump(200);
+        QTest::keyClick(&w, Qt::Key_Return);
+        pump(100);
+        focusHome(w, "RACE SETUP");
+        QTest::keyClick(&w, Qt::Key_Return);
+        pump(100);
+        QVERIFY(!w.isHomeOpen());
+        QTest::keyClick(&w, Qt::Key_Escape);
+        pump(100);
+        QVERIFY(w.isHomeOpen());
+        QVERIFY(!w.getEngine().getPlayer().startActive); // Esc did not start the race
+    }
+
+    void raceSetupTrackCardStartsThatCircuitWithAClick() {
+        GameWindow w;
+        w.skipOnboarding();
+        w.resize(1280, 720);
+        w.show();
+        pump(200);
+        QTest::keyClick(&w, Qt::Key_Return);
+        pump(100);
+        focusHome(w, "RACE SETUP");
+        QTest::keyClick(&w, Qt::Key_Return);
+        pump(100);
+        // The card row sits between y 290 and 590 at 1280x720; the second card is around x 430.
+        QTest::mouseClick(&w, Qt::LeftButton, Qt::NoModifier, QPoint(420, 420));
+        pump(1500);
+        QVERIFY(!w.isMainMenuShown());
+        QCOMPARE(int(w.getEngine().getCurrentTheme()), int(THEME_ALPINE_CLIMB));
+    }
+
+    // Writes the menu screens to $APEX_SHOT_DIR for a visual check (the test is skipped without it).
+    void menuScreenshotsForReview() {
+        const QString dir = qEnvironmentVariable("APEX_SHOT_DIR");
+        if (dir.isEmpty()) QSKIP("set APEX_SHOT_DIR to write the menu screen PNGs");
+        GameWindow w;
+        w.skipOnboarding();
+        w.resize(1280, 720);
+        w.show();
+        pump(200);
+        QTest::keyClick(&w, Qt::Key_Return);
+        pump(100);
+        focusHome(w, "RACE SETUP");
+        QTest::keyClick(&w, Qt::Key_Return);
+        pump(300);
+        QVERIFY(w.grab().save(dir + "/race_setup_start_focus.png"));
+        for (int i = 0; i < 4; ++i) QTest::keyClick(&w, Qt::Key_Up);
+        pump(100);
+        QVERIFY(w.grab().save(dir + "/race_setup_difficulty_focus.png"));
+        for (int i = 0; i < 4; ++i) QTest::keyClick(&w, Qt::Key_Down);
+        QTest::keyClick(&w, Qt::Key_Escape); // back to Home
+        pump(100);
+        QVERIFY(w.isHomeOpen());
+        focusHome(w, "GARAGE");
+        QTest::keyClick(&w, Qt::Key_Return);
+        pump(300);
+        QVERIFY(w.grab().save(dir + "/garage_cars_focus.png"));
+        QTest::keyClick(&w, Qt::Key_Right);
+        QTest::keyClick(&w, Qt::Key_Down);
+        QTest::keyClick(&w, Qt::Key_Right);
+        pump(100);
+        QVERIFY(w.grab().save(dir + "/garage_engines_focus.png"));
+        QTest::keyClick(&w, Qt::Key_Escape);
+        pump(100);
+        QVERIFY(w.isHomeOpen());
+    }
+
+    // ---------------- G3 B2: the Garage on the UI kit. The keys preview, equip and buy; coins go down by the price.
+    void garageKeysEquipAndBuyWithCoins() {
+        GameWindow w;
+        w.skipOnboarding();
+        w.resize(1280, 720);
+        w.show();
+        pump(200);
+        QTest::keyClick(&w, Qt::Key_Return); // title -> home
+        pump(100);
+        focusHome(w, "GARAGE");
+        QTest::keyClick(&w, Qt::Key_Return);
+        pump(100);
+        QVERIFY(!w.isHomeOpen());
+        QVERIFY(w.isMainMenuShown());
+        QCOMPARE(w.menuFocusLabel(), QString("CARS")); // the car row opens focused
+        PlayerProfile& prof = w.getEngine().getProfileMutable();
+        const int carIdx = kCarDisplayOrder[1];      // the second car in the lineup
+        QVERIFY(!prof.ownsCar(carIdx));
+        QTest::keyClick(&w, Qt::Key_Right);          // the preview moves to it
+        QTest::keyClick(&w, Qt::Key_Return);         // not enough coins: a locked-car message, nothing bought
+        QVERIFY(w.garageBannerIsError());
+        QVERIFY(!prof.ownsCar(carIdx));
+        prof.addCoins(20000);
+        const int price = kCars[carIdx].price;
+        const int before = prof.coins;
+        QTest::keyClick(&w, Qt::Key_Return); // now it buys and equips
+        QVERIFY(prof.ownsCar(carIdx));
+        QCOMPARE(prof.coins, before - price);
+        QVERIFY(!w.garageBannerIsError());
+        QCOMPARE(w.getEngine().getPlayer().selectedCar, carIdx);
+        // Down skips the showroom panel and lands on the engines; Right previews the next one, Enter installs it.
+        QTest::keyClick(&w, Qt::Key_Down);
+        QCOMPARE(w.menuFocusLabel(), QString("ENGINES"));
+        QTest::keyClick(&w, Qt::Key_Right);
+        const int engIdx = 1;
+        const bool engOwned = prof.ownsEngine(engIdx);
+        const int coinsBeforeEngine = prof.coins;
+        QTest::keyClick(&w, Qt::Key_Return);
+        QVERIFY(prof.ownsEngine(engIdx));
+        if (!engOwned) QCOMPARE(prof.coins, coinsBeforeEngine - kEngines[engIdx].price);
+        QCOMPARE(w.getEngine().getPlayer().selectedEngine, engIdx);
+        QVERIFY(w.grab().toImage().width() > 0);
+        QTest::keyClick(&w, Qt::Key_Escape); // Esc: back to Home, like Race Setup
+        pump(50);
+        QVERIFY(w.isHomeOpen());
+    }
+
     void quitToMenuReturnsToTheHomeMenu() {
         GameWindow w;
         startRace(w);

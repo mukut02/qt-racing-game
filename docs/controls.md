@@ -19,7 +19,7 @@ Generated from `data/keybindings.json` by `tools/gen_controls_doc.py`. Edit the 
 | Steering assist | `G` | - | D-pad left | Web has no assists yet. |
 | Racing line | `F` | - | D-pad right | Web has no assists yet. |
 | Show or hide standings tower and map | `U` | - | D-pad up |  |
-| Pause menu | `Esc` | `Esc (menu)` | Start | Web has no pause screen; Esc returns to the menu. |
+| Pause menu | `Esc` | `Esc (menu)` | Start | Web has no pause screen; Esc returns to the menu. On Race Setup and the Garage, Esc goes back to Home (it used to start the race). |
 | Open the main menu | `M`, `T` | `M` | Back |  |
 | Confirm / start race | `Enter` | `Enter` | A |  |
 | Mute all sound | `F8` | - | - |  |

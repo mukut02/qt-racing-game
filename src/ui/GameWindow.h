@@ -71,7 +71,6 @@ private slots:
 private:
     void renderMainMenuOverlay(QPainter& p);
     void renderAccountLoginOverlay(QPainter& p, int w, int h);
-    void renderGarageTab(QPainter& p, int contentX, int contentW, int topY, int h);
     void renderRaceTransitionOverlay(QPainter& p);
     void startTransitionToRace(bool resetPlayerFirst = false);
     void selectTrack(TrackTheme theme);
@@ -135,6 +134,33 @@ public:
         if (const auto* s = dynamic_cast<const UiSlider*>(f)) return s->label;
         return QString();
     }
+    // Menu screens on the UI kit (plan G3, B1-B3): Race Setup, then the Garage and the account. They sit in m_menuUi,
+    // apart from the Home stack, and run only while the main menu is shown on tab 0 or 1. The online tab (2) keeps
+    // the older code. A widget never swaps the screen it is running in: it queues the change in m_menuDeferred.
+    // The label of the focused menu-screen widget (for tests).
+    QString menuFocusLabel() const;
+    bool menuUiShown() const;
+    bool menuUiOn() const { return menuUiShown() && !m_isTransitioningToRace; }
+    void showMenuTab(int tab);
+    void flushMenuDeferred();
+    void renderMenuUi(QPainter& p);
+    void syncRaceSetup(UiScreen* top);
+    void syncMenuScreen() {
+        if (UiScreen* t = m_menuUi.top()) syncRaceSetup(t);
+    }
+    void syncMenuScreenSize();
+    std::unique_ptr<UiScreen> buildRaceSetupScreen(const QRect& area);
+    void addMenuTabBar(UiScreen& s, const QRect& area);
+    std::unique_ptr<UiScreen> buildMenuScreen(const QRect& area); // the screen for m_menuTab (0 race setup, 1 garage)
+    std::unique_ptr<UiScreen> buildGarageScreen(const QRect& area);
+    void paintGarageBanner(QPainter& p, const QRect& r);
+    void paintCarRow(QPainter& p, const QRect& area, bool focused);
+    void paintEngineRow(QPainter& p, const QRect& area, bool focused);
+    void paintGaragePreview(QPainter& p, const QRect& R);
+    void setMenuScreen(std::unique_ptr<UiScreen> s, int focus); // focus < 0 keeps the screen's own
+    UiStack m_menuUi;
+    std::function<void()> m_menuDeferred;
+    QSize m_menuBuiltFor;
 private:
     std::unique_ptr<UiScreen> buildProfileScreen();
     void renderHome(QPainter& p);
@@ -270,6 +296,8 @@ public:
     QString centreBannerText() const { return m_banners.centreText(); } // plan G7 (tests)
     int tickerCount() const { return m_banners.tickerCount(); }
     bool flybyActive() const { return m_flybyActive; }
+    QString garageBannerText() const { return m_garageBannerText; } // plan G3 B2 (tests)
+    bool garageBannerIsError() const { return m_garageBannerIsError; }
 private:
     void resultsAction(int action);
     bool handleResultsKey(QKeyEvent* e);
@@ -305,7 +333,6 @@ private:
     QRect m_soloTabBtn;
     QRect m_garageTabBtn;
     QRect m_mpTabBtn;
-    QRect m_openGarageQuickBtn;
 
     // Garage Preview & Shop Status Banner
     int m_previewCarIdx = 0;
@@ -314,15 +341,7 @@ private:
     bool m_garageBannerIsError = false;
     qreal m_garageBannerTimer = 0.0;
 
-    QRect m_diffButtons[3];
-    QRect m_todButtons[3];
-    QRect m_carButtons[4];
-    QRect m_garageCarCards[4];
-    QRect m_garageEngineCards[5];
-    QRect m_trackCards[4];
     QRect m_resumeBtn;
-    QRect m_repairBtn;
-    QRect m_lightsBtn;
 
     QRect m_mpCarButtons[4];
     QRect m_mpTrackButtons[4];

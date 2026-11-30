@@ -176,7 +176,7 @@
         "Esc (menu)"
       ],
       "gamepad": "Start",
-      "note": "Web has no pause screen; Esc returns to the menu."
+      "note": "Web has no pause screen; Esc returns to the menu. On Race Setup and the Garage, Esc goes back to Home (it used to start the race)."
     },
     {
       "id": "menu",

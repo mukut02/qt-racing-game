@@ -47,6 +47,7 @@ void GameWindow::submitAccountLoginOrRegister() {
                              .arg(prof.wins);
     m_garageBannerIsError = false;
     m_garageBannerTimer = 5.0;
+    if (m_menuTab != 2) showMenuTab(m_menuTab); // the menu screen comes back once the overlay closes
 }
 
 void GameWindow::renderAccountLoginOverlay(QPainter& p, int w, int h) {

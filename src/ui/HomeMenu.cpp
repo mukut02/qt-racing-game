@@ -20,6 +20,7 @@ const char* weatherName(Weather w) {
 
 void GameWindow::openHome() {
     endFlyby(); // Home open clears the ceremony (plan G6)
+    m_menuUi = UiStack(); // the menu screens close when Home opens
     m_ui = UiStack();
     m_ui.sound = [this](UiSound s) {
         switch (s) {
@@ -55,12 +56,12 @@ void GameWindow::openHome() {
     };
     home->add<UiButton>("RACE SETUP", [this] {
         m_homeOpen = false;
-        m_menuTab = 0;
+        showMenuTab(0);
         update();
     });
     home->add<UiButton>("GARAGE", [this] {
         m_homeOpen = false;
-        m_menuTab = 1;
+        showMenuTab(1);
         update();
     });
     home->add<UiButton>("SETTINGS", [this] {

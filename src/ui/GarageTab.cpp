@@ -85,364 +85,388 @@ void GameWindow::handleEngineSelectionOrPurchase(int engineIdx) {
     update();
 }
 
-void GameWindow::renderGarageTab(QPainter& p, int contentX, int contentW, int topY, int h) {
-    const PlayerProfile& prof = m_engine.getProfile();
-    const PlayerCar& player = m_engine.getPlayer();
+namespace {
+constexpr int kCardGap = 8;
+// Card i of `n` across the area (the car row has 4, the engine row 5).
+QRect garageCardRect(const QRect& area, int i, int n) {
+    const int cw = (area.width() - (n - 1) * kCardGap) / n;
+    return QRect(area.left() + i * (cw + kCardGap), area.top(), cw, area.height());
+}
+} // namespace
 
-    int curY = topY;
-    // Status / Purchase Feedback Banner
-    QRect bannerRect(contentX, curY, contentW, 28);
+// The Garage (plan G3, B2): the car lineup and the engine lineup, the showroom preview between them, and the actions.
+// Left and Right move the preview, Enter equips or buys what is previewed, a click does the same to the card clicked.
+std::unique_ptr<UiScreen> GameWindow::buildGarageScreen(const QRect& area) {
+    const int w = area.width();
+    auto s = std::make_unique<UiScreen>();
+    s->title = "GARAGE";
+    s->onBack = [this] { m_menuDeferred = [this] { openHome(); }; }; // Esc: back to Home (plan G3)
+    const int contentW = qMin(1160, w - 48);
+    const int contentX = (w - contentW) / 2;
+
+    addMenuTabBar(*s, QRect((w - 878) / 2, 53, 878, 28));
+
+    auto* banner = s->add<UiCustom>(false, [this](QPainter& p, const QRect& r, bool) { paintGarageBanner(p, r); });
+    banner->rect = QRect(contentX, 90, contentW, 28);
+
+    // Car row: 4 cards, Left and Right follow the display order.
+    const int carsIndex = s->count(); // the widget about to be added (the banner before it is not focusable)
+    const QRect carArea(contentX, 140, contentW, 84);
+    auto carRect = std::make_shared<QRect>(carArea);
+    auto* cars = s->add<UiCustom>(
+        true,
+        [this](QPainter& p, const QRect& r, bool focused) { paintCarRow(p, r, focused); },
+        [this](int k, const QString&) {
+            int pos = 0;
+            for (int i = 0; i < kCarCount; ++i) {
+                if (kCarDisplayOrder[i] == m_previewCarIdx) pos = i;
+            }
+            if (k == Qt::Key_Left || k == Qt::Key_A) {
+                m_previewCarIdx = kCarDisplayOrder[qMax(0, pos - 1)];
+                return true;
+            }
+            if (k == Qt::Key_Right || k == Qt::Key_D) {
+                m_previewCarIdx = kCarDisplayOrder[qMin(kCarCount - 1, pos + 1)];
+                return true;
+            }
+            if (k == Qt::Key_Return || k == Qt::Key_Enter || k == Qt::Key_Space) {
+                handleCarSelectionOrPurchase(m_previewCarIdx);
+                return true;
+            }
+            return false;
+        },
+        [this, carRect](const QPoint& pos) {
+            for (int i = 0; i < kCarCount; ++i) {
+                if (garageCardRect(*carRect, i, kCarCount).contains(pos)) {
+                    handleCarSelectionOrPurchase(kCarDisplayOrder[i]);
+                    return true;
+                }
+            }
+            return false;
+        });
+    cars->label = QStringLiteral("CARS");
+    cars->rect = carArea;
+
+    // The showroom: the car and engine previewed, with their dyno numbers and the prize purse. Not focusable.
+    auto* preview = s->add<UiCustom>(false, [this](QPainter& p, const QRect& r, bool) { paintGaragePreview(p, r); });
+    preview->rect = QRect(contentX, 234, contentW, 240);
+
+    // Engine row: 5 cards. Left and Right move the preview, Enter installs or buys it.
+    const QRect engArea(contentX, 496, contentW, 80);
+    auto engRect = std::make_shared<QRect>(engArea);
+    auto* engines = s->add<UiCustom>(
+        true,
+        [this](QPainter& p, const QRect& r, bool focused) { paintEngineRow(p, r, focused); },
+        [this](int k, const QString&) {
+            if (k == Qt::Key_Left || k == Qt::Key_A) {
+                m_previewEngineIdx = qMax(0, m_previewEngineIdx - 1);
+                return true;
+            }
+            if (k == Qt::Key_Right || k == Qt::Key_D) {
+                m_previewEngineIdx = qMin(kEngineCount - 1, m_previewEngineIdx + 1);
+                return true;
+            }
+            if (k == Qt::Key_Return || k == Qt::Key_Enter || k == Qt::Key_Space) {
+                handleEngineSelectionOrPurchase(m_previewEngineIdx);
+                return true;
+            }
+            return false;
+        },
+        [this, engRect](const QPoint& pos) {
+            for (int e = 0; e < kEngineCount; ++e) {
+                if (garageCardRect(*engRect, e, kEngineCount).contains(pos)) {
+                    handleEngineSelectionOrPurchase(e);
+                    return true;
+                }
+            }
+            return false;
+        });
+    engines->label = QStringLiteral("ENGINES");
+    engines->rect = engArea;
+
+    // The actions: race with this build, back to the circuits, the lighting, and back to Home.
+    const int actY = 590, actH = 40, primaryW = 320, sideW = 262, backW = 160, gap = 14;
+    const int actX = (w - (primaryW + 2 * sideW + backW + 3 * gap)) / 2;
+    auto* race = s->add<UiButton>("RACE WITH THIS BUILD", [this] { startTransitionToRace(false); });
+    race->rect = QRect(actX, actY, primaryW, actH);
+    auto* circuits = s->add<UiButton>("BACK TO CIRCUITS", [this] { m_menuDeferred = [this] { showMenuTab(0); }; });
+    circuits->rect = QRect(actX + primaryW + gap, actY, sideW, actH);
+    auto* light = s->add<UiButton>("SHOWROOM AMBIENCE  [N]", [this] {
+        m_engine.cycleTimeOfDay();
+        NetworkManager::instance().notifyTrackChange(static_cast<int>(m_engine.getCurrentTheme()), static_cast<int>(m_engine.getTimeOfDay()));
+    });
+    light->rect = QRect(actX + primaryW + sideW + 2 * gap, actY, sideW, actH);
+    auto* back = s->add<UiButton>("BACK", [this] { m_menuDeferred = [this] { openHome(); }; });
+    back->rect = QRect(actX + primaryW + 2 * sideW + 3 * gap, actY, backW, actH);
+
+    // Focus opens on the car row, so the arrows move the preview straight away.
+    s->setFocus(carsIndex);
+    return s;
+}
+
+void GameWindow::paintGarageBanner(QPainter& p, const QRect& r) {
+    p.save();
+    p.setFont(QFont("Arial", 9, QFont::Bold));
     if (m_garageBannerTimer > 0.0 && !m_garageBannerText.isEmpty()) {
         p.setBrush(m_garageBannerIsError ? QColor(125, 22, 32, 235) : QColor(14, 58, 42, 235));
         p.setPen(QPen(m_garageBannerIsError ? QColor(255, 85, 95) : QColor(45, 240, 135), 1.5));
-        p.drawRoundedRect(bannerRect, 6, 6);
-        p.setFont(QFont("Arial", 8, QFont::Bold));
+        p.drawRoundedRect(r, 6, 6);
         p.setPen(Qt::white);
-        p.drawText(bannerRect, Qt::AlignCenter, m_garageBannerText);
+        p.drawText(r, Qt::AlignCenter, m_garageBannerText);
     } else {
         p.setBrush(QColor(13, 20, 32, 230));
         p.setPen(QPen(QColor(46, 64, 90), 1.0));
-        p.drawRoundedRect(bannerRect, 6, 6);
-        p.setFont(QFont("Arial", 8, QFont::Bold));
+        p.drawRoundedRect(r, 6, 6);
         p.setPen(QColor(255, 218, 85));
-        p.drawText(bannerRect, Qt::AlignCenter,
-                   "CUSTOMIZATION SHOWROOM: Select any Owned Car or Engine to Equip, or click any Locked item to Unlock with Coins!");
+        p.drawText(r, Qt::AlignCenter,
+                   "SHOWROOM: pick any owned car or engine to equip it, or any locked one to unlock it with coins");
     }
-    curY += 34;
+    p.restore();
+}
 
-    int colGap = 12;
-    int leftW = qRound(contentW * 0.34);
-    int rightW = qRound(contentW * 0.34);
-    int centerW = contentW - leftW - rightW - 2 * colGap;
-    int panelH = qMin(430, h - curY - 76);
-
-    // =============================================================
-    // LEFT COLUMN: 4 SUPERCAR CHASSIS CARDS (WITH LOCKS & FEATURES)
-    // =============================================================
-    QRect leftHdr(contentX, curY, leftW, 22);
+void GameWindow::paintCarRow(QPainter& p, const QRect& area, bool focused) {
+    const PlayerProfile& prof = m_engine.getProfile();
+    const int equipped = m_engine.getPlayer().selectedCar;
+    p.save();
     p.setFont(QFont("Arial", 8, QFont::Black));
     p.setPen(QColor(0, 230, 255));
-    p.drawText(leftHdr, Qt::AlignLeft | Qt::AlignVCenter, "01  •  SUPERCAR LINEUP (4 CHASSIS)");
-
-    int carCardY = curY + 24;
-    int carGap = 7;
-    int carCardH = (panelH - 24 - 3 * carGap) / 4;
-
+    p.drawText(QRect(area.left(), area.top() - 18, 400, 14), Qt::AlignLeft | Qt::AlignVCenter, "01  •  SUPERCAR LINEUP (4 CHASSIS)");
+    if (focused) {
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(QColor(0, 235, 255), 2.0));
+        p.drawRoundedRect(area.adjusted(-4, -4, 4, 4), 8, 8);
+    }
     for (int i = 0; i < kCarCount; ++i) {
-        int cIdx = kCarDisplayOrder[i];
+        const int cIdx = kCarDisplayOrder[i];
         const CarSpec& cs = kCars[cIdx];
-        QColor accent(cs.accentRgb);
-        bool owned = prof.ownsCar(cIdx);
-        bool equipped = (player.selectedCar == cIdx);
-        bool previewed = (m_previewCarIdx == cIdx);
-        bool canAfford = (prof.coins >= cs.price);
-
-        QRect card(contentX, carCardY + i * (carCardH + carGap), leftW, carCardH);
-        m_garageCarCards[i] = card;
-        bool hov = card.contains(m_mousePos);
+        const QColor accent(cs.accentRgb);
+        const bool owned = prof.ownsCar(cIdx);
+        const bool isEquipped = (equipped == cIdx);
+        const bool previewed = (m_previewCarIdx == cIdx);
+        const bool canAfford = (prof.coins >= cs.price);
+        const QRect card = garageCardRect(area, i, kCarCount);
 
         QLinearGradient cg(card.topLeft(), card.bottomRight());
-        if (equipped) {
+        if (isEquipped) {
             cg.setColorAt(0.0, QColor(22, 38, 60, 248));
             cg.setColorAt(1.0, QColor(12, 22, 36, 248));
-        } else if (owned) {
-            cg.setColorAt(0.0, hov ? QColor(22, 34, 52, 242) : QColor(14, 21, 32, 235));
-            cg.setColorAt(1.0, QColor(10, 15, 24, 235));
         } else {
-            cg.setColorAt(0.0, hov ? QColor(28, 24, 34, 242) : QColor(14, 15, 22, 230));
+            cg.setColorAt(0.0, owned ? QColor(14, 21, 32, 235) : QColor(14, 15, 22, 230));
             cg.setColorAt(1.0, QColor(9, 10, 16, 235));
         }
         p.setBrush(cg);
-        p.setPen(QPen(equipped ? accent : (previewed ? QColor(255, 215, 75) : (hov ? accent.lighter(115) : QColor(40, 56, 78))),
-                      equipped ? 2.0 : 1.2));
+        p.setPen(QPen(isEquipped ? accent : (previewed ? QColor(255, 215, 75) : QColor(40, 56, 78)), isEquipped ? 2.0 : (previewed ? 1.8 : 1.2)));
         p.drawRoundedRect(card, 7, 7);
         p.fillRect(QRect(card.x(), card.y() + 6, 4, card.height() - 12), owned ? accent : QColor(110, 120, 138));
 
-        // Car miniature sprite
         const QImage& spr = RasterAssets::instance().getVehicle(cs.sprite, true, false, false, false);
-        QRect sprRect(card.x() + 10, card.y() + (card.height() - 44) / 2, 58, 44);
-        p.drawImage(sprRect, spr);
+        p.drawImage(QRect(card.x() + 10, card.y() + (card.height() - 44) / 2, 58, 44), spr);
 
-        // Car Name & Tagline
-        int tx = card.x() + 74;
-        int tw = card.width() - 82;
-        p.setFont(QFont("Arial", 9, QFont::Black));
+        const int tx = card.x() + 74, tw = card.width() - 82;
+        p.setFont(QFont("Arial", 8, QFont::Black));
         p.setPen(owned ? Qt::white : QColor(195, 205, 220));
-        p.drawText(QRect(tx, card.y() + 5, tw - 92, 16), Qt::AlignLeft | Qt::AlignVCenter, cs.name);
+        p.drawText(QRect(tx, card.y() + 5, tw - 100, 16), Qt::AlignLeft | Qt::AlignVCenter, QString::fromUtf8(cs.name));
 
-        // Status / Price Pill on top-right of card
-        QRect badge(card.right() - 94, card.y() + 5, 88, 17);
-        if (equipped) {
+        const QRect badge(card.right() - 98, card.y() + 5, 92, 17);
+        p.setFont(QFont("Arial", 6, QFont::Black));
+        if (isEquipped) {
             p.setBrush(QColor(40, 235, 130, 50));
             p.setPen(QPen(QColor(40, 235, 130), 1.2));
             p.drawRoundedRect(badge, 4, 4);
-            p.setFont(QFont("Arial", 6, QFont::Black));
             p.setPen(QColor(60, 250, 145));
-            p.drawText(badge, Qt::AlignCenter, "✓ EQUIPPED");
+            p.drawText(badge, Qt::AlignCenter, "EQUIPPED");
         } else if (owned) {
             p.setBrush(QColor(0, 210, 255, 35));
             p.setPen(QPen(QColor(0, 215, 255, 160), 1.0));
             p.drawRoundedRect(badge, 4, 4);
-            p.setFont(QFont("Arial", 6, QFont::Bold));
             p.setPen(QColor(130, 235, 255));
-            p.drawText(badge, Qt::AlignCenter, "OWNED • EQUIP");
+            p.drawText(badge, Qt::AlignCenter, "OWNED  •  EQUIP");
         } else {
             p.setBrush(canAfford ? QColor(255, 195, 35, 55) : QColor(45, 30, 36, 180));
             p.setPen(QPen(canAfford ? QColor(255, 210, 60) : QColor(165, 75, 85), 1.2));
             p.drawRoundedRect(badge, 4, 4);
-            p.setFont(QFont("Arial", 6, QFont::Black));
             p.setPen(canAfford ? QColor(255, 225, 85) : QColor(255, 130, 135));
-            p.drawText(badge, Qt::AlignCenter, QString("🔒 %1 🪙").arg(cs.price));
+            p.drawText(badge, Qt::AlignCenter, QString("LOCKED  %1 COINS").arg(cs.price));
         }
 
-        // Base specs row
         p.setFont(QFont("Arial", 7, QFont::Bold));
         p.setPen(accent);
-        p.drawText(QRect(tx, card.y() + 22, tw, 14), Qt::AlignLeft | Qt::AlignVCenter,
-                   QString("%1 KM/H BASE  •  GRIP %2%  •  ARMOR %3%")
-                       .arg((int)cs.maxSpeed)
-                       .arg(qRound(cs.grip * 100))
-                       .arg(qRound(cs.armor * 100)));
+        p.drawText(QRect(tx, card.y() + 24, tw, 14), Qt::AlignLeft | Qt::AlignVCenter,
+                   QString("%1 KM/H BASE  •  GRIP %2%  •  ARMOR %3%").arg((int)cs.maxSpeed).arg(qRound(cs.grip * 100)).arg(qRound(cs.armor * 100)));
 
-        // Unique Feature description
         p.setFont(QFont("Arial", 6, QFont::Normal));
         p.setPen(QColor(160, 180, 205));
-        p.drawText(QRect(tx, card.y() + 37, tw, card.height() - 40), Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap,
-                   cs.feature);
+        p.drawText(QRect(tx, card.y() + 41, tw, card.height() - 44), Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap, QString::fromUtf8(cs.feature));
     }
+    p.restore();
+}
 
-    // =============================================================
-    // CENTER COLUMN: SHOWROOM TURNTABLE & COMBINED PERFORMANCE SPECS
-    // =============================================================
-    int centerX = contentX + leftW + colGap;
-    QRect centerCard(centerX, curY, centerW, panelH);
-    p.setBrush(QColor(11, 16, 26, 246));
-    p.setPen(QPen(QColor(0, 220, 255, 150), 1.5));
-    p.drawRoundedRect(centerCard, 8, 8);
-    p.fillRect(QRect(centerX, curY, centerW, 3), QColor(255, 210, 65));
-
-    int pCarIdx = qBound(0, m_previewCarIdx, kCarCount - 1);
-    int pEngIdx = qBound(0, m_previewEngineIdx, kEngineCount - 1);
-    const CarSpec& cSpec = kCars[pCarIdx];
-    const EngineSpec& eSpec = kEngines[pEngIdx];
-    QColor cAccent(cSpec.accentRgb);
-
-    p.setFont(QFont("Arial", 8, QFont::Black));
-    p.setPen(QColor(255, 220, 80));
-    p.drawText(QRect(centerX + 12, curY + 8, centerW - 24, 16), Qt::AlignCenter, "SHOWROOM STAGE  •  LIVE DYNO SPECS");
-
-    // Showroom Stage Pedestal & Dual Car Views
-    QRect stageRect(centerX + 12, curY + 28, centerW - 24, 118);
-    QRadialGradient stageGlow(stageRect.center().x(), stageRect.bottom() - 18, stageRect.width() * 0.54);
-    stageGlow.setColorAt(0.0, QColor(cAccent.red(), cAccent.green(), cAccent.blue(), 82));
-    stageGlow.setColorAt(0.6, QColor(0, 195, 255, 24));
-    stageGlow.setColorAt(1.0, QColor(8, 12, 20, 0));
-    p.setBrush(stageGlow);
-    p.setPen(QPen(QColor(42, 60, 86), 1));
-    p.drawRoundedRect(stageRect, 7, 7);
-
-    // Overhead Studio Softbox Light Bars
-    p.setPen(Qt::NoPen);
-    p.setBrush(QColor(255, 255, 255, 38));
-    p.drawRoundedRect(QRect(stageRect.x() + 24, stageRect.y() + 5, stageRect.width() - 48, 3), 1, 1);
-
-    // Glowing Double-Ring Turntable Floor
-    p.setBrush(QColor(14, 24, 38, 195));
-    p.setPen(QPen(cAccent, 1.8));
-    p.drawEllipse(QPointF(stageRect.center().x(), stageRect.bottom() - 18), stageRect.width() * 0.42, 15);
-    p.setPen(QPen(QColor(255, 220, 85, 130), 1.0));
-    p.drawEllipse(QPointF(stageRect.center().x(), stageRect.bottom() - 18), stageRect.width() * 0.34, 10);
-
-    const QImage& sideImg = RasterAssets::instance().getVehicleSide(cSpec.sprite, true);
-    const QImage& rearImg = RasterAssets::instance().getVehicle(cSpec.sprite, true, true, false, false);
-    p.drawImage(QRect(stageRect.x() + 10, stageRect.y() + 18, stageRect.width() * 0.56, 76), sideImg);
-    p.drawImage(QRect(stageRect.right() - int(stageRect.width() * 0.40) - 8, stageRect.y() + 14, int(stageRect.width() * 0.40), 82), rearImg);
-
-    // Combined Title & Horsepower Badge
-    int specY = stageRect.bottom() + 8;
-    p.setFont(QFont("Arial", 10, QFont::Black));
-    p.setPen(Qt::white);
-    p.drawText(QRect(centerX + 12, specY, centerW - 24, 18), Qt::AlignCenter,
-               QString("%1  +  %2").arg(cSpec.name).arg(eSpec.name));
-
-    p.setFont(QFont("Arial", 8, QFont::Bold));
-    p.setPen(QColor(255, 215, 70));
-    qreal combSpeed = cSpec.maxSpeed + eSpec.topSpeedBonus;
-    qreal combAccel = cSpec.accel + eSpec.accelBonus + (eSpec.lowSpeedTorque + eSpec.highSpeedBoost) * 0.35;
-    qreal combGrip = cSpec.grip * eSpec.gripMod;
-    qreal combArmor = cSpec.armor * eSpec.armorMod;
-    p.drawText(QRect(centerX + 12, specY + 18, centerW - 24, 16), Qt::AlignCenter,
-               QString("POWER: %1 HP   •   MAX SPEED: %2 KM/H").arg(eSpec.horsepower).arg((int)combSpeed));
-
-    // 4 Animated Dyno Telemetry Bars
-    auto drawDynoBar = [&](int by, const QString& label, const QString& valText, qreal baseFrac, qreal totalFrac, const QColor& col) {
-        int bx = centerX + 14;
-        int bw = centerW - 28;
-        p.setFont(QFont("Arial", 7, QFont::Bold));
-        p.setPen(QColor(175, 195, 220));
-        p.drawText(QRect(bx, by, bw, 14), Qt::AlignLeft | Qt::AlignVCenter, label);
-        p.setPen(col);
-        p.drawText(QRect(bx, by, bw, 14), Qt::AlignRight | Qt::AlignVCenter, valText);
-
-        QRect track(bx, by + 15, bw, 8);
-        p.fillRect(track, QColor(20, 28, 42));
-        int baseW = qRound(bw * qBound(0.05, baseFrac, 1.0));
-        int totW = qRound(bw * qBound(0.05, totalFrac, 1.0));
-        p.fillRect(QRect(bx, by + 15, qMin(baseW, totW), 8), col);
-        if (totW > baseW) {
-            p.fillRect(QRect(bx + baseW, by + 15, totW - baseW, 8), QColor(45, 245, 135));
-        }
-    };
-
-    int barY = specY + 38;
-    drawDynoBar(barY, "TOP SPEED", QString("%1 KM/H (+%2)").arg((int)combSpeed).arg((int)eSpec.topSpeedBonus),
-                (cSpec.maxSpeed - 180.0) / 60.0, (combSpeed - 180.0) / 60.0, QColor(0, 225, 255));
-    drawDynoBar(barY + 28, "ACCELERATION", QString("%1 RATING (%2 HP)").arg(qRound(combAccel)).arg(eSpec.horsepower),
-                (cSpec.accel - 75.0) / 65.0, (combAccel - 75.0) / 65.0, QColor(255, 195, 45));
-    drawDynoBar(barY + 56, "CORNERING GRIP", QString("%1%").arg(qRound(combGrip * 100)),
-                cSpec.grip / 1.40, combGrip / 1.40, QColor(175, 125, 255));
-    drawDynoBar(barY + 84, "ARMOR DURABILITY", QString("%1%").arg(qRound(combArmor * 100)),
-                cSpec.armor / 1.65, combArmor / 1.65, QColor(50, 235, 140));
-
-    // Coin Prize Purse Guide Box at bottom of Center Card
-    QRect earnBox(centerX + 12, centerCard.bottom() - 62, centerW - 24, 52);
-    p.setBrush(QColor(16, 24, 36, 225));
-    p.setPen(QPen(QColor(255, 205, 60, 145), 1));
-    p.drawRoundedRect(earnBox, 6, 6);
-    p.setFont(QFont("Arial", 7, QFont::Black));
-    p.setPen(QColor(255, 220, 80));
-    p.drawText(earnBox.adjusted(8, 4, -8, -28), Qt::AlignCenter, "CHAMPIONSHIP PRIZE PURSE");
-    p.setFont(QFont("Arial", 6, QFont::Bold));
-    p.setPen(QColor(195, 215, 235));
-    p.drawText(earnBox.adjusted(8, 20, -8, -4), Qt::AlignCenter | Qt::TextWordWrap,
-               "1st: 500 COINS  •  2nd: 350 COINS  •  3rd: 250 COINS  •  Clean Race: +100 COINS\n"
-               "Difficulty Multiplier: Rookie 1.0x  |  Pro Circuit 1.5x  |  Championship 2.5x!");
-
-    // =============================================================
-    // RIGHT COLUMN: 5 ENGINE POWERTRAIN UPGRADES (WITH LOCKS & HP)
-    // =============================================================
-    int rightX = centerX + centerW + colGap;
-    QRect rightHdr(rightX, curY, rightW, 22);
+void GameWindow::paintEngineRow(QPainter& p, const QRect& area, bool focused) {
+    const PlayerProfile& prof = m_engine.getProfile();
+    const int equipped = m_engine.getPlayer().selectedEngine;
+    p.save();
     p.setFont(QFont("Arial", 8, QFont::Black));
     p.setPen(QColor(255, 205, 55));
-    p.drawText(rightHdr, Qt::AlignLeft | Qt::AlignVCenter, "02  •  ENGINE POWERTRAINS (5 BLOCKS)");
-
-    int engCardY = curY + 24;
-    int engGap = 6;
-    int engCardH = (panelH - 24 - 4 * engGap) / 5;
-
+    p.drawText(QRect(area.left(), area.top() - 18, 400, 14), Qt::AlignLeft | Qt::AlignVCenter, "02  •  ENGINE POWERTRAINS (5 BLOCKS)");
+    if (focused) {
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(QColor(0, 235, 255), 2.0));
+        p.drawRoundedRect(area.adjusted(-4, -4, 4, 4), 8, 8);
+    }
     for (int e = 0; e < kEngineCount; ++e) {
         const EngineSpec& es = kEngines[e];
-        QColor eCol(es.accentRgb);
-        bool owned = prof.ownsEngine(e);
-        bool equipped = (player.selectedEngine == e);
-        bool previewed = (m_previewEngineIdx == e);
-        bool canAfford = (prof.coins >= es.price);
+        const QColor eCol(es.accentRgb);
+        const bool owned = prof.ownsEngine(e);
+        const bool isEquipped = (equipped == e);
+        const bool previewed = (m_previewEngineIdx == e);
+        const bool canAfford = (prof.coins >= es.price);
+        const QRect card = garageCardRect(area, e, kEngineCount);
 
-        QRect card(rightX, engCardY + e * (engCardH + engGap), rightW, engCardH);
-        m_garageEngineCards[e] = card;
-        bool hov = card.contains(m_mousePos);
-
-        p.setBrush(equipped ? QColor(22, 36, 54, 248) : (hov ? QColor(22, 30, 46, 240) : QColor(13, 19, 30, 235)));
-        p.setPen(QPen(equipped ? eCol : (previewed ? QColor(255, 215, 75) : (hov ? eCol.lighter(115) : QColor(40, 56, 78))),
-                      equipped ? 2.0 : 1.1));
+        p.setBrush(isEquipped ? QColor(22, 36, 54, 248) : QColor(13, 19, 30, 235));
+        p.setPen(QPen(isEquipped ? eCol : (previewed ? QColor(255, 215, 75) : QColor(40, 56, 78)), isEquipped ? 2.0 : (previewed ? 1.8 : 1.1)));
         p.drawRoundedRect(card, 7, 7);
         p.fillRect(QRect(card.x(), card.y() + 5, 4, card.height() - 10), owned ? eCol : QColor(110, 120, 138));
 
-        // Engine HP Icon Badge on Left
-        QRect hpBox(card.x() + 10, card.y() + 7, 54, card.height() - 14);
+        const QRect hpBox(card.x() + 10, card.y() + 6, 46, card.height() - 12);
         p.setBrush(QColor(18, 26, 40));
         p.setPen(QPen(eCol, 1.2));
         p.drawRoundedRect(hpBox, 4, 4);
         p.setFont(QFont("Arial", 9, QFont::Black));
         p.setPen(eCol);
-        p.drawText(hpBox.adjusted(0, 4, 0, -16), Qt::AlignCenter, QString::number(es.horsepower));
+        p.drawText(hpBox.adjusted(0, 3, 0, -14), Qt::AlignCenter, QString::number(es.horsepower));
         p.setFont(QFont("Arial", 6, QFont::Bold));
         p.setPen(QColor(185, 205, 225));
-        p.drawText(hpBox.adjusted(0, 20, 0, -2), Qt::AlignCenter, "HP");
+        p.drawText(hpBox.adjusted(0, 18, 0, -2), Qt::AlignCenter, "HP");
 
-        int tx = card.x() + 72;
-        int tw = card.width() - 80;
+        const int tx = card.x() + 66, tw = card.width() - 72;
         p.setFont(QFont("Arial", 8, QFont::Black));
         p.setPen(owned ? Qt::white : QColor(195, 205, 220));
-        p.drawText(QRect(tx, card.y() + 4, tw - 90, 15), Qt::AlignLeft | Qt::AlignVCenter, es.name);
+        p.drawText(QRect(tx, card.y() + 4, tw, 15), Qt::AlignLeft | Qt::AlignVCenter, QString::fromUtf8(es.name));
 
-        // Lock / Price / Equipped Pill on top-right
-        QRect badge(card.right() - 92, card.y() + 4, 86, 16);
-        if (equipped) {
+        const QRect badge(tx, card.y() + 38, 104, 15);
+        p.setFont(QFont("Arial", 6, QFont::Black));
+        if (isEquipped) {
             p.setBrush(QColor(40, 235, 130, 50));
             p.setPen(QPen(QColor(40, 235, 130), 1.2));
             p.drawRoundedRect(badge, 4, 4);
-            p.setFont(QFont("Arial", 6, QFont::Black));
             p.setPen(QColor(60, 250, 145));
-            p.drawText(badge, Qt::AlignCenter, "✓ INSTALLED");
+            p.drawText(badge, Qt::AlignCenter, "INSTALLED");
         } else if (owned) {
             p.setBrush(QColor(0, 210, 255, 35));
             p.setPen(QPen(QColor(0, 215, 255, 160), 1.0));
             p.drawRoundedRect(badge, 4, 4);
-            p.setFont(QFont("Arial", 6, QFont::Bold));
             p.setPen(QColor(130, 235, 255));
-            p.drawText(badge, Qt::AlignCenter, "OWNED • INSTALL");
+            p.drawText(badge, Qt::AlignCenter, "OWNED  •  INSTALL");
         } else {
             p.setBrush(canAfford ? QColor(255, 195, 35, 55) : QColor(45, 30, 36, 180));
             p.setPen(QPen(canAfford ? QColor(255, 210, 60) : QColor(165, 75, 85), 1.2));
             p.drawRoundedRect(badge, 4, 4);
-            p.setFont(QFont("Arial", 6, QFont::Black));
             p.setPen(canAfford ? QColor(255, 225, 85) : QColor(255, 130, 135));
-            p.drawText(badge, Qt::AlignCenter, QString("🔒 %1 🪙").arg(es.price));
+            p.drawText(badge, Qt::AlignCenter, QString("LOCKED  %1 COINS").arg(es.price));
         }
 
-        // Spec Bonus Line
         p.setFont(QFont("Arial", 6, QFont::Bold));
         p.setPen(eCol);
         p.drawText(QRect(tx, card.y() + 20, tw, 13), Qt::AlignLeft | Qt::AlignVCenter,
-                   QString("%1  •  +%2 KM/H  •  +%3 ACCEL")
-                       .arg(es.layout)
-                       .arg((int)es.topSpeedBonus)
-                       .arg((int)es.accelBonus));
-
-        // Unique Feature Line
+                   QString("+%1 KM/H  •  +%2 ACCEL").arg((int)es.topSpeedBonus).arg((int)es.accelBonus));
         p.setFont(QFont("Arial", 6, QFont::Normal));
         p.setPen(QColor(155, 175, 200));
-        p.drawText(QRect(tx, card.y() + 34, tw, card.height() - 36), Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap,
-                   es.feature);
+        p.drawText(QRect(tx, card.y() + 55, tw, card.height() - 57), Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap, QString::fromUtf8(es.feature));
     }
+    p.restore();
+}
 
-    // Bottom Command Dock for Garage Tab
-    int actY = curY + panelH + 10;
-    int primaryW = 310;
-    int secondaryW = 225;
-    int actH = 38;
-    int actGap = 14;
-    int actTotalW = primaryW + 2 * secondaryW + 2 * actGap;
-    int actStartX = contentX + (contentW - actTotalW) / 2;
+// The showroom panel: the stage with the previewed car on it, the dyno bars for the car with the engine, and the prize.
+void GameWindow::paintGaragePreview(QPainter& p, const QRect& R) {
+    const PlayerProfile& prof = m_engine.getProfile();
+    Q_UNUSED(prof);
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing, true);
+    p.setBrush(QColor(11, 16, 26, 246));
+    p.setPen(QPen(QColor(0, 220, 255, 150), 1.5));
+    p.drawRoundedRect(R, 8, 8);
+    p.fillRect(QRect(R.x() + 2, R.y() + 2, R.width() - 4, 3), QColor(255, 210, 65));
 
-    m_resumeBtn = QRect(actStartX, actY, primaryW, actH);
-    bool startHov = m_resumeBtn.contains(m_mousePos);
-    QLinearGradient resumeGrad(m_resumeBtn.topLeft(), m_resumeBtn.bottomRight());
-    resumeGrad.setColorAt(0.0, startHov ? QColor(20, 240, 140) : QColor(0, 215, 120));
-    resumeGrad.setColorAt(1.0, startHov ? QColor(0, 185, 95) : QColor(0, 160, 80));
-    p.setBrush(resumeGrad);
-    p.setPen(QPen(QColor(130, 255, 195), startHov ? 2.2 : 1.6));
-    p.drawRoundedRect(m_resumeBtn, 6, 6);
-    p.setFont(QFont("Arial", 10, QFont::Black));
-    p.setPen(QColor(6, 18, 10));
-    p.drawText(m_resumeBtn, Qt::AlignCenter, "▶  RACE WITH THIS BUILD  [ENTER]");
+    const int pCarIdx = qBound(0, m_previewCarIdx, kCarCount - 1);
+    const int pEngIdx = qBound(0, m_previewEngineIdx, kEngineCount - 1);
+    const CarSpec& cSpec = kCars[pCarIdx];
+    const EngineSpec& eSpec = kEngines[pEngIdx];
+    const QColor cAccent(cSpec.accentRgb);
 
-    m_repairBtn = QRect(actStartX + primaryW + actGap, actY, secondaryW, actH);
-    bool backHov = m_repairBtn.contains(m_mousePos);
-    p.setBrush(backHov ? QColor(34, 48, 68) : QColor(22, 32, 48));
-    p.setPen(QPen(QColor(0, 215, 255), 1.4));
-    p.drawRoundedRect(m_repairBtn, 6, 6);
-    p.setFont(QFont("Arial", 8, QFont::Bold));
+    // Left: the stage
+    const QRect stage(R.x() + 12, R.y() + 64, 470, R.height() - 76);
+    p.setFont(QFont("Arial", 8, QFont::Black));
+    p.setPen(QColor(255, 220, 80));
+    p.drawText(QRect(R.x() + 14, R.y() + 8, 460, 16), Qt::AlignLeft | Qt::AlignVCenter, "SHOWROOM STAGE  •  PREVIEW");
+    p.setFont(QFont("Arial", 11, QFont::Black));
     p.setPen(Qt::white);
-    p.drawText(m_repairBtn, Qt::AlignCenter, "◀  BACK TO CIRCUITS");
+    p.drawText(QRect(stage.x(), R.y() + 26, stage.width(), 20), Qt::AlignCenter,
+               QString("%1  +  %2").arg(QString::fromUtf8(cSpec.name), QString::fromUtf8(eSpec.name)));
+    p.setFont(QFont("Arial", 8, QFont::Bold));
+    p.setPen(QColor(255, 215, 70));
+    const qreal combSpeed = cSpec.maxSpeed + eSpec.topSpeedBonus;
+    p.drawText(QRect(stage.x(), R.y() + 46, stage.width(), 16), Qt::AlignCenter,
+               QString("POWER: %1 HP   •   MAX SPEED: %2 KM/H").arg(eSpec.horsepower).arg((int)combSpeed));
 
-    m_lightsBtn = QRect(actStartX + primaryW + secondaryW + 2 * actGap, actY, secondaryW, actH);
-    bool lgtHov = m_lightsBtn.contains(m_mousePos);
-    p.setBrush(lgtHov ? QColor(32, 48, 72) : QColor(22, 34, 52));
-    p.setPen(QPen(QColor(255, 195, 55), 1.4));
-    p.drawRoundedRect(m_lightsBtn, 6, 6);
-    p.setPen(QColor(255, 220, 110));
-    p.drawText(m_lightsBtn, Qt::AlignCenter, "SHOWROOM AMBIENCE [N]");
+    QRadialGradient glow(stage.center().x(), stage.bottom() - 16, stage.width() * 0.54);
+    glow.setColorAt(0.0, QColor(cAccent.red(), cAccent.green(), cAccent.blue(), 82));
+    glow.setColorAt(0.6, QColor(0, 195, 255, 24));
+    glow.setColorAt(1.0, QColor(8, 12, 20, 0));
+    p.setBrush(glow);
+    p.setPen(QPen(QColor(42, 60, 86), 1));
+    p.drawRoundedRect(stage, 7, 7);
+    p.setPen(Qt::NoPen);
+    p.setBrush(QColor(255, 255, 255, 38));
+    p.drawRoundedRect(QRect(stage.x() + 24, stage.y() + 5, stage.width() - 48, 3), 1, 1);
+    p.setBrush(QColor(14, 24, 38, 195));
+    p.setPen(QPen(cAccent, 1.8));
+    p.drawEllipse(QPointF(stage.center().x(), stage.bottom() - 16), stage.width() * 0.40, 12);
+    p.setPen(QPen(QColor(255, 220, 85, 130), 1.0));
+    p.drawEllipse(QPointF(stage.center().x(), stage.bottom() - 16), stage.width() * 0.32, 8);
+
+    const QImage& sideImg = RasterAssets::instance().getVehicleSide(cSpec.sprite, true);
+    const QImage& rearImg = RasterAssets::instance().getVehicle(cSpec.sprite, true, true, false, false);
+    p.drawImage(QRect(stage.x() + 12, stage.y() + 14, 250, 104), sideImg);
+    p.drawImage(QRect(stage.right() - 170, stage.y() + 18, 150, 100), rearImg);
+
+    // Middle: four dyno bars for the car with the engine fitted
+    const int bx = R.x() + 500, bw = R.width() - 500 - 300;
+    const qreal combAccel = cSpec.accel + eSpec.accelBonus + (eSpec.lowSpeedTorque + eSpec.highSpeedBoost) * 0.35;
+    const qreal combGrip = cSpec.grip * eSpec.gripMod;
+    const qreal combArmor = cSpec.armor * eSpec.armorMod;
+    auto drawDynoBar = [&](int by, const QString& label, const QString& valText, qreal baseFrac, qreal totalFrac, const QColor& col) {
+        p.setFont(QFont("Arial", 8, QFont::Bold));
+        p.setPen(QColor(175, 195, 220));
+        p.drawText(QRect(bx, by, bw, 16), Qt::AlignLeft | Qt::AlignVCenter, label);
+        p.setPen(col);
+        p.drawText(QRect(bx, by, bw, 16), Qt::AlignRight | Qt::AlignVCenter, valText);
+        const QRect track(bx, by + 19, bw, 9);
+        p.fillRect(track, QColor(20, 28, 42));
+        const int baseW = qRound(bw * qBound(0.05, baseFrac, 1.0));
+        const int totW = qRound(bw * qBound(0.05, totalFrac, 1.0));
+        p.fillRect(QRect(bx, by + 19, qMin(baseW, totW), 9), col);
+        if (totW > baseW) p.fillRect(QRect(bx + baseW, by + 19, totW - baseW, 9), QColor(45, 245, 135));
+    };
+    const int barY = R.y() + 26;
+    drawDynoBar(barY, "TOP SPEED", QString("%1 KM/H (+%2)").arg((int)combSpeed).arg((int)eSpec.topSpeedBonus),
+                (cSpec.maxSpeed - 180.0) / 60.0, (combSpeed - 180.0) / 60.0, QColor(0, 225, 255));
+    drawDynoBar(barY + 50, "ACCELERATION", QString("%1 RATING (%2 HP)").arg(qRound(combAccel)).arg(eSpec.horsepower),
+                (cSpec.accel - 75.0) / 65.0, (combAccel - 75.0) / 65.0, QColor(255, 195, 45));
+    drawDynoBar(barY + 100, "CORNERING GRIP", QString("%1%").arg(qRound(combGrip * 100)), cSpec.grip / 1.40, combGrip / 1.40, QColor(175, 125, 255));
+    drawDynoBar(barY + 150, "ARMOR DURABILITY", QString("%1%").arg(qRound(combArmor * 100)), cSpec.armor / 1.65, combArmor / 1.65, QColor(50, 235, 140));
+
+    // Right: the prize purse
+    const QRect prize(R.right() - 284, R.y() + 26, 272, 200);
+    p.setBrush(QColor(16, 24, 36, 225));
+    p.setPen(QPen(QColor(255, 205, 60, 145), 1));
+    p.drawRoundedRect(prize, 6, 6);
+    p.setFont(QFont("Arial", 8, QFont::Black));
+    p.setPen(QColor(255, 220, 80));
+    p.drawText(QRect(prize.x(), prize.y() + 10, prize.width(), 16), Qt::AlignCenter, "CHAMPIONSHIP PRIZE PURSE");
+    p.setFont(QFont("Arial", 7, QFont::Bold));
+    p.setPen(QColor(195, 215, 235));
+    p.drawText(QRect(prize.x() + 12, prize.y() + 40, prize.width() - 24, 150), Qt::AlignLeft | Qt::AlignTop | Qt::TextWordWrap,
+               "1st: 500 COINS\n2nd: 350 COINS\n3rd: 250 COINS\nClean race: +100 COINS\n\n"
+               "Difficulty multiplier:\nRookie 1.0x   Pro 1.5x   Championship 2.5x");
+    p.restore();
 }

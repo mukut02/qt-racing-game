@@ -1,5 +1,7 @@
 #include "Widgets.h"
+#include <QClipboard>
 #include <QFont>
+#include <QGuiApplication>
 #include <QtGlobal>
 
 namespace {
@@ -105,24 +107,46 @@ void UiTextField::paint(QPainter& p, bool focused) const {
     p.drawText(rect.adjusted(0, 0, -16, 0), Qt::AlignRight | Qt::AlignVCenter, shown);
     p.restore();
 }
+void UiTextField::append(const QString& text) {
+    for (const QChar c : text) {
+        if (value.size() >= maxLength) break;
+        if (c.isPrint()) value += c;
+    }
+}
 bool UiTextField::key(int k, const QString& text) {
+    const bool printable = !text.isEmpty() && text.at(0).isPrint();
+    const bool paste = text.size() == 1 && text.at(0).unicode() == 0x16; // Ctrl+V
     if (!editing) {
         if (k == Qt::Key_Return || k == Qt::Key_Enter) {
             editing = true;
             return true;
         }
+        if (!(editOnFocus && (printable || paste))) return false; // a plain field: the keys go to the screen
+        editing = true;                                            // an account field: typing starts the edit
+    }
+    // Tab and the arrow keys stop the edit and go to the screen, so focus can leave the field.
+    if (k == Qt::Key_Tab || k == Qt::Key_Up || k == Qt::Key_Down) {
+        editing = false;
         return false;
     }
-    if (k == Qt::Key_Return || k == Qt::Key_Enter || k == Qt::Key_Escape) {
+    if (k == Qt::Key_Return || k == Qt::Key_Enter) {
+        editing = false;
+        if (onSubmit) onSubmit();
+        return true;
+    }
+    if (k == Qt::Key_Escape) {
         editing = false; // the field swallows Esc so it cancels the edit, not the screen
         return true;
     }
     if (k == Qt::Key_Backspace) {
         value.chop(1);
-    } else if (!text.isEmpty() && text.at(0).isPrint() && value.size() < maxLength) {
-        value += text.left(1);
+    } else if (paste) { // the first line of the clipboard
+        const QString clip = QGuiApplication::clipboard()->text();
+        append(clip.section(QLatin1Char('\n'), 0, 0).trimmed());
+    } else if (printable) {
+        append(text);
     } else {
-        return true; // while editing every key belongs to the field
+        return true; // while editing every other key belongs to the field
     }
     if (onChange) onChange(value);
     return true;
@@ -136,6 +160,10 @@ void UiList::paint(QPainter& p, bool focused) const {
     for (int i = 0; i < items.size(); ++i) {
         const QRect r(rect.left(), rect.top() + i * rh, rect.width(), rh - 4);
         const bool sel = (i == index);
+        if (paintRow) {
+            paintRow(p, r, i, sel, focused);
+            continue;
+        }
         p.setBrush(sel ? (focused ? QColor(0, 200, 235, 70) : QColor(0, 200, 235, 35)) : QColor(20, 28, 42, 200));
         p.setPen(QPen(sel && focused ? QColor(0, 235, 255) : QColor(70, 86, 110), sel ? 1.8 : 1.0));
         p.drawRoundedRect(r, 6, 6);
@@ -169,6 +197,72 @@ bool UiList::click(const QPoint& pos) {
     return true;
 }
 
+// ---------------- Segmented choice
+void UiSegmented::setIndex(int i) { index = qBound(0, i, int(options.size()) - 1); }
+int UiSegmented::segmentAt(const QPoint& pos) const {
+    if (options.isEmpty() || !rect.contains(pos)) return -1;
+    const int segW = rect.width() / options.size();
+    return qBound(0, (pos.x() - rect.left()) / qMax(1, segW), int(options.size()) - 1);
+}
+void UiSegmented::paint(QPainter& p, bool focused) const {
+    p.save();
+    p.setFont(QFont("Arial", 9, QFont::Bold));
+    const int n = options.size();
+    if (n == 0) {
+        p.restore();
+        return;
+    }
+    if (focused) { // a ring around the whole row, so the focus shows even when the chosen option is not the focused one
+        p.setBrush(Qt::NoBrush);
+        p.setPen(QPen(QColor(0, 235, 255), 2.0));
+        p.drawRoundedRect(rect.adjusted(-4, -4, 4, 4), 8, 8);
+    }
+    if (!label.isEmpty()) { // the caption sits just above the row
+        p.setFont(QFont("Arial", 7, QFont::Bold));
+        p.setPen(focused ? QColor(0, 235, 255) : QColor(175, 195, 220));
+        p.drawText(QRect(rect.left(), rect.top() - 17, rect.width(), 15), Qt::AlignLeft | Qt::AlignVCenter, label);
+        p.setFont(QFont("Arial", 9, QFont::Bold));
+    }
+    const int gap = 6;
+    const int segW = (rect.width() - gap * (n - 1)) / n;
+    for (int i = 0; i < n; ++i) {
+        const QRect r(rect.left() + i * (segW + gap), rect.top(), segW, rect.height());
+        const bool sel = (i == index);
+        p.setBrush(sel ? (focused ? QColor(0, 200, 235, 95) : QColor(0, 200, 235, 45)) : QColor(16, 23, 36, 225));
+        p.setPen(QPen(sel && focused ? QColor(0, 235, 255) : (sel ? QColor(0, 185, 220) : QColor(52, 68, 92)), sel ? 1.8 : 1.0));
+        p.drawRoundedRect(r, 6, 6);
+        p.setPen(!enabled ? QColor(110, 118, 132) : (sel ? QColor(230, 250, 255) : QColor(170, 186, 210)));
+        p.drawText(r, Qt::AlignCenter, options[i]);
+    }
+    p.restore();
+}
+bool UiSegmented::key(int k, const QString&) {
+    if (options.isEmpty()) return false;
+    if (k == Qt::Key_Left || k == Qt::Key_A || k == Qt::Key_Right || k == Qt::Key_D) {
+        const int ni = qBound(0, index + ((k == Qt::Key_Left || k == Qt::Key_A) ? -1 : 1), int(options.size()) - 1);
+        if (ni != index) {
+            index = ni;
+            if (onChange) onChange(index);
+        }
+        return true;
+    }
+    if (k == Qt::Key_Return || k == Qt::Key_Enter || k == Qt::Key_Space) {
+        if (onActivate) onActivate();
+        return true;
+    }
+    return false;
+}
+bool UiSegmented::click(const QPoint& pos) {
+    const int i = segmentAt(pos);
+    if (i < 0) return false;
+    if (i != index) {
+        index = i;
+        if (onChange) onChange(index);
+    }
+    if (onActivate) onActivate();
+    return true;
+}
+
 // ---------------- Screen
 void UiScreen::layoutColumn(const QRect& area, int itemH, int gap) {
     int y = area.top();
@@ -178,8 +272,13 @@ void UiScreen::layoutColumn(const QRect& area, int itemH, int gap) {
         y += h + gap;
     }
 }
+bool UiScreen::editingField() const {
+    const auto* f = dynamic_cast<const UiTextField*>(focused());
+    return f && f->editing;
+}
 void UiScreen::setFocus(int i) {
     if (i < 0 || i >= count() || !m_widgets[i]->focusable() || i == m_focus) return;
+    if (auto* old = dynamic_cast<UiTextField*>(focused())) old->editing = false; // leaving a field ends its edit
     m_focus = i;
     play(UiSound::Focus);
 }
@@ -195,9 +294,8 @@ void UiScreen::moveFocus(int dir) {
     }
 }
 bool UiScreen::handleKey(int k, const QString& text) {
+    // The focused widget sees the key first. A text field being edited takes everything except Tab and the arrows.
     if (UiWidget* f = focused()) {
-        const bool editing = dynamic_cast<UiTextField*>(f) && static_cast<UiTextField*>(f)->editing;
-        if (editing) return f->key(k, text); // text entry owns the keyboard
         if (f->key(k, text)) {
             if (k == Qt::Key_Return || k == Qt::Key_Enter || k == Qt::Key_Space) play(UiSound::Activate);
             return true;
@@ -223,6 +321,7 @@ bool UiScreen::handleKey(int k, const QString& text) {
     }
 }
 void UiScreen::mouseMove(const QPoint& pos) {
+    if (editingField()) return; // hovering must not pull the keyboard away from a field being typed in
     for (int i = 0; i < count(); ++i) {
         if (m_widgets[i]->rect.contains(pos)) {
             setFocus(i);

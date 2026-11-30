@@ -98,6 +98,7 @@ add_library(apex_ui STATIC
     src/ui/TitleScreen.cpp
     src/ui/PauseMenu.cpp
     src/ui/Widgets.cpp
+    src/ui/RaceSetupScreen.cpp
     src/ui/KeyBindings.h
     src/ui/KeyBindings.cpp
     src/ui/SettingsScreens.cpp
