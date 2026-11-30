@@ -36,7 +36,7 @@ private slots:
         const FeelData::Nitro& n = feel().nitro;
         QVERIFY(n.fillSeconds > 10 && n.drainSeconds > 1 && n.drainSeconds < n.fillSeconds); // slow to fill, quick to spend
         QVERIFY(n.accelKmhPerS > 0 && n.topSpeedBonus > 0);
-        QCOMPARE(n.rivalStrength[0], 0.0);
+        QVERIFY(n.rivalStrength[0] <= n.rivalStrength[1] && n.rivalStrength[1] <= n.rivalStrength[2]);
     }
 
     void aRaceThatNeverUsesNitroHashesAsBefore() {
@@ -162,7 +162,7 @@ private slots:
     }
 
     void rivalsUseItOnlyWhereTheDataSaysSo() {
-        // Easy and Normal have strength 0 in the data: no rival ever bursts. Pro has some: a trailing rival does.
+        // A difficulty with strength 0 in the data never bursts. Pro has some: a trailing rival does.
         const FeelData::Nitro& n = feel().nitro;
         int bursts[3] = {0, 0, 0};
         for (int d = 0; d < 3; ++d) {
@@ -182,7 +182,8 @@ private slots:
             }
             if (n.rivalStrength[d] == 0.0) QCOMPARE(bursts[d], 0);
         }
-        QVERIFY(feel().nitro.rivalStrength[2] > 0.0); // the data gives Pro a share
+        QVERIFY(feel().nitro.rivalStrength[2] > 0.0);
+        QVERIFY(bursts[2] > 0);
     }
 
     void altIsTheDefaultKeyAndItCanBeRebound() {

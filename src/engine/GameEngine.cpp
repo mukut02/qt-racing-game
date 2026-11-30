@@ -736,6 +736,8 @@ void GameEngine::update(qreal dt) {
         }
     }
 
+    m_playerZBeforeTick = m_player.worldZ;
+    m_playerXBeforeTick = m_player.x;
     updatePlayerPhysics(dt);
     m_input = heldInput;
     updatePenalties(dt);
@@ -1750,6 +1752,9 @@ NPCCar GameEngine::assignDriver(int i, const GridPlan& plan) {
     npc.speed = 0.0; // Starts stationary on the Starting Grid with the player!
     npc.maxSpeed = qBound(dd.minSpeed, drv.baseSpeed + plan.diffBoost, dd.maxSpeed);
     npc.accelRate = drv.baseAccel + plan.accelBoost;
+    for (const DriverSpec& other : dd.drivers) {
+        npc.behindLeader = qMax(npc.behindLeader, other.baseSpeed - drv.baseSpeed);
+    }
     npc.consistency = qBound(0.0, drv.consistency + dd.difficulties[qBound(0, int(m_difficulty), 2)].consistencyShift, 1.0);
     npc.aggression = drv.aggression;
     npc.hasFinished = false;
@@ -1986,8 +1991,12 @@ void GameEngine::updateRivalSpeed(NPCCar& npc, qreal minLeadDist, qreal leadSpee
     const qreal progress = qBound(0.0, npc.worldZ / qMax(1.0, m_player.finishLineZ), 1.0);
     npc.rubberFactor = rivalai::rubberBandFactor(npc.worldZ - m_player.worldZ, progress, static_cast<int>(m_difficulty),
                                                  !m_remoteCars.isEmpty(), npc.rubberFactor, dt);
-    const qreal topSpeed = qMin(npc.maxSpeed * npc.rubberFactor, dd.maxSpeed); // never above the global speed cap
-    const qreal skill = 0.9 + 0.2 * npc.consistency;
+    // The field keeps up with the car it is racing (data/drivers.json "pace"), never above the pace cap.
+    const qreal pace = rivalai::paceTopSpeed(npc.maxSpeed, qBound(180.0, m_player.maxSpeed, 250.0), npc.behindLeader,
+                                             static_cast<int>(m_difficulty));
+    const qreal topSpeed = qMin(pace * npc.rubberFactor, dd.pace.cap);
+    // A faster field also carries more speed through bends, or the corner limit would undo the pace.
+    const qreal skill = (0.9 + 0.2 * npc.consistency) * qMax(1.0, pace / dd.maxSpeed);
     npc.cornerTarget = rivalai::cornerTargetSpeed(m_track, npc.worldZ, 14, topSpeed, skill);
 
     const bool cornerAhead = npc.cornerTarget < topSpeed - 5.0;
@@ -2002,12 +2011,8 @@ void GameEngine::updateRivalSpeed(NPCCar& npc, qreal minLeadDist, qreal leadSpee
         npc.defendedThisStraight = false;
     }
 
-    qreal targetRaceSpeed = topSpeed;
-    qreal relDist = npc.worldZ - m_player.worldZ;
-    if (relDist < -250.0 && !npc.hasFinished) {
-        // Trailing rivals slipstream and attempt to counter-attack at near top speed
-        targetRaceSpeed = qBound(qMin(165.0, m_player.speed + 20.0), m_player.speed * 0.98, topSpeed);
-    }
+    qreal targetRaceSpeed = topSpeed; // behind or ahead, a rival pushes at its own pace
+    const qreal relDist = npc.worldZ - m_player.worldZ;
     if (npc.aiState == RIVAL_RECOVER) {
         npc.aiTimer -= dt;
         targetRaceSpeed = qMin(targetRaceSpeed, npc.cornerTarget * 0.88);
@@ -2022,8 +2027,8 @@ void GameEngine::updateRivalSpeed(NPCCar& npc, qreal minLeadDist, qreal leadSpee
         }
     }
 
-    // Nitro for rivals (data/feel.json): only on difficulties with a non-zero rivalStrength. A rival that has fallen behind
-    // the player and has a clear straight spends its full bar in one short burst: a raised target speed and sharper pick-up.
+    // Nitro for rivals (data/feel.json, scaled per difficulty). On a clear straight a rival with a full bar spends it in
+    // one short burst, a raised target speed and sharper pick-up, when it has fallen behind or when the player is burning.
     qreal nitroMult = 1.0;
     {
         const FeelData::Nitro& nit = feel().nitro;
@@ -2034,7 +2039,8 @@ void GameEngine::updateRivalSpeed(NPCCar& npc, qreal minLeadDist, qreal leadSpee
                 nitroMult = 1.0 + nit.topSpeedBonus * strength;
             } else {
                 npc.nitroBar = qMin(1.0, npc.nitroBar + dt / nit.rivalFillSeconds);
-                if (npc.nitroBar >= 1.0 && relDist < -300.0 && !cornerAhead && npc.aiState == RIVAL_CRUISE) {
+                const bool answering = m_player.nitroActive && qAbs(relDist) < 3000.0;
+                if (npc.nitroBar >= 1.0 && (relDist < -300.0 || answering) && !cornerAhead && npc.aiState == RIVAL_CRUISE) {
                     npc.nitroBurst = nit.rivalBurstSeconds;
                     npc.nitroBar = 0.0;
                 }
@@ -2079,7 +2085,8 @@ void GameEngine::updateRivalSpeed(NPCCar& npc, qreal minLeadDist, qreal leadSpee
         }
         npc.isBraking = false;
         if (npc.speed < targetRaceSpeed) {
-            npc.speed += npc.accelRate * (1.0 + (nitroMult - 1.0) * 5.0) * dt;
+            const qreal drive = rivalai::paceDrive(npc.accelRate, m_player.accelRate, npc.speed, topSpeed, static_cast<int>(m_difficulty));
+            npc.speed += drive * (1.0 + (nitroMult - 1.0) * 5.0) * dt;
             if (npc.speed > targetRaceSpeed) {
                 npc.speed = targetRaceSpeed;
             }
@@ -2151,6 +2158,40 @@ void GameEngine::keepClearOfPlayer(NPCCar& npc, qreal oldX) {
     }
 }
 
+// A car level with or behind the player is outside the front view, so a contact it causes reads as a crash out of
+// nowhere. After a rival has moved: if that move is what made the footprints overlap, undo it. A player who steers
+// into a car alongside, or runs into one ahead, still collides as before.
+void GameEngine::holdOffPlayer(NPCCar& npc, qreal oldX, qreal oldZ) {
+    const qreal total = m_track.trackLength();
+    const auto wrapped = [total](qreal rel) {
+        if (rel < -total / 2) {
+            rel += total;
+        }
+        if (rel > total / 2) {
+            rel -= total;
+        }
+        return rel;
+    };
+    const bool truck = npc.type == VEHICLE_TRUCK_SEMI;
+    const qreal halfLen = 0.5 * (tuning::kCarLengthUnits + (truck ? tuning::kTruckLengthUnits : tuning::kCarLengthUnits));
+    const qreal halfWidth = tuning::kCarHalfWidthLane + (truck ? tuning::kTruckHalfWidthLane : tuning::kCarHalfWidthLane);
+    const qreal relZ = wrapped(npc.worldZ - m_player.worldZ);
+    if (relZ > 0.5 * halfLen || qAbs(relZ) >= halfLen || qAbs(npc.x - m_player.x) >= halfWidth) {
+        return; // clearly ahead (in plain view), or not touching
+    }
+    if (wrapped(oldZ - m_playerZBeforeTick) <= -halfLen && qAbs(oldX - m_playerXBeforeTick) < halfWidth) {
+        npc.worldZ -= relZ + halfLen + 0.5; // caught up from behind: stay on the bumper at the player's speed
+        npc.speed = qMin(npc.speed, qMax(0.0, m_player.speed));
+        npc.isBraking = true;
+    } else if (qAbs(oldX - m_player.x) >= halfWidth) {
+        npc.x = oldX; // moved across into the player: stay in its own line and call the lane change off
+        npc.targetX = oldX;
+        npc.assignedLane = npc.laneFrom;
+        npc.laneChangeTimer = 0;
+        npc.lateralVelocity = 0.0;
+    }
+}
+
 // Lane decisions: overtake when blocked and the next lane is clear (with a commit timer, so cars never flicker between
 // lanes), and defend once per straight by moving into the lane of a car closing in from behind.
 void GameEngine::updateRivalLane(int rivalIndex, NPCCar& npc, qreal minLeadDist, qreal dt) {
@@ -2184,7 +2225,8 @@ void GameEngine::updateRivalLane(int rivalIndex, NPCCar& npc, qreal minLeadDist,
         }
     }
 
-    if (minLeadDist < 320.0) {
+    // A rival that has braked down to a slower car's speed pulls out early; it would otherwise queue behind it.
+    if (minLeadDist < 320.0 || (npc.aiState == RIVAL_FOLLOW && minLeadDist < 700.0)) {
         npc.laneChangeTimer = 0;
         int curLane = qBound(0, npc.assignedLane, 3);
         int bestLane = curLane;
@@ -2401,6 +2443,8 @@ void GameEngine::updateTraffic(qreal dt) {
             npc.speed = kPaceKmh; // the pace lap
         }
 
+        const qreal oldX = npc.x;
+        const qreal oldZ = npc.worldZ;
         if (npc.isCrashing) {
             updateRivalCrash(npc, dt);
         } else if (raceStarted) {
@@ -2410,6 +2454,7 @@ void GameEngine::updateTraffic(qreal dt) {
             updateRivalLane(i, npc, minLeadDist, dt);
         }
         advanceRival(npc, dt);
+        holdOffPlayer(npc, oldX, oldZ);
     }
 
     recordLaps(); // before the finish check, so the last lap is timed
