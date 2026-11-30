@@ -321,6 +321,7 @@ void GameWindow::onGameLoop() {
         m_audio.setEngineVoice(p.selectedEngine);
         m_audio.updateEngine(p.rpm, p.isAccelerating, p.isBraking, p.speed);
         m_audio.setHorn(p.hornActive);
+        m_audio.setNitro(p.nitroActive && !m_engine.isPaused());
         m_audio.setSurface(qMax(qAbs(p.steerAngle) * qBound(0.0, (p.speed - 60.0) / 120.0, 1.0) * (p.isBraking ? 1.0 : 0.6), m_driftSquealShown),
                            p.isOffroad || (qAbs(p.x) > 0.88 && qAbs(p.x) <= 1.04));
 
@@ -637,6 +638,16 @@ void GameWindow::onEngineEvent(const EngineEvent& ev) {
             m_pulseAge = 0.0; // the FOV pulse (A6); the ticker gets the NEAR MISS text
         }
         break;
+    case EngineEvent::NitroStart:
+        if (raceLive()) {
+            m_audio.playBeep(420.0, 0.06);
+            m_chimes.append({0.06, 840.0, 0.08}); // two quick rising tones, then the roar
+            m_pulseAge = 0.0;                    // and the FOV pulse
+        }
+        break;
+    case EngineEvent::NitroEnd:
+        if (raceLive() && ev.a == 1) m_audio.playBeep(160.0, 0.12); // ran dry
+        break;
     case EngineEvent::Overtake:
         if (raceLive()) { // a rising three-note chime, a pulse on the position badge, and the engine's banner text
             const QVector<qreal> notes = juice::overtakeNotes(ev.a, j);
@@ -694,7 +705,7 @@ void GameWindow::updateJuice(qreal rawDt) {
     m_kerbShake = qMax(0.0, m_kerbShake - rawDt);
 
     // Boost: the slipstream draft at 0.6 or more. Its rising edge is a short chime; while it lasts the streaks run 1.5x.
-    const bool boostNow = live && p.slipstreamStrength >= 0.6;
+    const bool boostNow = live && (p.slipstreamStrength >= 0.6 || p.nitroActive); // slipstream or nitro
     if (boostNow && !m_boostOn) m_audio.playBeep(330.0, 0.08);
     m_boostOn = boostNow;
 

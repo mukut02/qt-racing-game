@@ -217,6 +217,9 @@ void GameWindow::keyPressEvent(QKeyEvent* event) {
         case Qt::Key_H:
             m_engine.setHorn(true);
             break;
+        case Qt::Key_Alt: // nitro: hold with the throttle (rebindable in Settings > Controls)
+            m_engine.setNitro(true);
+            break;
         case Qt::Key_N:
             m_engine.cycleTimeOfDay();
             NetworkManager::instance().notifyTrackChange(
@@ -424,6 +427,9 @@ void GameWindow::keyReleaseEvent(QKeyEvent* event) {
         case Qt::Key_H:
             m_engine.setHorn(false);
             break;
+        case Qt::Key_Alt:
+            m_engine.setNitro(false);
+            break;
         default:
             QWidget::keyReleaseEvent(event);
             break;
@@ -443,6 +449,7 @@ void GameWindow::focusOutEvent(QFocusEvent* event) {
     m_engine.setSteerLeft(false);
     m_engine.setSteerRight(false);
     m_engine.setHandbrake(false);
+    m_engine.setNitro(false);
     m_engine.setLookBack(false);
     m_engine.setLookLeft(false);
     m_engine.setLookRight(false);

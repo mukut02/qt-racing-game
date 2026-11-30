@@ -9,7 +9,8 @@
     "shakeMagnitudeMax",
     "damageFlashSeconds",
     "ceremony",
-    "juice"
+    "juice",
+    "nitro"
   ],
   "properties": {
     "impactShake": {
@@ -348,6 +349,92 @@
           "type": "number",
           "minimum": 0,
           "maximum": 120
+        }
+      }
+    },
+    "nitro": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Nitro boost (Alt). The bar fills over fillSeconds and drains over drainSeconds while it is used; extra drive force fades out towards a top speed raised by topSpeedBonus and is reduced by steering lock and slip. Rivals use it only on the difficulties with a non-zero rivalStrength.",
+      "required": [
+        "startBar",
+        "fillSeconds",
+        "drainSeconds",
+        "relockBar",
+        "accelKmhPerS",
+        "topSpeedBonus",
+        "steerPenalty",
+        "slipPenalty",
+        "bleedKmhPerS",
+        "rivalStrength",
+        "rivalBurstSeconds",
+        "rivalFillSeconds"
+      ],
+      "properties": {
+        "startBar": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "fillSeconds": {
+          "type": "number",
+          "minimum": 5,
+          "maximum": 300
+        },
+        "drainSeconds": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 30
+        },
+        "relockBar": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "accelKmhPerS": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 200
+        },
+        "topSpeedBonus": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.4
+        },
+        "steerPenalty": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "slipPenalty": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "bleedKmhPerS": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "rivalStrength": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2
+          }
+        },
+        "rivalBurstSeconds": {
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 10
+        },
+        "rivalFillSeconds": {
+          "type": "number",
+          "minimum": 5,
+          "maximum": 300
         }
       }
     }

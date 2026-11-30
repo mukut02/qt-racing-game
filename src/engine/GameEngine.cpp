@@ -176,6 +176,11 @@ void GameEngine::resetPlayer() {
     m_player.rpm = 900;
     m_player.targetRpm = 900;
     m_player.boostBar = 0;
+    m_player.nitroBar = feel().nitro.startBar;
+    m_player.nitroActive = false;
+    m_player.nitroLocked = false;
+    m_player.nitroOverCap = false;
+    m_player.nitroEverUsed = false;
     m_player.pitchG = 0;
     m_player.rollG = 0;
     m_player.roadBanking = 0;
@@ -531,6 +536,10 @@ void GameEngine::setLookRight(bool active) {
     m_input.set(InputFrame::LookRight, active);
 }
 
+void GameEngine::setNitro(bool active) {
+    m_input.set(InputFrame::Nitro, active);
+}
+
 void GameEngine::setHorn(bool active) {
     m_input.set(InputFrame::Horn, active);
 }
@@ -814,6 +823,57 @@ qreal GameEngine::updateRoadTelemetry(const RoadSegment& currentSeg, const RoadS
     return slope;
 }
 
+// Nitro (Alt). The bar fills over fillSeconds when it is not burning. It burns while Alt is held with the throttle down,
+// on the ground, on the road, not wrecked, and until it runs dry (then it stays off until the bar is back to relockBar).
+// The extra drive is nitro.accelKmhPerS at a standstill and fades to nothing as the speed reaches the raised top speed
+// (the normal cap plus topSpeedBonus), so it can never push the car past that. Steering lock and slip, and a wet or worn
+// tyre, cut the drive as lost traction would, and damage to the engine cuts it like the normal drive.
+qreal GameEngine::nitroAcceleration(qreal dt) {
+    const FeelData::Nitro& n = feel().nitro;
+    PlayerCar& p = m_player;
+    if (p.nitroLocked && p.nitroBar >= n.relockBar) p.nitroLocked = false;
+    const bool want = m_input.has(InputFrame::Nitro) && !p.airborne && !p.isOffroad && !p.nitroLocked && p.nitroBar > 0.0;
+    if (!want) {
+        if (p.nitroActive) {
+            p.nitroActive = false;
+            notify({EngineEvent::NitroEnd, 0, 0, 0});
+        }
+        p.nitroBar = qMin(1.0, p.nitroBar + dt / n.fillSeconds);
+        return 0.0;
+    }
+    if (!p.nitroActive) {
+        p.nitroActive = true;
+        notify({EngineEvent::NitroStart, 0, 0, 0});
+    }
+    p.nitroEverUsed = true;
+    p.nitroBar -= dt / n.drainSeconds;
+    if (p.nitroBar <= 0.0) { // dry: this tick still burns, then it locks
+        p.nitroBar = 0.0;
+        p.nitroLocked = true;
+        p.nitroActive = false;
+        notify({EngineEvent::NitroEnd, 1, 0, 0});
+    }
+    const qreal baseCap = qBound(180.0, p.maxSpeed, 250.0) * (1.0 - tuning::kEngineTopSpeedLoss * p.damage[PlayerCar::PartEngine]);
+    const qreal nitroCap = baseCap * (1.0 + n.topSpeedBonus);
+    const qreal taper = qBound(0.0, (nitroCap - p.speed) / (0.5 * nitroCap), 1.0);
+    qreal grip = weatherGrip();
+    if (m_tyresFuel) grip *= p.tyreGrip;
+    const qreal traction = qBound(0.25, 1.0 - n.steerPenalty * qAbs(p.steerAngle) - n.slipPenalty * qAbs(p.slipAngle), 1.0) * qMin(1.0, grip);
+    return n.accelKmhPerS * taper * traction * (1.0 - tuning::kEnginePowerLoss * p.damage[PlayerCar::PartEngine]);
+}
+
+// With the throttle up (or wrecked) the bar only fills.
+void GameEngine::nitroIdle(qreal dt) {
+    const FeelData::Nitro& n = feel().nitro;
+    PlayerCar& p = m_player;
+    if (p.nitroActive) {
+        p.nitroActive = false;
+        notify({EngineEvent::NitroEnd, 0, 0, 0});
+    }
+    if (p.nitroLocked && p.nitroBar >= n.relockBar) p.nitroLocked = false;
+    p.nitroBar = qMin(1.0, p.nitroBar + dt / n.fillSeconds);
+}
+
 // 2. Acceleration & braking: returns the net acceleration in km/h per second for this tick.
 qreal GameEngine::computeAcceleration(qreal slope, qreal dt) {
     m_player.isAccelerating = m_input.has(InputFrame::Throttle) && (m_player.crashTimer <= 0) && !m_player.isWrecked;
@@ -834,9 +894,11 @@ qreal GameEngine::computeAcceleration(qreal slope, qreal dt) {
                 (1.0 - tuning::kEnginePowerLoss * m_player.damage[PlayerCar::PartEngine]);
         if (m_tyresFuel) accel *= tyrefuel::fuelMassFactor(m_player.fuel);
         m_player.boostBar = qMin(1.0, m_player.boostBar + 1.2 * dt);
+        accel += nitroAcceleration(dt); // 0 unless the Alt boost is burning, so everything else is as it was
     } else {
         m_player.boostBar = qMax(0.0, m_player.boostBar - 2.5 * dt);
     }
+    if (!m_player.isAccelerating || m_player.isWrecked) nitroIdle(dt);
 
     qreal gravityForce = -slope * 35.0;
     accel += gravityForce;
@@ -883,7 +945,16 @@ qreal GameEngine::integrateMotion(const RoadSegment& currentSeg, qreal accel, qr
     if (m_player.isBraking && m_player.speed < 0) {
         m_player.speed = qMax(-45.0, m_player.speed);
     } else {
-        m_player.speed = qBound(0.0, m_player.speed, qBound(180.0, m_player.maxSpeed, 250.0) * (1.0 - tuning::kEngineTopSpeedLoss * m_player.damage[PlayerCar::PartEngine]));
+        const qreal baseCap = qBound(180.0, m_player.maxSpeed, 250.0) * (1.0 - tuning::kEngineTopSpeedLoss * m_player.damage[PlayerCar::PartEngine]);
+        qreal cap = baseCap;
+        if (m_player.nitroActive) { // the raised top speed while it burns
+            m_player.nitroOverCap = true;
+            cap = baseCap * (1.0 + feel().nitro.topSpeedBonus);
+        } else if (m_player.nitroOverCap) { // it stopped: the extra speed falls away instead of being cut off
+            if (m_player.speed > baseCap) cap = qMax(baseCap, m_player.speed - feel().nitro.bleedKmhPerS * dt);
+            else m_player.nitroOverCap = false;
+        }
+        m_player.speed = qBound(0.0, m_player.speed, cap);
     }
 
     qreal absSpd = qAbs(m_player.speed);
@@ -1722,6 +1793,27 @@ void GameEngine::updateRivalSpeed(NPCCar& npc, qreal minLeadDist, qreal leadSpee
         if (npc.aiTimer <= 0) npc.aiState = RIVAL_CRUISE;
     }
 
+    // Nitro for rivals (data/feel.json): only on difficulties with a non-zero rivalStrength. A rival that has fallen behind
+    // the player and has a clear straight spends its full bar in one short burst: a raised target speed and sharper pick-up.
+    qreal nitroMult = 1.0;
+    {
+        const FeelData::Nitro& nit = feel().nitro;
+        const qreal strength = nit.rivalStrength[qBound(0, int(m_difficulty), 2)];
+        if (strength > 0.0 && !npc.hasFinished) {
+            if (npc.nitroBurst > 0.0) {
+                npc.nitroBurst -= dt;
+                nitroMult = 1.0 + nit.topSpeedBonus * strength;
+            } else {
+                npc.nitroBar = qMin(1.0, npc.nitroBar + dt / nit.rivalFillSeconds);
+                if (npc.nitroBar >= 1.0 && relDist < -300.0 && !cornerAhead && npc.aiState == RIVAL_CRUISE) {
+                    npc.nitroBurst = nit.rivalBurstSeconds;
+                    npc.nitroBar = 0.0;
+                }
+            }
+        }
+    }
+    targetRaceSpeed *= nitroMult;
+
     if (m_tyresFuel) { // Endurance (plan D8): rivals slow a little as the race wears on, as the player's tyres do
         targetRaceSpeed *= 1.0 - tyreFuel().rivalMaxSlowdown * qMin(1.0, m_player.raceTime / tyrefuel::kEnduranceClockSeconds);
     }
@@ -1752,7 +1844,7 @@ void GameEngine::updateRivalSpeed(NPCCar& npc, qreal minLeadDist, qreal leadSpee
         if (npc.aiState == RIVAL_BRAKE_FOR_CORNER || npc.aiState == RIVAL_FOLLOW) npc.aiState = RIVAL_CRUISE;
         npc.isBraking = false;
         if (npc.speed < targetRaceSpeed) {
-            npc.speed += npc.accelRate * dt;
+            npc.speed += npc.accelRate * (1.0 + (nitroMult - 1.0) * 5.0) * dt;
             if (npc.speed > targetRaceSpeed) npc.speed = targetRaceSpeed;
         } else {
             npc.speed -= 28.0 * dt;
@@ -2270,6 +2362,10 @@ quint64 GameEngine::stateHash() const {
         h.add(v);
     }
     h.add(m_qualifyingLap);
+    if (p.nitroEverUsed) { // nitro state counts only once it has been used, so races without it hash as they always did
+        h.add(p.nitroBar);
+        for (int v : {int(p.nitroActive), int(p.nitroLocked), int(p.nitroOverCap)}) h.add(v);
+    }
     if (m_tyresFuel) { // the tyre and fuel model (plan D8): absent from every other mode, so their hashes do not change
         for (qreal v : {p.tyreWear, p.fuel, p.pitStopTimer, p.pitSpeedTimer, p.pitFuelPending}) h.add(v);
         for (int v : {p.tyreCompound, p.pitCompoundPending, int(p.inPitLane), int(p.pitSpeedPenalised), int(p.pitServed)}) h.add(v);

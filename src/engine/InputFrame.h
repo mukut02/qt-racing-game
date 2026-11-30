@@ -16,6 +16,7 @@ struct InputFrame {
         LookLeft = 1 << 6,
         LookRight = 1 << 7,
         Horn = 1 << 8,
+        Nitro = 1 << 9, // the Alt boost (plan: nitro); recorded in replays like every other button
     };
 
     quint16 buttons = 0;

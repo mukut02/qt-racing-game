@@ -24,11 +24,14 @@ class TstPhysicsGolden : public QObject {
 
     struct Row {
         int t;
-        bool thr, brk, left, right, hand;
-        double speed, x, z;
+        bool thr, brk, left, right, hand, nitro;
+        double speed, x, z, nitroBar;
     };
 
-    static QVector<Row> run(const Track& track, QString* paramsLine) {
+    // The nitro script: held for stretches of the throttle-down part, on a straight and through a steering stretch.
+    static bool nitroAt(int t) { return (t >= 100 && t < 420) || (t >= 600 && t < 700) || (t >= 800 && t < 1000); }
+
+    static QVector<Row> run(const Track& track, QString* paramsLine, bool useNitro = false) {
         GameEngine e;
         e.setTrackTheme(THEME_SUNSET_COAST);
         e.setSeed(1);
@@ -60,11 +63,14 @@ class TstPhysicsGolden : public QObject {
             f.set(InputFrame::SteerLeft, r.left);
             f.set(InputFrame::SteerRight, r.right);
             f.set(InputFrame::Handbrake, r.hand);
+            r.nitro = useNitro && nitroAt(t);
+            f.set(InputFrame::Nitro, r.nitro);
             e.setInput(f);
             e.update(GameEngine::kSimDt);
             r.speed = e.getPlayer().speed;
             r.x = e.getPlayer().x;
             r.z = e.getPlayer().worldZ;
+            r.nitroBar = e.getPlayer().nitroBar;
             rows.append(r);
         }
         return rows;
@@ -76,6 +82,7 @@ private slots:
         track.buildTrack(THEME_SUNSET_COAST);
         QString params;
         const QVector<Row> rows = run(track, &params);
+        const QVector<Row> nitroRows = run(track, nullptr, true);
         const QString dir = QStringLiteral(GOLDEN_DIR);
         const QString tracePath = dir + "/physics_trace.csv";
         const QString segPath = dir + "/segments.csv";
@@ -90,6 +97,16 @@ private slots:
             for (const Row& r : rows) {
                 ts << r.t << ',' << r.thr << ',' << r.brk << ',' << r.left << ',' << r.right << ',' << r.hand << ','
                    << QString::number(r.speed, 'g', 17) << ',' << QString::number(r.x, 'g', 17) << ',' << QString::number(r.z, 'g', 17) << "\n";
+            }
+            QFile nf(dir + "/physics_trace_nitro.csv");
+            QVERIFY(nf.open(QIODevice::WriteOnly | QIODevice::Text));
+            QTextStream ns(&nf);
+            ns << params << "\n";
+            ns << "tick,throttle,brake,left,right,handbrake,nitro,speed,x,z,nitro_bar\n";
+            for (const Row& r : nitroRows) {
+                ns << r.t << ',' << r.thr << ',' << r.brk << ',' << r.left << ',' << r.right << ',' << r.hand << ',' << r.nitro << ','
+                   << QString::number(r.speed, 'g', 17) << ',' << QString::number(r.x, 'g', 17) << ',' << QString::number(r.z, 'g', 17) << ','
+                   << QString::number(r.nitroBar, 'g', 17) << "\n";
             }
             QFile sf(segPath);
             QVERIFY(sf.open(QIODevice::WriteOnly | QIODevice::Text));
@@ -110,6 +127,21 @@ private slots:
             QVERIFY2(qAbs(c[6].toDouble() - rows[i].speed) <= rel * qMax(1.0, qAbs(rows[i].speed)), qPrintable(QString("speed differs at tick %1").arg(i)));
             QVERIFY2(qAbs(c[7].toDouble() - rows[i].x) <= rel * qMax(1.0, qAbs(rows[i].x)), qPrintable(QString("x differs at tick %1").arg(i)));
             QVERIFY2(qAbs(c[8].toDouble() - rows[i].z) <= rel * qMax(1.0, qAbs(rows[i].z)), qPrintable(QString("z differs at tick %1").arg(i)));
+        }
+
+        // The nitro scenario: the same road and script with the boost held in stretches (plan: nitro).
+        QFile nf(dir + "/physics_trace_nitro.csv");
+        QVERIFY2(nf.open(QIODevice::ReadOnly | QIODevice::Text), "tests/golden/physics_trace_nitro.csv is missing: run with APEX_WRITE_GOLDEN=1");
+        const QStringList nl = QString::fromUtf8(nf.readAll()).split('\n', Qt::SkipEmptyParts);
+        QCOMPARE(nl.size(), kTicks + 2);
+        for (int i = 0; i < kTicks; ++i) {
+            const QStringList c = nl[i + 2].split(',');
+            QCOMPARE(c.size(), 11);
+            const double rel = 1e-9;
+            QVERIFY2(qAbs(c[7].toDouble() - nitroRows[i].speed) <= rel * qMax(1.0, qAbs(nitroRows[i].speed)), qPrintable(QString("nitro speed differs at tick %1").arg(i)));
+            QVERIFY2(qAbs(c[8].toDouble() - nitroRows[i].x) <= rel * qMax(1.0, qAbs(nitroRows[i].x)), qPrintable(QString("nitro x differs at tick %1").arg(i)));
+            QVERIFY2(qAbs(c[9].toDouble() - nitroRows[i].z) <= rel * qMax(1.0, qAbs(nitroRows[i].z)), qPrintable(QString("nitro z differs at tick %1").arg(i)));
+            QVERIFY2(qAbs(c[10].toDouble() - nitroRows[i].nitroBar) <= rel, qPrintable(QString("nitro bar differs at tick %1").arg(i)));
         }
     }
 };

@@ -61,5 +61,23 @@
     "tickerInSeconds": 0.18,
     "tickerOutSeconds": 0.4,
     "tickerSlidePx": 36
+  },
+  "nitro": {
+    "startBar": 0.3,
+    "fillSeconds": 45,
+    "drainSeconds": 4.0,
+    "relockBar": 0.15,
+    "accelKmhPerS": 55,
+    "topSpeedBonus": 0.1,
+    "steerPenalty": 0.35,
+    "slipPenalty": 1.2,
+    "bleedKmhPerS": 14,
+    "rivalStrength": [
+      0,
+      0,
+      0.5
+    ],
+    "rivalBurstSeconds": 2.0,
+    "rivalFillSeconds": 60
   }
 }

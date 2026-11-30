@@ -209,6 +209,24 @@ struct Store {
             k.tickerSlidePx = j["tickerSlidePx"].toDouble(k.tickerSlidePx);
         }
 
+        {
+            const QJsonObject nj = f["nitro"].toObject();
+            FeelData::Nitro& n = feel.nitro;
+            n.startBar = nj["startBar"].toDouble(n.startBar);
+            n.fillSeconds = nj["fillSeconds"].toDouble(n.fillSeconds);
+            n.drainSeconds = nj["drainSeconds"].toDouble(n.drainSeconds);
+            n.relockBar = nj["relockBar"].toDouble(n.relockBar);
+            n.accelKmhPerS = nj["accelKmhPerS"].toDouble(n.accelKmhPerS);
+            n.topSpeedBonus = nj["topSpeedBonus"].toDouble(n.topSpeedBonus);
+            n.steerPenalty = nj["steerPenalty"].toDouble(n.steerPenalty);
+            n.slipPenalty = nj["slipPenalty"].toDouble(n.slipPenalty);
+            n.bleedKmhPerS = nj["bleedKmhPerS"].toDouble(n.bleedKmhPerS);
+            const QJsonArray rs = nj["rivalStrength"].toArray();
+            for (int i = 0; i < 3 && i < rs.size(); ++i) n.rivalStrength[i] = rs[i].toDouble(n.rivalStrength[i]);
+            n.rivalBurstSeconds = nj["rivalBurstSeconds"].toDouble(n.rivalBurstSeconds);
+            n.rivalFillSeconds = nj["rivalFillSeconds"].toDouble(n.rivalFillSeconds);
+        }
+
         const QJsonObject tj = readJson("tyres");
         for (const QJsonValue v : tj["compounds"].toArray()) {
             const QJsonObject o = v.toObject();

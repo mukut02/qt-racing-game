@@ -255,7 +255,8 @@ STRIKE_FORGIVE_SECONDS = 30.0   # a clean stretch this long clears the strikes
 def max_car_speed_kmh() -> float:
     cars = max(c["maxSpeed"] for c in load_data("cars")["cars"])
     engines = max(e["topSpeedBonus"] for e in load_data("engines")["engines"])
-    return cars + engines
+    nitro = 1.0 + load_data("feel")["nitro"]["topSpeedBonus"]   # the Alt boost raises the top speed by this fraction
+    return (cars + engines) * nitro
 
 
 def max_world_units_per_second(speed_kmh: float) -> float:

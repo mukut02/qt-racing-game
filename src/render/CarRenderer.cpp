@@ -285,6 +285,12 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
         }
     }
 
+    // Nitro: a blue exhaust glow behind the car while it burns.
+    if (player.nitroActive && !m_hud.reducedMotion) {
+        const qreal gs = rigged ? rigScale : 1.0;
+        for (int side = -1; side <= 1; side += 2) drawGlow(p, QPointF(carCenterX + side * W * 0.22 * gs, carBottomY - 26.0 * gs), QColor(70, 160, 255), qRound(52 * gs), 0.9);
+    }
+
     p.translate(carCenterX, carBottomY);
     if (rigged) p.scale(rigScale, rigScale);
 
@@ -387,7 +393,7 @@ void RasterRenderer::renderThirdPersonPlayerCar(QPainter& p, const GameEngine& e
     auto drawBody = [&](QPainter& p) {
     // 3. Diffuser and exhausts, which differ per car model.
     {
-        bool spitFlames = player.isAccelerating && (player.rpm > 5800.0 || player.boostBar > 0.35);
+        bool spitFlames = player.nitroActive || (player.isAccelerating && (player.rpm > 5800.0 || player.boostBar > 0.35));
 
         if (carModel == 1) {
             // VORTEX V12: Double-Deck Le Mans Diffuser + Center Triple-Jet Exhaust Cluster

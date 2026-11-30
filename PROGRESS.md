@@ -116,7 +116,10 @@ After the owner's play-test: Settings > Gameplay > RACING LINE GUIDES (saved as 
 
 Checked by reading the code, no build needed: "AR GAP" is the developer-HUD name (`--dev`) of the same switch as RACING LINE GUIDES (`arGuidesEnabled`, key F or 3). It is not a separate setting, so turning it off hiding the green and yellow markers is intended. No code change.
 
+Nitro (Alt), added on `plan/hill-physics`: builds with no warnings; fast ctest 51 of 51 (new `tst_nitro`: 12 cases, and `tst_physics_golden` now also checks a nitro trace); `node --test tests/js/physics.test.mjs` 9 of 9 (the original golden trace replays unchanged, and a new nitro trace replays bit for bit against `web/js/physics.js`); the server tests touching speed limits pass (`test_race_authority`, `test_telemetry_checks`, `test_tamper`, `test_crossplay`; the full pytest run and `tst_title_flow` were not run). `physics_trace.csv` and `segments.csv` did not change when regenerated, which is the proof that a race without nitro is unchanged.
+
 **Nobody has checked yet**
+- Nitro by hand: the Alt key on your desktop (some window managers take Alt), the roar and chimes, the blue exhaust glow, the HUD meter, how the boost feels against the numbers in `data/feel.json` "nitro".
 - Playing by hand: the overtake chime, the drift squeal, the drift smoke and score meter, the TV replay camera's cuts, the render-scale presets on a real screen, the new HUD in motion.
 - The rolling start (pace lap) and the chase-view livery colours were built and committed but have no test of their own.
 - The measured speed of Low against High on a real display (offscreen numbers only: world pass 18 ms at 1280x720 against 7 ms at 320x180).

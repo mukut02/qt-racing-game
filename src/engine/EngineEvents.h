@@ -24,7 +24,9 @@ struct EngineEvent {
                 PitStopStart /* a = compound fitted (0 soft, 1 medium, 2 hard), b = litres being added */,
                 PitStopDone /* a = compound fitted */,
                 FuelEmpty /* the tank ran dry (once per race) */,
-                TyresWorn /* wear passed the grip cliff (once per race) */ };
+                TyresWorn /* wear passed the grip cliff (once per race) */,
+                NitroStart /* the player's nitro began to burn */,
+                NitroEnd /* it stopped: released, or the bar ran dry (a = 1 when dry) */ };
     Type type = Collision;
     int a = 0;       // NearMiss: points. Overtake: positions gained. Finish: final position. GearChange: new gear. SectorComplete: sector.
     int b = 0;       // NearMiss: combo. Overtake: new position. Finish: coins earned.

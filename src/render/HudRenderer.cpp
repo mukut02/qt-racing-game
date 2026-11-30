@@ -878,6 +878,25 @@ void RasterRenderer::renderHUD(QPainter& p, const GameEngine& engine, int w, int
         p.restore();
     }
 
+    // Nitro meter (Alt): under the drift meter on the right, clear of the road view. It fills slowly, glows white-blue while it
+    // burns, and shows RECHARGING after running dry. Hidden after the finish.
+    if (!player.raceFinished) {
+        const QRect box(w - 222, 356, 208, 24);
+        const bool burning = player.nitroActive;
+        p.save();
+        p.setBrush(QColor(12, 16, 24, 225));
+        p.setPen(QPen(burning ? QColor(150, 220, 255) : (player.nitroLocked ? badColor() : QColor(70, 120, 170)), burning ? 2.0 : 1.2));
+        p.drawRoundedRect(box, 6, 6);
+        const QRect track(box.left() + 52, box.top() + 7, box.width() - 62, 10);
+        p.fillRect(track, QColor(26, 34, 48));
+        const QColor fill = burning ? QColor(190, 235, 255) : (player.nitroLocked ? badColor() : QColor(60, 150, 235));
+        p.fillRect(QRect(track.left(), track.top(), qRound(track.width() * qBound(0.0, player.nitroBar, 1.0)), track.height()), fill);
+        p.setFont(QFont("Arial", 7, QFont::Black));
+        p.setPen(burning ? QColor(210, 240, 255) : QColor(150, 190, 225));
+        p.drawText(QRect(box.left() + 8, box.top(), 46, box.height()), Qt::AlignLeft | Qt::AlignVCenter, player.nitroLocked ? "WAIT" : "NITRO");
+        p.restore();
+    }
+
     // -------------------------------------------------------------------------
     // BROADCAST PANELS: LEFT LIVE STANDINGS TOWER & RIGHT 2D TRACK MAP
     // On in the chase camera, off in the cockpit so nothing covers the road. U toggles them (plan G8).

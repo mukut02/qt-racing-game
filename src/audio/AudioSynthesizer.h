@@ -46,6 +46,7 @@ public:
     // Mixer buses (0..1 each). Set from the GUI thread; the audio thread only reads them.
     void setEngineVoice(const EngineSound& v);
     void setSurface(qreal slip, bool kerb);
+    void setNitro(bool on) { m_nitro = on; }
     void setRivals(const RivalVoice* voices, int count);
     void setBusGains(qreal master, qreal music, qreal engine, qreal sfx, bool muted);
 
@@ -54,6 +55,8 @@ private:
     std::atomic<bool> m_muted{false};
     EngineSound m_voice;
     std::atomic<float> m_slip{0};
+    std::atomic<bool> m_nitro{false};
+    qreal m_nitroPhase = 0;
     std::atomic<bool> m_kerb{false};
     std::atomic<float> m_rivalPan[3], m_rivalGain[3], m_rivalPitch[3];
     qreal m_rivalPhase[3] = {0, 0, 0};
@@ -120,6 +123,7 @@ public:
     void setEngineVoice(int engineIndex);
     // Tyre squeal (slip 0..1) and kerb/off-road rumble.
     void setSurface(qreal slip, bool kerb);
+    void setNitro(bool on);
     // Up to three nearby rivals, positioned and Doppler-shifted by the caller.
     void setRivals(const RivalVoice* voices, int count);
     void updateEngine(qreal rpm, bool throttle, bool braking, qreal speed);

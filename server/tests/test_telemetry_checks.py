@@ -27,7 +27,7 @@ async def got_telem(client, timeout=0.4):
 
 
 def test_limits_come_from_the_data_files():
-    assert srv.max_car_speed_kmh() == 206 + 30
+    assert abs(srv.max_car_speed_kmh() - (206 + 30) * (1.0 + srv.load_data("feel")["nitro"]["topSpeedBonus"])) < 1e-9   # the fastest car and engine, with nitro
 
 
 async def test_plausible_telemetry_is_relayed(server):

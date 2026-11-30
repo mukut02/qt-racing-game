@@ -13,7 +13,7 @@ namespace {
 // Actions the driving switch in InputHandling.cpp handles by a single default key. Everything else is listed in the
 // Controls page only as a fixed key, or not at all (see plan G10).
 const char* const kRebindableIds[] = {"throttle", "brake", "steer_left", "steer_right", "handbrake", "camera",
-                                      "look_back", "look_left", "look_right", "horn", "wipers", "steering_assist",
+                                      "look_back", "look_left", "look_right", "horn", "nitro", "wipers", "steering_assist",
                                       "racing_line", "broadcast_panels", "lighting", "music", "mute", "repair",
                                       "quick_chat"};
 

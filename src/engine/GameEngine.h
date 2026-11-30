@@ -33,6 +33,8 @@ struct CrashSpark {
 };
 
 struct NPCCar {
+    qreal nitroBar = 0.5;   // rivals' nitro (data/feel.json, per difficulty): 0..1
+    qreal nitroBurst = 0.0; // seconds of burn left in the current burst
     int id = 0;
     VehicleType type = VEHICLE_SEDAN_SILVER;
     qreal worldZ = 0;
@@ -120,6 +122,12 @@ struct PlayerCar {
     qreal rpm = 900; // 800 to 8000
     qreal targetRpm = 900;
     qreal boostBar = 0.0; // 0.0 to 1.0 (turbo boost)
+    // Nitro (Alt): a separate bar from the turbo gauge above. Fills over time, burns while held with the throttle down.
+    qreal nitroBar = 0.3;        // 0..1 (start value from data/feel.json)
+    bool nitroActive = false;    // burning this tick
+    bool nitroLocked = false;    // ran dry: unavailable until the bar refills to nitro.relockBar
+    bool nitroOverCap = false;   // above the normal top speed because of nitro, bleeding back down
+    bool nitroEverUsed = false;  // part of the state hash only once the player has used it (so unused races hash as before)
 
     // Cockpit dynamic suspension & track momentum
     qreal pitchG = 0;      // Acceleration squat / braking dive / hill crest pitch
@@ -388,6 +396,7 @@ public:
     void setLookLeft(bool active);
     void setLookRight(bool active);
     void setHorn(bool active);
+    void setNitro(bool active); // Alt: burn nitro while the throttle is down
     void toggleWipers() { m_player.wipersActive = !m_player.wipersActive; }
     Weather weather() const { return m_weather; }
     void setWeather(Weather w) {
@@ -519,6 +528,8 @@ private:
     void applyAssists(qreal dt);
     qreal updateRoadTelemetry(const RoadSegment& currentSeg, const RoadSegment& nextSeg);
     qreal computeAcceleration(qreal slope, qreal dt);
+    qreal nitroAcceleration(qreal dt);
+    void nitroIdle(qreal dt);
     qreal integrateMotion(const RoadSegment& currentSeg, qreal accel, qreal dt);
     void updateAirborne(qreal worldSpeed, qreal dt);
     qreal smoothRoadSlope(qreal z) const;

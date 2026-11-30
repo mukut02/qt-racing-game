@@ -185,6 +185,21 @@ struct FeelData {
         qreal driftSquealMinSlipDeg = 8, driftSquealFullSlipDeg = 35, driftSmokeMaxAlpha = 0.5, driftMeterFadeSeconds = 1.2;
         qreal tickerInSeconds = 0.18, tickerOutSeconds = 0.4, tickerSlidePx = 36;
     } juice;
+    // Nitro boost (data/feel.json "nitro"): the numbers of the Alt boost, for the player and the rivals.
+    struct Nitro {
+        qreal startBar = 0.3;        // the bar when a race starts (0..1)
+        qreal fillSeconds = 45;      // empty to full when not in use
+        qreal drainSeconds = 4;      // full to empty while in use
+        qreal relockBar = 0.15;      // after running dry it works again from this much
+        qreal accelKmhPerS = 55;     // extra drive at standstill, fading to 0 at the raised top speed
+        qreal topSpeedBonus = 0.10;  // the top speed rises by this fraction while it burns
+        qreal steerPenalty = 0.35;   // drive lost per unit of steering lock (traction)
+        qreal slipPenalty = 1.2;     // drive lost per radian of slip
+        qreal bleedKmhPerS = 14;     // speed above the normal top speed falls away at this rate once it stops
+        qreal rivalStrength[3] = {0, 0, 0.5}; // scale of the rivals' use per difficulty (0 = they never use it)
+        qreal rivalBurstSeconds = 2.0;
+        qreal rivalFillSeconds = 60;
+    } nitro;
 };
 const FeelData& feel();
 
