@@ -1,0 +1,96 @@
+# Progress, log and known issues
+
+Last updated: 2026-11-30. Branch: `plan/hill-physics` (121 local commits on top of `main`; `main` is untouched). **Nothing has been pushed**: every change lives in this local clone only, as the owner asked.
+
+The roadmap is [`plan.md`](plan.md) (boxes ticked only for verified work, with its own Progress log at the bottom). This file is the plain summary: what was done, how it was checked, what is still wrong, and what is left.
+
+## Where things stand
+
+| Check | Result (last full run, 2026-11-30) |
+|---|---|
+| C++ tests (`ctest --test-dir build`) | 44 of 44 pass (includes the slow `tst_title_flow`, about 3 minutes) |
+| Server tests (`pytest server/tests -q`) | 287 pass |
+| Web physics (`node --test tests/js/physics.test.mjs`) | 5 of 5 pass, bit-exact against the C++ golden trace |
+| `plan.md` boxes | about 300 ticked, 83 open (most open ones need hardware, a push, or the owner) |
+| Rival safety harness (`tst_rival_safety`) | rival-at-fault contacts over 30 seeded races per scenario: 0 / 0 / 3 / 0 / 0 (was 6 / 17 / 27 / 0 / 5) |
+
+Not verified here, and never claimed: GitHub CI, macOS and Windows builds, real gamepads, live TLS, a real multi-machine game, the Render deployment.
+
+How the work was done: Opus planned each chunk, Haiku workers built it in their own build folders, and the controller (Claude) reviewed the diff, looked at the screenshots, re-ran the whole test suite and committed. Boxes were ticked only when a test or a picture backed them up. A short experiment with free gateway models (OmniRoute) produced documents with invented facts, so it was dropped and their output was rewritten by hand.
+
+## Log
+
+### 2026-11-28: foundation (about 90 commits)
+- **Repo and build:** portable `run.ps1`, Release by default, warnings on, no `-ffast-math`, static libraries (`apex_sim` headless, `apex_ui`), new folder layout, clang-format and lint config, GitHub Actions CI file (never run here), per-OS build notes.
+- **Tests:** Qt Test helpers, unit tests for the core, pytest suite for the server, screenshot smoke test, sanitiser run clean (ASan and UBSan), zero compiler warnings.
+- **Engine:** the giant files split into per-area files, magic numbers named in `Tuning.h`, seeded RNG, a fixed 1/120 s physics step with render interpolation, `InputFrame` and `stateHash()` determinism test, simulation split from rendering with an event callback, data files (cars, engines, tracks, rivals, economy) with schemas.
+- **Web:** `web/js/physics.js` is bit-identical to the C++ physics and replayed against a golden trace.
+- **Gameplay:** rival AI (corner braking, defending, mistakes, bounded rubber-banding), world-space collisions, slipstream, handbrake drifting, damage model, penalties, economy rebalance.
+- **Security and ops (server):** PBKDF2 passwords, session tokens, rate limits and lockout, CORS and origin checks, size limits, room-password hashing, telemetry sanity checks, account delete and recovery codes, backups, JSON logs, `/health`, hardened container.
+- **Audio:** silent backend when there is no sound device, mixer buses, engine sound from RPM and load, wind, tyre squeal and kerb rumble, procedural music.
+- **UX:** title screen with attract mode and guest play, five-light start, results screen, pause menu, developer toggles hidden, profiler overlay (F12) and `--benchmark`.
+- **Docs:** README, architecture, protocol, deploy, CONTRIBUTING, CHANGELOG, a first player-journey audit.
+
+### 2026-11-29: polish and play-test fixes
+- UI kit (buttons, toggles, sliders, lists, focus navigation), Home, Settings and Profile screens, first-race hints, accessibility (HUD scale, high contrast, colour-blind palette checked by a script, reduced motion).
+- Race modes (Classic, Time Trial, Elimination), replays with a ghost car, daily challenge and 15 achievements, rain and fog.
+- Play-test round 1 and 2: dead spot on hills, steering, adjustable first-person view, wiper position, side blind spots, rivals ignoring the player on climbs (they rear-ended you), hill jumps with a real airborne model (take-off over crests, landing damage, camera lift), mirrored in the web physics with a regenerated golden trace.
+- Cockpit: readable dials, steering wheel with gloved hands, night and sunset interior lighting, wide-angle side mirrors, amber blind-spot warnings.
+
+### 2026-11-30: play-test round 3 and the remaining chunks
+- **Rivals no longer ram you:** lane changes check for the player, a keep-out zone stops sideswipes, a braking backstop prevents rear-end hits (measured by the new `tst_rival_safety`).
+- **Steering:** progressive response curve, two-stage key ramp, capped lateral gain.
+- **First-person tilt:** PageUp/PageDown range about three times wider, held keys repeat, Home resets.
+- **Side window:** cars placed by their angle from the driver, scaled to the window, move with the cockpit.
+- **Cockpit polish (K1 to K7):** windshield reflections and dirt, three crack stages, dashboard warning lights, new pedals, mirror fixes and a rear-mirror speed blur, shadow under the car in the air, rival hop over crests.
+- **Race modes (D6):** Drift, Endurance, Championship. Qualifying and rolling start (D12), car upgrade levels (D13, engine side), replay playback with speed control (D7, engine side).
+- **Tyres, fuel and pit stops (D8):** Endurance only; proven off everywhere else (hash of a 1200-tick Classic run unchanged, golden trace and web physics untouched).
+- **Race ceremony (G6):** pre-race fly-by (any key skips), slow-motion finish with a sideways orbit, three sector splits with green or red pop-ups and a FINAL SECTOR banner.
+- **Game feel (G7):** one centre banner at a time with a side ticker, short hit-stop on hard collisions, speed and boost zoom, kerb shake; all off with reduced motion.
+- **Settings (G10, G12, G17):** key rebinding, audio sliders, window mode, render scale, scaling mode, draw distance, frame cap, Low/Medium/High presets, F11 full screen, online/offline badge, join spinner.
+- **Screens (G3):** Race Setup and Garage moved to the UI kit with keyboard focus.
+- **Server (M4 to M10):** 15 s reconnect grace, server-chosen seed and start time, server-decided finish order, ready checks, kick and ban, chat limits, spectators, public room list, Glicko-2 ratings, leaderboard, best laps, parity doc, cross-play test, local load-test script.
+- **Rendering (R3 to R9):** asset start-up measured at 231 ms and deliberately not cached, integer scaling with a smooth-stretch option, high-DPI aware frame, performance presets.
+- **Docs:** CHANGELOG, features list, generated test list (`docs/tests.md`), game-feel audit (`docs/game-feel.md`), protocol additions, parity and load-test notes.
+
+## Known issues and unverified items
+
+Real problems (not fixed):
+- **After a short steering tap the car keeps drifting a little.** At 100 km/h a 0.2 s tap moves it 0.07 lane-units at release and about 0.17 once it settles. Needs a feel decision.
+- **First-person view is cut to the chase view when the finish orbit starts.**
+- **Endurance ends at the finish line after about 75 to 100 s**, not at its 240 s clock, so the pit lane matters little until Endurance becomes clock-based.
+- **The Low graphics preset saves almost nothing.** Render scale draws the full frame and then shrinks it; the world and the overlay need splitting (R4b).
+- **Desktop races are not rated and multiplayer rewards do not apply to them:** the web client never sends a race id, and the desktop client does not use the new server features (reconnect, ready check, kick, room list, ratings) yet.
+- **First-race hints show raw keys,** so they do not follow rebinds. The web client does not read `keybindings.json`.
+- **Replays do not record** upgraded cars or qualifying and rolling starts (replay setup forces a standing start).
+- **`tst_title_flow` must not run at the same time as other tests** (they share the profile database).
+- The optional golden screenshot compare (`APEX_GOLDEN_DIR`) reports small differences; the baselines in `docs/baseline/` were refreshed after the last visual changes, and the default screenshot test passes.
+
+Unverified (built and tested, but not seen or measured on real use):
+- Rival hop over crests (no test or picture), the new tyre/fuel HUD line placement (cockpit one may sit near the screen edge), overlays at sizes other than 1280x720, text sharpness at 2x scale, fractional DPI and monitor dragging, mouse switching between Race Setup and Garage, focus loss during the fly-by, kerb-streak reduced-motion gating (code only), rival slowdown in Endurance (no dedicated test).
+- The speed zoom is small (about 4 percent); raise `fovSpeedMax` in `data/feel.json` if you want it stronger.
+- Mode payout multipliers for Drift (0.6), Endurance (0.9) and Championship (1.0) were the worker's picks, all at or below the Classic worst case; the owner should confirm.
+
+## What is left
+
+Doable here, not started or partial:
+- Liveries, garage turntable and purchases/upgrades saved and validated on the server (D13).
+- Replay viewer screen and a timed qualifying lap UI (D7, D12).
+- Desktop-client side of the new multiplayer features (M4 to M8); room tod and host weather (D9).
+- Rest of game feel: overtake chime, drift effects, ticker animation (G7); HUD priority order (G8).
+- World drawn at internal resolution (R4b); multi-threaded road drawing (R7, experiment only; the road is 3.1 ms of a 13.3 ms frame, merge rule in `plan.md`).
+- Account screen moves to the UI kit, together with the online tab (owner chose to keep the old overlay for now).
+
+Needs the owner, hardware or a push:
+- Gamepad and wheel (G13), touch controls (G14), TLS end to end (S6), packaging for other systems (J6), release workflow, CI runs, the G1 audit review, a full play-test (E4), the 5-minute load test and the Render deployment (M10).
+
+## How to check everything yourself
+
+```bash
+cmake -S . -B build -G Ninja && cmake --build build
+ctest --test-dir build --output-on-failure          # 44 tests; tst_title_flow takes about 3 minutes
+python3 -m pytest server/tests -q                    # 287 tests (needs server/requirements-dev.txt)
+node --test tests/js/physics.test.mjs                # web physics replay
+APEX_RIVAL_SAFETY_REPORT=1 ./build/tests/tst_rival_safety   # prints the rival contact table
+```
+Run the game: `./build/ApexVelocity` (keys are in [`docs/controls.md`](docs/controls.md); the test list is in [`docs/tests.md`](docs/tests.md)).

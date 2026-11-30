@@ -22,7 +22,7 @@ The full list, with the browser keys, is in [docs/controls.md](docs/controls.md)
 
 ## Documentation
 
-[Features](docs/features.md) · [Controls](docs/controls.md) · [Architecture](docs/architecture.md) · [Multiplayer](docs/multiplayer.md) · [Protocol](docs/protocol.md) · [Servers](docs/servers.md) · [Deploying](docs/deploy.md) · [Security](docs/security.md) · [Contributing](CONTRIBUTING.md)
+[Features](docs/features.md) · [Controls](docs/controls.md) · [Architecture](docs/architecture.md) · [Multiplayer](docs/multiplayer.md) · [Protocol](docs/protocol.md) · [Servers](docs/servers.md) · [Deploying](docs/deploy.md) · [Security](docs/security.md) · [Contributing](CONTRIBUTING.md) · [Progress and known issues](PROGRESS.md)
 
 ---
 
