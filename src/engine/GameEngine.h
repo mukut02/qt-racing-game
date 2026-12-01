@@ -353,7 +353,7 @@ public:
     void setRewardsEnabled(bool on) { m_rewardsEnabled = on; }
     void setQualifyingLap(qreal seconds) { m_qualifyingLap = seconds > 0.0 ? seconds : 0.0; }
 
-    // Laps (docs/laps-plan.md). laps() is the player's choice; lapCount() is what this race really runs, fixed at the
+    // Laps. laps() is the player's choice; lapCount() is what this race really runs, fixed at the
     // reset that built it (1 for the clock-ended modes and the daily challenge). One lap is the single run to the difficulty's finish line. Two or more
     // are full trips round the circuit, and the positions of all cars then count up instead of wrapping at the line.
     int laps() const { return m_laps; }

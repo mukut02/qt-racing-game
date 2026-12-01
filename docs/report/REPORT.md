@@ -51,7 +51,7 @@ Racing games combine several areas of computer science in one program: real-time
 
 ### 1.4 Team and development history
 
-The version history records contributions from Chitrak Betal, Aritra Dutta, Sayanaditya Das and Mukut Chatterjee, with commits dated from October to December 2026. Later development followed a written roadmap (`plan.md`) in which a task was marked done only when a test or a screenshot supported it.
+The version history records contributions from Chitrak Betal, Aritra Dutta, Sayanaditya Das and Mukut Chatterjee, with commits dated from October to December 2026. Later development followed a written roadmap in which a task was marked done only when a test or a screenshot supported it.
 
 ## 2. Technology Stack
 
@@ -816,7 +816,7 @@ Background reading for the techniques and standards used.
 6. IETF RFC 2104, *HMAC: Keyed-Hashing for Message Authentication*.
 7. IETF RFC 6455, *The WebSocket Protocol*.
 8. SQLite documentation, https://sqlite.org/docs.html
-9. Project source and design notes: `README.md`, `plan.md`, `PROGRESS.md` and the `docs/` folder.
+9. Project source and design notes: `README.md` and the `docs/` folder.
 
 ## Appendix A: Building and Running
 

@@ -53,7 +53,7 @@ private slots:
             }
             QVERIFY2(colours.size() >= 8, qPrintable(name + " looks blank (only " + QString::number(colours.size()) + " sampled colours)"));
 
-            // Optional golden-image check, opt in with APEX_GOLDEN_DIR=docs/baseline. Off by default because text
+            // Optional golden-image check, opt in with APEX_GOLDEN_DIR=<folder of reference images>. Off by default because text
             // rendering differs between operating systems, so the same pixels are only expected on the same platform.
             const QString goldenDir = qEnvironmentVariable("APEX_GOLDEN_DIR");
             if (!goldenDir.isEmpty()) {

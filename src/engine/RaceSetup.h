@@ -11,7 +11,7 @@
 // Qualifying: the grid comes from a qualifying lap (lights start as Standing).
 enum class StartStyle { Standing = 0, Rolling = 1, Qualifying = 2 };
 constexpr int kStartStyleCount = 3;
-constexpr int kMaxLaps = 5; // lap races: 1 to 5 laps (docs/laps-plan.md)
+constexpr int kMaxLaps = 5; // lap races: 1 to 5 laps
 
 struct RaceSetup {
     RaceMode mode = RaceMode::Classic;

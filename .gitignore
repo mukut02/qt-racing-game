@@ -25,3 +25,13 @@ build*/
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+
+# Planning notes and work logs: kept on disk, not published
+/PROGRESS.md
+/plan.md
+/docs/*-plan.md
+/docs/ux-audit.md
+/docs/game-feel.md
+/docs/feature-guide.md
+/docs/baseline.md
+/docs/baseline/

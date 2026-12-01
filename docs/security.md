@@ -21,4 +21,4 @@ pbkdf2_sha256$<iterations>$<salt_b64>$<hash_b64>
 
 ## What is still open
 
-See the security chunks in `plan.md` (S1 limits, S3 session tokens, S4 rate limits, S5 CORS, S6 TLS, and so on).
+Some hardening work is not finished: parts of session-token handling, end-to-end TLS and account management.

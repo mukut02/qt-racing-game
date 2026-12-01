@@ -64,7 +64,7 @@ clang-format -i path/to/File.cpp
 
 ## Branches and commits
 
-- Branch name: `plan/<chunk-id>-<short-slug>` for planned work (see `plan.md`), otherwise `feature/<slug>` or `fix/<slug>`.
+- Branch name: `plan/<chunk-id>-<short-slug>` for planned work, otherwise `feature/<slug>` or `fix/<slug>`.
 - Commit message: `<chunk-id>: <imperative summary>`, for example `S4: add per-IP rate limits`. Without a chunk, a plain imperative summary is fine.
 - Keep a commit under about 400 changed lines of logic. Split larger work.
 
@@ -88,5 +88,4 @@ clang-format -i path/to/File.cpp
 
 ## More documentation
 
-- [Feature and controls guide](docs/feature-guide.md) (the original integration guide)
-- [UX audit](docs/ux-audit.md), [security notes](docs/security.md), [deployment](docs/deploy.md), [servers](docs/servers.md), [baseline](docs/baseline.md), [test list](docs/tests.md)
+- [Features](docs/features.md), [controls](docs/controls.md), [security notes](docs/security.md), [deployment](docs/deploy.md), [servers](docs/servers.md), [test list](docs/tests.md)

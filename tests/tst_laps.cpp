@@ -5,7 +5,7 @@
 #include "Replay.h"
 #include "ReplayStore.h"
 
-// Lap races (docs/laps-plan.md): one lap is the old single run; two or more are full trips round the circuit, timed lap
+// Lap races: one lap is the old single run; two or more are full trips round the circuit, timed lap
 // by lap, with every car's position counting up across the line.
 class TstLaps : public QObject {
     Q_OBJECT

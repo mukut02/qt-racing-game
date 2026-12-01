@@ -32,7 +32,7 @@ set(CMAKE_AUTOUIC ON)
 # Generated moc/rcc files must be findable from sources in sub-folders.
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
-# 6.4 is the oldest version verified to build (Ubuntu 24.04 distro Qt), see docs/baseline.md.
+# 6.4 is the oldest version verified to build (Ubuntu 24.04 distro Qt).
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Gui Widgets Multimedia Network Sql Test)
 
 # Everything except main() is built once into a static library and shared by the game,
