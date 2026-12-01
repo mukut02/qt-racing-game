@@ -14,7 +14,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-14, windows-2022]
+        os: [ubuntu-24.04, macos-15, windows-2022]
+        include:
+          # Windows builds with MinGW, as README and run.ps1 do. The Qt kit and the compiler must match, or
+          # CMake picks up the runner's own g++ and linking against an MSVC Qt fails.
+          - os: windows-2022
+            qt_arch: win64_mingw
+            qt_tools: tools_mingw1310
     steps:
       - uses: actions/checkout@v4
 
@@ -22,6 +28,8 @@ jobs:
         uses: jurplel/install-qt-action@v4
         with:
           version: ${{ env.QT_VERSION }}
+          arch: ${{ matrix.qt_arch }}
+          tools: ${{ matrix.qt_tools }}
           modules: qtmultimedia
           cache: true
 

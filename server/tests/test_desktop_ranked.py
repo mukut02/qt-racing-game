@@ -4,8 +4,8 @@ import asyncio
 
 import apex_relay_server as srv
 import pytest
-from mp_helpers import Line, db_rows, host_room, join_room, mp_accounts
-from test_race_authority import T0, drive_race, wait_for_rows
+from mp_helpers import Line, join_room, mp_accounts
+from test_race_authority import T0, wait_for_rows
 from test_rate_limit import FakeClock
 
 
@@ -180,7 +180,7 @@ async def test_a_desktop_race_is_rated_and_paid_from_the_server_result(server, c
     assert paid["ok"]
     coins = srv.db_login_user("bob", "secret123")["coins"]
     assert 500 < coins < 5000                                 # the server's payout, not the 99,999 claimed
-    again = srv.db_save_profile({"raceRecord": {"raceId": cd["raceId"], "position": 1}, "coins": 99999}, tokens["bob"])
+    srv.db_save_profile({"raceRecord": {"raceId": cd["raceId"], "position": 1}, "coins": 99999}, tokens["bob"])
     assert srv.db_login_user("bob", "secret123")["coins"] <= coins
     await host.close()
     await guest.close()

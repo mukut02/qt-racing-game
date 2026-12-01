@@ -161,7 +161,7 @@ def test_unknown_livery_bits_are_dropped_and_factory_paint_cannot_be_removed():
 
 def full_price():
     upgrades = CARS * sum(sum(v) for v in prices().values())
-    liveries = sum(l["price"] for c in srv.car_defs() for l in c["liveries"])
+    liveries = sum(livery["price"] for c in srv.car_defs() for livery in c["liveries"])
     return upgrades, liveries
 
 
