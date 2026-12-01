@@ -1,0 +1,9 @@
+digraph N {
+  rankdir=LR; nodesep=0.35; ranksep=0.7;
+  node [shape=box, style="rounded,filled", fillcolor="#eef3fb", color="#33558b", fontname="Helvetica", fontsize=10];
+  edge [color="#55657d", fontname="Helvetica", fontsize=8.5, arrowsize=0.7, dir=both];
+  H [label="Host game"]; J [label="Joining game"];
+  S [label="Python server\nrelay + rooms + accounts", fillcolor="#fdf1e0", color="#a86b12"]; B [label="Browser game"]; DB [label="SQLite", shape=cylinder];
+  H -> J [label="LAN: UDP beacon,\nTCP + UDP", style=bold];
+  H -> S [label="relay / ranked"]; J -> S [label="relay / ranked"]; B -> S [label="WebSocket"]; S -> DB [dir=forward];
+}
