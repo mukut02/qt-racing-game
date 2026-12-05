@@ -75,7 +75,7 @@ private slots:
             QTRY_VERIFY_WITH_TIMEOUT(net.getPeers().size() == 1, 30000);
             // Lobby chat both ways. A long message arrives cut to the limit.
             QTRY_VERIFY_WITH_TIMEOUT(!net.chatLog().isEmpty() && net.chatLog().last().contains("hello from the joiner"), 15000);
-            QVERIFY(net.chatLog().last().startsWith("[P2]"));
+            QVERIFY2(net.chatLog().last().startsWith("[P2]"), qPrintable(net.chatLog().join(" | ")));
             net.sendChat(QString(500, 'x'));
             QVERIFY(net.chatLog().last().endsWith(": " + QString(kChatMaxChars, 'x')));
             QTest::qWait(700);

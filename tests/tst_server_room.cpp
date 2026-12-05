@@ -48,8 +48,14 @@ private slots:
         guest.setEndpoint(m_endpoint);
         QSignalSpy hostCount(&host, &ServerRoomClient::countdown), guestCount(&guest, &ServerRoomClient::countdown);
         QSignalSpy checks(&guest, &ServerRoomClient::readyCheckStarted);
+        QSignalSpy refused(&host, &ServerRoomClient::authFailed), notices(&host, &ServerRoomClient::notice);
         host.hostRoom(room, "", "Hosty", 1, 2, 0);
-        QVERIFY(waitFor([&] { return host.inRoom(); }, 30000)); // the first request meets a cold server (slow on CI macOS)
+        if (!waitFor([&] { return host.inRoom(); }, 30000)) { // has failed only on CI macOS: say what both ends saw
+            const QString why = refused.isEmpty() ? QString() : refused.first().first().toString();
+            const QString note = notices.isEmpty() ? QString() : notices.last().first().toString();
+            QFAIL(qPrintable(QStringLiteral("no room: state %1, refused '%2', notice '%3'\n%4")
+                                 .arg(int(host.state())).arg(why, note, QString::fromUtf8(m_srv.report()))));
+        }
         QCOMPARE(host.myId(), 0);
         QVERIFY(host.isHost());
         QVERIFY(!host.resumeToken().isEmpty());

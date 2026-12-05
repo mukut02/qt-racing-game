@@ -4,7 +4,7 @@
 #   real player's data (PlayerProfile::databaseFilePath() honours APEX_DB_PATH).
 function(apex_add_test name)
     cmake_parse_arguments(ARG "" "" "SOURCES" ${ARGN})
-    add_executable(${name} ${ARG_SOURCES})
+    add_executable(${name} ${ARG_SOURCES} TestSettings.cpp)
     target_link_libraries(${name} PRIVATE apex_core Qt6::Test apex_warnings)
     add_test(NAME ${name} COMMAND ${name})
     # APEX_CEREMONY=0: no pre-race fly-by, finish slow motion or orbit (plan G6). Tests that drive a race need the lights

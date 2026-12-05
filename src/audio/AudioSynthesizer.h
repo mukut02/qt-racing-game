@@ -58,7 +58,10 @@ private:
     std::atomic<bool> m_nitro{false};
     qreal m_nitroPhase = 0;
     std::atomic<bool> m_kerb{false};
-    std::atomic<float> m_rivalPan[3], m_rivalGain[3], m_rivalPitch[3];
+    // Every element needs a value: a default-constructed std::atomic holds whatever bytes were there (C++17).
+    std::atomic<float> m_rivalPan[3] = {0.f, 0.f, 0.f};
+    std::atomic<float> m_rivalGain[3] = {0.f, 0.f, 0.f};
+    std::atomic<float> m_rivalPitch[3] = {1.f, 1.f, 1.f};
     qreal m_rivalPhase[3] = {0, 0, 0};
     qreal m_windState = 0;
     qreal m_squealPhase = 0;

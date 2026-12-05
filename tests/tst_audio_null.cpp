@@ -1,5 +1,7 @@
 #include <QSettings>
 #include <QtTest>
+#include <cstring>
+#include <new>
 
 #include "AudioSynthesizer.h"
 #include "GameEngine.h"
@@ -169,6 +171,19 @@ private slots:
         };
         QVERIFY(level(200, 0, 0) > level(0, 0, 0) * 5.0);     // wind grows with speed (engine bus muted)
         QVERIFY(level(100, 1.0, 0) > level(100, 0, 0) * 1.3); // squeal adds to it
+    }
+
+    void aNewGeneratorHasNoRivalSoundWhateverWasInItsMemory() {
+        alignas(AudioGenerator) static unsigned char storage[sizeof(AudioGenerator)];
+        std::memset(storage, 0x3f, sizeof storage); // as floats this reads 0.747: a loud rival if nothing initialises it
+        AudioGenerator* g = new (storage) AudioGenerator;
+        g->start();
+        g->setMusic(0, false, 0.0);
+        g->setBusGains(1, 0, 0, 1, false); // only the effects bus, and no effect is playing
+        g->setEngineParameters(900, false, false, 0.0);
+        const double level = rms(*g);
+        g->~AudioGenerator();
+        QCOMPARE(level, 0.0);
     }
 
     void volumesPersistInSettings() {

@@ -46,12 +46,18 @@ public:
         if (!m_proc.waitForFinished(3000)) m_proc.kill();
     }
     quint16 port() const { return m_port; }
+    // What the server has printed so far, and whether it is still alive: for the message of a failing check.
+    QByteArray report() {
+        m_log += m_proc.readAll();
+        return (m_proc.state() == QProcess::Running ? "server running\n" : "server NOT running\n") + m_log.right(3000);
+    }
     QString endpoint() const { return QStringLiteral("127.0.0.1:%1").arg(m_port); }
 
 private:
     QProcess m_proc;
     QTemporaryDir m_dir;
     quint16 m_port = 0;
+    QByteArray m_log;
 };
 
 #endif // PYTHONSERVER_H

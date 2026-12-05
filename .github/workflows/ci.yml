@@ -66,19 +66,26 @@ jobs:
           QT_QPA_PLATFORM: offscreen
           APEX_HASH_OUT: ${{ runner.temp }}/determinism-${{ runner.os }}.txt
 
-      # On Windows ctest captures nothing from a failing Qt test, so run the test programs again and print what failed.
+      # On Windows ctest captures nothing from a failing Qt test, so run the failed ones again, writing to a file. PowerShell
+      # keeps the same DLL search path as the test step; Git Bash puts its own C++ runtime first and the programs cannot start.
       - name: Show Windows test failures
         if: failure() && runner.os == 'Windows'
-        shell: bash
+        shell: pwsh
         env:
           QT_QPA_PLATFORM: offscreen
           APEX_AUDIO: "null"
           APEX_CEREMONY: "0"
+          APEX_PBKDF2_ITERATIONS: "1000"
         run: |
-          for t in build/tests/tst_*.exe; do
-            rm -f qt.log
-            "$t" -o qt.log,txt >/dev/null 2>&1 || { echo "== $t"; grep -E -A3 "FAIL|QFATAL|Totals" qt.log || echo "(no log written)"; }
-          done
+          foreach ($line in Get-Content build/Testing/Temporary/LastTestsFailed.log) {
+            $name = ($line -split ':')[1]
+            $log = "$PWD/qt-$name.log"
+            $env:APEX_DB_PATH = "$PWD/build/tests/$name-again.db"
+            & "build/tests/$name.exe" -o "$log,txt" | Out-Null
+            "== $name (exit $LASTEXITCODE)"
+            if (Test-Path $log) { Select-String -Path $log -Pattern 'FAIL|QFATAL|Totals' -Context 0,3 } else { '(no log written)' }
+          }
+          exit 0
 
       - name: Keep determinism hashes
         uses: actions/upload-artifact@v4
