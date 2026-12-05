@@ -137,6 +137,7 @@ const ECONOMY = { startingCoins: 500, basePayouts: [], defaultPayout: 70, cleanR
 
 async function loadGameData() {
   Physics = await import('/js/physics.js');
+  Object.assign(physState, Physics.createState());
   const get = async name => {
     const res = await fetch(`/data/${name}.json`);
     if (!res.ok) throw new Error(`Could not load /data/${name}.json (${res.status})`);
@@ -400,8 +401,7 @@ function resetRace() {
   player.x = 0.25;
   player.speed = 0;
   player.steerAngle = 0;
-  physState.steerKey = 0; // keyboard steering ramp (web/js/physics.js)
-  Object.assign(physState, { airborne: false, airHeight: 0, airVy: 0, airTime: 0, prevRoadVy: 0, roadVyKnown: false });
+  if (Physics) Object.assign(physState, Physics.createState()); // heading, steering ramp, air and nitro state start clean
   player.gear = 1;
   player.rpm = 900;
   player.pitchG = 0;
@@ -617,7 +617,7 @@ function getRaceStandings() {
 
 // Shared physics (web/js/physics.js), loaded at start-up by loadGameData().
 let Physics = null;
-const physState = { airborne: false, airHeight: 0, airVy: 0, airTime: 0, prevRoadVy: 0, roadVyKnown: false, worldZ: 0, x: 0, speed: 0, steerAngle: 0, steerKey: 0, slipAngle: 0, isHandbraking: false, isOffroad: false };
+const physState = {}; // filled from Physics.createState(), so it never misses a field the shared physics reads
 let physTrack = null, physTrackSource = null, physAccumulator = 0;
 
 function updatePhysics(dt) {

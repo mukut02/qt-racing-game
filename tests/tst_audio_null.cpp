@@ -41,12 +41,18 @@ private slots:
     }
 
     static double rms(AudioGenerator& g) {
+        // Average over many buffers: the voices' phases drift between measurements, and a single short window can make two
+        // sounds together read quieter than one of them (seen on macOS arm64).
         QByteArray buf(8192, 0);
-        const qint64 n = g.readData(buf.data(), buf.size());
-        const qint16* s = reinterpret_cast<const qint16*>(buf.constData());
         double sum = 0;
-        for (qint64 i = 0; i < n / 2; ++i) sum += double(s[i]) * s[i];
-        return std::sqrt(sum / double(n / 2));
+        qint64 samples = 0;
+        for (int pass = 0; pass < 24; ++pass) {
+            const qint64 n = g.readData(buf.data(), buf.size());
+            const qint16* s = reinterpret_cast<const qint16*>(buf.constData());
+            for (qint64 i = 0; i < n / 2; ++i) sum += double(s[i]) * s[i];
+            samples += n / 2;
+        }
+        return std::sqrt(sum / double(samples));
     }
 
     void mixerBusesScaleTheirOwnSoundOnly() {

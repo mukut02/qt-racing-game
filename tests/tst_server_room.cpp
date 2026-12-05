@@ -49,7 +49,7 @@ private slots:
         QSignalSpy hostCount(&host, &ServerRoomClient::countdown), guestCount(&guest, &ServerRoomClient::countdown);
         QSignalSpy checks(&guest, &ServerRoomClient::readyCheckStarted);
         host.hostRoom(room, "", "Hosty", 1, 2, 0);
-        QVERIFY(waitFor([&] { return host.inRoom(); }));
+        QVERIFY(waitFor([&] { return host.inRoom(); }, 30000)); // the first request meets a cold server (slow on CI macOS)
         QCOMPARE(host.myId(), 0);
         QVERIFY(host.isHost());
         QVERIFY(!host.resumeToken().isEmpty());

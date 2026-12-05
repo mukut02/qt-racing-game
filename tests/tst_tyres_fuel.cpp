@@ -93,12 +93,16 @@ class TstTyresFuel : public QObject {
 private slots:
     void offByDefaultBitExact() {
         const GoldenRun plain = runGolden(false);
+        // The pinned literal was recorded on x86-64 Linux; floating-point results differ across platforms (the CI compares
+        // those separately). The same-machine comparison below holds everywhere.
+#if defined(Q_OS_LINUX) && defined(Q_PROCESSOR_X86_64)
         QCOMPARE(plain.hash, kPreD8Hash);
+#endif
         QVERIFY(!GameEngine().tyresFuelEnabled());
 
         // With Endurance state poked in, Classic must not notice: same hash and the same trace, tick for tick.
         const GoldenRun poked = runGolden(true);
-        QCOMPARE(poked.hash, kPreD8Hash);
+        QCOMPARE(poked.hash, plain.hash);
         QVERIFY(poked.speed == plain.speed);
         QVERIFY(poked.x == plain.x);
         QVERIFY(poked.z == plain.z);

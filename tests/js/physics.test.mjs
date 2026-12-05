@@ -128,3 +128,10 @@ test('nitro does nothing without the throttle, and an unused car is exactly as b
   assert.equal(c.speed, 0);
   assert.equal(c.nitroActive, false);
 });
+
+test('the web client builds its physics state from createState, so no field is missing', () => {
+  const html = readFileSync(new URL('../../web/index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('Object.assign(physState, Physics.createState())'));
+  assert.ok(!/const physState = \{\s*[a-zA-Z]/.test(html), 'physState must not be a hand-written field list');
+});
+
