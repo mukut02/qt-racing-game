@@ -20,7 +20,8 @@ class TstNetworkAuth : public QObject {
     const QString kPass = QStringLiteral("SuperSecret123");
 
     static QString uniqueUser() {
-        return QStringLiteral("TestRacer_%1").arg(QDateTime::currentMSecsSinceEpoch() % 1000000);
+        static int n = 0; // the clock alone repeats: on Windows two calls can read the same millisecond
+        return QStringLiteral("TestRacer_%1_%2").arg(QDateTime::currentMSecsSinceEpoch() % 1000000).arg(++n);
     }
 
     static void sendLine(QTcpSocket& sock, const QJsonObject& o) {

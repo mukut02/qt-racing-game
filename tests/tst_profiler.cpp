@@ -24,7 +24,10 @@ private slots:
         FrameProfiler& p = FrameProfiler::instance();
         {
             FrameProfiler::Scope s(FrameProfiler::Road);
-            QTest::qSleep(15);
+            QElapsedTimer busy; // not qSleep: a sleep can return early on Windows, a busy wait cannot
+            busy.start();
+            while (busy.elapsed() < 15) {
+            }
         }
         p.endFrame(16.0);
         QVERIFY(p.average(FrameProfiler::Road) > 0.3); // 5% smoothing of ~15 ms

@@ -160,8 +160,9 @@ void ServerRoomClient::onReadyRead() {
 
 void ServerRoomClient::onSocketError() {
     if (m_state == State::Connecting) { // the server is not there
+        const QString detail = m_socket ? m_socket->errorString() : QString();
         closeSocket();
-        emit authFailed(QStringLiteral("Could not reach the server at %1:%2").arg(m_host).arg(m_port), QStringLiteral("unreachable"));
+        emit authFailed(QStringLiteral("Could not reach the server at %1:%2 (%3)").arg(m_host).arg(m_port).arg(detail), QStringLiteral("unreachable"));
         setState(State::Closed);
     }
     // A failed resume attempt is handled by the resume timer; an established connection ends in onDisconnected.
