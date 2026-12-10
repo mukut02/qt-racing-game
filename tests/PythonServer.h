@@ -1,10 +1,10 @@
 #ifndef PYTHONSERVER_H
 #define PYTHONSERVER_H
 
+#include <QElapsedTimer>
 #include <QFileInfo>
 #include <QProcess>
 #include <QTcpServer>
-#include <QTcpSocket>
 #include <QTemporaryDir>
 #include <QtTest>
 
@@ -33,11 +33,15 @@ public:
         m_proc.setProcessChannelMode(QProcess::MergedChannels);
         m_proc.start();
         if (!m_proc.waitForStarted(3000)) return false;
-        for (int i = 0; i < 60; ++i) {
-            QTcpSocket probe;
-            probe.connectToHost(QHostAddress::LocalHost, m_port);
-            if (probe.waitForConnected(200)) return true;
-            QTest::qWait(100);
+        // The server prints this only after it has bound the port. A trial connection is not proof: on CI macOS one
+        // succeeded and the next real connection was refused.
+        QElapsedTimer waited;
+        waited.start();
+        while (waited.elapsed() < 20000) {
+            m_proc.waitForReadyRead(100);
+            m_log += m_proc.readAll();
+            if (m_log.contains("Listening on")) return true;
+            if (m_proc.state() != QProcess::Running) break;
         }
         return false;
     }
