@@ -36,6 +36,12 @@ jobs:
       - name: Install Ninja
         uses: seanmiddleditch/gha-setup-ninja@v5
 
+      # The ccache action unpacks its own download with `unzip`, which the Windows runner no longer has. It uses an
+      # installed ccache when it finds one.
+      - name: Install ccache (Windows)
+        if: runner.os == 'Windows'
+        run: choco install ccache -y --no-progress
+
       - name: ccache
         uses: hendrikmuhs/ccache-action@v1.2
         with:
@@ -77,6 +83,7 @@ jobs:
           APEX_CEREMONY: "0"
           APEX_PBKDF2_ITERATIONS: "1000"
         run: |
+          if (-not (Test-Path build/Testing/Temporary/LastTestsFailed.log)) { 'No tests ran: an earlier step failed.'; exit 0 }
           foreach ($line in Get-Content build/Testing/Temporary/LastTestsFailed.log) {
             $name = ($line -split ':')[1]
             $log = "$PWD/qt-$name.log"
